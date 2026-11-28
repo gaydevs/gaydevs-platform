@@ -1,16 +1,44 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { FieldControl } from '../../components/FieldControl'
+import { FieldActionButton } from '../../components/FieldActionButton'
+import { LoadingSpinner } from '../../components/LoadingSpinner'
+import { BrandLogo } from '../../components/BrandLogo'
+import { WhatsAppButton } from '../../components/WhatsAppButton'
+import { OtpCodeInput } from '../auth/OtpCodeInput'
 import { ActionLink } from '../../components/ActionLink'
 import { ApplyBrand } from '../../components/ApplyBrand'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
-import { applicationBenefits, publicLinks, footer } from '../../data/site'
+import { applicationBenefits, publicLinks } from '../../data/site'
 import { ApiError, messageForApiError, type OtpRequest } from '../auth/api'
 import * as api from './api'
-import { emptyFields, handleValue, matchingSuggestions, prefixes, progress, steps, titles } from './presentation'
+import { DEFAULT_DDI, displayWhatsapp, reviewItems, digitsOnly, formatPhone, isKnownDdi, isValidWhatsapp, nextPhoneDigits, phonePlaceholder, editableFields, emptyFields, handleValue, sanitizeHandle, splitWhatsapp, originOptions, prefixes, progress, steps, titles } from './presentation'
 import { Turnstile } from './Turnstile'
-import type { Fields, Session, Step, Terms, Config } from './api'
+import { CommunityProposalDialog } from './CommunityProposalDialog'
+import type { Fields, Session, Step, Terms, Config, EntryConsents } from './api'
 
-export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibilityChange}: {home: string; onLogin: () => void; onMemberRefresh: () => Promise<unknown>; onBrandVisibilityChange?: (visible: boolean) => void}) {
+function EntryDocumentCheck({ checked, onCheck, prefix, name, children }: { checked: boolean; onCheck: () => void; prefix: string; name: string; children: ReactNode }) {
+  const id = useId()
+  return <div className="application-check">
+    <span className="application-entry-check__box">
+      <input id={id} type="checkbox" aria-label={name} required checked={checked} disabled={checked} onChange={onCheck} />
+      <span className="application-entry-check__mark" aria-hidden="true">✓</span>
+    </span>
+    <span><label htmlFor={id}>{prefix}</label>{' '}{children}</span>
+  </div>
+}
+
+// Higher positions are later in the journey; lower targets swipe in from the left.
+function screenOrder(screen: string): number {
+  if (screen === 'loading') return -1
+  if (screen === 'email') return 0
+  if (screen === 'captcha') return 1
+  if (screen === 'sending') return 2
+  if (screen === 'otp') return 3
+  if (screen.startsWith('step:')) return 4 + steps.indexOf(screen.slice(5) as Step)
+  return 4 + steps.length
+}
+
+export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibilityChange, onPrivacyClick}: {home: string; onLogin: () => void; onMemberRefresh: () => Promise<unknown>; onBrandVisibilityChange?: (visible: boolean) => void; onPrivacyClick?: (terms: Terms, onScrollToEnd: (percent: number) => void) => void}) {
   const [config, setConfig] = useState<Config | null>(null)
   const [terms, setTerms] = useState<Terms | null>(null)
   const [session, setSession] = useState<Session | null>(null)
@@ -18,43 +46,89 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   const [step, setStep] = useState<Step>('identification')
   const [accepts, setAccepts] = useState<Record<string,string>>({})
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
+  // A failed code clears the six boxes, focuses the first and shakes them.
+  const [ddi, setDdi] = useState(DEFAULT_DDI)
+  // Action waiting for the server: the screen is busy (form disabled) and only that button says "aguarde…".
+  const [pendingAction, setPendingAction] = useState<string | null>(null)
+  const act = (action: string, task: () => Promise<void>) => { setPendingAction(action); void run(task).finally(() => setPendingAction(null)) }
+  const actionLabel = (action: string, label: string) => pendingAction === action ? 'aguarde…' : label
+  const ddiInput = useRef<HTMLInputElement>(null)
+  const phoneInput = useRef<HTMLInputElement>(null)
+  // An unknown DDI or a number invalid for its country makes "continue" shake the field instead of sending.
+  useEffect(() => {
+    ddiInput.current?.setCustomValidity(isKnownDdi(ddi) ? '' : 'DDI inválido')
+    phoneInput.current?.setCustomValidity(!fields.whatsapp || isValidWhatsapp(ddi, fields.whatsapp) ? '' : 'Número inválido para o país')
+  }, [ddi, fields.whatsapp, step])
+  const [otpAttempt, setOtpAttempt] = useState(0)
+  const [otpShake, setOtpShake] = useState(false)
   const [challenge, setChallenge] = useState<OtpRequest | null>(null)
   const [token, setToken] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [captchaRetry, setCaptchaRetry] = useState(false)
   const [widgetKey, setWidgetKey] = useState(0)
-  const [until, setUntil] = useState(0)
-  const [clock, setClock] = useState(Date.now)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [profileNotice, setProfileNotice] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string,string[]>>({})
   const [member, setMember] = useState(false)
   const [confirmSkip, setConfirmSkip] = useState(false)
+  // The "continue without GitHub" check only appears after trying to continue without it.
+  const [askSkipGithub, setAskSkipGithub] = useState(false)
   const [suggestOpen, setSuggestOpen] = useState(false)
+  const [proposalOpen, setProposalOpen] = useState(false)
+  const closeProposal = useCallback(() => setProposalOpen(false), [])
+  const openedDocuments = useRef<Partial<EntryConsents>>({})
+  const scrolledDocuments = useRef<Partial<Record<keyof EntryConsents, number>>>({})
+  const recordScroll = useCallback((key: keyof EntryConsents, percent: number) => {
+    scrolledDocuments.current[key] = Math.max(scrolledDocuments.current[key] ?? 0, percent)
+  }, [])
+  const recordProposalScroll = useCallback((percent: number) => recordScroll('community', percent), [recordScroll])
+  const recordPrivacyScroll = useCallback((percent: number) => recordScroll('personal_data', percent), [recordScroll])
+  const emailInput = useRef<HTMLInputElement>(null)
+  const [emailInvalid, setEmailInvalid] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const brand = useRef<HTMLDivElement>(null)
   useSectionBrandVisibility({brandRef: brand, onVisibilityChange: onBrandVisibilityChange})
-  const restore = useCallback((s: Session | null) => {
-    setSession(s); setFields(s?.status==='draft' && s.fields ? {...s.fields, ...Object.fromEntries(Object.keys(prefixes).map(key=>[key,handleValue(key as keyof typeof prefixes,s.fields![key as keyof typeof prefixes]??'')]))} : emptyFields)
+  const restore = useCallback((s: Session | null, texts?: Terms) => {
+    const saved = s?.status==='draft' && s.fields ? s.fields : null
+    setSession(s); setFields(saved ? editableFields(saved) : emptyFields); setDdi(splitWhatsapp(saved?.whatsapp ?? null).ddi)
     setStep(s?.current_step && s.current_step !== 'submitted' ? s.current_step : 'identification')
-    setAccepts(Object.fromEntries((s?.status==='draft' ? s.consents ?? [] : []).map(c => [c.consent_key,c.version])))
+    const confirmed = s?.status === 'draft' ? s.consents ?? [] : []
+    setAccepts(Object.fromEntries((texts?.consents ?? []).filter(term => confirmed.some(consent => consent.consent_key === term.key && consent.version === term.version)).map(term => [term.key, term.version])))
+    if (!s) {
+      openedDocuments.current = {}
+      scrolledDocuments.current = {}
+    }
     setConfirmSkip(s?.fields?.github_skip_confirmed ?? false)
+    setAskSkipGithub(s?.fields?.github_skip_confirmed ?? false)
   }, [])
   const reload = useCallback(async () => {
     const [settings, texts, s] = await Promise.all([api.getConfig(), api.getTerms(), api.getCandidate()])
-    setConfig(settings); setTerms(texts); restore(s)
+    setConfig(settings); setTerms(texts); restore(s, texts)
   }, [restore])
   useEffect(() => { let active = true; Promise.all([api.getConfig(),api.getTerms(),api.getCandidate()]).then(([c,t,s]) => {
-    if (active) {setConfig(c);setTerms(t);restore(s)}
+    if (active) {setConfig(c);setTerms(t);restore(s, t)}
   }).catch(e => {if(active)setError(messageForApiError(e))}).finally(() => {if(active)setLoading(false)})
     return () => {active=false}
   },[restore])
-  useEffect(() => { const timer=window.setInterval(() => setClock(Date.now()),1000);return () => window.clearInterval(timer) },[])
   const hasChallenge = Boolean(challenge)
-  useEffect(() => {heading.current?.focus()},[step,session?.status,hasChallenge])
+  // With a Turnstile token the verification is done and the code is being sent (own screen).
+  // A failed send stays on this screen (with the error and "voltar") instead of returning to the check.
+  const [sendFailed, setSendFailed] = useState(false)
+  const sending = checking && (Boolean(token) || sendFailed)
+  // Each screen focuses its title, except the code screen, where the first digit keeps the focus.
+  useEffect(() => {if (!(hasChallenge && !checking)) heading.current?.focus()},[step,session?.status,hasChallenge,checking,sending])
+  const panelContent = useRef<HTMLDivElement>(null)
+  const [panelHeight, setPanelHeight] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const content = panelContent.current
+    if (!content || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => setPanelHeight(content.offsetHeight))
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [])
   const update = (key: keyof Fields, value: string | boolean) => setFields(f => ({...f,[key]:value}))
-  const captchaError = useCallback(() => setError('Não foi possível carregar a proteção antispam. Tente novamente.'),[])
+  const captchaError = useCallback(() => {setError('Não foi possível carregar a proteção antispam. Tente novamente.');setCaptchaRetry(true)},[])
   const run = async (task: () => Promise<void>) => {
     setBusy(true);setError('');setFieldErrors({})
     try {await task()}
@@ -62,82 +136,190 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
       setError(messageForApiError(e))
       if(e instanceof ApiError) {
         setFieldErrors(e.errors ?? {})
-        if(e.status===401) {restore(null);setChallenge(null);setCode('');setToken('');setWidgetKey(k=>k+1)}
+        if(e.status===401) {restore(null);setChallenge(null);setToken('');setWidgetKey(k=>k+1)}
         if(e.status===409) {try {await reload()} catch { /* preserve original error */ }}
       }
     } finally {setBusy(false)}
   }
-  const requestCode = () => run(async () => {
-    try {setChallenge(await api.issueCode(email,token,accepts.personal_data ?? ''));setCode('');setUntil(Date.now()+(config?.cooldown ?? 60)*1000)}
-    finally {setToken('');setWidgetKey(k=>k+1)}
-  })
-  const verify = () => run(async () => {
+  const sendRef = useRef(false)
+  const entryConsents = { personal_data: accepts.personal_data ?? '', community: accepts.community ?? '' }
+  useEffect(() => {
+    if (!checking || !token || sendRef.current) return
+    sendRef.current = true
+    void run(async () => {
+      try {
+        const result = await api.issueCode(email, token, entryConsents)
+        setChallenge(result);setOtpShake(false);setChecking(false)
+      } catch (e) {setSendFailed(true);throw e}
+      finally {setToken('');sendRef.current=false}
+    })
+  // The token triggers exactly one request; the email and consent are fixed during verification.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[checking,token])
+  const verify = (code: string) => run(async () => {
     if(!challenge)return
-    const result=await api.verifyCode(challenge.otp_request_id,code,accepts.personal_data ?? '')
-    setCode('');setChallenge(null);setEmail('');setToken('')
+    let result
+    try {result=await api.verifyCode(challenge.otp_request_id, code, entryConsents, openedDocuments.current, scrolledDocuments.current)}
+    catch (e) {setOtpAttempt(a=>a+1);setOtpShake(true);throw e}
+    // Load the application before leaving the code screen, so no intermediate screen flashes.
+    const candidate = result.status==='member' ? null : await api.getCandidate()
+    setChallenge(null);setEmail('');setToken('')
     if(result.status==='member'){setMember(true);return}
-    restore(await api.getCandidate());await onMemberRefresh()
+    restore(candidate, terms ?? undefined);await onMemberRefresh()
   })
-  const accepted = (key:string) => accepts[key]===terms?.version
+  const versionFor = (key: string) => terms?.consents.find(consent => consent.key === key)?.version ?? ''
+  const accepted = (key: string) => Boolean(versionFor(key)) && accepts[key] === versionFor(key)
+  const entryAccepted = accepted('personal_data') && accepted('community')
   const homeHref = home.endsWith('/') ? home : `${home}/`
-  const consent = (keys:string[], text:string, href?:string, linkText='ler detalhes') => <div key={keys.join(',')}><label className="application-check"><input type="checkbox" checked={keys.every(accepted)} required onChange={e=>setAccepts(a=>({...a,...Object.fromEntries(keys.map(key=>[key,e.target.checked ? terms!.version : '']))}))}/><span>{text}</span></label>{href && <a className="poll-inline-link" href={href}>{linkText}{href.startsWith('#privacy') ? '' : ' ↗'}</a>}</div>
-  const privacyConsent = () => <label className="application-check"><input type="checkbox" checked={accepted('personal_data')} required onChange={e=>setAccepts(a=>({...a,personal_data:e.target.checked ? terms!.version : ''}))}/><span>Autorizo o tratamento dos meus dados pessoais conforme a <a className="poll-inline-link" href="#privacy">política de privacidade</a>.</span></label>
-  const profileConsent = () => consent(['external_profiles'],'Autorizo a consulta e coleta de dados dos perfis informados.','#privacy','consulta de perfis')
+  const consent = (keys:string[], text:string, href?:string, linkText='ler detalhes') => <div key={keys.join(',')}><label className="application-check"><input type="checkbox" checked={keys.every(accepted)} required onChange={e=>setAccepts(a=>({...a,...Object.fromEntries(keys.map(key=>[key,e.target.checked ? versionFor(key) : '']))}))}/><span>{text}</span></label>{href && <a className="poll-inline-link" href={href}>{linkText}{href.startsWith('#privacy') ? '' : ' ↗'}</a>}</div>
   const save = () => run(async () => {
     if(!session || !terms)return
     const revision=session.revision!
     let payload:object = {revision}
-    if(step==='identification')payload={revision,first_name:fields.first_name,last_name:fields.last_name,whatsapp:fields.whatsapp}
-    if(step==='profiles')payload={revision,linkedin:handleValue('linkedin',fields.linkedin??''),github:handleValue('github',fields.github??''),instagram:handleValue('instagram',fields.instagram??''),github_skip_confirmed:confirmSkip,consents:accepts}
-    if(step==='origin')payload={revision,referral_source:fields.referral_source,collaboration_interest:fields.collaboration_interest}
+    if(step==='identification')payload={revision,first_name:fields.first_name,last_name:fields.last_name}
+    // DDI and number are separate fields; the server receives the international form (+55…).
+    if(step==='whatsapp')payload={revision,whatsapp:`+${ddi}${(fields.whatsapp??'').replace(/\D/g,'')}`}
+    if(step==='profiles')payload={revision,linkedin:handleValue('linkedin',fields.linkedin??''),github:handleValue('github',fields.github??''),instagram:handleValue('instagram',fields.instagram??''),github_skip_confirmed:confirmSkip}
+    if(step==='origin')payload={revision,referral_source:fields.referral_source}
+    // Optional areas: unchecked means false; none checked means no interest.
+    if(step==='collaboration')payload={revision,collaboration_community:Boolean(fields.collaboration_community),collaboration_platform:Boolean(fields.collaboration_platform),collaboration_other:fields.collaboration_other?.trim()||null}
     if(step==='terms')payload={revision,consents:accepts}
     if(step==='ready') {const result=await api.submitApplication(revision);setSession(s=>({...s,...result}));setFields(emptyFields);setAccepts({});return}
     const result=await api.saveStep(step,payload)
-    if(step==='profiles')setProfileNotice(Object.values(result.profile_checks??{}).includes('inconclusive') ? 'Alguns perfis não puderam ser confirmados automaticamente. Você pode continuar.' : '')
-    setSession(s=>({...s,...result}));if(result.fields)setFields({...result.fields,...Object.fromEntries(Object.keys(prefixes).map(key=>[key,handleValue(key as keyof typeof prefixes,result.fields![key as keyof typeof prefixes]??'')]))})
+    setSession(s=>({...s,...result}));if(result.fields){setFields(editableFields(result.fields));setDdi(splitWhatsapp(result.fields.whatsapp).ddi)}
     setStep(steps[steps.indexOf(step)+1])
   })
-  const input = (key: keyof Fields, label:string, type='text', required=true) => <label className="application-field">{label}<FieldControl name={key} type={type} required={required} value={String(fields[key]??'')} onChange={e=>update(key,e.target.value)} aria-invalid={Boolean(fieldErrors[key])}/>{fieldErrors[key]?.map(m=><small className="application-error" key={m}>{m}</small>)}</label>
-  const social = (network:keyof typeof prefixes,label:string,required=false) => <label className="application-field">{label}<span className="application-prefix"><span>{prefixes[network]}</span><FieldControl name={network} required={required} value={fields[network]??''} onChange={e=>{update(network,e.target.value);if(network==='github')setConfirmSkip(false)}} onBlur={e=>update(network,handleValue(network,e.target.value))} onPaste={e=>{e.preventDefault();update(network,handleValue(network,e.clipboardData.getData('text')));if(network==='github')setConfirmSkip(false)}} aria-invalid={Boolean(fieldErrors[network])}/></span>{fieldErrors[network]?.map(m=><small className="application-error" key={m}>{m}</small>)}</label>
+  // Wizard fields show a placeholder instead of a visible label; the name stays accessible.
+  const input = (key: keyof Fields, label:string, type='text', required=true, placeholder=label.toLowerCase()) => <div className="application-field"><FieldControl name={key} type={type} required={required} aria-label={label} placeholder={placeholder} value={String(fields[key]??'')} onChange={e=>update(key,e.target.value)} aria-invalid={Boolean(fieldErrors[key])}/>{fieldErrors[key]?.map(m=><small className="application-error" key={m}>{m}</small>)}</div>
+  const social = (network:keyof typeof prefixes,label:string,required=false) => <div className="application-field"><span className="application-prefix"><span>{prefixes[network]}</span><FieldControl name={network} required={required} aria-label={label} placeholder={required ? 'seu usuário' : 'seu usuário (opcional)'} value={fields[network]??''} onChange={e=>{update(network,sanitizeHandle(network,e.target.value));if(network==='github')setConfirmSkip(false)}} onBlur={e=>update(network,handleValue(network,e.target.value))} onPaste={e=>{e.preventDefault();update(network,handleValue(network,e.clipboardData.getData('text')));if(network==='github')setConfirmSkip(false)}} aria-invalid={Boolean(fieldErrors[network])}/></span>{fieldErrors[network]?.map(m=><small className="application-error" key={m}>{m}</small>)}</div>
   const percent=progress(session,Boolean(challenge))
-  const remaining=Math.max(0,Math.ceil((until-clock)/1000))
-  const headingText = member || session?.status==='approved' ? 'já é gdev?' : session?.status==='rejected' ? 'candidatura encerrada' : session?.status==='pending' ? 'candidatura enviada!' : session?.status==='draft' ? titles[step] : challenge ? 'confirme seu e-mail' : 'quero ser um gdev'
-  const form = (e: FormEvent) => {e.preventDefault();void (session?.status==='draft'? save():challenge?verify():requestCode())}
-  return <section className="container application-page"><div className="section-heading polls-landing-heading" ref={brand}><div className="polls-hero-title"><ApplyBrand className="polls-hero-brand" /></div></div><div className="application-panel">
-    <h1 ref={heading} tabIndex={-1}>{headingText}</h1>
+  const headingText = member || session?.status==='approved' ? 'já é gdev?' : session?.status==='rejected' ? 'candidatura encerrada' : session?.status==='pending' ? 'candidatura enviada!' : session?.status==='draft' ? titles[step] : sending ? 'enviando código' : checking ? 'verificação de segurança' : challenge ? 'confirme seu e-mail' : 'quero ser um gdev'
+  const screen = loading ? 'loading' : member || session?.status==='approved' ? 'member' : session?.status==='rejected' ? 'rejected' : session?.status==='pending' ? 'pending'
+    : !config?.enabled || !terms ? 'unavailable' : session?.status==='draft' ? `step:${step}` : sending ? 'sending' : checking ? 'captcha' : challenge ? 'otp' : 'email'
+  // The skeleton already marks the first load, so only later screen changes swipe.
+  const [transition, setTransition] = useState({screen, direction: 'none' as 'none' | 'forward' | 'back', resizing: false})
+  if (transition.screen !== screen) {
+    const direction = transition.screen === 'loading' ? 'none' : screenOrder(screen) < screenOrder(transition.screen) ? 'back' : 'forward'
+    setTransition({screen, direction, resizing: direction !== 'none'})
+  }
+  // The card height animates only while screens swipe; in-screen growth (e.g. the e-mail reveal) follows directly.
+  useEffect(() => {
+    if (!transition.resizing) return
+    const timer = window.setTimeout(() => setTransition(current => ({...current, resizing: false})), 360)
+    return () => window.clearTimeout(timer)
+  }, [transition])
+  // Keeps the last e-mail error visible while its container collapses.
+  const [entryErrorText, setEntryErrorText] = useState('')
+  if (error && error !== entryErrorText) setEntryErrorText(error)
+  const screenClass = transition.direction === 'none' ? undefined : `application-screen application-screen--${transition.direction}`
+  // Restarts the shake on the field shell, check row or radio row that holds an invalid input.
+  const shakeField = (field: HTMLInputElement) => {
+    const target = field.closest<HTMLElement>('.application-prefix') ?? field.closest<HTMLElement>('.field-control, .application-check') ?? field
+    target.classList.remove('application-invalid')
+    void target.offsetWidth
+    target.classList.add('application-invalid')
+    target.addEventListener('animationend', () => target.classList.remove('application-invalid'), {once: true})
+  }
+  const submitButton = <button className={`action-link${step==='terms' || step==='ready' ? ' action-link--accent' : ''}`} type="submit" disabled={busy}>{actionLabel('submit', step==='ready'?'enviar candidatura 🌈':step==='terms'?'finalizar':'continuar')}</button>
+  const form = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (busy || checking) return
+    if (!session && !challenge && entryAccepted && emailInput.current && !emailInput.current.checkValidity()) {
+      setEmailInvalid(false)
+      requestAnimationFrame(() => { setEmailInvalid(true); emailInput.current?.focus() })
+      return
+    }
+    if (session?.status === 'draft') {
+      const missing = Array.from(e.currentTarget.querySelectorAll<HTMLInputElement>('input')).filter(field => !field.checkValidity())
+      // The GitHub question only comes up once LinkedIn (required) is filled.
+      const needsGithubChoice = step === 'profiles' && Boolean(fields.linkedin?.trim()) && !fields.github && !askSkipGithub
+      if (needsGithubChoice) setAskSkipGithub(true)
+      if (missing.length || needsGithubChoice) {
+        missing.forEach(field => shakeField(field))
+        missing[0]?.focus()
+        return
+      }
+      setPendingAction('submit')
+      void save().finally(() => setPendingAction(null))
+    }
+    else if (entryAccepted) void run(async () => {
+      await api.startApplication(email, entryConsents, openedDocuments.current, scrolledDocuments.current)
+      setCaptchaRetry(false)
+      setSendFailed(false)
+      setChecking(true)
+    })
+  }
+  return <><section className="container application-page"><div className="section-heading polls-landing-heading" ref={brand}><div className="polls-hero-title"><ApplyBrand className="polls-hero-brand" /></div></div><div className="application-panel">
+    <div className={`application-panel__viewport${transition.resizing ? ' application-panel__viewport--resizing' : ''}`} style={panelHeight === null ? undefined : {height: panelHeight}}>
+    <div ref={panelContent} className="application-panel__content">
+    <h1 key={`title:${screen}`} className={screenClass} ref={heading} tabIndex={-1}>{headingText}</h1>
     {(session?.status === 'draft' || session?.status === 'pending') && <div className="application-progress"><progress aria-label="progresso da candidatura" max={100} value={percent}/><span>{percent}%</span></div>}
-    {loading ? <div className="application-skeleton" role="status" aria-busy="true"><span className="sr-only">Carregando candidatura…</span><div className="application-skeleton__lines" aria-hidden="true"><span className="poll-loading__shine application-skeleton__line"/><span className="poll-loading__shine application-skeleton__line application-skeleton__line--short"/></div><div className="application-skeleton__benefits" aria-hidden="true">{[0,1,2,3].map(item=><span className="poll-loading__shine application-skeleton__benefit" key={item}/>)}</div><div className="application-skeleton__field" aria-hidden="true"><span className="poll-loading__shine application-skeleton__label"/><span className="poll-loading__shine application-skeleton__input"/></div><span className="poll-loading__shine application-skeleton__line application-skeleton__line--short" aria-hidden="true"/><span className="poll-loading__shine application-skeleton__button" aria-hidden="true"/></div> : <>
-    {profileNotice && session?.status==='draft' && <p role="status">{profileNotice}</p>}
-    {error && <p role="alert" className="login-error">{error}</p>}
+    {loading ? <div className="application-skeleton" role="status" aria-busy="true"><span className="sr-only">Carregando candidatura…</span>
+      {/* Same classes and hidden copy as the entry screen, so sizes match at every width. */}
+      <ul className="application-benefits application-skeleton__benefits" aria-hidden="true">{applicationBenefits.map(item=><li className="poll-loading__shine" key={item}>{item}</li>)}</ul>
+      {['conheça nossa proposta','estou ciente da política de privacidade'].map(text=><div className="application-check" aria-hidden="true" key={text}><span className="poll-loading__shine application-skeleton__check"/><span className="poll-loading__shine application-skeleton__text">{text}</span></div>)}
+    </div> : <div key={`body:${screen}`} className={`${screenClass ?? ''} application-screen-body`.trim()} data-testid="application-screen">
+    {error && screen !== 'email' && <p role="alert" className="login-error">{error}</p>}
     {member || session?.status==='approved' ? <><p>Entre com o login de membro para acessar a plataforma.</p><button className="action-link" onClick={onLogin}>entrar</button></> :
-    session?.status==='rejected' ? <><p>Você pode iniciar uma nova candidatura confirmando seu e-mail.</p><button className="action-link" onClick={()=>void run(async()=>{await api.exitCandidate();restore(null)})}>nova candidatura</button></> :
-    session?.status==='pending' ? <p>Aguarde a avaliação da administração. Chame o scrum master pelo WhatsApp para conversar sobre seu ingresso.</p> :
-    !config?.enabled || !terms ? <><p>Cadastro temporariamente indisponível.</p><button className="action-link action-link--secondary" onClick={()=>void run(reload)}>tentar novamente</button></> :
-    session?.status==='draft' && !session.consents?.some(c=>c.consent_key==='personal_data' && c.version===terms.version) ? <><p>Confirme novamente seu e-mail para aceitar a versão atual da política de privacidade.</p><button className="action-link" onClick={()=>void run(async()=>{await api.exitCandidate();restore(null);setChallenge(null);setToken('')})}>confirmar e-mail novamente</button></> :
-    <form className="application-form" onSubmit={form}>
-      <fieldset disabled={busy} className="application-fieldset">
+    session?.status==='rejected' ? <><p>Você pode iniciar uma nova candidatura confirmando seu e-mail.</p><button className="action-link" disabled={busy} onClick={()=>act('restart', async()=>{await api.exitCandidate();restore(null)})}>{actionLabel('restart','nova candidatura')}</button></> :
+    // The community links close the process, after the application is sent.
+    session?.status==='pending' ? <><div className="application-notes"><p>🌈 {session.fields?.first_name?.trim() ? `obrigado, ${session.fields.first_name.trim()}!` : 'obrigado!'}</p><p>📲 entraremos em contato pelo zap{session.fields?.whatsapp ? ` ${displayWhatsapp(session.fields.whatsapp)}` : ''}</p><p>💬 dúvidas? clica no balão do zap abaixo</p><p>📸 <strong>siga o gaydevs no instagram</strong></p></div><ActionLink link={publicLinks.find(l=>l.href.includes('instagram.com'))!} accent/></> :
+    !config?.enabled || !terms ? <><p>Cadastro temporariamente indisponível.</p><button className="action-link action-link--secondary" disabled={busy} onClick={()=>act('reload', reload)}>{actionLabel('reload','tentar novamente')}</button></> :
+    session?.status==='draft' && !session.consents?.some(c=>c.consent_key==='personal_data' && c.version===terms.version) ? <><p>Confirme novamente seu e-mail para aceitar a versão atual da política de privacidade.</p><button className="action-link" disabled={busy} onClick={()=>act('reconfirm', async()=>{await api.exitCandidate();restore(null);setChallenge(null);setToken('')})}>{actionLabel('reconfirm','confirmar e-mail novamente')}</button></> :
+    <form noValidate className="application-form" onSubmit={form}>
+      {/* On the e-mail screen only the field and arrow wait; the document links stay usable. */}
+      <fieldset disabled={busy && screen !== 'email'} className="application-fieldset">
       {!session ? <>
-        {!challenge ? <><div className="application-intro"><p>Entre para uma comunidade de gays e devs. <a href={homeHref}>Conheça nossa proposta.</a></p>
-          <ul className="application-benefits">{applicationBenefits.map(benefit=><li key={benefit}>{benefit}</li>)}</ul></div>
-        <label className="application-field">E-mail<FieldControl type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-        {privacyConsent()}</> :
-        <><p>Enviamos um código para seu e-mail. Ele expira em 10 minutos.</p><label className="application-field">Código de confirmação<FieldControl required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/></label></>}
-        {(!challenge || remaining===0) && config.sitekey && <Turnstile key={widgetKey} sitekey={config.sitekey} action={config.action??'application_otp'} onToken={setToken} onError={captchaError}/>}
-        {challenge && <><button type="button" className="action-link action-link--secondary" disabled={remaining>0||!token} onClick={()=>void requestCode()}>{remaining>0?`reenviar em ${remaining}s`:'reenviar código'}</button><button type="button" className="application-text-button" onClick={()=>{setChallenge(null);setCode('');setToken('');setWidgetKey(k=>k+1)}}>alterar e-mail</button></>}
+        {sending ? sendFailed ? <button type="button" className="action-link" onClick={()=>{setChecking(false);setSendFailed(false);setToken('');setCaptchaRetry(false);setError('');setWidgetKey(k=>k+1)}}>voltar</button>
+          : <div className="application-sending" role="status"><LoadingSpinner /><span className="sr-only">Enviando código para </span><strong>{email}</strong></div> :
+        checking ? <>{!captchaRetry && config.sitekey && <Turnstile key={widgetKey} sitekey={config.sitekey} action={config.action??'application_otp'} onToken={setToken} onError={captchaError}/>}{/* Only an error offers a way out: back to the e-mail, which restarts the process. */}
+          {(captchaRetry || error) && <button type="button" className="action-link" onClick={()=>{setChecking(false);setToken('');setCaptchaRetry(false);setError('');setWidgetKey(k=>k+1)}}>voltar</button>}</> : !challenge ? <><div className="application-intro">
+          <ul className="application-benefits">{applicationBenefits.map(benefit=><li key={benefit}>{benefit}</li>)}</ul>
+        </div>
+        <EntryDocumentCheck prefix="conheça nossa" name="conheça nossa proposta" checked={accepted('community')} onCheck={()=>setAccepts(a=>({...a,community:versionFor('community')}))}>
+          <button type="button" className="poll-inline-link application-proposal-link" aria-haspopup="dialog" onClick={()=>{openedDocuments.current.community = terms.proposal.version;setProposalOpen(true)}}>proposta</button>
+        </EntryDocumentCheck>
+        <EntryDocumentCheck prefix="estou ciente da" name="estou ciente da política de privacidade" checked={accepted('personal_data')} onCheck={()=>setAccepts(a=>({...a,personal_data:versionFor('personal_data')}))}>
+          <a className="poll-inline-link" href="#privacy" aria-haspopup="dialog" onClick={() => {
+            openedDocuments.current.personal_data = terms.version
+            onPrivacyClick?.(terms, recordPrivacyScroll)
+          }}>política de privacidade</a>
+        </EntryDocumentCheck>
+        <div className={`application-email-reveal${entryAccepted?' application-email-reveal--open':''}`} aria-hidden={!entryAccepted}>
+        {entryAccepted && <FieldControl ref={emailInput} variant="compact" shellClassName={emailInvalid?'application-email-field--invalid':''} type="email" aria-label="E-mail" aria-invalid={emailInvalid || undefined} readOnly={busy} placeholder="e-mail" required autoComplete="email" value={email} onChange={e=>{setEmail(e.target.value);setEmailInvalid(false)}}
+          after={busy ? <LoadingSpinner className="login-field__spinner" /> : <FieldActionButton variant="arrow-right" compact type="submit" aria-label="continuar" title="continuar" />} />}</div>
+        {/* Errors of the e-mail step expand below the field like the field itself. */}
+        <div className={`application-reveal${error ? ' application-reveal--open' : ''}`} aria-hidden={!error}>
+          <div><p role={error ? 'alert' : undefined} className="login-error">{error || entryErrorText}</p></div>
+        </div></> :
+        <><ul className="application-notes"><li>📩 enviamos um código</li><li>⏳ expira em 10 minutos</li></ul><OtpCodeInput hideLegend clearSignal={otpAttempt} disabled={busy} shake={otpShake} onComplete={code=>void verify(code)} onInput={()=>{setError('');setOtpShake(false)}} /></>}
+        {/* No resend: "voltar" returns to the initial e-mail screen to restart. */}{!checking && challenge && <>{<button type="button" className="action-link" onClick={()=>{setChallenge(null);setToken('');setError('');setOtpShake(false);setWidgetKey(k=>k+1)}}>voltar</button>}</>}
       </> : <>
-        {step==='identification' && <>{input('first_name','Nome')}{input('last_name','Sobrenome')}{input('whatsapp','WhatsApp com DDD','tel')}</>}
-        {step==='profiles' && <>{social('linkedin','LinkedIn *',true)}{social('github','GitHub')}{!fields.github && <label className="application-check"><input type="checkbox" checked={confirmSkip} required onChange={e=>setConfirmSkip(e.target.checked)}/><span>O GitHub ajuda os gdevs a conhecer seus projetos. Confirmo que quero continuar sem ele.</span></label>}{social('instagram','Instagram')}{profileConsent()}</>}
-        {step==='origin' && <><label className="application-field">Como conheceu o gaydevs?<FieldControl required maxLength={255} value={fields.referral_source??''} onFocus={()=>setSuggestOpen(true)} onChange={e=>{update('referral_source',e.target.value);setSuggestOpen(true)}}/></label>{suggestOpen && <div className="application-suggestions" aria-label="sugestões de origem">{matchingSuggestions(fields.referral_source??'').map(s=><button type="button" key={s} onClick={()=>{update('referral_source',s);setSuggestOpen(false)}}>{s}</button>)}</div>}<p>Escolha uma sugestão ou escreva sua própria resposta.</p><fieldset className="application-fieldset"><legend>Quer colaborar com a plataforma?</legend>{[true,false].map(v=><label className="application-check" key={String(v)}><input required type="radio" name="collaboration" checked={fields.collaboration_interest===v} onChange={()=>update('collaboration_interest',v)}/>{v?'Sim':'Não'}</label>)}</fieldset></>}
-        {step==='terms' && <><p>Acompanhe a comunidade e o scrum master:</p><div className="application-actions">{[...publicLinks,...footer.authorLinks].map(l=><ActionLink key={l.href} link={l} secondary/>)}</div>{consent(['gay_dev'],'Sou gay e trabalho ou estudo desenvolvimento de software.')}{consent(['community','values'],'Conheço a proposta e os valores da comunidade.',homeHref+'#sobre','sobre a comunidade')}{consent(['sfw','nsfw'],'Aceito as regras dos grupos SFW e NSFW.','#privacy','regras de convivência')}{privacyConsent()}{profileConsent()}</>}
-        {step==='ready' && <p>Revise os dados se necessário. Ao enviar, sua candidatura ficará disponível para avaliação da administração.</p>}
+        {step==='identification' && <>{input('first_name','Nome')}{input('last_name','Sobrenome')}</>}
+        {step==='whatsapp' && <><p>entraremos em contato por esse whatsapp e ele será adicionado ao grupo</p><div className="application-phone"><div className="application-field"><FieldControl ref={ddiInput} name="ddi" aria-label="DDI" before="+" placeholder={DEFAULT_DDI} inputMode="numeric" maxLength={3} value={ddi} onChange={e=>setDdi(digitsOnly(e.target.value))}/></div><div className="application-field"><FieldControl ref={phoneInput} name="whatsapp" type="tel" required autoComplete="tel-national" aria-label="WhatsApp com DDD" placeholder={phonePlaceholder(ddi)} value={formatPhone(ddi, fields.whatsapp??'')} onChange={e=>update('whatsapp',nextPhoneDigits(e.target.value, fields.whatsapp??'', formatPhone(ddi, fields.whatsapp??'')))} aria-invalid={Boolean(fieldErrors.whatsapp)}/>{fieldErrors.whatsapp?.map(m=><small className="application-error" key={m}>{m}</small>)}</div></div></>}
+        {step==='profiles' && <>{social('linkedin','LinkedIn (obrigatório)',true)}{social('github','GitHub')}<div className={`application-reveal${askSkipGithub && !fields.github ? ' application-reveal--open' : ''}`} aria-hidden={!(askSkipGithub && !fields.github)}><div>{askSkipGithub && <label className="application-check"><input type="checkbox" checked={confirmSkip} required={!fields.github} onChange={e=>setConfirmSkip(e.target.checked)}/><span>O GitHub ajuda os gdevs a conhecer seus projetos. Confirmo que quero continuar sem ele.</span></label>}</div></div>{social('instagram','Instagram')}</>}
+        {/* Free text with a dropdown of matching options while typing (same pattern as the member search). */}
+        {step==='origin' && <><div className="login-autocomplete"><div className="application-field"><FieldControl required role="combobox" aria-autocomplete="list" aria-controls="origin-options" aria-expanded={suggestOpen && originOptions(fields.referral_source??'').length>0} autoComplete="off" aria-label="Como conheceu o gaydevs?" maxLength={255} value={fields.referral_source??''} onChange={e=>{update('referral_source',e.target.value.toLowerCase());setSuggestOpen(true)}} onBlur={()=>setSuggestOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setSuggestOpen(false)}}/></div>
+          {suggestOpen && originOptions(fields.referral_source??'').length>0 && <div id="origin-options" className="login-results" role="listbox" aria-label="sugestões de origem">{originOptions(fields.referral_source??'').map(option=><button type="button" role="option" aria-selected="false" className="login-result" key={option} onMouseDown={e=>e.preventDefault()} onClick={()=>{update('referral_source',option);setSuggestOpen(false)}}>{option}</button>)}</div>}</div></>}
+        {step==='collaboration' && <fieldset className="application-fieldset"><legend className="sr-only">Quer colaborar? Marque as áreas que interessam (opcional)</legend>{([['collaboration_community','organização da comunidade'],['collaboration_platform','desenvolvimento da plataforma']] as const).map(([key,text])=><label className="application-check" key={key}><input type="checkbox" checked={Boolean(fields[key])} onChange={e=>update(key,e.target.checked)}/><span>{text}</span></label>)}<textarea className="application-textarea" aria-label="Outras formas de ajudar (opcional)" placeholder="posso ajudar de outras formas! (opcional)" maxLength={500} rows={3} value={fields.collaboration_other??''} onChange={e=>update('collaboration_other',e.target.value)}/></fieldset>}
+        {step==='terms' && <>{consent(['gay'],'sou gay')}{consent(['developer'],'trabalho ou estudo com desenvolvimento de software')}{consent(['sfw','nsfw'],'entendi as regras dos grupos SFW e NSFW')}</>}
+        {/* "tudo pronto?": the data as an application form inside the card, with the gaydevs logo. */}
+        {step==='ready' && <section className="application-review" aria-label="ficha de candidatura">
+          <header className="application-review__header"><BrandLogo linked={false} /><span className="application-review__title">ficha de candidatura</span></header>
+          <dl className="application-review__list" aria-label="seus dados">{reviewItems(fields, ddi).map(([emoji,label,value,href])=><div className="application-review__row" key={label}><dt><span aria-hidden="true">{emoji}</span> {label}</dt><dd>{href ? <a className="poll-inline-link" href={href} target="_blank" rel="noopener noreferrer">{value}</a> : value}</dd></div>)}</dl>
+        </section>}
       </>}
-      <div className="application-actions">
-        {session && steps.indexOf(step)>0 && <button type="button" className="action-link action-link--secondary" onClick={()=>{setFieldErrors({});setError('');setStep(steps[steps.indexOf(step)-1])}}>voltar</button>}
-        <button className="action-link" type="submit" disabled={busy||(!session&&!challenge&&(!token||!accepted('personal_data')))||(!session&&Boolean(challenge)&&code.length!==6)}>{busy?'aguarde…':session?step==='ready'?'enviar candidatura':'continuar':challenge?'confirmar código':'enviar código'}</button>
-      </div></fieldset>
+      {session && <div className={`application-actions application-actions--form${step==='ready' ? ' application-actions--stack' : ''}`}>
+        {/* "finalizar" (last confirmation) and "enviar candidatura 🌈" use the palette green; on "tudo pronto?" the buttons stack: send, back, then exit. */}
+        {step==='ready' && submitButton}
+        {steps.indexOf(step)>0 && <button type="button" className="action-link action-link--secondary" onClick={()=>{setFieldErrors({});setError('');setStep(steps[steps.indexOf(step)-1])}}>voltar</button>}
+        {step!=='ready' && submitButton}
+      </div>}</fieldset>
     </form>}
-    {session?.whatsapp_url && ['draft','pending'].includes(session.status) && <ActionLink link={{label:'falar com o scrum master',href:session.whatsapp_url}} secondary/>}
-    {session && <button type="button" className="application-text-button" onClick={()=>void run(async()=>{await api.exitCandidate();restore(null);setChallenge(null);setToken('')})}>sair da candidatura</button>}
-    </>}
-  </div></section>
+    {session && <button type="button" className="action-link action-link--secondary" disabled={busy} onClick={()=>act('exit', async()=>{await api.exitCandidate();restore(null);setChallenge(null);setToken('')})}>{actionLabel('exit','sair da candidatura')}</button>}
+    </div>}
+  </div></div></div></section>
+  {/* Shown during the whole candidate session (after OTP). Outside the animated card: a transformed ancestor would trap the fixed button. */}
+  {session?.whatsapp_url && <WhatsAppButton href={session.whatsapp_url} label="dúvidas?" description="falar com o scrum master no WhatsApp" />}
+  {proposalOpen && terms && <CommunityProposalDialog home={homeHref} onClose={closeProposal} proposal={terms.proposal} onScrollToEnd={recordProposalScroll} />}</>
 }

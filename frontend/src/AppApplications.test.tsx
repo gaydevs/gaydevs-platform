@@ -10,12 +10,13 @@ import * as api from './features/applications/api'
 vi.mock('./features/auth/useAuth',()=>({useAuth:vi.fn()}))
 vi.mock('./features/auth/useLoginHash',()=>({useLoginHash:vi.fn()}))
 vi.mock('./features/applications/api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),listApplications:vi.fn(),markOnboardingSeen:vi.fn()}))
+const proposal = {version:'proposal-v1',paragraphs:[]}
 beforeEach(()=>{
   vi.spyOn(window,'scrollTo').mockImplementation(()=>undefined)
   vi.mocked(useAuth).mockReturnValue({user:null,restoring:false,refresh:vi.fn(),logout:vi.fn()})
   vi.mocked(useLoginHash).mockReturnValue({step:null,open:vi.fn(),showStep:vi.fn(),close:vi.fn()})
   vi.mocked(api.getConfig).mockResolvedValue({enabled:true,sitekey:'test'})
-  vi.mocked(api.getTerms).mockResolvedValue({version:'v1',privacy_notice:'Aviso',consents:[]})
+  vi.mocked(api.getTerms).mockResolvedValue({version:'v1',proposal,privacy_notice:'Aviso',consents:[]})
   vi.mocked(api.getCandidate).mockResolvedValue(null)
   vi.mocked(api.markOnboardingSeen).mockResolvedValue(undefined)
 })
@@ -57,25 +58,38 @@ test('first authentication of admitted member opens onboarding',async()=>{
 })
 
 test('privacy deep link is public even for a member with onboarding pending',async()=>{
-  window.history.replaceState(null,'','/gaydevs/platform/privacy')
+  window.history.replaceState(null,'','/gaydevs/platform/#privacy')
   vi.mocked(useAuth).mockReturnValue({user:{id:'member',name:'New',member_type:'member',onboarding_eligible:true,onboarding_required:true},restoring:false,refresh:vi.fn(),logout:vi.fn()})
-  vi.mocked(api.getTerms).mockResolvedValue({version:'2026-11-28-draft-4',privacy_notice:'Aviso',privacy_sections:[{id:'direitos',title:'Seus direitos',text:'Contate a administração.'}],consents:[]})
+  vi.mocked(api.getTerms).mockResolvedValue({version:'2026-11-28-draft-4',proposal,privacy_notice:'Aviso',privacy_sections:[{id:'direitos',title:'Seus direitos',text:'Contate a administração.'}],consents:[]})
   render(<App/>)
   expect(await screen.findByRole('heading',{name:'Seus direitos'})).toBeVisible()
   expect(screen.getByText('Versão:')).toBeInTheDocument()
   expect(screen.getByText('Versão:').tagName).toBe('STRONG')
   expect(screen.getByText('2026-11-28-draft-4')).toBeVisible()
   expect(screen.queryByRole('link',{name:'← voltar ao gaydevs'})).not.toBeInTheDocument()
-  expect(screen.getByRole('link',{name:/privacidade/i})).toHaveAttribute('href','/gaydevs/platform/privacy')
-  expect(window.location.pathname).toBe('/gaydevs/platform/privacy')
+  expect(screen.getByRole('link',{name:/privacidade/i})).toHaveAttribute('href','#privacy')
+  expect(window.location.pathname).toBe('/gaydevs/platform/')
+  expect(window.location.hash).toBe('#privacy')
 })
 
-test('privacy shows a spinner while terms are loading',async()=>{
+test('privacy shows placeholders while terms are loading',async()=>{
   let resolveTerms!: (terms: Awaited<ReturnType<typeof api.getTerms>>) => void
   vi.mocked(api.getTerms).mockReturnValue(new Promise(resolve => { resolveTerms = resolve }))
-  window.history.replaceState(null,'','/gaydevs/platform/privacy')
+  window.history.replaceState(null,'','/gaydevs/platform/#privacy')
   render(<App/>)
-  expect(screen.getByRole('status')).toContainElement(document.querySelector('.application-loading .loading-spinner'))
-  resolveTerms({version:'2026-11-28-draft-4',privacy_notice:'Aviso',consents:[]})
+  expect(screen.getByRole('status')).toContainElement(document.querySelector('.privacy-loading__line'))
+  resolveTerms({version:'2026-11-28-draft-4',proposal,privacy_notice:'Aviso',consents:[]})
   expect(await screen.findByText('2026-11-28-draft-4')).toBeVisible()
+})
+
+test('application privacy link opens the version associated with the checkbox',async()=>{
+  window.history.replaceState(null,'','/gaydevs/platform/apply')
+  vi.mocked(api.getTerms).mockResolvedValue({version:'privacy-v2',proposal,privacy_notice:'Aviso',consents:[{key:'personal_data',version:'privacy-v2',text:'Privacidade'}]})
+  render(<App/>)
+  const link = await screen.findByRole('link',{name:'política de privacidade'})
+  await userEvent.setup().click(link)
+  expect(await screen.findByRole('dialog',{name:'Privacidade'})).toBeVisible()
+  expect(screen.getByText('privacy-v2')).toBeVisible()
+  expect(screen.getByRole('checkbox',{name:'estou ciente da política de privacidade'})).not.toBeChecked()
+  expect(api.getTerms).toHaveBeenCalledTimes(1)
 })

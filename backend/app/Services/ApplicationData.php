@@ -5,36 +5,48 @@ namespace App\Services;
 use App\Models\Applicant;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use libphonenumber\NumberParseException;
+use libphonenumber\PhoneNumberFormat;
+use libphonenumber\PhoneNumberUtil;
 
 class ApplicationData
 {
-    public const STEPS = ['identification', 'profiles', 'origin', 'terms', 'ready', 'submitted'];
+    public const STEPS = ['identification', 'whatsapp', 'profiles', 'origin', 'collaboration', 'terms', 'ready', 'submitted'];
+
+    // Steps saved by PATCH /applications/steps/{step}; 'ready' and 'submitted' are not editable.
+    public const EDITABLE_STEPS = ['identification', 'whatsapp', 'profiles', 'origin', 'collaboration', 'terms'];
 
     public function __construct(private ApplicationProfileUrl $urls, private ApplicationTerms $terms) {}
 
     public function identification(array $data): array
     {
-        $values = Validator::make($data, [
+        return Validator::make($data, [
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
+        ])->validate();
+    }
+
+    // The WhatsApp number added to the groups has its own step.
+    public function whatsapp(array $data): array
+    {
+        $values = Validator::make($data, [
             'whatsapp' => ['required', 'string', 'max:40'],
         ])->validate();
+        // libphonenumber (Google's numbering metadata) validates per country; numbers without "+" are Brazilian.
         $phone = trim($values['whatsapp']);
         if (! preg_match('/^\+?[0-9 ().-]+$/D', $phone)) {
             throw ValidationException::withMessages(['whatsapp' => 'Informe um telefone com DDD ou código internacional.']);
         }
-        $digits = preg_replace('/\D/', '', $phone);
-        if (! str_starts_with($phone, '+')) {
-            if (in_array(strlen($digits), [10, 11], true)) {
-                $digits = '55'.$digits;
-            } elseif (! str_starts_with($digits, '55') || ! in_array(strlen($digits), [12, 13], true)) {
-                throw ValidationException::withMessages(['whatsapp' => 'Use DDD brasileiro ou prefixo internacional +.']);
-            }
-        }
-        if (! preg_match('/^[1-9][0-9]{7,14}$/D', $digits)) {
+        $util = PhoneNumberUtil::getInstance();
+        try {
+            $number = $util->parse($phone, 'BR');
+        } catch (NumberParseException) {
             throw ValidationException::withMessages(['whatsapp' => 'Informe um telefone válido.']);
         }
-        $values['whatsapp'] = '+'.$digits;
+        if (! $util->isValidNumber($number)) {
+            throw ValidationException::withMessages(['whatsapp' => 'Informe um telefone válido.']);
+        }
+        $values['whatsapp'] = $util->format($number, PhoneNumberFormat::E164);
 
         return $values;
     }
@@ -65,8 +77,22 @@ class ApplicationData
     {
         return Validator::make($data, [
             'referral_source' => ['required', 'string', 'max:255'],
-            'collaboration_interest' => ['required', 'boolean'],
         ])->validate();
+    }
+
+    // Optional areas and free text (none means no interest); both area answers are always recorded.
+    public function collaboration(array $data): array
+    {
+        $values = Validator::make($data, [
+            'collaboration_community' => ['required', 'boolean'],
+            'collaboration_platform' => ['required', 'boolean'],
+            'collaboration_other' => ['nullable', 'string', 'max:500'],
+        ])->validate();
+        $values['collaboration_other'] = filled($values['collaboration_other'] ?? null) ? trim($values['collaboration_other']) : null;
+        $values['collaboration_interest'] = (bool) $values['collaboration_community'] || (bool) $values['collaboration_platform']
+            || $values['collaboration_other'] !== null;
+
+        return $values;
     }
 
     public function validateSubmission(Applicant $applicant): void
@@ -76,8 +102,10 @@ class ApplicationData
         }
         $values = $this->fields($applicant);
         $this->identification($values);
+        $this->whatsapp($values);
         $this->profiles($values);
         $this->origin($values);
+        $this->collaboration($values);
         $this->terms->ensureCurrent($applicant);
     }
 
@@ -88,6 +116,9 @@ class ApplicationData
             'whatsapp' => $a->whatsapp, 'linkedin' => $a->linkedin, 'github' => $a->github,
             'instagram' => $a->instagram, 'referral_source' => $a->referral_source,
             'collaboration_interest' => $a->collaboration_interest,
+            'collaboration_community' => $a->collaboration_community,
+            'collaboration_platform' => $a->collaboration_platform,
+            'collaboration_other' => $a->collaboration_other,
             'github_skip_confirmed' => $a->github_skip_confirmed_at !== null,
         ];
     }

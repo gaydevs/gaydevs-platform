@@ -33,6 +33,9 @@ class Applicant extends Model
         'instagram',
         'referral_source',
         'collaboration_interest',
+        'collaboration_community',
+        'collaboration_platform',
+        'collaboration_other',
     ];
 
     protected $hidden = [
@@ -46,6 +49,9 @@ class Applicant extends Model
         'instagram',
         'referral_source',
         'collaboration_interest',
+        'collaboration_community',
+        'collaboration_platform',
+        'collaboration_other',
         'github_skip_confirmed_at',
         'admin_notes',
         'reviewed_by',
@@ -57,6 +63,8 @@ class Applicant extends Model
         return [
             'status' => ApplicantStatus::class,
             'collaboration_interest' => 'boolean',
+            'collaboration_community' => 'boolean',
+            'collaboration_platform' => 'boolean',
             'revision' => 'integer',
             'github_skip_confirmed_at' => 'datetime',
             'email_verified_at' => 'datetime',

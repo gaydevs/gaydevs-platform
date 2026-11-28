@@ -6,6 +6,7 @@ use App\Mail\ApplicationSubmittedMail;
 use App\Models\Applicant;
 use App\Models\User;
 use App\Services\ApplicantSessions;
+use App\Services\ApplicationData;
 use App\Services\ApplicationNotifications;
 use App\Services\ApplicationProfileProbe;
 use App\Services\ApplicationRateLimiter;
@@ -14,6 +15,7 @@ use App\Services\EmailSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -35,7 +37,7 @@ beforeEach(function () {
 function workflowCandidate($test): Applicant
 {
     $a = Applicant::factory()->draft()->create();
-    app(ApplicationTerms::class)->record($a, ['personal_data']);
+    app(ApplicationTerms::class)->record($a, ApplicationTerms::ENTRY_CONSENTS); // as recorded on the e-mail screen
     $test->withCookie(ApplicantSessions::COOKIE, app(ApplicantSessions::class)->issue($a));
 
     return $a;
@@ -44,13 +46,19 @@ function workflowCandidate($test): Applicant
 function workflowReady($test): Applicant
 {
     $a = workflowCandidate($test);
-    $test->patchJson('/applications/steps/identification', ['revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '(11) 99999-9999'])->assertOk();
+    $test->patchJson('/applications/steps/identification', ['revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate'])->assertOk();
+    // The WhatsApp number has its own step and is validated there.
+    $test->patchJson('/applications/steps/whatsapp', ['revision' => $a->refresh()->revision, 'whatsapp' => 'abc'])->assertUnprocessable();
+    $test->patchJson('/applications/steps/whatsapp', ['revision' => $a->refresh()->revision, 'whatsapp' => '(11) 99999-9999'])->assertOk();
     $test->patchJson('/applications/steps/profiles', [
         'revision' => $a->refresh()->revision, 'linkedin' => 'test-candidate', 'github' => null, 'github_skip_confirmed' => true,
         'instagram' => '@test.candidate', 'consents' => ['external_profiles' => ApplicationTerms::VERSION],
     ])->assertOk();
-    $test->patchJson('/applications/steps/origin', ['revision' => $a->refresh()->revision, 'referral_source' => 'Um evento específico', 'collaboration_interest' => false])->assertOk();
-    $acceptances = array_fill_keys(array_keys(app(ApplicationTerms::class)->texts()), ApplicationTerms::VERSION);
+    $test->patchJson('/applications/steps/origin', ['revision' => $a->refresh()->revision, 'referral_source' => 'Um evento específico'])->assertOk();
+    // Collaboration interest has its own step and is required there.
+    $test->patchJson('/applications/steps/collaboration', ['revision' => $a->refresh()->revision])->assertUnprocessable();
+    $test->patchJson('/applications/steps/collaboration', ['revision' => $a->refresh()->revision, 'collaboration_community' => false, 'collaboration_platform' => true, 'collaboration_other' => '  posso ajudar com design  '])->assertOk();
+    $acceptances = workflowAcceptances();
     $test->patchJson('/applications/steps/terms', ['revision' => $a->refresh()->revision, 'consents' => $acceptances])->assertOk();
 
     return $a->refresh();
@@ -63,9 +71,19 @@ function workflowPending(): Applicant
     ]);
 }
 
+function workflowAcceptances(): array
+{
+    $terms = app(ApplicationTerms::class);
+
+    return collect(array_keys($terms->texts()))->mapWithKeys(fn ($key) => [$key => $terms->versionFor($key)])->all();
+}
+
 test('public terms contain no private contact and are versioned', function () {
-    $this->getJson('/applications/terms')->assertOk()->assertJsonPath('version', ApplicationTerms::VERSION)
-        ->assertJsonCount(7, 'consents')->assertJsonMissing(['whatsapp_url' => 'https://wa.me/5511999999999']);
+    $this->getJson('/applications/terms')->assertOk()->assertJsonPath('version', ApplicationTerms::PRIVACY_VERSION)
+        ->assertJsonPath('proposal.version', ApplicationTerms::PROPOSAL_VERSION)
+        ->assertJsonFragment(['key' => 'community', 'version' => ApplicationTerms::PROPOSAL_VERSION])
+        ->assertJsonFragment(['key' => 'personal_data', 'version' => ApplicationTerms::PRIVACY_VERSION])
+        ->assertJsonCount(6, 'consents')->assertJsonMissing(['key' => 'external_profiles'])->assertJsonMissing(['whatsapp_url' => 'https://wa.me/5511999999999']);
 });
 
 test('wizard saves canonical fields and submits exactly one notification intent', function () {
@@ -73,10 +91,12 @@ test('wizard saves canonical fields and submits exactly one notification intent'
     expect($a->whatsapp)->toBe('+5511999999999')
         ->and($a->linkedin)->toBe('https://linkedin.com/in/test-candidate')
         ->and($a->instagram)->toBe('https://instagram.com/test.candidate')
-        ->and($a->consents()->count())->toBe(7)
-        ->and($a->events()->where('event_type', 'step_completed')->count())->toBe(4);
+        ->and($a->consents()->count())->toBe(6)
+        ->and($a->events()->where('event_type', 'step_completed')->count())->toBe(6);
     $this->getJson('/applications/session')->assertOk()->assertJsonPath('fields.referral_source', 'Um evento específico')
-        ->assertJsonPath('fields.collaboration_interest', false)->assertJsonPath('current_step', 'ready');
+        ->assertJsonPath('fields.collaboration_interest', true)->assertJsonPath('fields.collaboration_community', false)
+        ->assertJsonPath('fields.collaboration_platform', true)->assertJsonPath('fields.collaboration_other', 'posso ajudar com design')
+        ->assertJsonPath('current_step', 'ready');
     $revision = $a->revision;
     $this->postJson('/applications/submit', ['revision' => $revision])->assertOk()->assertJsonPath('status', 'pending');
     $this->postJson('/applications/submit', ['revision' => $revision])->assertOk()->assertJsonPath('status', 'pending');
@@ -98,23 +118,26 @@ test('candidate cannot skip steps or submit incomplete data and stale revision i
         ->and(DB::table('application_notifications')->count())->toBe(0);
 });
 
-test('profile lookup requires explicit current consent and github absence confirmation', function () {
+test('profile step needs no separate consent and still requires confirming the github absence', function () {
     $a = workflowCandidate($this);
     $a->forceFill(['current_step' => 'profiles'])->save();
     $probe = Mockery::mock(ApplicationProfileProbe::class);
     $probe->shouldNotReceive('resolve');
     app()->instance(ApplicationProfileProbe::class, $probe);
-    $this->patchJson('/applications/steps/profiles', ['revision' => $a->revision, 'linkedin' => 'test', 'github_skip_confirmed' => true])->assertUnprocessable();
-    $this->patchJson('/applications/steps/profiles', ['revision' => $a->revision, 'linkedin' => 'test', 'consents' => ['external_profiles' => ApplicationTerms::VERSION]])->assertUnprocessable();
+    $this->patchJson('/applications/steps/profiles', ['revision' => $a->revision, 'linkedin' => 'test'])->assertUnprocessable();
     expect($a->refresh()->linkedin)->toBeNull();
+    $this->patchJson('/applications/steps/profiles', ['revision' => $a->revision, 'linkedin' => 'test', 'github_skip_confirmed' => true])->assertOk();
+    expect($a->refresh()->linkedin)->toBe('https://linkedin.com/in/test')
+        ->and($a->consents()->where('consent_key', 'external_profiles')->exists())->toBeFalse();
 });
 
 test('submission rechecks current consents and rolls back if notification insert fails', function () {
     $a = workflowReady($this);
-    $a->consents()->where('consent_key', 'personal_data')->delete();
+    // A final-step acceptance missing at submission blocks it until the step is confirmed again.
+    $a->consents()->where('consent_key', 'sfw')->delete();
     $this->postJson('/applications/submit', ['revision' => $a->revision])->assertUnprocessable();
     expect($a->refresh()->status)->toBe(ApplicantStatus::Draft)->and(DB::table('application_notifications')->count())->toBe(0);
-    $this->patchJson('/applications/steps/terms', ['revision' => $a->revision, 'consents' => array_fill_keys(array_keys(app(ApplicationTerms::class)->texts()), ApplicationTerms::VERSION)])->assertOk();
+    $this->patchJson('/applications/steps/terms', ['revision' => $a->revision, 'consents' => workflowAcceptances()])->assertOk();
     $notifications = Mockery::mock(ApplicationNotifications::class);
     $notifications->shouldReceive('enqueue')->once()->andThrow(new RuntimeException('simulated failure'));
     app()->instance(ApplicationNotifications::class, $notifications);
@@ -132,7 +155,12 @@ test('admin routes reject visitors members and candidates and sort by submission
     $this->actingAs(User::factory()->create())->getJson('/admin/applications')->assertForbidden();
     $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
     $this->actingAs($admin)->getJson('/admin/applications')->assertOk()->assertJsonPath('data.0.id', $b->id)->assertJsonPath('data.1.id', $a->id);
-    $this->getJson('/admin/applications/'.$a->id)->assertOk()->assertJsonPath('fields.email', $a->email);
+    // Every field collected by the wizard reaches the admin review.
+    $this->getJson('/admin/applications/'.$a->id)->assertOk()->assertJsonPath('fields.email', $a->email)
+        ->assertJsonStructure(['fields' => [
+            'email', 'first_name', 'last_name', 'whatsapp', 'linkedin', 'github', 'instagram', 'referral_source',
+            'collaboration_interest', 'collaboration_community', 'collaboration_platform', 'collaboration_other', 'github_skip_confirmed',
+        ]]);
     $this->patchJson('/admin/applications/'.$a->id, ['first_name' => 'Other'])->assertStatus(405);
 });
 
@@ -212,3 +240,22 @@ test('outbox rejects a missing frontend URL', function () {
     expect(DB::table('application_notifications')->where('applicant_id', $a->id)->value('status'))->toBe('pending');
     Mail::assertNothingSent();
 });
+
+test('whatsapp numbers are validated per country with libphonenumber and stored in E.164', function (string $input, ?string $expected) {
+    $data = app(ApplicationData::class);
+    if ($expected === null) {
+        expect(fn () => $data->whatsapp(['whatsapp' => $input]))->toThrow(ValidationException::class);
+
+        return;
+    }
+    expect($data->whatsapp(['whatsapp' => $input])['whatsapp'])->toBe($expected);
+})->with([
+    'brazilian mobile without DDI' => ['(11) 99988-7766', '+5511999887766'],
+    'brazilian landline' => ['11 3265-4321', '+551132654321'],
+    'brazil in international form' => ['+55 11 99988-7766', '+5511999887766'],
+    'portugal' => ['+351 912 345 678', '+351912345678'],
+    'united states' => ['+1 201 555 0123', '+12015550123'],
+    'too short' => ['+55 11 1234', null],
+    'brazilian number missing digits' => ['11 99988', null],
+    'letters' => ['abc', null],
+]);

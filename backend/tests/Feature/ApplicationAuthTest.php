@@ -18,8 +18,10 @@ use App\Services\EmailSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Monolog\Handler\TestHandler;
 
 uses(RefreshDatabase::class);
 
@@ -40,23 +42,75 @@ beforeEach(function () {
     $this->withCredentials()->withHeaders(['Origin' => 'http://127.0.0.1:5173', 'Referer' => 'http://127.0.0.1:5173/gaydevs/platform/']);
 });
 
+function applicationEntryConsents(): array
+{
+    return ['personal_data' => ApplicationTerms::PRIVACY_VERSION, 'community' => ApplicationTerms::PROPOSAL_VERSION];
+}
+
 function requestApplicationCode($test, string $email): array
 {
-    $response = $test->postJson('/applications/otp', ['email' => $email, 'turnstile_token' => 'test-token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]])->assertAccepted();
+    $response = $test->postJson('/applications/otp', ['email' => $email, 'turnstile_token' => 'test-token', 'consents' => applicationEntryConsents()])->assertAccepted();
 
     return [$response->json('otp_request_id'), Mail::sent(ApplicationOtpMail::class)->last()->code];
 }
 
 function verifyApplicationCode($test, array $challenge)
 {
-    return $test->postJson('/applications/verify', ['otp_request_id' => $challenge[0], 'code' => $challenge[1], 'consents' => ['personal_data' => ApplicationTerms::VERSION]]);
+    return $test->postJson('/applications/verify', ['otp_request_id' => $challenge[0], 'code' => $challenge[1], 'consents' => applicationEntryConsents()]);
 }
+
+test('the application code e-mail shows the code in the subject', function () {
+    [, $code] = requestApplicationCode($this, 'subject@example.test');
+    expect(Mail::sent(ApplicationOtpMail::class)->last()->envelope()->subject)->toBe("Seu código de candidatura gaydevs: {$code}");
+});
+
+test('starting saves an unverified email and its consents before turnstile without issuing an OTP', function () {
+    $payload = ['email' => 'candidate@example.test', 'consents' => applicationEntryConsents()];
+    $this->postJson('/applications/start', $payload)->assertNoContent();
+    expect(Applicant::count())->toBe(1)
+        ->and(Applicant::sole()->status)->toBe(ApplicantStatus::Unverified)
+        ->and(Applicant::sole()->consents()->pluck('version', 'consent_key')->all())->toEqual(applicationEntryConsents())
+        ->and(OtpRequest::count())->toBe(0);
+    Mail::assertNothingSent();
+    Http::assertNothingSent();
+});
+
+test('restarting without OTP proof abandons the previous applicant and creates a new one with new consents', function () {
+    $email = 'restart@example.test';
+    $this->postJson('/applications/start', ['email' => $email, 'consents' => applicationEntryConsents(), 'opened_documents' => applicationEntryConsents(), 'scrolled_documents' => ['personal_data' => 40]])->assertNoContent();
+    $first = Applicant::sole();
+    $oldChallenge = requestApplicationCode($this, $email);
+    $this->travel(2)->minutes();
+
+    $this->postJson('/applications/start', ['email' => $email, 'consents' => applicationEntryConsents()])->assertNoContent();
+    $second = Applicant::query()->whereKeyNot($first->id)->sole();
+    expect($first->refresh()->status)->toBe(ApplicantStatus::Abandoned)
+        ->and($first->events()->where('event_type', 'abandoned')->exists())->toBeTrue()
+        ->and($second->status)->toBe(ApplicantStatus::Unverified)
+        // The abandoned applicant keeps its own history; the new one has only the new acceptances.
+        ->and($first->consents()->pluck('document_max_scroll_percent', 'consent_key')->all())->toEqual(['personal_data' => 40, 'community' => null])
+        ->and($second->consents()->pluck('document_opened', 'consent_key')->all())->toEqual(['personal_data' => false, 'community' => false])
+        ->and($second->consents()->where('accepted_at', '<=', $first->consents()->max('accepted_at'))->exists())->toBeFalse();
+
+    // A code issued to the abandoned applicant cannot confirm anything.
+    verifyApplicationCode($this, $oldChallenge)->assertStatus(422);
+    expect($first->refresh()->status)->toBe(ApplicantStatus::Abandoned);
+
+    verifyApplicationCode($this, requestApplicationCode($this, $email))->assertOk();
+    expect($second->refresh()->status)->toBe(ApplicantStatus::Draft)
+        ->and(Applicant::query()->where('email', $email)->count())->toBe(2);
+
+    // Once confirmed, a new start resumes the same application instead of creating another one.
+    $this->postJson('/applications/start', ['email' => $email, 'consents' => applicationEntryConsents()])->assertNoContent();
+    expect(Applicant::query()->where('email', $email)->count())->toBe(2)
+        ->and($second->refresh()->status)->toBe(ApplicantStatus::Draft);
+});
 
 test('misconfigured registration fails closed and never sends mail', function () {
     config(['applications.turnstile.secret' => null]);
-    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]])->assertServiceUnavailable();
+    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertServiceUnavailable();
     config(['applications.turnstile.secret' => 'test', 'applications.support_whatsapp' => null]);
-    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]])->assertServiceUnavailable();
+    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertServiceUnavailable();
     expect(Applicant::count())->toBe(0);
     Mail::assertNothingSent();
     Http::assertNothingSent();
@@ -64,7 +118,7 @@ test('misconfigured registration fails closed and never sends mail', function ()
 
 test('turnstile rejects invalid action hostname and failures before creating records', function () {
     config(['applications.turnstile.hostname' => 'wrong.test']);
-    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]])->assertUnprocessable();
+    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertUnprocessable();
     expect(Applicant::count())->toBe(0)->and(OtpRequest::count())->toBe(0);
     Mail::assertNothingSent();
 });
@@ -132,17 +186,38 @@ test('rate limiter counts invalid inputs and turnstile requests before validatio
     config(['applications.limits.ip_hour' => 2]);
     $this->postJson('/applications/otp', [])->assertUnprocessable();
     $this->postJson('/applications/otp', [])->assertUnprocessable();
-    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]])->assertTooManyRequests();
+    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertTooManyRequests();
     Mail::assertNothingSent();
 });
 
 test('email cooldown and shared mail budget prevent extra sends', function () {
     config(['applications.limits.mail_day' => 1]);
     requestApplicationCode($this, 'a@example.test');
-    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]])->assertTooManyRequests();
-    $this->postJson('/applications/otp', ['email' => 'b@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]])->assertTooManyRequests();
+    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertTooManyRequests();
+    $this->postJson('/applications/otp', ['email' => 'b@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertTooManyRequests();
     Mail::assertSentCount(1);
-    expect(Applicant::count())->toBe(1);
+    expect(Applicant::count())->toBe(1)
+        ->and(Applicant::sole()->status)->toBe(ApplicantStatus::RateLimited);
+});
+
+test('a rate limited code request gets its own status and a later start creates a new applicant', function () {
+    // The start consumes the single request of this IP; the code request is refused.
+    config(['applications.limits.ip_hour' => 1]);
+    $payload = ['email' => 'limited@example.test', 'consents' => applicationEntryConsents()];
+    $this->postJson('/applications/start', $payload)->assertNoContent();
+    $first = Applicant::sole();
+    $this->postJson('/applications/otp', $payload + ['turnstile_token' => 'token'])->assertTooManyRequests();
+    expect($first->refresh()->status)->toBe(ApplicantStatus::RateLimited)
+        ->and($first->events()->where('event_type', 'rate_limited')->exists())->toBeTrue()
+        ->and($first->consents()->count())->toBe(2)
+        ->and(OtpRequest::count())->toBe(0);
+    Mail::assertNothingSent();
+
+    $this->travel(61)->minutes();
+    $this->postJson('/applications/start', $payload)->assertNoContent();
+    $second = Applicant::query()->whereKeyNot($first->id)->sole();
+    expect($second->status)->toBe(ApplicantStatus::Unverified)
+        ->and($first->refresh()->status)->toBe(ApplicantStatus::RateLimited);
 });
 
 test('candidate sessions rotate and expire independently of member sessions', function () {
@@ -189,7 +264,7 @@ test('candidate session ignores caller supplied id and redacts private visitor h
 
 test('stateless requests cannot issue OTP or retrieve candidate session', function () {
     $this->withHeaders(['Origin' => 'https://untrusted.example', 'Referer' => 'https://untrusted.example/']);
-    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]])->assertUnauthorized();
+    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertUnauthorized();
     $this->getJson('/applications/session')->assertUnauthorized();
     Mail::assertNothingSent();
 });
@@ -228,7 +303,7 @@ test('terminal candidate session exposes status only', function () {
     $applicant = Applicant::factory()->draft()->create();
     $token = app(ApplicantSessions::class)->issue($applicant);
     $applicant->forceFill(['status' => ApplicantStatus::Approved])->save();
-    $this->withCookie(ApplicantSessions::COOKIE, $token)->getJson('/applications/session')->assertOk()->assertExactJson(['status' => 'approved']);
+    $this->withCookie(ApplicantSessions::COOKIE, $token)->getJson('/applications/session')->assertOk()->assertExactJson(['status' => 'approved', 'whatsapp_url' => 'https://wa.me/5511999999999']);
     $this->getJson('/auth/session')->assertUnauthorized();
 });
 
@@ -237,7 +312,7 @@ test('failed application email consumes both budgets and leaves capacity for mem
     $sender = Mockery::mock(EmailSender::class);
     $sender->shouldReceive('sendReserved')->once()->andThrow(new RuntimeException('simulated transport failure'));
     app()->instance(EmailSender::class, $sender);
-    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]])->assertServiceUnavailable();
+    $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertServiceUnavailable();
     expect(RateLimiter::attempts(EmailRateLimiter::HOURLY_KEY))->toBe(1);
     app(ApplicationRateLimiter::class)->mail();
     expect(fn () => app(ApplicationRateLimiter::class)->mail())->toThrow(RateLimitExceededException::class);
@@ -247,7 +322,7 @@ test('failed application email consumes both budgets and leaves capacity for mem
 
 test('turnstile rejects action mismatch and limits repeated invalid challenges', function () {
     config(['applications.turnstile.action' => 'wrong_action', 'applications.limits.ip_hour' => 2]);
-    $payload = ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => ApplicationTerms::VERSION]];
+    $payload = ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()];
     $this->postJson('/applications/otp', $payload)->assertUnprocessable();
     $this->postJson('/applications/otp', $payload)->assertUnprocessable();
     $this->postJson('/applications/otp', $payload)->assertTooManyRequests();
@@ -256,14 +331,63 @@ test('turnstile rejects action mismatch and limits repeated invalid challenges',
     expect(Applicant::count())->toBe(0);
 });
 
-test('current privacy acceptance is required before issuing OTP and recorded after proof', function () {
-    $this->postJson('/applications/otp', ['email' => 'privacy@example.test', 'turnstile_token' => 'token'])->assertUnprocessable();
-    $this->postJson('/applications/otp', ['email' => 'privacy@example.test', 'turnstile_token' => 'token', 'consents' => ['personal_data' => 'obsolete']])->assertUnprocessable();
+test('document version, opening and maximum scroll percentage are recorded when the e-mail is sent', function (array $openedDocuments, array $scrolledDocuments, array $expectedOpen, array $expectedScroll) {
+    $start = ['email' => 'privacy@example.test'];
+    $issue = [...$start, 'turnstile_token' => 'token'];
+    $consents = applicationEntryConsents();
+    foreach (array_keys($consents) as $key) {
+        $partial = ['consents' => array_diff_key($consents, [$key => true])];
+        $this->postJson('/applications/start', $start + $partial)->assertUnprocessable()->assertJsonValidationErrors('consents');
+        $this->postJson('/applications/otp', $issue + $partial)->assertUnprocessable()->assertJsonValidationErrors('consents');
+    }
+    $this->postJson('/applications/otp', $issue + ['consents' => [...$consents, 'personal_data' => 'obsolete']])->assertUnprocessable()->assertJsonValidationErrors('consents');
     expect(Applicant::count())->toBe(0)->and(OtpRequest::count())->toBe(0);
     Http::assertNothingSent();
     Mail::assertNothingSent();
-    $challenge = requestApplicationCode($this, 'privacy@example.test');
-    $this->postJson('/applications/verify', ['otp_request_id' => $challenge[0], 'code' => $challenge[1]])->assertUnprocessable();
-    verifyApplicationCode($this, $challenge)->assertOk();
-    expect(Applicant::sole()->consents()->where('consent_key', 'personal_data')->where('version', ApplicationTerms::VERSION)->exists())->toBeTrue();
+    // Everything is stored when the e-mail reaches the server, before Turnstile and OTP proof.
+    $this->postJson('/applications/start', $start + ['consents' => $consents, 'opened_documents' => $openedDocuments, 'scrolled_documents' => $scrolledDocuments])->assertNoContent();
+    $assertRecorded = function () use ($consents, $expectedOpen, $expectedScroll) {
+        $recorded = Applicant::sole()->consents()->get()->keyBy('consent_key');
+        expect($recorded->pluck('version', 'consent_key')->all())->toEqual($consents)
+            ->and($recorded->pluck('document_version', 'consent_key')->all())->toEqual($consents)
+            ->and($recorded->pluck('document_opened', 'consent_key')->all())->toEqual($expectedOpen)
+            ->and($recorded->pluck('document_max_scroll_percent', 'consent_key')->all())->toEqual($expectedScroll)
+            ->and($recorded->whereNotNull('accepted_at')->count())->toBe(2);
+
+        return $recorded->pluck('accepted_at', 'consent_key')->map->toIso8601String()->all();
+    };
+    expect(Applicant::sole()->status)->toBe(ApplicantStatus::Unverified)->and(OtpRequest::count())->toBe(0);
+    $acceptedAt = $assertRecorded();
+    $this->travel(1)->minute();
+    $challenge = requestApplicationCode($this, $start['email']);
+    $verify = ['otp_request_id' => $challenge[0], 'code' => $challenge[1]];
+    $this->postJson('/applications/verify', $verify + ['consents' => ['personal_data' => ApplicationTerms::PRIVACY_VERSION]])->assertUnprocessable()->assertJsonValidationErrors('consents');
+    $this->postJson('/applications/verify', $verify + ['consents' => $consents])->assertOk();
+    // Proof without newer signals keeps the entry records and their original acceptance time.
+    expect(Applicant::sole()->status)->toBe(ApplicantStatus::Draft)->and($assertRecorded())->toEqual($acceptedAt);
+})->with([
+    'both opened, privacy scrolled' => [applicationEntryConsents(), ['personal_data' => 68], ['personal_data' => true, 'community' => true], ['personal_data' => 68, 'community' => null]],
+    'scroll without opening' => [['community' => ApplicationTerms::PROPOSAL_VERSION], ['community' => 91, 'personal_data' => 47], ['personal_data' => false, 'community' => true], ['personal_data' => null, 'community' => 91]],
+    'no clicks' => [[], [], ['personal_data' => false, 'community' => false], ['personal_data' => null, 'community' => null]],
+]);
+
+test('refused candidate sessions are logged with the reason only, but a visitor without session is not', function () {
+    // In-memory log channel to inspect what is recorded.
+    config(['logging.channels.applications' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
+    $handler = Log::channel('applications')->getLogger()->getHandlers()[0];
+    $logged = fn () => array_map(fn ($record) => [$record->message, $record->context], $handler->getRecords());
+
+    // A visitor opening /apply without the candidate cookie is the normal case: no log entry.
+    $this->getJson('/applications/session')->assertUnauthorized();
+    expect($logged())->toBe([]);
+
+    // A candidate cookie that matches no session is recorded with its reason and route, without the token.
+    $token = str_repeat('a', 64);
+    $this->withCookie(ApplicantSessions::COOKIE, $token)->patchJson('/applications/steps/terms', ['revision' => 1])->assertUnauthorized();
+    $records = $logged();
+    expect($records)->toHaveCount(1)
+        ->and($records[0][0])->toBe('applications.session_rejected')
+        ->and($records[0][1])->toMatchArray(['reason' => 'unknown_token', 'method' => 'PATCH', 'path' => 'applications/steps/terms', 'applicant_id' => null])
+        ->and($records[0][1])->toHaveKey('request_id')
+        ->and(json_encode($records[0][1]))->not->toContain($token);
 });

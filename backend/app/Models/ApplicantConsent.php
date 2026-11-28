@@ -9,11 +9,11 @@ class ApplicantConsent extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['consent_key', 'version', 'accepted_at'];
+    protected $fillable = ['consent_key', 'version', 'accepted_at', 'document_version', 'document_opened', 'document_max_scroll_percent'];
 
     protected function casts(): array
     {
-        return ['accepted_at' => 'datetime'];
+        return ['accepted_at' => 'datetime', 'document_opened' => 'boolean', 'document_max_scroll_percent' => 'integer'];
     }
 
     public function applicant(): BelongsTo

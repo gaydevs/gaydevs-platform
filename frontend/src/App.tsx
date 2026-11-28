@@ -25,6 +25,7 @@ import { LoginDialog } from './features/auth/LoginDialog'
 import { PollAuditDialog, PollErrorDialog, PollsPage, PollsSectionBar } from './features/PollsPage'
 import type { Poll } from './features/pollsApi'
 import { ApplicationPage } from './features/applications/ApplicationPage'
+import type { Terms } from './features/applications/api'
 import { AdminApplications } from './features/applications/AdminApplications'
 import { PrivacyPage } from './features/applications/PrivacyPage'
 import { OnboardingPage } from './features/applications/OnboardingPage'
@@ -40,6 +41,7 @@ export default function App() {
   const [auditPoll, setAuditPoll] = useState<Poll | null>(null)
   const [pollError, setPollError] = useState<string | null>(null)
   const [privacyOpen, setPrivacyOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === '#privacy')
+  const [applicationPrivacy, setApplicationPrivacy] = useState<{ terms: Terms; onScrollToEnd: (percent: number) => void } | null>(null)
   const pollsLoginPrompt = useRef(false)
   const loginCompleted = useRef(false)
   const [pathname, setPathname] = useState(() => typeof window === 'undefined' ? '/' : window.location.pathname)
@@ -50,7 +52,11 @@ export default function App() {
     return () => window.removeEventListener('popstate', synchronizePathname)
   }, [])
   useEffect(() => {
-    const synchronizePrivacy = () => setPrivacyOpen(window.location.hash === '#privacy')
+    const synchronizePrivacy = () => {
+      const open = window.location.hash === '#privacy'
+      setPrivacyOpen(open)
+      if (!open) setApplicationPrivacy(null)
+    }
     window.addEventListener('hashchange', synchronizePrivacy)
     return () => window.removeEventListener('hashchange', synchronizePrivacy)
   }, [])
@@ -108,6 +114,7 @@ export default function App() {
   const closePrivacy = useCallback(() => {
     window.history.replaceState(null, '', window.location.pathname + window.location.search)
     setPrivacyOpen(false)
+    setApplicationPrivacy(null)
   }, [])
   const openPollsLogin = useCallback(() => {
     pollsLoginPrompt.current = true
@@ -134,7 +141,7 @@ export default function App() {
     <PollsSectionBar visible={showPollsSectionBar} path={pollsPath} onNavigate={navigate} />
     {isApply && <SectionSubmenuBar visible={!brandVisible} className="polls-section-bar"><ApplyBrand /></SectionSubmenuBar>}
     <main id="conteudo">
-      {isApply ? <ApplicationPage home={route.base || '/'} onLogin={login.open} onMemberRefresh={refreshAuth} onBrandVisibilityChange={setBrandVisible} /> :
+      {isApply ? <ApplicationPage home={route.base || '/'} onLogin={login.open} onMemberRefresh={refreshAuth} onBrandVisibilityChange={setBrandVisible} onPrivacyClick={(terms, onScrollToEnd) => setApplicationPrivacy({terms, onScrollToEnd})} /> :
       isAdmin ? <AdminApplications key={pathname} id={route.relative.split('/')[2]} user={auth.user} restoring={auth.restoring} base={route.path('admin/applications')} onNavigate={navigate} onLogin={login.open} /> :
       isOnboarding ? <OnboardingPage user={auth.user} restoring={auth.restoring} onLogin={login.open} onDone={async () => { await refreshAuth(); navigate(route.path('polls')) }} /> :
       pollsIndex >= 0 ? <PollsPage identifier={createPoll ? null : pollIdentifier} create={createPoll} user={auth.user} sessionRestoring={auth.restoring} onLogin={isPollsLanding ? openPollsLogin : login.open} onNavigate={navigate} onAudit={openAudit} onError={showPollError} onBrandVisibilityChange={setBrandVisible} /> : <>
@@ -154,6 +161,6 @@ export default function App() {
     {loginStep && <LoginDialog step={loginStep} onStepChange={showLoginStep} onClose={closeLogin} onAuthenticated={handleLoginAuthenticated} />}
     {auditPoll && auth.user && <PollAuditDialog key={auditPoll.slug} poll={auditPoll} onClose={() => setAuditPoll(null)} />}
     {pollError && <PollErrorDialog message={pollError} onClose={() => setPollError(null)} />}
-    {privacyOpen && <PrivacyPage onClose={closePrivacy} />}
+    {privacyOpen && <PrivacyPage onClose={closePrivacy} initialTerms={applicationPrivacy?.terms} onScrollToEnd={applicationPrivacy?.onScrollToEnd} />}
   </>
 }

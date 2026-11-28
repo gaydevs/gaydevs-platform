@@ -12,7 +12,9 @@ return new class extends Migration
         Schema::create('applicants', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('email');
-            $table->enum('status', ['unverified', 'draft', 'pending', 'approved', 'rejected'])->default('unverified');
+            // 'abandoned': unverified replaced by a new start with the same e-mail;
+            // 'rate_limited': unverified whose code request hit a rate limit.
+            $table->enum('status', ['unverified', 'draft', 'pending', 'approved', 'rejected', 'abandoned', 'rate_limited'])->default('unverified');
             $table->string('active_email')->nullable()->storedAs(
                 "CASE WHEN status IN ('unverified', 'draft', 'pending') THEN email ELSE NULL END",
             )->unique();
@@ -24,6 +26,10 @@ return new class extends Migration
             $table->string('instagram', 2048)->nullable();
             $table->string('referral_source')->nullable();
             $table->boolean('collaboration_interest')->nullable();
+            // Collaboration areas chosen (optional checkboxes); collaboration_interest is true when any is chosen.
+            $table->boolean('collaboration_community')->nullable();
+            $table->boolean('collaboration_platform')->nullable();
+            $table->string('collaboration_other', 500)->nullable(); // free text: other ways to help
             $table->timestamp('github_skip_confirmed_at')->nullable();
             $table->string('current_step', 32)->default('email');
             $table->unsignedInteger('revision')->default(0);

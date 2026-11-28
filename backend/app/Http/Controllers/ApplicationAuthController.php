@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\ApplicantStatus;
 use App\Exceptions\MissingVisitorObservationException;
+use App\Exceptions\RateLimitExceededException;
 use App\Models\Applicant;
 use App\Models\User;
 use App\Models\VisitorObservation;
+use App\Services\ApplicantLifecycle;
 use App\Services\ApplicantSessions;
 use App\Services\ApplicationAvailability;
 use App\Services\ApplicationData;
@@ -17,22 +19,65 @@ use App\Services\AuthenticatedSessionManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ApplicationAuthController extends Controller
 {
-    public function issue(Request $request, ApplicationOtp $otp, ApplicationRateLimiter $limits, ApplicationTerms $terms, ApplicationAvailability $availability): Response
+    public function start(Request $request, ApplicantLifecycle $lifecycle, ApplicationRateLimiter $limits, ApplicationTerms $terms, ApplicationAvailability $availability): Response
     {
         $limits->request($request->ip());
         $availability->ensure();
         $data = $request->validate([
             'email' => ['required', 'string', 'max:255', 'email:rfc'],
-            'turnstile_token' => ['required', 'string', 'max:2048'],
             'consents' => ['required', 'array'],
+            ...self::DOCUMENT_SIGNAL_RULES,
         ]);
-        $terms->validateAcceptance($data['consents'], ['personal_data']);
-        $challenge = $otp->issue($data['email'], $data['turnstile_token'], $request->ip(), $this->observation($request));
+        $terms->validateAcceptance($data['consents'], ApplicationTerms::ENTRY_CONSENTS);
+        // Each start without OTP proof abandons the previous unverified application and creates a
+        // new one; its entry acceptances and document signals are stored right away. A confirmed
+        // (draft) application is resumed and only receives newer signals.
+        $subject = $lifecycle->restart($data['email']);
+        if ($subject instanceof Applicant) {
+            $lifecycle->withEmailLock($subject->email, fn () => DB::transaction(function () use ($subject, $terms, $data): void {
+                $current = Applicant::query()->lockForUpdate()->find($subject->id);
+                if ($current !== null && in_array($current->status, [ApplicantStatus::Unverified, ApplicantStatus::Draft], true)) {
+                    $terms->record($current, ApplicationTerms::ENTRY_CONSENTS, $data['opened_documents'] ?? [], $data['scrolled_documents'] ?? null);
+                }
+            }, 3));
+        }
+
+        return response()->noContent();
+    }
+
+    private const DOCUMENT_SIGNAL_RULES = [
+        'opened_documents' => ['sometimes', 'array:personal_data,community'],
+        'opened_documents.*' => ['string', 'max:64'],
+        'scrolled_documents' => ['sometimes', 'array:personal_data,community'],
+        'scrolled_documents.*' => ['integer', 'min:0', 'max:100'],
+    ];
+
+    public function issue(Request $request, ApplicationOtp $otp, ApplicationRateLimiter $limits, ApplicationTerms $terms, ApplicationAvailability $availability, ApplicantLifecycle $lifecycle): Response
+    {
+        try {
+            $limits->request($request->ip());
+            $availability->ensure();
+            $data = $request->validate([
+                'email' => ['required', 'string', 'max:255', 'email:rfc'],
+                'turnstile_token' => ['required', 'string', 'max:2048'],
+                'consents' => ['required', 'array'],
+            ]);
+            $terms->validateAcceptance($data['consents'], ApplicationTerms::ENTRY_CONSENTS);
+            $challenge = $otp->issue($data['email'], $data['turnstile_token'], $request->ip(), $this->observation($request));
+        } catch (RateLimitExceededException $exception) {
+            // Any limit (IP, e-mail, daily or mail budget) closes the unverified application.
+            $email = $request->input('email');
+            if (is_string($email) && strlen($email) <= 255 && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $lifecycle->markRateLimited($email);
+            }
+            throw $exception;
+        }
 
         return response()->json([
             'otp_request_id' => $challenge->id,
@@ -50,14 +95,17 @@ class ApplicationAuthController extends Controller
             'otp_request_id' => ['required', 'uuid'],
             'code' => ['required', 'digits:'.config('passwordless.otp.digits')],
             'consents' => ['required', 'array'],
+            ...self::DOCUMENT_SIGNAL_RULES,
         ]);
 
-        $terms->validateAcceptance($data['consents'], ['personal_data']);
+        $terms->validateAcceptance($data['consents'], ApplicationTerms::ENTRY_CONSENTS);
+        $openedDocuments = $data['opened_documents'] ?? [];
+        $scrolledDocuments = $data['scrolled_documents'] ?? null;
         $token = null;
         $subject = $otp->verify($data['otp_request_id'], (string) $data['code'], $request->ip(), $this->observation($request),
-            function (Applicant|User $subject) use ($sessions, $terms, &$token): void {
+            function (Applicant|User $subject) use ($sessions, $terms, $openedDocuments, $scrolledDocuments, &$token): void {
                 if ($subject instanceof Applicant && $subject->status === ApplicantStatus::Draft) {
-                    $terms->record($subject, ['personal_data']);
+                    $terms->record($subject, ApplicationTerms::ENTRY_CONSENTS, $openedDocuments, $scrolledDocuments);
                 }
                 $token = $subject instanceof Applicant ? $sessions->issue($subject) : null;
             });
@@ -88,8 +136,12 @@ class ApplicationAuthController extends Controller
     public function session(Request $request, ApplicationAvailability $availability, ApplicationData $data, ApplicationTerms $terms): Response
     {
         $applicant = $request->attributes->get('applicant');
+        // The scrum master contact stays available to any candidate session, decided ones included.
         if (in_array($applicant->status, [ApplicantStatus::Approved, ApplicantStatus::Rejected], true)) {
-            return response()->json(['status' => $applicant->status->value]);
+            return response()->json([
+                'status' => $applicant->status->value,
+                'whatsapp_url' => filled(config('applications.support_whatsapp')) ? $availability->whatsapp() : null,
+            ]);
         }
 
         $availability->ensure();
@@ -100,7 +152,7 @@ class ApplicationAuthController extends Controller
             'revision' => $applicant->revision,
             'fields' => $data->fields($applicant),
             'terms_version' => $terms::VERSION,
-            'consents' => $applicant->consents()->get(['consent_key', 'version', 'accepted_at']),
+            'consents' => $applicant->consents()->get(['consent_key', 'version', 'accepted_at', 'document_version', 'document_opened', 'document_max_scroll_percent']),
 
             'whatsapp_url' => $availability->whatsapp(),
         ]);

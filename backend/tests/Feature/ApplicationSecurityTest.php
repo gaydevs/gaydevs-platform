@@ -52,6 +52,7 @@ test('private application failure is reported without exception payload or field
         'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123',
         'linkedin' => 'https://linkedin.com/in/test', 'github_skip_confirmed_at' => now(),
         'referral_source' => 'Test referral', 'collaboration_interest' => true,
+        'collaboration_community' => true, 'collaboration_platform' => false,
     ])->save();
     $terms = app(ApplicationTerms::class);
     $terms->record($candidate, array_keys($terms->texts()));

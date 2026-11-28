@@ -3,7 +3,7 @@ import { ActionLink } from '../../components/ActionLink'
 import { messageForApiError, type AuthenticatedUser } from '../auth/api'
 import * as api from './api'
 import type { Detail, Page } from './api'
-const labels: Record<string,string> = {email:'E-mail',first_name:'Nome',last_name:'Sobrenome',whatsapp:'WhatsApp',linkedin:'LinkedIn',github:'GitHub',instagram:'Instagram',referral_source:'Origem',collaboration_interest:'Interesse em colaboração',github_skip_confirmed:'Confirmou ausência de GitHub'}
+const labels: Record<string,string> = {email:'E-mail',first_name:'Nome',last_name:'Sobrenome',whatsapp:'WhatsApp',linkedin:'LinkedIn',github:'GitHub',instagram:'Instagram',referral_source:'Origem',collaboration_interest:'Interesse em colaboração',collaboration_community:'Colaborar na organização da comunidade',collaboration_platform:'Colaborar no desenvolvimento da plataforma',collaboration_other:'Outras formas de ajudar',github_skip_confirmed:'Confirmou ausência de GitHub'}
 export function AdminApplications({id,user,restoring,base,onNavigate,onLogin}:{id?:string;user:AuthenticatedUser|null;restoring:boolean;base:string;onNavigate:(p:string)=>void;onLogin:()=>void}) {
   const [page,setPage]=useState(1)
   const [list,setList]=useState<Page|null>(null)
@@ -29,7 +29,12 @@ export function AdminApplications({id,user,restoring,base,onNavigate,onLogin}:{i
       <p className="polls-eyebrow">{current.status}</p>
       <dl className="application-data">{Object.entries(current.fields).map(([k,v])=><div key={k}><dt>{labels[k]??k}</dt><dd>{typeof v==='boolean'?(v?'Sim':'Não'):v??'—'}{typeof v==='string'&&['linkedin','github','instagram'].includes(k)&&v.startsWith('https://')&&<> · <a href={v} target="_blank" rel="noopener noreferrer">abrir perfil</a></>}</dd></div>)}</dl>
       {current.whatsapp_url&&<ActionLink link={{label:'abrir WhatsApp',href:current.whatsapp_url}} secondary/>}
-      <h2>aceites</h2><ul>{current.consents.map(c=><li key={c.consent_key+c.version}>{c.consent_key} · {c.version} · {new Date(c.accepted_at).toLocaleString('pt-BR')}</li>)}</ul>
+      <h2>aceites</h2><ul>{current.consents.map(c=><li key={c.consent_key+c.version}>
+        {c.consent_key} · {c.version} · {new Date(c.accepted_at).toLocaleString('pt-BR')}
+        {c.document_version && <> · documento {c.document_version}</>}
+        {c.document_opened === true ? ' · modal aberto' : c.document_opened === false ? ' · sem abertura do modal' : null}
+        {c.document_max_scroll_percent !== null && c.document_max_scroll_percent !== undefined && <> · rolagem máxima {c.document_max_scroll_percent}%</>}
+      </li>)}</ul>
       <p>Notificação: {current.notification_status??'—'} · Submetida: {new Date(current.submitted_at).toLocaleString('pt-BR')}</p>
       {current.reviewed_at&&<p>Decisão: {new Date(current.reviewed_at).toLocaleString('pt-BR')} · {current.reviewed_by}</p>}
       <label className="application-field">Observações internas<textarea maxLength={10000} disabled={busy||current.status!=='pending'} value={notes} onChange={e=>setNotes(e.target.value)}/></label>

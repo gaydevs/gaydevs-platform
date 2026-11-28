@@ -12,7 +12,8 @@ class ApplicationOtpMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Seu código de candidatura gaydevs');
+        // Same pattern as the member login e-mail: the code is visible right in the subject.
+        return new Envelope(subject: "Seu código de candidatura gaydevs: {$this->code}");
     }
 
     public function content(): Content

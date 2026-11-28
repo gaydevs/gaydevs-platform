@@ -51,7 +51,7 @@ class ApplicationController extends Controller
         $this->availability->ensure();
         $applicant = $request->attributes->get('applicant');
         $index = array_search($step, ApplicationData::STEPS, true);
-        abort_if($index === false || $index >= 4, 404);
+        abort_if(! in_array($step, ApplicationData::EDITABLE_STEPS, true), 404);
         if ($step === 'profiles') {
             $limits->links($request->ip());
         }
@@ -61,29 +61,21 @@ class ApplicationController extends Controller
             throw ValidationException::withMessages(['consents' => 'Informe os aceites.']);
         }
         $this->ensureStep($applicant, $index, $revision);
-        if ($step !== 'terms' && ! $applicant->consents()->where('consent_key', 'personal_data')->where('version', ApplicationTerms::VERSION)->exists()) {
+        if ($step !== 'terms' && ! $applicant->consents()->where('consent_key', 'personal_data')->where('version', ApplicationTerms::PRIVACY_VERSION)->exists()) {
             throw ValidationException::withMessages(['consents' => 'Confirme o aviso de privacidade antes de continuar.']);
         }
         $values = match ($step) {
-            'identification' => $this->data->identification($request->only(['first_name', 'last_name', 'whatsapp'])),
+            'identification' => $this->data->identification($request->only(['first_name', 'last_name'])),
+            'whatsapp' => $this->data->whatsapp($request->only(['whatsapp'])),
             'profiles' => $this->data->profiles($request->only(['linkedin', 'github', 'instagram', 'github_skip_confirmed'])),
-            'origin' => $this->data->origin($request->only(['referral_source', 'collaboration_interest'])),
+            'origin' => $this->data->origin($request->only(['referral_source'])),
+            'collaboration' => $this->data->collaboration($request->only(['collaboration_community', 'collaboration_platform', 'collaboration_other'])),
             'terms' => [],
         };
         $checks = [];
         $acceptedKeys = [];
         if ($step === 'profiles') {
-            // Explicit permission precedes even a syntactically valid external lookup.
-            $this->terms->validateAcceptance($acceptances, ['external_profiles']);
-            $acceptedKeys = ['external_profiles'];
-            // Persist the authorization before the outbound lookup, including
-            // when an unavailable profile prevents completion of this step.
-            $this->lifecycle->withEmailLock($applicant->email, fn () => DB::transaction(function () use ($request, $applicant, $index, $revision): void {
-                $current = Applicant::query()->lockForUpdate()->findOrFail($applicant->id);
-                $this->sessions->assertCurrent($request, $current);
-                $this->ensureStep($current, $index, $revision);
-                $this->terms->record($current, ['external_profiles']);
-            }, 3));
+            // The lookup is covered by the privacy policy accepted at entry (no separate consent).
             foreach ($values as $network => $url) {
                 if ($url !== null) {
                     $checks[$network] = $profiles->check($network, $url);
@@ -94,7 +86,7 @@ class ApplicationController extends Controller
             }
             $values['github_skip_confirmed_at'] = $values['github'] === null ? now() : null;
         } elseif ($step === 'terms') {
-            $acceptedKeys = array_keys($this->terms->texts());
+            $acceptedKeys = ApplicationTerms::TERMS_STEP_CONSENTS;
             $this->terms->validateAcceptance($acceptances, $acceptedKeys);
         }
         $current = $this->lifecycle->withEmailLock($applicant->email, fn () => DB::transaction(function () use ($request, $applicant, $index, $step, $revision, $values, $acceptedKeys): Applicant {

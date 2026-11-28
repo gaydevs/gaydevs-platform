@@ -79,7 +79,7 @@ class AdminApplicationController extends Controller
             'id' => $a->id, 'status' => $a->status->value, 'revision' => $a->revision,
             'fields' => $this->data->fields($a),
             'whatsapp_url' => $a->whatsapp ? 'https://wa.me/'.ltrim($a->whatsapp, '+') : null,
-            'consents' => $a->consents()->orderBy('accepted_at')->get(['consent_key', 'version', 'accepted_at']),
+            'consents' => $a->consents()->orderBy('accepted_at')->get(['consent_key', 'version', 'accepted_at', 'document_version', 'document_opened', 'document_max_scroll_percent']),
             'admin_notes' => $a->admin_notes,
             'submitted_at' => $a->submitted_at?->toIso8601String(),
             'reviewed_at' => $a->reviewed_at?->toIso8601String(),

@@ -33,6 +33,48 @@ class ApplicantLifecycle
         });
     }
 
+    // Entry point of a new process (the e-mail sent by the visitor). An application that never
+    // proved its e-mail is abandoned, with its history, and a fresh unverified one is created.
+    // Confirmed (draft/pending) applications are resumed as in start().
+    public function restart(string $email): Applicant|User
+    {
+        $email = Applicant::normalizeEmail($email);
+
+        return $this->withEmailLock($email, function () use ($email): Applicant|User {
+            try {
+                return DB::transaction(function () use ($email): Applicant|User {
+                    $open = $this->member($email) === null ? $this->open($email) : null;
+                    if ($open?->status !== ApplicantStatus::Unverified) {
+                        return $this->startLocked($email);
+                    }
+                    $previous = Applicant::query()->lockForUpdate()->findOrFail($open->id);
+                    $previous->forceFill(['status' => ApplicantStatus::Abandoned])->save();
+                    $this->event($previous, 'status:abandoned', 'abandoned', 'email');
+
+                    return $this->createUnverified($email);
+                }, 3);
+            } catch (UniqueConstraintViolationException $exception) {
+                return $this->member($email) ?? $this->open($email) ?? throw $exception;
+            }
+        });
+    }
+
+    // A code request refused by a rate limit closes the unverified application of that e-mail;
+    // a later start creates a new one. Confirmed applications are never affected.
+    public function markRateLimited(string $email): void
+    {
+        $email = Applicant::normalizeEmail($email);
+        $this->withEmailLock($email, fn () => DB::transaction(function () use ($email): void {
+            $open = $this->open($email);
+            if ($open?->status !== ApplicantStatus::Unverified) {
+                return;
+            }
+            $applicant = Applicant::query()->lockForUpdate()->findOrFail($open->id);
+            $applicant->forceFill(['status' => ApplicantStatus::RateLimited])->save();
+            $this->event($applicant, 'status:rate_limited', 'rate_limited', 'email');
+        }, 3));
+    }
+
     // Caller holds the normalized email lock and database transaction.
     public function startLocked(string $email): Applicant|User
     {

@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ApplicationPage } from './ApplicationPage'
+import { ApiError } from '../auth/api'
 import * as api from './api'
-import { emptyFields, handleValue, matchingSuggestions, platformRoute, progress } from './presentation'
-import type { Session } from './api'
-vi.mock('./api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),issueCode:vi.fn(),verifyCode:vi.fn(),saveStep:vi.fn(),submitApplication:vi.fn(),exitCandidate:vi.fn()}))
+import { displayWhatsapp, documentScrollPercent, emptyFields, formatPhone, isKnownDdi, isValidWhatsapp, nextPhoneDigits, phonePlaceholder, originOptions, sanitizeHandle, splitWhatsapp, handleValue, matchingSuggestions, platformRoute, progress } from './presentation'
+import type { Session, Step } from './api'
+vi.mock('./api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),startApplication:vi.fn(),issueCode:vi.fn(),verifyCode:vi.fn(),saveStep:vi.fn(),submitApplication:vi.fn(),exitCandidate:vi.fn()}))
 vi.mock('./Turnstile',()=>({Turnstile:({onToken}:{onToken:(v:string)=>void})=><button type="button" onClick={()=>onToken('test-token')}>validar antispam</button>}))
-const terms={version:'v1',privacy_notice:'Aviso de teste',consents:['gay_dev','community','values','sfw','nsfw','personal_data','external_profiles'].map(key=>({key,version:'v1',text:key}))}
+const terms={version:'v1',proposal:{version:'proposal-v2',paragraphs:['A proposta do gaydevs.']},privacy_notice:'Aviso de teste',consents:['gay','developer','community','sfw','nsfw','personal_data'].map(key=>({key,version:key==='community'?'proposal-v2':'v1',text:key}))}
 const draft:Session={status:'draft',current_step:'identification',revision:1,fields:{...emptyFields,email:'test@example.test'},whatsapp_url:'https://wa.me/5511999999999',consents:[{consent_key:'personal_data',version:'v1',accepted_at:'2026-11-27T00:00:00Z'}]}
 beforeEach(()=>{
   vi.mocked(api.getConfig).mockResolvedValue({enabled:true,sitekey:'test',cooldown:60})
@@ -19,39 +20,350 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();vi.resetAllMocks()})
 const page=()=>render(<ApplicationPage home="/gaydevs/platform/" onLogin={vi.fn()} onMemberRefresh={vi.fn().mockResolvedValue(null)}/>)
 test('route base, fixed prefixes, accent insensitive search and persistent progress',()=>{
+  expect(splitWhatsapp('+5511999999999')).toEqual({ddi:'55',number:'11999999999'})
+  expect(splitWhatsapp('+12025550123')).toEqual({ddi:'',number:'12025550123'})
+  expect(splitWhatsapp(null)).toEqual({ddi:'55',number:''})
+  // Per-country format and validity come from libphonenumber-js.
+  expect(formatPhone('55','11999887766')).toBe('(11) 99988-7766')
+  expect(formatPhone('351','912345678')).toBe('912 345 678')
+  expect(isValidWhatsapp('55','11999887766')).toBe(true)
+  expect(isValidWhatsapp('55','119998')).toBe(false)
+  expect(isKnownDdi('999')).toBe(false)
+  expect(displayWhatsapp('+5511999887766')).toBe('+55 (11) 99988-7766')
+  expect(displayWhatsapp('+351912345678')).toBe('+351 912 345 678')
+  expect(phonePlaceholder('351')).toBe('912 345 678')
+  expect(phonePlaceholder('999')).toBe('número com DDD')
+  // Deleting the "-" of "(11) 9998-7" removes the digit before it instead of getting stuck.
+  expect(nextPhoneDigits('(11) 99987','1199987','(11) 9998-7')).toBe('119998')
   expect(platformRoute('/gaydevs/platform/admin/applications/uuid').path('polls')).toBe('/gaydevs/platform/polls')
   expect(platformRoute('/gaydevs/platform/polls/foo').relative).toBe('polls/foo')
   expect(handleValue('linkedin','https://www.linkedin.com/in/example/')).toBe('example')
   expect(handleValue('github','@example')).toBe('example')
-  expect(matchingSuggestions('GRÍNDR')).toEqual(['App de relacionamento (Tinder, Scruff, Grindr etc.)'])
+  // Handles are lowercase and keep only characters valid in each network.
+  expect(sanitizeHandle('github','Ab.c_D-1@')).toBe('abcd-1')
+  expect(sanitizeHandle('linkedin','João-Silva!')).toBe('joao-silva')
+  expect(sanitizeHandle('instagram','Ab.c_D-1@')).toBe('ab.c_d1')
+  expect(sanitizeHandle('instagram','a'.repeat(40))).toHaveLength(30)
+  expect(handleValue('linkedin','https://www.linkedin.com/in/Exemplo-Teste/')).toBe('exemplo-teste')
+  expect(matchingSuggestions('GRÍNDR')).toEqual(['grindr'])
+  expect(originOptions('')).toEqual([])
+  expect(originOptions('insta')).toEqual(['instagram'])
+  expect(originOptions('instagram')).toEqual([])
   expect(progress(draft,false)).toBe(45)
   expect(progress({...draft,status:'pending'},false)).toBe(100)
 })
-test('public wizard shows benefits and email without initial progress, then restores after OTP',async()=>{
+test('document scroll percentage measures up to the end of the text',()=>{
+  const viewport=document.createElement('div')
+  Object.defineProperties(viewport,{clientHeight:{value:100},scrollHeight:{value:100,configurable:true}})
+  expect(documentScrollPercent(viewport)).toBe(100)
+  Object.defineProperty(viewport,'scrollHeight',{value:300})
+  viewport.scrollTop=50
+  expect(documentScrollPercent(viewport)).toBe(25)
+  const last=document.createElement('p')
+  vi.spyOn(last,'getBoundingClientRect').mockReturnValue(new DOMRect(0,0,80,150))
+  expect(documentScrollPercent(viewport,last)).toBe(50)
+})
+test('each journey screen swipes inside the card, from the left when going back',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'profiles'})
+  page()
+  // The first screen replaces the skeleton without swiping.
+  expect(await screen.findByRole('heading',{name:'seus perfis'})).not.toHaveClass('application-screen')
+  expect(screen.getByTestId('application-screen')).not.toHaveClass('application-screen')
+  await ui.click(screen.getByRole('button',{name:'voltar'}))
+  // The WhatsApp number has its own step between identification and profiles.
+  expect(screen.getByRole('heading',{name:'qual seu zap?'})).toHaveClass('application-screen','application-screen--back')
+  expect(screen.getByTestId('application-screen')).toHaveClass('application-screen--back')
+  expect(screen.getByText('entraremos em contato por esse whatsapp e ele será adicionado ao grupo')).toBeVisible()
+  // The bar keeps the furthest saved step (profiles) while going back.
+  expect(screen.getByText('60%')).toBeVisible()
+  vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'profiles',revision:2})
+  // DDI (Brazil by default) and the DDD + number are separate fields, joined in international form.
+  expect(screen.getByRole('textbox',{name:'DDI'})).toHaveValue('55')
+  const phone=screen.getByRole('textbox',{name:'WhatsApp com DDD'})
+  // Placeholders: the default DDI and an example number in the format of that country.
+  expect(screen.getByRole('textbox',{name:'DDI'})).toHaveAttribute('placeholder','55')
+  expect(phone).toHaveAttribute('placeholder','(11) 96123-4567')
+  // The number is formatted for the DDI's country while typing; an incomplete one shakes instead of sending.
+  await ui.type(phone,'1199999')
+  expect(phone).toHaveValue('(11) 99999')
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(api.saveStep).not.toHaveBeenCalled()
+  expect(phone.closest('.field-control')).toHaveClass('application-invalid')
+  await ui.type(phone,'9999')
+  expect(phone).toHaveValue('(11) 99999-9999')
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(api.saveStep).toHaveBeenCalledWith('whatsapp',{revision:1,whatsapp:'+5511999999999'})
+  expect(await screen.findByRole('heading',{name:'seus perfis'})).toHaveClass('application-screen','application-screen--forward')
+  // Previous screens must leave the card instead of piling up.
+  expect(screen.getAllByRole('heading',{level:1})).toHaveLength(1)
+  expect(screen.getAllByTestId('application-screen')).toHaveLength(1)
+})
+test('an e-mail submission error expands below the e-mail field, not under the title',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.startApplication).mockRejectedValue(new ApiError('Muitas tentativas. Tente novamente mais tarde.',429))
+  page()
+  await ui.click(await screen.findByText('conheça nossa'))
+  await ui.click(screen.getByText('estou ciente da'))
+  const emailInput=screen.getByLabelText('E-mail')
+  await ui.type(emailInput,'test@example.test{Enter}')
+  const alert=await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Muitas tentativas')
+  expect(alert.closest('.application-reveal')).toHaveClass('application-reveal--open')
+  // The alert follows the field in document order.
+  expect(emailInput.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.getAllByText(/Muitas tentativas/)).toHaveLength(1)
+})
+test('security check and code sending are separate screens that swipe forward; a send error stays on the sending screen',async()=>{
+  const ui=userEvent.setup()
+  let send!: {resolve:(v:{otp_request_id:string;expires_at:string})=>void; reject:(e:unknown)=>void}
+  vi.mocked(api.issueCode).mockImplementation(()=>new Promise((resolve,reject)=>{send={resolve,reject}}))
+  page()
+  await ui.click(await screen.findByText('conheça nossa'))
+  await ui.click(screen.getByText('estou ciente da'))
+  await ui.type(screen.getByLabelText('E-mail'),'test@example.test{Enter}')
+  expect(await screen.findByRole('heading',{name:'verificação de segurança'})).toHaveClass('application-screen--forward')
+  // Without an error there is no way back and no extra text.
+  expect(screen.queryByRole('button',{name:'voltar'})).not.toBeInTheDocument()
+  expect(screen.queryByText(/Conclua a verificação/)).not.toBeInTheDocument()
+  await ui.click(screen.getByRole('button',{name:'validar antispam'}))
+  expect(await screen.findByRole('heading',{name:'enviando código'})).toHaveClass('application-screen--forward')
+  expect(screen.getByRole('status')).toHaveTextContent('test@example.test')
+  expect(screen.queryByRole('button',{name:'validar antispam'})).not.toBeInTheDocument()
+  send.reject(new ApiError('Muitas tentativas. Tente novamente mais tarde.',429))
+  // The send error stays on the sending screen, under its own title.
+  expect(await screen.findByRole('alert')).toHaveTextContent('Muitas tentativas')
+  expect(screen.getByRole('heading',{name:'enviando código'})).toBeVisible()
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'tentar novamente'})).not.toBeInTheDocument()
+  // The error offers "voltar", which returns to the e-mail to restart.
+  await ui.click(screen.getByRole('button',{name:'voltar'}))
+  expect(await screen.findByRole('heading',{name:'quero ser um gdev'})).toHaveClass('application-screen--back')
+  await ui.type(screen.getByLabelText('E-mail'),'{Enter}')
+  expect(await screen.findByRole('heading',{name:'verificação de segurança'})).toHaveClass('application-screen--forward')
+  expect(api.startApplication).toHaveBeenCalledTimes(2)
+  await ui.click(screen.getByRole('button',{name:'validar antispam'}))
+  expect(await screen.findByRole('heading',{name:'enviando código'})).toBeVisible()
+  send.resolve({otp_request_id:'otp',expires_at:new Date(Date.now()+600000).toISOString()})
+  expect(await screen.findByRole('heading',{name:'confirme seu e-mail'})).toHaveClass('application-screen--forward')
+  expect(screen.getAllByRole('heading',{level:1})).toHaveLength(1)
+})
+test('the WhatsApp button stays during any candidate session, decided ones included',async()=>{
+  vi.mocked(api.getCandidate).mockResolvedValue({status:'rejected',whatsapp_url:draft.whatsapp_url})
+  page()
+  expect(await screen.findByRole('heading',{name:'candidatura encerrada'})).toBeVisible()
+  expect(screen.getByRole('link',{name:/dúvidas\? falar com o scrum master/})).toHaveAttribute('href',draft.whatsapp_url)
+})
+test('the submitted screen thanks, explains the contact and asks to follow only the gaydevs instagram',async()=>{
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,status:'pending',current_step:'submitted',fields:{...draft.fields!,first_name:'Roberto',whatsapp:'+5511999887766'}})
+  page()
+  expect(await screen.findByRole('heading',{name:'candidatura enviada!'})).toBeVisible()
+  for (const line of ['🌈 obrigado, Roberto!','📲 entraremos em contato pelo zap +55 (11) 99988-7766','💬 dúvidas? clica no balão do zap abaixo']) expect(screen.getByText(line)).toBeVisible()
+  expect(screen.getByText('siga o gaydevs no instagram').tagName).toBe('STRONG')
+  expect(screen.queryByText(/Acompanhe/)).not.toBeInTheDocument()
+  // Only the gaydevs Instagram stays (besides the floating WhatsApp button).
+  const links=screen.getAllByRole('link').filter(link=>!link.classList.contains('whatsapp-button'))
+  expect(links).toHaveLength(1)
+  expect(links[0]).toHaveAttribute('href','https://instagram.com/gay.devs/')
+  expect(links[0]).toHaveClass('action-link--accent')
+  cleanup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'terms',revision:4})
+  page()
+  expect(await screen.findByRole('heading',{name:'só pra confirmar'})).toBeVisible()
+  expect(screen.queryByText('siga o gaydevs no instagram')).not.toBeInTheDocument()
+})
+test('wizard fields use placeholders, and Enter with a missing field shakes it instead of continuing',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue(draft)
+  page()
+  const name=await screen.findByRole('textbox',{name:'Nome'})
+  const surname=screen.getByRole('textbox',{name:'Sobrenome'})
+  expect(name).toHaveAttribute('placeholder','nome')
+  expect(surname).toHaveAttribute('placeholder','sobrenome')
+  expect(screen.queryByText('Nome',{selector:'label'})).not.toBeInTheDocument()
+  await ui.type(name,'Teste{Enter}')
+  expect(api.saveStep).not.toHaveBeenCalled()
+  expect(surname.closest('.field-control')).toHaveClass('application-invalid')
+  expect(name.closest('.field-control')).not.toHaveClass('application-invalid')
+  expect(surname).toHaveFocus()
+  vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'whatsapp',revision:2})
+  await ui.type(surname,'Gdev{Enter}')
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('identification',{revision:1,first_name:'Teste',last_name:'Gdev'}))
+})
+test('the ready step shows every value typed in the wizard',async()=>{
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'ready',fields:{...emptyFields,email:'test@example.test',first_name:'Teste',last_name:'Gdev',whatsapp:'+5511999887766',linkedin:'https://linkedin.com/in/teste',github:null,instagram:'https://instagram.com/teste.gdev',referral_source:'grindr',collaboration_interest:true,collaboration_community:true,collaboration_platform:false,collaboration_other:'design',github_skip_confirmed:true}})
+  page()
+  expect(await screen.findByRole('heading',{name:'tudo pronto?'})).toBeVisible()
+  const summary=document.querySelector<HTMLElement>('dl[aria-label="seus dados"]')!
+  // Each row starts with an emoji; the form shows the gaydevs logo and the stacked green send button.
+  expect(summary.querySelector('dt')!.textContent).toBe('📧 e-mail')
+  expect(screen.getByRole('region',{name:'ficha de candidatura'})).toContainElement(document.querySelector('.brand-logo'))
+  const buttons=Array.from(document.querySelectorAll('.application-actions--stack > button')).map(button=>button.textContent)
+  expect(buttons).toEqual(['enviar candidatura 🌈','voltar'])
+  expect(screen.getByRole('button',{name:'enviar candidatura 🌈'})).toHaveClass('action-link--accent')
+  const rows=Object.fromEntries(Array.from(summary.querySelectorAll('div')).map(row=>[row.querySelector('dt')!.textContent!.replace(/^\S+ /,''),row.querySelector('dd')!.textContent]))
+  expect(rows).toEqual({
+    'e-mail':'test@example.test','nome':'Teste Gdev','whatsapp':'+55 (11) 99988-7766',
+    'linkedin':'linkedin.com/in/teste','github':'não informado','instagram':'instagram.com/teste.gdev',
+    'como conheceu o gaydevs':'grindr','quer colaborar':'organização da comunidade · design',
+  })
+  // Informed profiles are clickable links opening in a new tab; "não informado" stays text.
+  expect(screen.getByRole('link',{name:'linkedin.com/in/teste'})).toHaveAttribute('href','https://linkedin.com/in/teste')
+  expect(screen.getByRole('link',{name:'instagram.com/teste.gdev'})).toHaveAttribute('target','_blank')
+  expect(screen.queryByRole('link',{name:'não informado'})).not.toBeInTheDocument()
+})
+// A draft with every step valid, so each step can continue right away.
+const complete:Session={...draft,fields:{...emptyFields,email:'test@example.test',first_name:'Teste',last_name:'Gdev',whatsapp:'+5511999887766',linkedin:'https://linkedin.com/in/teste',github:'https://github.com/teste',instagram:null,referral_source:'grindr',collaboration_interest:false,collaboration_community:false,collaboration_platform:false,collaboration_other:null,github_skip_confirmed:false},consents:terms.consents.map(c=>({consent_key:c.key,version:c.version,accepted_at:'2026-11-27T00:00:00Z'}))}
+const wizardSteps:[Step,string,string][]=[['identification','quem é você?','continuar'],['whatsapp','qual seu zap?','continuar'],['profiles','seus perfis','continuar'],['origin','como conheceu o gaydevs?','continuar'],['collaboration','quer colaborar?','continuar'],['terms','só pra confirmar','finalizar'],['ready','tudo pronto?','enviar candidatura 🌈']]
+const expectFormDisabled=()=>{
+  for (const field of [...screen.queryAllByRole('textbox'),...screen.queryAllByRole('combobox'),...screen.queryAllByRole('checkbox')]) expect(field).toBeDisabled()
+  for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled()
+  // Only the clicked action says "aguarde…".
+  expect(screen.getAllByRole('button',{name:'aguarde…'})).toHaveLength(1)
+}
+test.each(wizardSteps)('%s: continuing says "aguarde…" on its button and disables the rest of the form',async(step,title,action)=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:step})
+  vi.mocked(api.saveStep).mockImplementation(()=>new Promise(()=>{}))
+  vi.mocked(api.submitApplication).mockImplementation(()=>new Promise(()=>{}))
+  page()
+  await screen.findByRole('heading',{name:title})
+  await ui.click(screen.getByRole('button',{name:action}))
+  expect(screen.getByRole('button',{name:'aguarde…'})).toHaveAttribute('type','submit')
+  expect(screen.getByRole('button',{name:'sair da candidatura'})).toBeDisabled()
+  expectFormDisabled()
+})
+test.each(wizardSteps)('%s: leaving says "aguarde…" on "sair" and disables the rest of the form',async(step,title,action)=>{
+  const ui=userEvent.setup()
+  let leave!: () => void
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:step})
+  vi.mocked(api.exitCandidate).mockImplementation(()=>new Promise<void>(resolve=>{leave=resolve}))
+  page()
+  await screen.findByRole('heading',{name:title})
+  await ui.click(screen.getByRole('button',{name:'sair da candidatura'}))
+  expect(screen.getByRole('button',{name:action})).toBeDisabled()
+  expect(screen.getByRole('button',{name:'aguarde…'})).not.toHaveAttribute('type','submit')
+  expectFormDisabled()
+  leave()
+  expect(await screen.findByRole('heading',{name:'quero ser um gdev'})).toBeVisible()
+})
+test('privacy and proposal links leave their checkboxes unchanged',async()=>{
+  const ui=userEvent.setup()
+  page()
+  const check=await screen.findByRole('checkbox',{name:'estou ciente da política de privacidade'})
+  expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument()
+  await ui.click(screen.getByRole('link',{name:'política de privacidade'}))
+  expect(check).not.toBeChecked()
+  await ui.click(screen.getByText('estou ciente da'))
+  expect(check).toBeChecked()
+  expect(check).toBeDisabled()
+  expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument()
+  const proposal = screen.getByRole('checkbox',{name:'conheça nossa proposta'})
+  await ui.click(screen.getByRole('button',{name:'proposta'}))
+  expect(screen.getByRole('dialog',{name:'nossa proposta'})).toBeVisible()
+  expect(screen.getByText('proposal-v2')).toBeVisible()
+  expect(proposal).not.toBeChecked()
+  expect(screen.getByRole('link',{name:'conheça o gaydevs completo'})).toHaveAttribute('href','/gaydevs/platform/')
+  await ui.keyboard('{Escape}')
+  await waitFor(()=>expect(screen.queryByRole('dialog',{name:'nossa proposta'})).not.toBeInTheDocument())
+  await ui.click(screen.getByText('conheça nossa'))
+  expect(proposal).toBeChecked()
+  expect(proposal).toBeDisabled()
+  await ui.click(screen.getByText('conheça nossa'))
+  expect(proposal).toBeChecked()
+  expect(screen.getByLabelText('E-mail')).toBeVisible()
+})
+test('public wizard submits the proposal scroll and restores the application after OTP',async()=>{
   const ui=userEvent.setup()
   vi.mocked(api.issueCode).mockResolvedValue({otp_request_id:'otp',expires_at:new Date(Date.now()+600000).toISOString()})
   vi.mocked(api.verifyCode).mockResolvedValue({status:'draft'})
   page()
-  expect(await screen.findByLabelText('E-mail')).toBeVisible()
+  const proposal = await screen.findByRole('checkbox',{name:'conheça nossa proposta'})
   expect(screen.getByText('🤝 conexões')).toBeVisible()
   expect(screen.getByRole('link',{name:/política de privacidade/})).toHaveAttribute('href','#privacy')
   expect(screen.queryByText(/sensíveis/)).not.toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
-  expect(screen.queryByText('falar com o scrum master')).not.toBeInTheDocument()
-  await ui.type(screen.getByLabelText('E-mail'),'test@example.test')
-  expect(screen.getByRole('button',{name:'enviar código'})).toBeDisabled()
+  expect(screen.queryByRole('link',{name:/scrum master/})).not.toBeInTheDocument()
+  const privacy = screen.getByRole('checkbox',{name:'estou ciente da política de privacidade'})
+  // Viewport of 100px over 220px; the last paragraph ends 89px below the initial viewport bottom.
+  const spies = [
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100),
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(220),
+    vi.spyOn(HTMLParagraphElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, 80, 189 - ((this.closest('.poll-audit-dialog__body') as HTMLElement | null)?.scrollTop ?? 0))
+    }),
+  ]
+  try {
+    await ui.click(screen.getByRole('button',{name:'proposta'}))
+    // Like the privacy dialog, only the body below the fixed header scrolls.
+    const body = screen.getByRole('dialog',{name:'nossa proposta'}).querySelector<HTMLElement>('.poll-audit-dialog__body')!
+    body.scrollTop = 45
+    fireEvent.scroll(body)
+    body.scrollTop = 10
+    fireEvent.scroll(body)
+  } finally {
+    spies.forEach(spy => spy.mockRestore())
+  }
+  await ui.keyboard('{Escape}')
+  await waitFor(()=>expect(screen.queryByRole('dialog',{name:'nossa proposta'})).not.toBeInTheDocument())
+  await ui.click(proposal)
+  expect(screen.queryByRole('button',{name:'continuar'})).not.toBeInTheDocument()
+  await ui.click(privacy)
+  const emailInput = screen.getByLabelText('E-mail')
+  const continueButton = screen.getByRole('button',{name:'continuar'})
+  expect(emailInput.closest('.field-control--compact')).toContainElement(continueButton)
+  expect(continueButton).toHaveClass('field-action-button--arrow-right', 'field-action-button--compact')
+  expect(continueButton).toBeEnabled()
+  await ui.click(continueButton)
+  await waitFor(()=>expect(emailInput.closest('.field-control')).toHaveClass('application-email-field--invalid'))
+  expect(emailInput).toHaveFocus()
+  await ui.type(emailInput,'invalido{Enter}')
+  await waitFor(()=>expect(emailInput.closest('.field-control')).toHaveClass('application-email-field--invalid'))
+  expect(emailInput).toHaveFocus()
+  expect(api.startApplication).not.toHaveBeenCalled()
+  await ui.clear(emailInput)
+  expect(emailInput.closest('.field-control')).not.toHaveClass('application-email-field--invalid')
+  await ui.type(emailInput,'test@example.test{Enter}')
+  expect(await screen.findByRole('heading',{name:'verificação de segurança'})).toBeVisible()
+  const entryConsents = { personal_data: 'v1', community: 'proposal-v2' }
+  // Acceptances and document signals go to the server together with the e-mail.
+  expect(api.startApplication).toHaveBeenCalledWith('test@example.test', entryConsents, { community: 'proposal-v2' }, { community: 51 })
+  expect(api.issueCode).not.toHaveBeenCalled()
   await ui.click(screen.getByRole('button',{name:'validar antispam'}))
-  expect(screen.getByRole('button',{name:'enviar código'})).toBeDisabled()
-  await ui.click(screen.getByLabelText(/Autorizo o tratamento dos meus dados pessoais conforme a/))
-  await ui.click(screen.getByRole('button',{name:'enviar código'}))
-  expect(await screen.findByLabelText('Código de confirmação')).toBeVisible()
+  // Same six-box field as the member login; it confirms by itself, with no extra buttons.
+  expect(await screen.findByLabelText('dígito 1 do código')).toHaveFocus()
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
-  expect(api.issueCode).toHaveBeenCalledWith('test@example.test','test-token','v1')
-  vi.mocked(api.getCandidate).mockResolvedValue(draft)
-  await ui.type(screen.getByLabelText('Código de confirmação'),'123456')
-  await ui.click(screen.getByRole('button',{name:'confirmar código'}))
+  expect(screen.queryByRole('button',{name:/confirmar código|reenviar|alterar e-mail/})).not.toBeInTheDocument()
+  expect(screen.getByText('📩 enviamos um código')).toBeVisible()
+  expect(screen.getByText('⏳ expira em 10 minutos')).toBeVisible()
+  expect(screen.getByRole('button',{name:'voltar'})).toBeVisible()
+  expect(api.issueCode).toHaveBeenCalledWith('test@example.test','test-token', entryConsents)
+  // A wrong code clears and shakes the boxes and offers "voltar".
+  vi.mocked(api.verifyCode).mockRejectedValueOnce(new ApiError('Código inválido ou expirado.',422))
+  await ui.keyboard('654321')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Código inválido ou expirado.')
+  expect(screen.getByRole('group',{name:'código de 6 dígitos'})).toHaveClass('login-code--shake')
+  expect(screen.getByLabelText('dígito 1 do código')).toHaveValue('')
+  expect(screen.getByRole('button',{name:'voltar'})).toBeVisible()
+  let loadCandidate!: (session: Session) => void
+  vi.mocked(api.getCandidate).mockImplementation(()=>new Promise(resolve=>{loadCandidate=resolve}))
+  await ui.click(screen.getByLabelText('dígito 1 do código'))
+  await ui.keyboard('123456')
+  // While the application loads, the code screen stays; the initial e-mail screen never flashes.
+  await waitFor(()=>expect(api.getCandidate).toHaveBeenCalledTimes(2))
+  expect(screen.getByRole('heading',{name:'confirme seu e-mail'})).toBeVisible()
+  expect(screen.queryByRole('heading',{name:'quero ser um gdev'})).not.toBeInTheDocument()
+  loadCandidate(draft)
   expect(await screen.findByText('45%')).toBeVisible()
-  expect(screen.getByRole('link',{name:'falar com o scrum master'})).toHaveAttribute('href',draft.whatsapp_url)
+  expect(screen.getByRole('heading',{name:'quem é você?'})).toHaveClass('application-screen--forward')
+  // 45 of the 89px needed to finish the text is 51%; scrolling back to 10px keeps the maximum.
+  expect(api.verifyCode).toHaveBeenCalledWith('otp', '123456', entryConsents, { community: 'proposal-v2' }, { community: 51 })
+  // The scrum master contact is a floating WhatsApp button labelled "dúvidas?".
+  const whatsapp=screen.getByRole('link',{name:/dúvidas\? falar com o scrum master/})
+  expect(whatsapp).toHaveAttribute('href',draft.whatsapp_url)
+  expect(whatsapp).toHaveClass('whatsapp-button')
+  expect(whatsapp.closest('.application-panel')).toBeNull()
+  expect(screen.getByRole('button',{name:'sair da candidatura'})).toHaveClass('action-link','action-link--secondary')
 }, 15000)
 test('restores profiles and stores pasted handle with independent authorization and github skip',async()=>{
   const ui=userEvent.setup()
@@ -59,28 +371,72 @@ test('restores profiles and stores pasted handle with independent authorization 
   vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'origin',revision:2,fields:{...draft.fields!,linkedin:'https://linkedin.com/in/example',github_skip_confirmed:true}})
   page()
   const linkedin=await screen.findByLabelText(/LinkedIn/)
+  // Without LinkedIn only LinkedIn is validated; the GitHub check stays hidden.
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(linkedin.closest('.application-prefix')).toHaveClass('application-invalid')
+  expect(screen.queryByLabelText(/Confirmo que quero continuar sem ele/)).not.toBeInTheDocument()
   await ui.click(linkedin)
   await ui.paste('https://www.linkedin.com/in/example/')
   expect(linkedin).toHaveValue('example')
-  await ui.click(screen.getByLabelText(/Confirmo que quero continuar sem ele/))
-  await ui.click(screen.getByLabelText('Autorizo a consulta e coleta de dados dos perfis informados.'))
+  // No separate consent for the profile lookup.
+  expect(screen.queryByLabelText(/perfis informados/)).not.toBeInTheDocument()
+  // The "continue without GitHub" check only expands after a first attempt without GitHub.
+  expect(screen.queryByLabelText(/Confirmo que quero continuar sem ele/)).not.toBeInTheDocument()
   await ui.click(screen.getByRole('button',{name:'continuar'}))
-  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('profiles',expect.objectContaining({linkedin:'example',github_skip_confirmed:true,consents:{personal_data:'v1',external_profiles:'v1'}})))
-  expect(await screen.findByText('75%')).toBeVisible()
+  expect(api.saveStep).not.toHaveBeenCalled()
+  const skip=await screen.findByLabelText(/Confirmo que quero continuar sem ele/)
+  expect(skip.closest('.application-reveal')).toHaveClass('application-reveal--open')
+  // A second attempt without marking it shakes the check.
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(api.saveStep).not.toHaveBeenCalled()
+  expect(skip.closest('.application-check')).toHaveClass('application-invalid')
+  await ui.click(skip)
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('profiles',expect.not.objectContaining({consents:expect.anything()})))
+  expect(api.saveStep).toHaveBeenCalledWith('profiles',expect.objectContaining({linkedin:'example',github_skip_confirmed:true}))
+  expect(await screen.findByText('70%')).toBeVisible()
 })
 test('origin allows custom text and matches any word in suggestions',async()=>{
   const ui=userEvent.setup()
   vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'origin'})
-  vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'terms',revision:2})
+  vi.mocked(api.saveStep).mockResolvedValueOnce({...draft,current_step:'collaboration',revision:2}).mockResolvedValueOnce({...draft,current_step:'terms',revision:3})
   page()
-  const origin=await screen.findByLabelText('Como conheceu o gaydevs?')
-  await ui.type(origin,'grindr')
-  expect(screen.getByText('App de relacionamento (Tinder, Scruff, Grindr etc.)')).toBeInTheDocument()
+  const origin=await screen.findByRole('combobox',{name:'Como conheceu o gaydevs?'})
+  // The question is the step title; the field itself has no placeholder.
+  expect(screen.getByRole('heading',{name:'como conheceu o gaydevs?'})).toBeVisible()
+  expect(origin).not.toHaveAttribute('placeholder')
+  // No dropdown before typing; it opens with the options that match the text.
+  await ui.click(origin)
+  expect(screen.queryByRole('listbox',{name:'sugestões de origem'})).not.toBeInTheDocument()
+  await ui.type(origin,'r')
+  const options=screen.getByRole('listbox',{name:'sugestões de origem'})
+  expect(within(options).getAllByRole('option').map(o=>o.textContent)).toEqual(expect.arrayContaining(['grindr','scruff','hornet','rede social','trabalho']))
+  await ui.type(origin,'ind')
+  expect(within(options).getAllByRole('option').map(o=>o.textContent)).toEqual(['grindr'])
+  await ui.click(within(options).getByRole('option',{name:'grindr'}))
+  expect(origin).toHaveValue('grindr')
+  expect(screen.queryByRole('listbox',{name:'sugestões de origem'})).not.toBeInTheDocument()
   await ui.clear(origin)
-  await ui.type(origin,'Conversa na faculdade')
-  await ui.click(screen.getByLabelText('Não'))
+  // Only lowercase is kept in this field.
+  await ui.type(origin,'Conversa na Faculdade')
+  expect(origin).toHaveValue('conversa na faculdade')
+  // Collaboration is no longer part of this step.
+  expect(screen.queryByLabelText('Não')).not.toBeInTheDocument()
   await ui.click(screen.getByRole('button',{name:'continuar'}))
-  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('origin',expect.objectContaining({referral_source:'Conversa na faculdade',collaboration_interest:false})))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('origin',{revision:1,referral_source:'conversa na faculdade'}))
+  // Its own step, titled with the question, follows.
+  expect(await screen.findByRole('heading',{name:'quer colaborar?'})).toHaveClass('application-screen--forward')
+  expect(screen.getByText('78%')).toBeVisible()
+  // Optional areas: none is required; the chosen ones are sent as true.
+  const community=screen.getByRole('checkbox',{name:'organização da comunidade'})
+  expect(community).not.toBeRequired()
+  expect(screen.getByRole('checkbox',{name:'desenvolvimento da plataforma'})).not.toBeChecked()
+  await ui.click(community)
+  // Optional free text for other ways to help.
+  await ui.type(screen.getByRole('textbox',{name:'Outras formas de ajudar (opcional)'}),'posso ajudar com design')
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('collaboration',{revision:2,collaboration_community:true,collaboration_platform:false,collaboration_other:'posso ajudar com design'}))
+  expect(await screen.findByRole('heading',{name:'só pra confirmar'})).toBeVisible()
 })
 test('pending restores final state without resubmitting',async()=>{
   vi.mocked(api.getCandidate).mockResolvedValue({...draft,status:'pending',current_step:'submitted'})
@@ -96,18 +452,25 @@ test('requires each consent independently and submits from the saved ready step'
   vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'ready',revision:5})
   vi.mocked(api.submitApplication).mockResolvedValue({...draft,status:'pending',current_step:'submitted',revision:6})
   page()
-  await screen.findByRole('heading',{name:'nossos combinados'})
-  expect(screen.getByRole('link',{name:/sobre a comunidade/})).toHaveAttribute('href','/gaydevs/platform/#sobre')
+  await screen.findByRole('heading',{name:'só pra confirmar'})
+  // Only three simple checks, without links; entry acceptances are not asked again.
   const checks=screen.getAllByRole('checkbox')
-  expect(checks).toHaveLength(5)
-  expect(screen.getByLabelText(/Autorizo o tratamento dos meus dados pessoais conforme a/)).toBeChecked()
-  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(checks.map(check=>check.closest('label')?.textContent)).toEqual(['sou gay','trabalho ou estudo com desenvolvimento de software','entendi as regras dos grupos SFW e NSFW'])
+  expect(screen.queryByRole('link',{name:/sobre a comunidade|regras de convivência|política de privacidade/})).not.toBeInTheDocument()
+  const finish=screen.getByRole('button',{name:'finalizar'})
+  expect(finish).toHaveClass('action-link--accent')
+  // Finishing with missing checks shakes them and stays on the step: no request, no exit.
+  await ui.click(finish)
   expect(api.saveStep).not.toHaveBeenCalled()
+  expect(api.exitCandidate).not.toHaveBeenCalled()
+  expect(screen.getByRole('heading',{name:'só pra confirmar'})).toBeVisible()
+  expect(checks[0].closest('.application-check')).toHaveClass('application-invalid')
   for(const check of checks) if(!(check as HTMLInputElement).checked) await ui.click(check)
-  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  await ui.click(screen.getByRole('button',{name:'finalizar'}))
   await screen.findByRole('heading',{name:'tudo pronto?'})
-  expect(api.saveStep).toHaveBeenCalledWith('terms',{revision:4,consents:Object.fromEntries(terms.consents.map(c=>[c.key,'v1']))})
-  await ui.click(screen.getByRole('button',{name:'enviar candidatura'}))
+  // The final step sends its own four acceptances (entry ones were recorded on the e-mail screen).
+  expect(api.saveStep).toHaveBeenCalledWith('terms',{revision:4,consents:expect.objectContaining({gay:'v1',developer:'v1',sfw:'v1',nsfw:'v1'})})
+  await ui.click(screen.getByRole('button',{name:'enviar candidatura 🌈'}))
   expect(await screen.findByText('100%')).toBeVisible()
   expect(api.submitApplication).toHaveBeenCalledWith(5)
 })

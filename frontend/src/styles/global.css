@@ -46,6 +46,8 @@ section, article, div, li { min-width: 0; }
 .field-action-button--small { width: 18px; height: 18px; }
 .field-action-button--small::before { width: 10px; height: 2px; }
 .field-action-button--small::after { width: 2px; height: 10px; }
+.field-action-button--arrow-right::before { width: 44%; left: 47%; }
+.field-action-button--arrow-right::after { width: 27%; height: 27%; left: 61%; border: solid var(--bg); border-width: 2px 2px 0 0; border-radius: 0; background: none; transform: translate(-50%, -50%) rotate(45deg); }
 .polls-brand.polls-hero-brand { display: inline-flex; align-items: center; gap: clamp(10px, 2vw, 24px); max-width: 100%; color: var(--text); font-size: calc(clamp(3.4rem, 15vw, 8.5rem) * .8); font-weight: 700; line-height: 1.1; letter-spacing: -.075em; }
 .polls-brand.polls-hero-brand img { flex: 0 0 auto; width: clamp(3.4rem, 15vw, 8.5rem); height: clamp(3.4rem, 15vw, 8.5rem); object-fit: contain; transform: translateY(.105em); filter: drop-shadow(0 0 34px #20d7ffaa) drop-shadow(0 0 48px #ff3ac880); }
 .polls-brand.polls-hero-brand > span { display: inline-flex; min-width: 0; white-space: nowrap; }
@@ -195,6 +197,8 @@ section, article, div, li { min-width: 0; }
 .skip-link:focus { transform: translateY(0); }
 .action-link { min-height: 52px; display: inline-flex; justify-content: center; align-items: center; gap: 24px; padding: 14px 24px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--text); color: var(--bg); text-decoration: none; font-weight: 600; font-size: 1rem; line-height: 1.4; transition: transform 180ms, box-shadow 180ms; }
 .action-link--secondary { color: var(--text); background: var(--surface); border-color: var(--border); }
+/* Final actions ("finalizar", "enviar candidatura"): same cyan as checked checkboxes (accent-color). */
+.action-link--accent { color: var(--bg); background: var(--cyan); border-color: var(--cyan); }
 @media (hover: hover) { .action-link:hover { transform: translateY(-2px); box-shadow: 0 0 24px #20d7ff18; } a:not(.action-link):hover { color: var(--cyan); } }
 @media (min-width: 768px) { .section { padding-block: 88px; } }
 @media (max-width: 600px) { .polls-landing-heading { gap: 10px; } .polls-landing-heading .polls-brand.polls-hero-brand, .poll-loading .polls-brand.polls-hero-brand { gap: 8px; font-size: clamp(2.25rem, 10vw, 3.4rem); } .polls-landing-heading .polls-brand.polls-hero-brand img, .poll-loading .polls-brand.polls-hero-brand img { width: clamp(2.8rem, 12vw, 3.4rem); height: clamp(2.8rem, 12vw, 3.4rem); } .poll-create-button { width: clamp(26px, 6.6vw, 32px); height: clamp(26px, 6.6vw, 32px); } .poll-create-button::before { width: 13px; height: 3px; } .poll-create-button::after { width: 3px; height: 13px; } }
@@ -338,3 +342,13 @@ section, article, div, li { min-width: 0; }
   .login-overlay { --login-overlay-top-gap: 96px; }
   .login-dialog { max-height: calc(100vh - var(--login-overlay-top-gap) - 20px); padding: 42px 44px 36px; }
 }
+
+/* Floating WhatsApp button: an icon pill anchored bottom-right that grows to the left on hover/focus to reveal its label. */
+.whatsapp-button { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40; display: inline-flex; align-items: center; height: 56px; padding: 0 14px; border-radius: var(--radius-pill); background: #25d366; color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 10px 28px #0000005c; transition: padding 260ms ease, box-shadow 200ms ease; }
+.whatsapp-button__icon { flex: 0 0 auto; width: 28px; height: 28px; }
+.whatsapp-button__label { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width 260ms ease, margin 260ms ease, opacity 200ms ease; }
+.whatsapp-button:hover, .whatsapp-button:focus-visible { padding-left: 20px; box-shadow: 0 12px 32px #00000080; }
+.whatsapp-button:hover .whatsapp-button__label, .whatsapp-button:focus-visible .whatsapp-button__label { max-width: 120px; margin-right: 10px; opacity: 1; }
+.whatsapp-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* Keeps the white text on hover: the global a:not(.action-link):hover rule would turn it cyan on green. */
+a.whatsapp-button:hover, a.whatsapp-button:focus-visible { color: #fff; }

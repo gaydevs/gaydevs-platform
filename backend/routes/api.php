@@ -23,6 +23,7 @@ Route::get('/applications/config', [ApplicationController::class, 'config']);
 Route::get('/applications/terms', [ApplicationController::class, 'terms']);
 
 Route::prefix('applications')->middleware(EnsureApplicationFrontend::class)->group(function (): void {
+    Route::post('/start', [ApplicationAuthController::class, 'start']);
     Route::post('/otp', [ApplicationAuthController::class, 'issue']);
     Route::post('/verify', [ApplicationAuthController::class, 'verify']);
     Route::get('/session', [ApplicationAuthController::class, 'session'])->middleware(EnsureApplicantSession::class);

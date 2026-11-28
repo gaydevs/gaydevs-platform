@@ -17,7 +17,7 @@ export const about: SectionCopy & { paragraphs: Paragraph[]; highlights: string[
     [{ text: 'buscamos uma comunidade engajada e coesa, não necessariamente grande, sem exigir declaração de preferência partidária.' }],
     [{ text: 'começou com tecnologia, IA e ajuda entre devs — e foi virando também espaço de amizade, apoio, eventos e construção coletiva.' }],
   ],
-  highlights: ['🤝 criar conexões de verdade', '🧠 trocar conhecimento', '🚀 compartilhar oportunidades', '💜 construir comunidade'],
+  highlights: ['🤝 criar conexões de verdade', '🧠 trocar conhecimento', '🚀 compartilhar oportunidades', '💜 construir comunidade', '🌈 sentimento de pertencimento'],
 }
 
 export const applicationBenefits = [
@@ -25,6 +25,8 @@ export const applicationBenefits = [
   '🧠 troca de conhecimento',
   '🚀 oportunidades',
   '🎉 encontros e amizades',
+  '🌈 pertencimento',
+  '🎮 jogos online',
 ]
 
 export const topics: SectionCopy & { items: string[] } = {

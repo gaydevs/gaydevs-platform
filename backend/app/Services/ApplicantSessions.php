@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Enums\ApplicantStatus;
 use App\Models\Applicant;
+use App\Support\RequestCorrelation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie as Cookies;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -32,29 +34,49 @@ class ApplicantSessions
         return $token;
     }
 
+    // Why the last current() call found no session (for diagnostics; never the token itself).
+    public ?string $rejection = null;
+
+    public ?string $rejectedApplicantId = null;
+
     public function current(Request $request): ?Applicant
     {
+        $this->rejection = null;
+        $this->rejectedApplicantId = null;
         $hash = $this->requestHash($request);
         if ($hash === null) {
+            $this->rejection = 'missing_cookie';
+
             return null;
         }
 
         return DB::transaction(function () use ($hash): ?Applicant {
             $session = DB::table('applicant_sessions')->where('token_hash', $hash)->lockForUpdate()->first();
             if ($session === null) {
+                $this->rejection = 'unknown_token';
+
                 return null;
             }
-            if ($session->expires_at <= now()->toDateTimeString()
-                || $session->verified_at <= now()->subDays($this->absoluteDays())->toDateTimeString()
-                || $session->last_seen_at <= now()->subDays($this->idleDays())->toDateTimeString()) {
+            $this->rejectedApplicantId = $session->applicant_id;
+            $expired = match (true) {
+                $session->expires_at <= now()->toDateTimeString() => 'expired',
+                $session->verified_at <= now()->subDays($this->absoluteDays())->toDateTimeString() => 'absolute_limit',
+                $session->last_seen_at <= now()->subDays($this->idleDays())->toDateTimeString() => 'idle_limit',
+                default => null,
+            };
+            if ($expired !== null) {
+                $this->rejection = $expired;
                 DB::table('applicant_sessions')->where('token_hash', $hash)->delete();
 
                 return null;
             }
             $applicant = Applicant::query()->find($session->applicant_id);
             if ($applicant === null || $applicant->email_verified_at === null || $applicant->status === ApplicantStatus::Unverified) {
+                $this->rejection = 'applicant_not_verified';
+
                 return null;
             }
+            $this->rejectedApplicantId = null;
             DB::table('applicant_sessions')->where('token_hash', $hash)->update(['last_seen_at' => now()]);
 
             return $applicant;
@@ -70,6 +92,8 @@ class ApplicantSessions
         if ($session === null || $session->expires_at <= now()->toDateTimeString()
             || $session->verified_at <= now()->subDays($this->absoluteDays())->toDateTimeString()
             || $session->last_seen_at <= now()->subDays($this->idleDays())->toDateTimeString()) {
+            $this->logRejection($request, $session === null ? 'write_session_mismatch' : 'write_session_expired', $applicant->id);
+
             throw new HttpException(401, 'Sessão de candidato necessária.');
         }
     }
@@ -100,6 +124,21 @@ class ApplicantSessions
             false,
             Cookie::SAMESITE_LAX,
         );
+    }
+
+    /**
+     * Records a refused candidate session in the "applications" log (production too, kept LOG_APPLICATIONS_DAYS).
+     * Only the reason, route, request id and the internal applicant id when known: no e-mail, IP or token.
+     */
+    public function logRejection(Request $request, string $reason, ?string $applicantId = null): void
+    {
+        Log::channel('applications')->warning('applications.session_rejected', [
+            'reason' => $reason,
+            'method' => $request->method(),
+            'path' => $request->path(),
+            'request_id' => RequestCorrelation::id($request),
+            'applicant_id' => $applicantId,
+        ]);
     }
 
     private function requestHash(Request $request): ?string
