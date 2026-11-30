@@ -29,6 +29,8 @@ section, article, div, li { min-width: 0; }
 .section-hero__title { margin: 0; }
 .section-hero { display: flex; align-items: center; justify-content: flex-start; gap: clamp(12px, 2vw, 24px); }
 .section-hero .section-hero__title { min-width: 0; }
+/* Summary line right under a section hero (e.g. how many items wait). */
+.section-lead { margin: -12px 0 24px; color: var(--text-muted); font-size: 1.0625rem; }
 .poll-create-button { position: relative; display: inline-grid; flex: 0 0 auto; width: 56px; height: 56px; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: #fff; color: transparent; cursor: pointer; transition: transform 180ms, border-color 180ms, box-shadow 180ms; }
 .poll-create-button::before, .poll-create-button::after { position: absolute; display: block; content: ''; border-radius: var(--radius-pill); background: var(--bg); }
 .poll-create-button::before { width: 24px; height: 4px; }

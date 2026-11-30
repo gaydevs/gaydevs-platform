@@ -8,6 +8,7 @@ use App\Models\Applicant;
 use App\Models\User;
 use App\Services\ApplicantLifecycle;
 use App\Services\ApplicationData;
+use App\Services\ApplicationTerms;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,7 +16,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class AdminApplicationController extends Controller
 {
-    public function __construct(private ApplicantLifecycle $lifecycle, private ApplicationData $data) {}
+    public function __construct(private ApplicantLifecycle $lifecycle, private ApplicationData $data, private ApplicationTerms $terms) {}
 
     public function index(): Response
     {
@@ -23,6 +24,8 @@ class AdminApplicationController extends Controller
         $page->through(fn (Applicant $a) => [
             'id' => $a->id, 'first_name' => $a->first_name, 'last_name' => $a->last_name,
             'submitted_at' => $a->submitted_at?->toIso8601String(), 'status' => $a->status->value,
+            // Shown on the queue card, so the admin can triage without opening each application.
+            'referral_source' => $a->referral_source, 'collaboration_interest' => (bool) $a->collaboration_interest,
         ]);
 
         return response()->json($page);
@@ -75,15 +78,21 @@ class AdminApplicationController extends Controller
 
     private function detail(Applicant $a): array
     {
+        $texts = $this->terms->texts();
+
         return [
             'id' => $a->id, 'status' => $a->status->value, 'revision' => $a->revision,
             'fields' => $this->data->fields($a),
             'whatsapp_url' => $a->whatsapp ? 'https://wa.me/'.ltrim($a->whatsapp, '+') : null,
-            'consents' => $a->consents()->orderBy('accepted_at')->get(['consent_key', 'version', 'accepted_at', 'document_version', 'document_opened', 'document_max_scroll_percent']),
+            // Each acceptance with the text the candidate agreed to, so the admin reads it instead of an internal key.
+            'consents' => $a->consents()->orderBy('accepted_at')
+                ->get(['consent_key', 'version', 'accepted_at', 'document_version', 'document_opened', 'document_max_scroll_percent'])
+                ->map(fn ($consent): array => [...$consent->toArray(), 'text' => $texts[$consent->consent_key] ?? null]),
             'admin_notes' => $a->admin_notes,
             'submitted_at' => $a->submitted_at?->toIso8601String(),
             'reviewed_at' => $a->reviewed_at?->toIso8601String(),
             'reviewed_by' => $a->reviewed_by,
+            'reviewed_by_name' => $a->reviewer?->name,
             'notification_status' => DB::table('application_notifications')->where('applicant_id', $a->id)->value('status'),
         ];
     }

@@ -17,10 +17,11 @@ export function SkeletonCards({ count = 3, meta = true, className = 'poll-list' 
   </div>)}</div>
 }
 
-/** Esqueleto da página inicial de uma seção: o hero real da seção + cards de lista. */
-export function SectionListSkeleton({ section, label, meta = true }: { section: SectionKey; label: string; meta?: boolean }) {
+/** Esqueleto da página inicial de uma seção: o hero real da seção, a linha de resumo (`lead`, opcional) e cards de lista. */
+export function SectionListSkeleton({ section, label, meta = true, lead = false }: { section: SectionKey; label: string; meta?: boolean; lead?: boolean }) {
   return <section className="section-page section-page--landing container skeleton-list" aria-busy="true" aria-live="polite">
     <div aria-hidden="true"><SectionHero section={section} /></div>
+    {lead && <p className="section-lead" aria-hidden="true"><SkeletonText width="16em" /></p>}
     <SkeletonCards meta={meta} />
     <span className="sr-only">{label}</span>
   </section>

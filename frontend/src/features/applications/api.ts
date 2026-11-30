@@ -12,15 +12,17 @@ export interface Fields {
 export interface Consent {
   consent_key: string; version: string; accepted_at: string; document_version?: string | null
   document_opened?: boolean | null; document_max_scroll_percent?: number | null
+  /** Admin detail only: the text the candidate agreed to. */
+  text?: string | null
 }
 export type EntryConsents = { personal_data: string; community: string }
 export interface Proposal { version: string; paragraphs: string[] }
 export interface Terms { version: string; proposal: Proposal; privacy_notice: string; privacy_sections?: {id:string; title:string; text:string}[]; consents: {key: string; version: string; text: string}[] }
 export interface Config { enabled: boolean; sitekey?: string; action?: string; cooldown?: number }
 export interface Session { status: Status; current_step?: Step | 'submitted'; revision?: number; fields?: Fields; whatsapp_url?: string; consents?: Consent[]; terms_version?: string; profile_checks?: Record<string, 'valid' | 'invalid' | 'inconclusive'> }
-export interface Summary { id: string; first_name: string; last_name: string; submitted_at: string; status: Status }
-export interface Detail extends Summary { revision: number; fields: Fields; consents: Consent[]; admin_notes: string | null; whatsapp_url: string | null; reviewed_at: string | null; reviewed_by: string | null; notification_status: string | null }
-export interface Page { data: Summary[]; current_page: number; last_page: number }
+export interface Summary { id: string; first_name: string; last_name: string; submitted_at: string; status: Status; referral_source?: string | null; collaboration_interest?: boolean }
+export interface Detail extends Summary { revision: number; fields: Fields; consents: Consent[]; admin_notes: string | null; whatsapp_url: string | null; reviewed_at: string | null; reviewed_by: string | null; reviewed_by_name?: string | null; notification_status: string | null }
+export interface Page { data: Summary[]; current_page: number; last_page: number; total?: number }
 const change = <T>(path: string, body: object, method = 'POST') => request<T>(path, {method, body: JSON.stringify(body)}, true)
 export const getConfig = () => request<Config>('applications/config')
 export const getTerms = () => request<Terms>('applications/terms')

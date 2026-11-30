@@ -44,7 +44,7 @@ test('admin deep link and menu remain scoped to platform base',async()=>{
   vi.mocked(useAuth).mockReturnValue({user:{id:'admin',name:'Admin',member_type:'admin'},restoring:false,refresh:vi.fn(),logout:vi.fn()})
   vi.mocked(api.listApplications).mockResolvedValue({data:[],current_page:1,last_page:1})
   render(<App/>)
-  expect(await screen.findByText('Nenhuma candidatura pendente.')).toBeVisible()
+  expect(await screen.findByText('Nenhuma candidatura aguardando avaliação.')).toBeVisible()
   await userEvent.setup().click(screen.getByRole('button',{name:'abrir menu'}))
   expect(screen.getByRole('button',{name:'candidaturas'})).toBeVisible()
 })

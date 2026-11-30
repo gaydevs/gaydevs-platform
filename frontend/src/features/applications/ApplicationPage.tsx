@@ -6,6 +6,7 @@ import { WhatsAppButton } from '../../components/WhatsAppButton'
 import { OtpCodeInput } from '../auth/OtpCodeInput'
 import { ActionLink } from '../../components/ActionLink'
 import { SectionBrand } from '../../components/SectionBrand'
+import { ApplicationReviewCard } from './ApplicationReviewCard'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
 import { applicationBenefits, publicLinks } from '../../data/site'
 import { ApiError, messageForApiError, type OtpRequest } from '../auth/api'
@@ -306,11 +307,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
         {step==='collaboration' && <fieldset className="application-fieldset"><legend className="sr-only">Quer colaborar? Marque as áreas que interessam (opcional)</legend>{([['collaboration_community','organização da comunidade'],['collaboration_platform','desenvolvimento da plataforma']] as const).map(([key,text])=><label className="application-check" key={key}><input type="checkbox" checked={Boolean(fields[key])} onChange={e=>update(key,e.target.checked)}/><span>{text}</span></label>)}<textarea className="application-textarea" aria-label="Outras formas de ajudar (opcional)" placeholder="posso ajudar de outras formas! (opcional)" maxLength={500} rows={3} value={fields.collaboration_other??''} onChange={e=>update('collaboration_other',e.target.value)}/></fieldset>}
         {step==='terms' && <>{consent(['gay'],'sou gay')}{consent(['developer'],'estudo ou trabalho com desenvolvimento de software')}{consent(['sfw','nsfw'],'entendi as regras dos grupos SFW e NSFW')}</>}
         {/* "tudo pronto?": the data as an application form inside the card, with the gaydevs logo. */}
-        {step==='ready' && <section className="application-review" aria-label="ficha de candidatura">
-          {/* Badge: the person's name and e-mail head the form; the rainbow border marks the final step. */}
-          <header className="application-review__header"><h2>{[fields.first_name, fields.last_name].filter(Boolean).join(' ') || '—'}</h2><p>{fields.email || '—'}</p></header>
-          <dl className="application-review__list" aria-label="seus dados">{reviewItems(fields, ddi).map(([emoji,label,value,href])=><div className="application-review__row" key={label}><dt><span aria-hidden="true">{emoji}</span> {label}</dt><dd>{href ? <a className="poll-inline-link" href={href} target="_blank" rel="noopener noreferrer">{value}</a> : value}</dd></div>)}</dl>
-        </section>}
+        {/* Badge: the person's name and e-mail head the form; the rainbow border marks the final step. */}
+        {step==='ready' && <ApplicationReviewCard label="ficha de candidatura" listLabel="seus dados" header={{name: [fields.first_name, fields.last_name].filter(Boolean).join(' '), email: fields.email}} items={reviewItems(fields, ddi)} />}
       </>}
       {session && <div className={`application-actions application-actions--form${step==='ready' ? ' application-actions--stack' : ''}`}>
         {/* "finalizar" (last confirmation) and "enviar candidatura 🌈" use the palette green; on "tudo pronto?" the buttons stack: send, back, then exit. */}

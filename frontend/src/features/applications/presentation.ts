@@ -73,6 +73,14 @@ export function reviewItems(fields: Fields, ddi: string): [string, string, strin
     ['🤝', 'quer colaborar', areas.length ? areas.join(' · ') : 'não'],
   ]
 }
+/** The admin's view of the form: stored values (full URLs, E.164 number) shown like the candidate saw them, WhatsApp linked to the chat. */
+export function adminReviewItems(fields: Fields, whatsappUrl: string | null): [string, string, string, string?][] {
+  const items = reviewItems(editableFields(fields), splitWhatsapp(fields.whatsapp).ddi)
+  return [
+    ['✉️', 'e-mail', fields.email || '—', fields.email ? `mailto:${fields.email}` : undefined],
+    ...items.map((item): [string, string, string, string?] => item[1] === 'whatsapp' ? [item[0], item[1], displayWhatsapp(fields.whatsapp) || '—', whatsappUrl ?? undefined] : item),
+  ]
+}
 /** Splits a stored "+55…" number into DDI and local part; other countries keep the whole number with an empty DDI. */
 export function splitWhatsapp(value: string | null): {ddi: string; number: string} {
   if (!value) return {ddi: DEFAULT_DDI, number: ''}

@@ -97,12 +97,7 @@
 .application-error { color: var(--danger); }
 .application-panel details { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .application-panel details summary { cursor: pointer; color: var(--cyan); }
-.application-panel textarea { min-height: 120px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text); font: inherit; resize: vertical; }
-.application-data { display: grid; gap: 12px; }
-.application-data div { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-.application-data dt { color: var(--text-muted); font-size: .85rem; }
-.application-data dd { overflow-wrap: anywhere; }
-.application-list-item { text-align: left; color: var(--text); }
+.application-panel textarea, .application-decision textarea { min-height: 120px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text); font: inherit; resize: vertical; }
 .application-space { overflow-wrap: anywhere; }
 .application-suggestions { display: grid; gap: 6px; }
 .application-suggestions button { text-align: left; background: var(--surface-soft); color: var(--text); padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
@@ -131,7 +126,47 @@
 .application-actions--stack { flex-direction: column; align-items: stretch; }
 .application-actions--stack > .action-link { flex: none; width: 100%; }
 
-/* Admin application detail: polls page layout, readable column for the data and actions. */
-.application-admin-detail { display: grid; gap: 20px; }
-.application-admin-detail > :not(.section-heading) { max-width: 760px; }
-.application-admin-detail .section-heading { margin-bottom: 8px; }
+/* Admin area (/applicants): queue cards like the poll cards; detail = candidate form + sticky decision panel + git-log record. */
+.application-status--pending { color: var(--cyan); }
+.application-status--approved { color: var(--green); }
+.application-status--rejected { color: var(--status-closed); }
+.application-card { color: var(--text); text-decoration: none; }
+.application-card .poll-card__dates { display: block; margin-top: 10px; }
+.application-pagination { justify-content: space-between; margin-top: 24px; color: var(--text-muted); font: .8125rem var(--font-mono); }
+.application-admin-error { margin-bottom: 24px; }
+.application-admin-detail .section-heading h1 { margin-top: 10px; }
+.application-admin-detail .section-heading .poll-date-meta { margin-top: 14px; }
+.application-admin-layout { display: grid; grid-template-areas: 'form' 'decision' 'record'; gap: 32px; }
+.application-admin-layout > .application-review { grid-area: form; min-width: 0; }
+.application-admin-layout > .application-decision { grid-area: decision; }
+.application-admin-layout > .application-record { grid-area: record; min-width: 0; margin-top: 16px; }
+.application-decision { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.application-decision .action-link { width: 100%; }
+.application-decision__notes { display: grid; gap: 8px; }
+.application-decision__notes > span { color: var(--text-muted); font-size: .875rem; }
+.application-decision__notes > p { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.application-decision__verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.application-decision__confirm { display: grid; gap: 12px; }
+.application-decision__confirm > p { color: var(--text); }
+.application-decision__result { font: .8125rem var(--font-mono); line-height: 1.6; }
+@media (min-width: 900px) {
+  .application-admin-layout { grid-template-areas: 'form decision' 'record decision'; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); grid-template-rows: auto 1fr; align-items: start; column-gap: 32px; }
+  /* Stays in view under the header and the section bar while the form and record scroll. */
+  .application-decision { position: sticky; top: 132px; }
+}
+.application-record > h2 { margin-bottom: 24px; font-size: clamp(1.4rem, 3vw, 2rem); }
+.application-record .timeline-entry::before { box-shadow: 0 0 0 5px var(--bg); }
+.application-record .timeline-entry h3 { font-family: var(--font-sans); font-size: 1rem; letter-spacing: 0; }
+.application-record__lines { display: grid; gap: 14px; padding: 0; list-style: none; }
+.commit-consent { --commit-color: var(--cyan); }
+.commit-submit { --commit-color: var(--yellow); }
+.commit-approved { --commit-color: var(--green); }
+.commit-rejected { --commit-color: var(--status-closed); }
+/* Wider label column than the candidate's dialog, so labels stay on one line. */
+.application-admin-layout .application-review__row { grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); }
+@media (max-width: 520px) { .application-admin-layout .application-review__row { grid-template-columns: 1fr; } }
+/* Detail skeleton: the form without the rainbow border, textarea as tall as the real one, same heading margin as the page. */
+.application-admin-detail.skeleton-detail .section-heading { margin-bottom: 36px; }
+@media (min-width: 1024px) { .application-admin-detail.skeleton-detail .section-heading { margin-bottom: 48px; } }
+.skeleton-detail .application-review { border-color: var(--border); background: var(--surface-soft); box-shadow: none; }
+.skeleton__textarea--notes { height: 120px; }

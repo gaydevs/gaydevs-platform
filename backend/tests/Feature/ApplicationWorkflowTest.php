@@ -156,8 +156,12 @@ test('admin routes reject visitors members and candidates and sort by submission
     $this->actingAs(User::factory()->create())->getJson('/applications')->assertForbidden();
     $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
     // The admin list lives at the bare /applications prefix and stays private like the candidate routes.
+    $a->forceFill(['referral_source' => 'amigo', 'collaboration_interest' => true])->save();
     $this->actingAs($admin)->getJson('/applications')->assertOk()->assertJsonPath('data.0.id', $b->id)->assertJsonPath('data.1.id', $a->id)
-        ->assertHeader('Cache-Control', 'no-store, private');
+        ->assertHeader('Cache-Control', 'no-store, private')
+        // Queue cards carry what the admin triages by, plus the pending total for the heading.
+        ->assertJsonPath('data.1.referral_source', 'amigo')->assertJsonPath('data.1.collaboration_interest', true)
+        ->assertJsonPath('data.0.collaboration_interest', false)->assertJsonPath('total', 2);
     // Every field collected by the wizard reaches the admin review.
     $this->getJson('/applications/'.$a->id)->assertOk()->assertJsonPath('fields.email', $a->email)
         ->assertJsonStructure(['fields' => [
@@ -165,6 +169,15 @@ test('admin routes reject visitors members and candidates and sort by submission
             'collaboration_interest', 'collaboration_community', 'collaboration_platform', 'collaboration_other', 'github_skip_confirmed',
         ]]);
     $this->patchJson('/applications/'.$a->id, ['first_name' => 'Other'])->assertStatus(405);
+});
+
+test('the admin detail shows each acceptance with the text the candidate agreed to', function () {
+    $a = workflowReady($this);
+    $this->postJson('/applications/submit', ['revision' => $a->revision])->assertOk();
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
+    $consents = collect($this->actingAs($admin)->getJson('/applications/'.$a->id)->assertOk()->json('consents'))->keyBy('consent_key');
+    expect($consents['gay']['text'])->toBe('sou gay')
+        ->and($consents['personal_data']['text'])->toBe(app(ApplicationTerms::class)->texts()['personal_data']);
 });
 
 test('admin notes use revision and approval and rejection remain atomic', function () {
@@ -179,6 +192,8 @@ test('admin notes use revision and approval and rejection remain atomic', functi
     $this->postJson('/applications/'.$a->id.'/reject')->assertConflict();
     expect(User::where('applicant_id', $a->id)->count())->toBe(1)
         ->and($a->refresh()->reviewed_by)->toBe($admin->id);
+    // The decided application names who decided it.
+    $this->getJson('/applications/'.$a->id)->assertJsonPath('reviewed_by_name', $admin->name);
     $this->postJson('/applications/'.$b->id.'/reject')->assertOk()->assertJsonPath('status', 'rejected');
     expect($b->refresh()->member)->toBeNull();
 });
