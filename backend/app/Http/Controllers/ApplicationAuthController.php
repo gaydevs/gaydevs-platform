@@ -112,7 +112,7 @@ class ApplicationAuthController extends Controller
         if ($subject === null) {
             return response()->json(['message' => 'Código inválido ou expirado.'], 422);
         }
-        $sessions->revoke($request);
+        $sessions->revoke($request, 'replaced');
         if ($subject instanceof User) {
             $response = response()->json(['status' => 'member', 'next' => 'login']);
             $response->headers->setCookie($sessions->cookie('', true));
@@ -160,7 +160,7 @@ class ApplicationAuthController extends Controller
 
     public function logout(Request $request, ApplicantSessions $sessions): Response
     {
-        $sessions->revoke($request);
+        $sessions->revoke($request, 'logout');
         $response = response()->noContent();
         $response->headers->setCookie($sessions->cookie('', true));
 

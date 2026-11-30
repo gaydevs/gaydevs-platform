@@ -235,7 +235,9 @@ test('candidate sessions rotate and expire independently of member sessions', fu
     $this->getJson('/applications/session')->assertOk();
     $this->travel(4)->days();
     $this->getJson('/applications/session')->assertUnauthorized();
-    expect(DB::table('applicant_sessions')->count())->toBe(0);
+    // Nothing is deleted: the replaced and the expired sessions stay as history.
+    expect(DB::table('applicant_sessions')->orderBy('id')->pluck('end_reason')->all())->toBe(['replaced', 'expired'])
+        ->and(DB::table('applicant_sessions')->whereNull('ended_at')->count())->toBe(0);
 });
 
 test('candidate session expires by inactivity and logout revokes its token', function () {
@@ -244,6 +246,7 @@ test('candidate session expires by inactivity and logout revokes its token', fun
     $this->withCookie(ApplicantSessions::COOKIE, $token)->getJson('/applications/session')->assertOk();
     $this->postJson('/applications/logout')->assertNoContent();
     $this->getJson('/applications/session')->assertUnauthorized();
+    expect(DB::table('applicant_sessions')->where('token_hash', hash('sha256', $token))->value('end_reason'))->toBe('logout');
     $new = app(ApplicantSessions::class)->issue($applicant);
     $this->travel(31)->days();
     $this->withCookie(ApplicantSessions::COOKIE, $new)->getJson('/applications/session')->assertUnauthorized();
@@ -275,7 +278,8 @@ test('member login revokes a candidate cookie without granting candidate access'
     $member = User::factory()->create();
     $login = OtpRequest::factory()->for($member)->create();
     $this->withCookie(ApplicantSessions::COOKIE, $token)->postJson('/auth/verify', ['otp_request_id' => $login->id, 'code' => '123456'])->assertNoContent();
-    expect(DB::table('applicant_sessions')->where('applicant_id', $candidate->id)->exists())->toBeFalse();
+    expect(DB::table('applicant_sessions')->where('applicant_id', $candidate->id)->whereNull('ended_at')->exists())->toBeFalse()
+        ->and(DB::table('applicant_sessions')->where('applicant_id', $candidate->id)->value('end_reason'))->toBe('member_login');
     $this->assertAuthenticatedAs($member);
     $this->getJson('/applications/session')->assertUnauthorized();
 });

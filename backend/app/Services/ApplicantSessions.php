@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\ApplicantStatus;
 use App\Models\Applicant;
 use App\Support\RequestCorrelation;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie as Cookies;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,10 @@ class ApplicantSessions
             throw new ConflictHttpException('Candidatura indisponível.');
         }
         $token = bin2hex(random_bytes(32));
-        DB::table('applicant_sessions')->updateOrInsert(['applicant_id' => $applicant->id], [
+        // One active session per application: the previous one ends as "replaced" and stays as history.
+        $this->end(DB::table('applicant_sessions')->where('applicant_id', $applicant->id), 'replaced');
+        DB::table('applicant_sessions')->insert([
+            'applicant_id' => $applicant->id,
             'token_hash' => $this->hash($token),
             'verified_at' => now(),
             'last_seen_at' => now(),
@@ -58,6 +62,11 @@ class ApplicantSessions
                 return null;
             }
             $this->rejectedApplicantId = $session->applicant_id;
+            if ($session->ended_at !== null) {
+                $this->rejection = 'ended_'.$session->end_reason;
+
+                return null;
+            }
             $expired = match (true) {
                 $session->expires_at <= now()->toDateTimeString() => 'expired',
                 $session->verified_at <= now()->subDays($this->absoluteDays())->toDateTimeString() => 'absolute_limit',
@@ -66,7 +75,7 @@ class ApplicantSessions
             };
             if ($expired !== null) {
                 $this->rejection = $expired;
-                DB::table('applicant_sessions')->where('token_hash', $hash)->delete();
+                $this->end(DB::table('applicant_sessions')->where('token_hash', $hash), $expired);
 
                 return null;
             }
@@ -88,7 +97,7 @@ class ApplicantSessions
     {
         $hash = $this->requestHash($request);
         $session = $hash ? DB::table('applicant_sessions')->where('applicant_id', $applicant->id)
-            ->where('token_hash', $hash)->lockForUpdate()->first() : null;
+            ->where('token_hash', $hash)->whereNull('ended_at')->lockForUpdate()->first() : null;
         if ($session === null || $session->expires_at <= now()->toDateTimeString()
             || $session->verified_at <= now()->subDays($this->absoluteDays())->toDateTimeString()
             || $session->last_seen_at <= now()->subDays($this->idleDays())->toDateTimeString()) {
@@ -98,17 +107,23 @@ class ApplicantSessions
         }
     }
 
-    public function revoke(Request $request): void
+    // Ends (never deletes) the session of the request's cookie, recording why.
+    public function revoke(Request $request, string $reason): void
     {
         if ($hash = $this->requestHash($request)) {
-            DB::table('applicant_sessions')->where('token_hash', $hash)->delete();
+            $this->end(DB::table('applicant_sessions')->where('token_hash', $hash), $reason);
         }
     }
 
-    public function clear(Request $request): void
+    public function clear(Request $request, string $reason): void
     {
-        $this->revoke($request);
+        $this->revoke($request, $reason);
         Cookies::queue($this->cookie('', true));
+    }
+
+    private function end(Builder $sessions, string $reason): void
+    {
+        $sessions->whereNull('ended_at')->update(['ended_at' => now(), 'end_reason' => $reason]);
     }
 
     public function cookie(string $token, bool $expired = false): Cookie
