@@ -44,7 +44,7 @@ applications:notifications uma vez por dia, às 09:00 (APP_TIMEZONE), enviando u
 | failed | revisar configuração/cotas; falha pré-envio |
 | unknown | entrega não comprovada; não reenviar automaticamente |
 
-Admin consulta notification_status e fila. Verificar metadados autorizados do provedor. Se não confirmar entrega, atender manualmente pela fila; intervenção exige autorização, registro e backup. Não retornar unknown a pending sem prova de não entrega. Aviso contém somente link interno autenticado; MAIL_MAILER=log apenas em QA isolado.
+Admin consulta notification_status e fila. Verificar metadados autorizados do provedor. Se não confirmar entrega, atender manualmente pela fila; intervenção exige autorização, registro e backup. Não retornar unknown a pending sem prova de não entrega. Aviso contém somente a quantidade de candidaturas submetidas e o link autenticado para a lista (/applicants), sem dados pessoais; MAIL_MAILER=log apenas em QA isolado.
 
 ## Privacidade e gates
 

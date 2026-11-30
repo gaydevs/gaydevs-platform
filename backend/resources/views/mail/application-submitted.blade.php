@@ -1,5 +1,3 @@
-{{ count($reviewUrls) === 1 ? '1 candidatura aguarda' : count($reviewUrls).' candidaturas aguardam' }} avaliação. Acesse a área administrativa autenticada para analisar:
+{{ $headline }}.
 
-@foreach ($reviewUrls as $reviewUrl)
-- {{ $reviewUrl }}
-@endforeach
+Avalie na área de candidaturas: {{ $queueUrl }}

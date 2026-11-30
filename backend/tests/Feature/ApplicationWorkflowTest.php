@@ -183,29 +183,52 @@ test('admin notes use revision and approval and rejection remain atomic', functi
     expect($b->refresh()->member)->toBeNull();
 });
 
-test('outbox sends a minimal authenticated link only once and reserves shared budget', function () {
+test('outbox sends the summary only once and reserves shared budget', function () {
     $a = workflowReady($this);
     $this->postJson('/applications/submit', ['revision' => $a->revision])->assertOk();
     $worker = app(ApplicationNotifications::class);
     expect($worker->process())->toBe(1)->and($worker->process())->toBe(0);
-    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrls === ['https://example.test/platform/applicants/'.$a->id] && $mail->hasTo('admin@example.test'));
+    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->count === 1 && $mail->queueUrl === 'https://example.test/platform/applicants' && $mail->hasTo('admin@example.test'));
     expect(DB::table('application_notifications')->where('applicant_id', $a->id)->value('status'))->toBe('sent');
 });
 
-test('the daily summary lists every pending application in a single e-mail', function () {
+test('the daily summary counts every pending application in a single e-mail, without personal data', function () {
     $worker = app(ApplicationNotifications::class);
     $first = workflowPending();
+    $first->forceFill(['email' => 'ana@example.test', 'whatsapp' => '+5511999887766'])->save();
     $second = workflowPending();
     $worker->enqueue($first);
     $this->travel(1)->minute();
     $worker->enqueue($second);
     expect($worker->process())->toBe(2)->and($worker->process())->toBe(0);
     Mail::assertSentCount(1);
-    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrls === [
-        'https://example.test/platform/applicants/'.$first->id,
-        'https://example.test/platform/applicants/'.$second->id,
-    ] && $mail->envelope()->subject === 'Candidaturas gaydevs para avaliar: 2');
+    Mail::assertSent(ApplicationSubmittedMail::class, function ($mail) use ($first) {
+        expect($mail->count)->toBe(2)
+            ->and($mail->queueUrl)->toBe('https://example.test/platform/applicants')
+            ->and($mail->envelope()->subject)->toBe('2 candidatos submeteram candidaturas');
+        $mail->assertSeeInText('2 candidatos submeteram candidaturas.');
+        $mail->assertSeeInText('https://example.test/platform/applicants');
+        // Only the count and the queue link: no names, contacts or per-application links.
+        $mail->assertDontSeeInText('Test Candidate');
+        $mail->assertDontSeeInText('ana@example.test');
+        $mail->assertDontSeeInText('99988');
+        $mail->assertDontSeeInText($first->id);
+
+        return true;
+    });
     expect(DB::table('application_notifications')->where('status', 'sent')->count())->toBe(2);
+});
+
+test('a single application is announced in the singular', function () {
+    $worker = app(ApplicationNotifications::class);
+    $worker->enqueue(workflowPending());
+    expect($worker->process())->toBe(1);
+    Mail::assertSent(ApplicationSubmittedMail::class, function ($mail) {
+        expect($mail->envelope()->subject)->toBe('Um candidato submeteu uma candidatura');
+        $mail->assertSeeInText('Um candidato submeteu uma candidatura.');
+
+        return true;
+    });
 });
 
 test('the summary is scheduled once a day at the configured time', function () {
@@ -248,7 +271,7 @@ test('outbox builds development notification links from the shared frontend URL'
     $worker = app(ApplicationNotifications::class);
     $worker->enqueue($a);
     expect($worker->process())->toBe(1);
-    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrls === ['http://localhost:5173/gaydevs/platform/applicants/'.$a->id] && $mail->hasTo('notifications@example.test'));
+    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->queueUrl === 'http://localhost:5173/gaydevs/platform/applicants' && $mail->hasTo('notifications@example.test'));
 });
 
 test('outbox consumes the configured frontend URL without environment validation', function () {
@@ -257,7 +280,7 @@ test('outbox consumes the configured frontend URL without environment validation
     $worker = app(ApplicationNotifications::class);
     $worker->enqueue($a);
     expect($worker->process())->toBe(1);
-    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrls === ['http://example.test/platform?x=1#anchor/applicants/'.$a->id]);
+    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->queueUrl === 'http://example.test/platform?x=1#anchor/applicants');
 });
 
 test('outbox rejects a missing frontend URL', function () {

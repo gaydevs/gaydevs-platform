@@ -11,7 +11,7 @@ use Throwable;
 
 class ApplicationNotifications
 {
-    // Applications listed in one daily e-mail; any remainder goes in the next run.
+    // Applications counted in one daily e-mail; any remainder goes in the next run.
     private const BATCH_LIMIT = 200;
 
     public function __construct(private ApplicationRateLimiter $limits, private EmailSender $sender) {}
@@ -67,9 +67,7 @@ class ApplicationNotifications
                 return 0;
             }
             try {
-                $this->sender->sendReserved($recipient, new ApplicationSubmittedMail(
-                    $claimed->map(fn (string $id) => $base.'/applicants/'.$id)->all(),
-                ));
+                $this->sender->sendReserved($recipient, new ApplicationSubmittedMail($claimed->count(), $base.'/applicants'));
             } catch (Throwable) {
                 DB::table('application_notifications')->whereIn('applicant_id', $claimed)->where('status', 'sending')
                     ->update(['status' => 'unknown', 'updated_at' => now()]);
