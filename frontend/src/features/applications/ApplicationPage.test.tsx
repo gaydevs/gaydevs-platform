@@ -195,16 +195,18 @@ test('the ready step shows every value typed in the wizard',async()=>{
   page()
   expect(await screen.findByRole('heading',{name:'tudo pronto?'})).toBeVisible()
   const summary=document.querySelector<HTMLElement>('dl[aria-label="seus dados"]')!
-  // Each row starts with an emoji; the form shows the gaydevs logo and the stacked green send button.
-  expect(summary.querySelector('dt')!.textContent).toBe('📧 e-mail')
+  // Badge: name and e-mail head the form (no logo); rows start with an emoji.
   const form=screen.getByRole('region',{name:'ficha de candidatura'})
-  expect(form.querySelector('.brand-logo')).not.toBeNull()
+  expect(within(form).getByRole('heading',{name:'Teste Gdev'})).toBeVisible()
+  expect(within(form).getByText('test@example.test')).toBeVisible()
+  expect(form.querySelector('.brand-logo')).toBeNull()
+  expect(summary.querySelector('dt')!.textContent).toBe('📱 whatsapp')
   const buttons=Array.from(document.querySelectorAll('.application-actions--stack > button')).map(button=>button.textContent)
   expect(buttons).toEqual(['enviar candidatura 🌈','voltar'])
   expect(screen.getByRole('button',{name:'enviar candidatura 🌈'})).toHaveClass('action-link--accent')
   const rows=Object.fromEntries(Array.from(summary.querySelectorAll('div')).map(row=>[row.querySelector('dt')!.textContent!.replace(/^\S+ /,''),row.querySelector('dd')!.textContent]))
   expect(rows).toEqual({
-    'e-mail':'test@example.test','nome':'Teste Gdev','whatsapp':'+55 (11) 99988-7766',
+    'whatsapp':'+55 (11) 99988-7766',
     'linkedin':'linkedin.com/in/teste','github':'não informado','instagram':'instagram.com/teste.gdev',
     'como conheceu o gaydevs':'grindr','quer colaborar':'organização da comunidade · design',
   })

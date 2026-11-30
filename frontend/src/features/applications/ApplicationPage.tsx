@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { FieldControl } from '../../components/FieldControl'
 import { FieldActionButton } from '../../components/FieldActionButton'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
-import { BrandLogo } from '../../components/BrandLogo'
 import { WhatsAppButton } from '../../components/WhatsAppButton'
 import { OtpCodeInput } from '../auth/OtpCodeInput'
 import { ActionLink } from '../../components/ActionLink'
@@ -308,7 +307,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
         {step==='terms' && <>{consent(['gay'],'sou gay')}{consent(['developer'],'estudo ou trabalho com desenvolvimento de software')}{consent(['sfw','nsfw'],'entendi as regras dos grupos SFW e NSFW')}</>}
         {/* "tudo pronto?": the data as an application form inside the card, with the gaydevs logo. */}
         {step==='ready' && <section className="application-review" aria-label="ficha de candidatura">
-          <header className="application-review__header"><BrandLogo linked={false} /><span className="application-review__title">ficha de candidatura</span></header>
+          {/* Badge: the person's name and e-mail head the form; the rainbow border marks the final step. */}
+          <header className="application-review__header"><h2>{[fields.first_name, fields.last_name].filter(Boolean).join(' ') || '—'}</h2><p>{fields.email || '—'}</p></header>
           <dl className="application-review__list" aria-label="seus dados">{reviewItems(fields, ddi).map(([emoji,label,value,href])=><div className="application-review__row" key={label}><dt><span aria-hidden="true">{emoji}</span> {label}</dt><dd>{href ? <a className="poll-inline-link" href={href} target="_blank" rel="noopener noreferrer">{value}</a> : value}</dd></div>)}</dl>
         </section>}
       </>}

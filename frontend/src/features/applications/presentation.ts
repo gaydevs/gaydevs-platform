@@ -60,13 +60,11 @@ export function phonePlaceholder(ddi: string): string {
 }
 export const isValidWhatsapp =(ddi: string, digits: string) => isKnownDdi(ddi) && isValidPhoneNumber(`+${ddi}${digits}`)
 export const DEFAULT_DDI = '55'
-/** Rows of the "tudo pronto?" summary: emoji, label, every value typed in the wizard and, for profiles, its link. */
+/** Rows of the "tudo pronto?" summary below the badge (name and e-mail are its header): emoji, label, value and, for profiles, its link. */
 export function reviewItems(fields: Fields, ddi: string): [string, string, string, string?][] {
   const profile = (network: keyof typeof prefixes): [string, string?] => fields[network] ? [prefixes[network] + fields[network], `https://${prefixes[network]}${fields[network]}`] : ['não informado']
   const areas = [fields.collaboration_community && 'organização da comunidade', fields.collaboration_platform && 'desenvolvimento da plataforma', fields.collaboration_other?.trim()].filter(Boolean)
   return [
-    ['📧', 'e-mail', fields.email || '—'],
-    ['🙋', 'nome', [fields.first_name, fields.last_name].filter(Boolean).join(' ') || '—'],
     ['📱', 'whatsapp', fields.whatsapp ? `+${ddi} ${formatPhone(ddi, fields.whatsapp)}` : '—'],
     ['💼', 'linkedin', ...profile('linkedin')],
     ['🐙', 'github', ...profile('github')],

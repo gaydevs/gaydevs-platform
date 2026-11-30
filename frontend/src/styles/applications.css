@@ -116,9 +116,11 @@
 .application-textarea:focus { border-color: var(--cyan); outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 
 /* "tudo pronto?": application form card with the gaydevs logo and dashed form lines. */
-.application-review { display: grid; gap: 14px; padding: clamp(16px, 4vw, 22px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-soft); }
-.application-review__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-bottom: 14px; border-bottom: 1px dashed var(--border); }
-.application-review__title { color: var(--cyan); font-family: var(--font-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+/* Rainbow border (padding-box/border-box) and the icons' cyan/pink glow mark the final step. */
+.application-review { display: grid; gap: 14px; padding: clamp(16px, 4vw, 22px); border: 1px solid transparent; border-radius: var(--radius-lg); background: linear-gradient(var(--surface-soft), var(--surface-soft)) padding-box, var(--rainbow) border-box; box-shadow: 0 0 28px #20d7ff26, 0 0 46px #ff3ac81c; }
+.application-review__header { display: grid; gap: 2px; padding-bottom: 14px; border-bottom: 1px dashed var(--border); }
+.application-review__header h2 { margin: 0; overflow-wrap: anywhere; }
+.application-review__header p { color: var(--text-muted); font-size: .9rem; overflow-wrap: anywhere; }
 .application-review__list { display: grid; margin: 0; }
 .application-review__row { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 2px 12px; padding: 10px 0; border-bottom: 1px dashed var(--border); }
 .application-review__row:last-child { border-bottom: 0; }
