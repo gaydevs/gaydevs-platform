@@ -21,7 +21,7 @@ Oferecer uma porta de entrada pública para a comunidade GayDevs, com candidatur
 7. Incentivar seguir Instagram e GitHub do GayDevs e do luvittor, sem verificação automática de seguidores.
 8. Exibir termos e confirmações diretas. Registrar individualmente as versões e timestamps dos aceites exigidos:
    - Ser gay (aceite próprio) e trabalhar ou estudar com desenvolvimento de software (aceite próprio); conhecer a proposta de uma comunidade engajada e coesa, não necessariamente grande (aceite da entrada).
-   - Ajuste de 2026-11-28: o aceite separado sobre o caráter progressista, de esquerda, inclusivo e seguro deixou de ser exigido; a etapa final tem só três checks simples, sem links: "sou gay", "trabalho ou estudo com desenvolvimento de software" e "entendi as regras dos grupos SFW e NSFW" (este registra os aceites SFW e NSFW).
+   - Ajuste de 2026-11-28: o aceite separado sobre o caráter progressista, de esquerda, inclusivo e seguro deixou de ser exigido; a etapa final tem só três checks simples, sem links: "sou gay", "estudo ou trabalho com desenvolvimento de software" e "entendi as regras dos grupos SFW e NSFW" (este registra os aceites SFW e NSFW).
    - Ler e aceitar termos básicos e regras do grupo principal SFW, primeiro grupo de ingresso.
    - Respeitar a restrição de conteúdo adulto e flerte ao único grupo NSFW, `/gdevs/off-topic-nsfw`, no contexto dos grupos.
    - Autorizar especificamente o tratamento de dados pessoais e sensíveis para análise e administração da candidatura/comunidade. A consulta aos perfis externos informados é coberta por essa autorização e pela política de privacidade, sem aceite separado (ajuste de 2026-11-28).

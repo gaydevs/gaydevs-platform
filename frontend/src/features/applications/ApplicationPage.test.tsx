@@ -456,7 +456,7 @@ test('requires each consent independently and submits from the saved ready step'
   await screen.findByRole('heading',{name:'só pra confirmar'})
   // Only three simple checks, without links; entry acceptances are not asked again.
   const checks=screen.getAllByRole('checkbox')
-  expect(checks.map(check=>check.closest('label')?.textContent)).toEqual(['sou gay','trabalho ou estudo com desenvolvimento de software','entendi as regras dos grupos SFW e NSFW'])
+  expect(checks.map(check=>check.closest('label')?.textContent)).toEqual(['sou gay','estudo ou trabalho com desenvolvimento de software','entendi as regras dos grupos SFW e NSFW'])
   expect(screen.queryByRole('link',{name:/sobre a comunidade|regras de convivência|política de privacidade/})).not.toBeInTheDocument()
   const finish=screen.getByRole('button',{name:'finalizar'})
   expect(finish).toHaveClass('action-link--accent')

@@ -10,7 +10,7 @@ class ApplicationTerms
     // Only a human-reviewed release may replace the draft and set this to true.
     public const FINALIZED = false;
 
-    public const VERSION = '2026-11-28-draft-5';
+    public const VERSION = '2026-11-30-draft-6';
 
     public const PRIVACY_VERSION = '2026-11-28-draft-5';
 
@@ -25,7 +25,7 @@ class ApplicationTerms
     {
         return [
             'gay' => 'sou gay',
-            'developer' => 'trabalho ou estudo com desenvolvimento de software',
+            'developer' => 'estudo ou trabalho com desenvolvimento de software',
             'community' => 'Conheço a proposta de uma comunidade engajada e coesa, não necessariamente grande.',
             'sfw' => 'Li e aceito as regras básicas do grupo principal SFW, primeiro grupo de ingresso: respeito, convivência e ausência de conteúdo adulto ou flerte.',
             'nsfw' => 'Respeitarei a restrição de conteúdo adulto e flerte ao único grupo NSFW.',
