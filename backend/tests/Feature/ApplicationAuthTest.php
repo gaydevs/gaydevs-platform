@@ -395,3 +395,32 @@ test('refused candidate sessions are logged with the reason only, but a visitor 
         ->and($records[0][1])->toHaveKey('request_id')
         ->and(json_encode($records[0][1]))->not->toContain($token);
 });
+
+test('application events and candidate session requests keep the request origin, across several IPs', function () {
+    $ipOf = fn (?int $observationId) => VisitorObservation::query()->find($observationId)?->ipGeolocation?->ipAddress?->ip;
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+        ->postJson('/applications/start', ['email' => 'origin@example.test', 'consents' => applicationEntryConsents()])->assertNoContent();
+    $applicant = Applicant::sole();
+    // The event created before any session points to the request that created the application.
+    expect($ipOf($applicant->events()->where('event_type', 'created')->sole()->visitor_observation_id))->toBe('203.0.113.10');
+
+    $challenge = requestApplicationCode($this, 'origin@example.test');
+    $token = verifyApplicationCode($this, $challenge)->assertOk()->getCookie(ApplicantSessions::COOKIE)->getValue();
+    $this->withCookie(ApplicantSessions::COOKIE, $token);
+    $session = DB::table('applicant_sessions')->where('applicant_id', $applicant->id)->sole();
+    $verified = $applicant->events()->where('event_type', 'email_verified')->sole();
+    expect(VisitorObservation::query()->find($verified->visitor_observation_id)->applicant_session_id)->toBe($session->id);
+
+    // The same session used from two other IPs: one session, several requests, each with its IP.
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->getJson('/applications/session')->assertOk();
+    $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.44'])->getJson('/applications/session')->assertOk();
+    $ips = VisitorObservation::query()->where('applicant_session_id', $session->id)->get()
+        ->map(fn (VisitorObservation $observation) => $observation->ipGeolocation?->ipAddress?->ip)->all();
+    expect($ips)->toContain('198.51.100.7', '192.0.2.44');
+
+    // Leaving also stays in the session history (paths of these routes are stored redacted).
+    $before = VisitorObservation::query()->where('applicant_session_id', $session->id)->count();
+    $this->postJson('/applications/logout')->assertNoContent();
+    expect(VisitorObservation::query()->where('applicant_session_id', $session->id)->count())->toBe($before + 1);
+});

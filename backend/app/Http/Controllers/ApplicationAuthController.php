@@ -103,11 +103,11 @@ class ApplicationAuthController extends Controller
         $scrolledDocuments = $data['scrolled_documents'] ?? null;
         $token = null;
         $subject = $otp->verify($data['otp_request_id'], (string) $data['code'], $request->ip(), $this->observation($request),
-            function (Applicant|User $subject) use ($sessions, $terms, $openedDocuments, $scrolledDocuments, &$token): void {
+            function (Applicant|User $subject) use ($request, $sessions, $terms, $openedDocuments, $scrolledDocuments, &$token): void {
                 if ($subject instanceof Applicant && $subject->status === ApplicantStatus::Draft) {
                     $terms->record($subject, ApplicationTerms::ENTRY_CONSENTS, $openedDocuments, $scrolledDocuments);
                 }
-                $token = $subject instanceof Applicant ? $sessions->issue($subject) : null;
+                $token = $subject instanceof Applicant ? $sessions->issue($subject, $request) : null;
             });
         if ($subject === null) {
             return response()->json(['message' => 'Código inválido ou expirado.'], 422);

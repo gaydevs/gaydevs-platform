@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\AuthenticatedSession;
 use App\Models\VisitorObservation;
+use App\Services\ApplicantSessions;
 use App\Services\VisitorIdentifier;
 use Closure;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class TrackVisitor
         try {
             $response = $next($request);
         } finally {
+            $this->attributeApplicantSession($request, $observation);
             $this->attributeAuthentication($request, $observation);
         }
 
@@ -42,6 +44,16 @@ class TrackVisitor
         ));
 
         return $response;
+    }
+
+    // Requests made with a candidate session (set by ApplicantSessions) point to it, like member sessions.
+    private function attributeApplicantSession(Request $request, VisitorObservation $observation): void
+    {
+        $sessionId = $request->attributes->get(ApplicantSessions::ATTRIBUTE);
+        if (is_int($sessionId) || ctype_digit((string) $sessionId)) {
+            $observation->applicant_session_id = (int) $sessionId;
+            $observation->save();
+        }
     }
 
     private function attributeAuthentication(Request $request, VisitorObservation $observation): void

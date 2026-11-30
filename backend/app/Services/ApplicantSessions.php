@@ -18,8 +18,11 @@ class ApplicantSessions
 {
     public const COOKIE = 'gdev_applicant';
 
+    // Request attribute with the candidate session id; TrackVisitor links the request observation to it.
+    public const ATTRIBUTE = 'applicant_session_id';
+
     // Invoked inside the OTP verification transaction and email lock.
-    public function issue(Applicant $applicant): string
+    public function issue(Applicant $applicant, ?Request $request = null): string
     {
         if (! in_array($applicant->status, [ApplicantStatus::Draft, ApplicantStatus::Pending], true)) {
             throw new ConflictHttpException('Candidatura indisponível.');
@@ -27,13 +30,14 @@ class ApplicantSessions
         $token = bin2hex(random_bytes(32));
         // One active session per application: the previous one ends as "replaced" and stays as history.
         $this->end(DB::table('applicant_sessions')->where('applicant_id', $applicant->id), 'replaced');
-        DB::table('applicant_sessions')->insert([
+        $id = DB::table('applicant_sessions')->insertGetId([
             'applicant_id' => $applicant->id,
             'token_hash' => $this->hash($token),
             'verified_at' => now(),
             'last_seen_at' => now(),
             'expires_at' => now()->addDays($this->absoluteDays()),
         ]);
+        $request?->attributes->set(self::ATTRIBUTE, $id);
 
         return $token;
     }
@@ -54,7 +58,7 @@ class ApplicantSessions
             return null;
         }
 
-        return DB::transaction(function () use ($hash): ?Applicant {
+        return DB::transaction(function () use ($hash, $request): ?Applicant {
             $session = DB::table('applicant_sessions')->where('token_hash', $hash)->lockForUpdate()->first();
             if ($session === null) {
                 $this->rejection = 'unknown_token';
@@ -87,6 +91,7 @@ class ApplicantSessions
             }
             $this->rejectedApplicantId = null;
             DB::table('applicant_sessions')->where('token_hash', $hash)->update(['last_seen_at' => now()]);
+            $request->attributes->set(self::ATTRIBUTE, $session->id);
 
             return $applicant;
         }, 3);
@@ -111,6 +116,11 @@ class ApplicantSessions
     public function revoke(Request $request, string $reason): void
     {
         if ($hash = $this->requestHash($request)) {
+            $active = DB::table('applicant_sessions')->where('token_hash', $hash)->whereNull('ended_at')->value('id');
+            if ($active !== null) {
+                // The request that ends the session is also part of its history.
+                $request->attributes->set(self::ATTRIBUTE, $active);
+            }
             $this->end(DB::table('applicant_sessions')->where('token_hash', $hash), $reason);
         }
     }

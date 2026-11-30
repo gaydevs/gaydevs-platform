@@ -27,6 +27,8 @@ return new class extends Migration
             $table->string('step', 32)->nullable();
             $table->timestamp('occurred_at');
             $table->foreignUuid('actor_user_id')->nullable()->constrained('users')->restrictOnDelete();
+            // Request that produced the event (IP, geolocation and device through visitor_observations).
+            $table->foreignId('visitor_observation_id')->nullable()->constrained('visitor_observations')->restrictOnDelete();
 
             $table->unique(['applicant_id', 'event_key']);
             $table->index(['applicant_id', 'occurred_at']);

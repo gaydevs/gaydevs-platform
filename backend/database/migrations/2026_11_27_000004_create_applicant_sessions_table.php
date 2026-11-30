@@ -21,6 +21,12 @@ return new class extends Migration
             $table->string('end_reason', 32)->nullable();
             $table->index(['applicant_id', 'ended_at']);
         });
+
+        // Like authenticated_session_id for members: an application has n sessions and each session n requests/IPs.
+        Schema::table('visitor_observations', function (Blueprint $table): void {
+            $table->foreignId('applicant_session_id')->nullable()->constrained('applicant_sessions')->restrictOnDelete();
+            $table->index(['applicant_session_id', 'observed_at']);
+        });
     }
 
     public function down(): void
@@ -28,6 +34,10 @@ return new class extends Migration
         if (DB::table('applicant_sessions')->exists()) {
             throw new RuntimeException('Cannot remove application session history. Restore a verified backup instead.');
         }
+        Schema::table('visitor_observations', function (Blueprint $table): void {
+            $table->dropIndex(['applicant_session_id', 'observed_at']);
+            $table->dropConstrainedForeignId('applicant_session_id');
+        });
         Schema::dropIfExists('applicant_sessions');
     }
 };
