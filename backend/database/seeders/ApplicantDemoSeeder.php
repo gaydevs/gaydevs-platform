@@ -16,7 +16,8 @@ use RuntimeException;
  * Local demo data for the admin area (/applicants): applications in every tab and the states that never show there.
  * Run with `php artisan db:seed --class=ApplicantDemoSeeder`; running again replaces the previous demo data.
  *
- * All e-mails are demo.*@example.test. Refuses to run outside the local environment.
+ * The names are of publicly out gay people; everything else is made up (e-mails demo.*@example.test, profile
+ * handles with "demo-gaydevs", phone numbers that do not exist). Refuses to run outside the local environment.
  */
 class ApplicantDemoSeeder extends Seeder
 {
@@ -34,79 +35,79 @@ class ApplicantDemoSeeder extends Seeder
         $admin = User::query()->where('member_type', MemberType::ADMIN)->orderBy('created_at')->first();
 
         // Pending, sent 2 days ago: opened and read the privacy notice to the end, did not open the proposal; e-mail sent.
-        $rafael = $this->applicant('demo.rafael@example.test', ApplicantStatus::Pending, 'ready', $now->subDays(2)->subHours(3), [
-            'first_name' => 'Rafael', 'last_name' => 'Monteiro', 'whatsapp' => '+5511999887766',
-            'linkedin' => 'https://www.linkedin.com/in/rafaelmonteiro', 'github' => 'https://github.com/rafamonteiro',
+        $turing = $this->applicant('demo.turing@example.test', ApplicantStatus::Pending, 'ready', $now->subDays(2)->subHours(3), [
+            'first_name' => 'Alan', 'last_name' => 'Turing', 'whatsapp' => '+5511900000001',
+            'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-turing', 'github' => 'https://github.com/demo-gaydevs-turing',
             'referral_source' => 'amigo', 'collaboration_interest' => true, 'collaboration_community' => true,
             'collaboration_platform' => false, 'collaboration_other' => 'posso ajudar com design',
             'submitted_at' => $now->subDays(2),
         ]);
-        $this->entryConsents($rafael, $now->subDays(2)->subHours(3)->subMinutes(2), privacyRead: 100, proposalRead: null);
-        $this->termsConsents($rafael, $now->subDays(2)->subMinutes(4), rulesRead: 100);
-        $this->notification($rafael, 'sent', $now->subDays(2));
+        $this->entryConsents($turing, $now->subDays(2)->subHours(3)->subMinutes(2), privacyRead: 100, proposalRead: null);
+        $this->termsConsents($turing, $now->subDays(2)->subMinutes(4), rulesRead: 100);
+        $this->notification($turing, 'sent', $now->subDays(2));
 
         // Pending, sent 3 hours ago: no GitHub (confirmed), number from Portugal. The privacy notice changed version
         // while filling in: the old version was read up to 40%, the new one again (both show in the record).
-        $caio = $this->applicant('demo.caio@example.test', ApplicantStatus::Pending, 'ready', $now->subHours(5), [
-            'first_name' => 'Caio', 'last_name' => 'Albuquerque Nogueira', 'whatsapp' => '+351912345678',
-            'linkedin' => 'https://www.linkedin.com/in/caionogueira', 'instagram' => 'https://instagram.com/caio.dev',
+        $cook = $this->applicant('demo.cook@example.test', ApplicantStatus::Pending, 'ready', $now->subHours(5), [
+            'first_name' => 'Tim', 'last_name' => 'Cook', 'whatsapp' => '+351900000002',
+            'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-cook', 'instagram' => 'https://instagram.com/demo.gaydevs.cook',
             'github_skip_confirmed_at' => $now->subHours(4), 'referral_source' => 'instagram', 'collaboration_interest' => false,
             'collaboration_community' => false, 'collaboration_platform' => false, 'submitted_at' => $now->subHours(3),
         ]);
-        $this->consent($caio, 'personal_data', '2026-11-27-draft-4', $now->subHours(5)->subMinutes(3), opened: true, scroll: 40);
-        $this->consent($caio, 'community', $this->terms->versionFor('community'), $now->subHours(5)->subMinutes(3), opened: true, scroll: 75);
-        $this->consent($caio, 'personal_data', $this->terms->versionFor('personal_data'), $now->subHours(3)->subMinutes(20), opened: true, scroll: 100);
-        $this->termsConsents($caio, $now->subHours(3)->subMinutes(2));
-        $this->notification($caio, 'pending', $now->subHours(3));
+        $this->consent($cook, 'personal_data', '2026-11-27-draft-4', $now->subHours(5)->subMinutes(3), opened: true, scroll: 40);
+        $this->consent($cook, 'community', $this->terms->versionFor('community'), $now->subHours(5)->subMinutes(3), opened: true, scroll: 75);
+        $this->consent($cook, 'personal_data', $this->terms->versionFor('personal_data'), $now->subHours(3)->subMinutes(20), opened: true, scroll: 100);
+        $this->termsConsents($cook, $now->subHours(3)->subMinutes(2));
+        $this->notification($cook, 'pending', $now->subHours(3));
 
         // Pending for 6 days, with saved notes; the admin e-mail could not be confirmed.
-        $thiago = $this->applicant('demo.thiago@example.test', ApplicantStatus::Pending, 'ready', $now->subDays(6)->subHours(1), [
-            'first_name' => 'Thiago', 'last_name' => 'Lins', 'whatsapp' => '+5521988776655',
-            'linkedin' => 'https://www.linkedin.com/in/thiagolins', 'github' => 'https://github.com/tlins',
+        $hall = $this->applicant('demo.hall@example.test', ApplicantStatus::Pending, 'ready', $now->subDays(6)->subHours(1), [
+            'first_name' => 'Jon', 'last_name' => 'Maddog Hall', 'whatsapp' => '+5521900000003',
+            'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-hall', 'github' => 'https://github.com/demo-gaydevs-hall',
             'referral_source' => 'evento gaydevs', 'collaboration_interest' => true, 'collaboration_community' => false,
             'collaboration_platform' => true, 'submitted_at' => $now->subDays(6), 'admin_notes' => 'Pedi o GitHub atualizado pelo zap.',
         ]);
-        $this->entryConsents($thiago, $now->subDays(6)->subHours(1)->subMinutes(1), privacyRead: 15, proposalRead: 100);
-        $this->termsConsents($thiago, $now->subDays(6)->subMinutes(3), rulesRead: 70);
-        $this->notification($thiago, 'unknown', $now->subDays(6));
+        $this->entryConsents($hall, $now->subDays(6)->subHours(1)->subMinutes(1), privacyRead: 15, proposalRead: 100);
+        $this->termsConsents($hall, $now->subDays(6)->subMinutes(3), rulesRead: 70);
+        $this->notification($hall, 'unknown', $now->subDays(6));
 
         // In progress: stopped at the profiles step yesterday.
-        $pedro = $this->applicant('demo.pedro@example.test', ApplicantStatus::Draft, 'profiles', $now->subDays(1)->subHours(2), [
-            'first_name' => 'Pedro Henrique', 'last_name' => 'Saraiva', 'whatsapp' => '+5531977665544',
+        $gustavo = $this->applicant('demo.gustavo@example.test', ApplicantStatus::Draft, 'profiles', $now->subDays(1)->subHours(2), [
+            'first_name' => 'Paulo', 'last_name' => 'Gustavo', 'whatsapp' => '+5521900000004',
         ], updatedAt: $now->subDays(1));
-        $this->entryConsents($pedro, $now->subDays(1)->subHours(2)->subMinutes(1), privacyRead: null, proposalRead: null);
+        $this->entryConsents($gustavo, $now->subDays(1)->subHours(2)->subMinutes(1), privacyRead: null, proposalRead: null);
 
         // In progress: confirmed the e-mail 20 minutes ago and has not typed the name yet.
-        $unnamed = $this->applicant('demo.semnome@example.test', ApplicantStatus::Draft, 'identification', $now->subMinutes(20), [], updatedAt: $now->subMinutes(20));
-        $this->entryConsents($unnamed, $now->subMinutes(21), privacyRead: 60, proposalRead: null);
+        $sivan = $this->applicant('demo.sivan@example.test', ApplicantStatus::Draft, 'identification', $now->subMinutes(20), [], updatedAt: $now->subMinutes(20));
+        $this->entryConsents($sivan, $now->subMinutes(21), privacyRead: 60, proposalRead: null);
 
         // Approved yesterday, with notes.
-        $lucas = $this->applicant('demo.lucas@example.test', ApplicantStatus::Approved, 'submitted', $now->subDays(4), [
-            'first_name' => 'Lucas', 'last_name' => 'Bastos', 'whatsapp' => '+5511912345678',
-            'linkedin' => 'https://www.linkedin.com/in/lucasbastos', 'github' => 'https://github.com/lbastos',
+        $martin = $this->applicant('demo.martin@example.test', ApplicantStatus::Approved, 'submitted', $now->subDays(4), [
+            'first_name' => 'Ricky', 'last_name' => 'Martin', 'whatsapp' => '+5511900000006',
+            'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-martin', 'github' => 'https://github.com/demo-gaydevs-martin',
             'referral_source' => 'linkedin', 'collaboration_interest' => true, 'collaboration_community' => true,
             'collaboration_platform' => true, 'submitted_at' => $now->subDays(3), 'admin_notes' => 'Conversamos no zap, gente boa.',
             'reviewed_at' => $now->subDay(), 'reviewed_by' => $admin?->id,
         ]);
-        $this->entryConsents($lucas, $now->subDays(4)->subMinutes(1), privacyRead: 100, proposalRead: 100);
-        $this->termsConsents($lucas, $now->subDays(3)->subMinutes(5), rulesRead: 100);
-        $this->notification($lucas, 'sent', $now->subDays(3));
+        $this->entryConsents($martin, $now->subDays(4)->subMinutes(1), privacyRead: 100, proposalRead: 100);
+        $this->termsConsents($martin, $now->subDays(3)->subMinutes(5), rulesRead: 100);
+        $this->notification($martin, 'sent', $now->subDays(3));
 
         // Rejected 4 days ago, with notes.
-        $mateus = $this->applicant('demo.mateus@example.test', ApplicantStatus::Rejected, 'submitted', $now->subDays(8), [
-            'first_name' => 'Mateus', 'last_name' => 'Prado', 'whatsapp' => '+5541933221100',
-            'linkedin' => 'https://www.linkedin.com/in/mateusprado', 'github_skip_confirmed_at' => $now->subDays(7),
+        $john = $this->applicant('demo.john@example.test', ApplicantStatus::Rejected, 'submitted', $now->subDays(8), [
+            'first_name' => 'Elton', 'last_name' => 'John', 'whatsapp' => '+5541900000007',
+            'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-john', 'github_skip_confirmed_at' => $now->subDays(7),
             'referral_source' => 'google', 'collaboration_interest' => false, 'submitted_at' => $now->subDays(7),
-            'admin_notes' => 'Não estuda nem trabalha com desenvolvimento.', 'reviewed_at' => $now->subDays(4), 'reviewed_by' => $admin?->id,
+            'admin_notes' => 'Exemplo de recusa para teste.', 'reviewed_at' => $now->subDays(4), 'reviewed_by' => $admin?->id,
         ]);
-        $this->entryConsents($mateus, $now->subDays(8)->subMinutes(1), privacyRead: null, proposalRead: null);
-        $this->termsConsents($mateus, $now->subDays(7)->subMinutes(2));
-        $this->notification($mateus, 'sent', $now->subDays(7));
+        $this->entryConsents($john, $now->subDays(8)->subMinutes(1), privacyRead: null, proposalRead: null);
+        $this->termsConsents($john, $now->subDays(7)->subMinutes(2));
+        $this->notification($john, 'sent', $now->subDays(7));
 
         // Never shown in the admin area: they did not prove the e-mail.
-        $this->applicant('demo.codigo@example.test', ApplicantStatus::Unverified, 'email', $now->subMinutes(8), [], verified: false);
-        $this->applicant('demo.recomecou@example.test', ApplicantStatus::Abandoned, 'email', $now->subHours(2), [], verified: false);
-        $this->applicant('demo.limite@example.test', ApplicantStatus::RateLimited, 'email', $now->subHours(1), [], verified: false);
+        $this->applicant('demo.milk@example.test', ApplicantStatus::Unverified, 'email', $now->subMinutes(8), [], verified: false);
+        $this->applicant('demo.mckellen@example.test', ApplicantStatus::Abandoned, 'email', $now->subHours(2), [], verified: false);
+        $this->applicant('demo.harris@example.test', ApplicantStatus::RateLimited, 'email', $now->subHours(1), [], verified: false);
     }
 
     private function clear(): void
