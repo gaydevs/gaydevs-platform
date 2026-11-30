@@ -90,8 +90,3 @@ export function editableFields(fields: Fields): Fields {
   return {...fields, ...Object.fromEntries(Object.keys(prefixes).map(key=>[key,handleValue(key as keyof typeof prefixes,fields[key as keyof typeof prefixes]??'')])), whatsapp: splitWhatsapp(fields.whatsapp).number || null}
 }
 export const emptyFields: Fields = {email:'', first_name:null, last_name:null, whatsapp:null, linkedin:null, github:null, instagram:null, referral_source:null, collaboration_interest:null, collaboration_community:null, collaboration_platform:null, collaboration_other:null, github_skip_confirmed:false}
-export function platformRoute(path: string) {
-  const base = path.match(/^(.*?)(?:\/polls(?:\/|$)|\/apply\/?$|\/applicants(?:\/|$)|\/onboarding\/?$)/)?.[1] ?? path.replace(/\/$/, '')
-  const relative = path.slice(base.length).replace(/^\/|\/$/g, '')
-  return {base, relative, path: (segment: string) => (base || '') + '/' + segment}
-}

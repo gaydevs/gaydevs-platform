@@ -1,10 +1,9 @@
+import { platformRoute } from '../routes'
 import { ApiError } from './auth/api'
 import type { Poll, PollAuditEvent, PollListResponse } from './pollsApi'
 
 export function pollsBase(): string {
-  const marker = '/polls'
-  const index = window.location.pathname.indexOf(marker)
-  return index >= 0 ? window.location.pathname.slice(0, index) + marker : marker
+  return platformRoute(window.location.pathname).path('polls')
 }
 
 export function pollElapsedTime(poll: Poll): string {

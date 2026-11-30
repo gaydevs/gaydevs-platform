@@ -37,7 +37,7 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 
 ### Frontend, wizard e onboarding (PLAN-16 a PLAN-19)
 
-- [x] T021 — Integrar CTA e rotas /apply, /admin/applications, /admin/applications/:id e /onboarding ao frontend; preservar base URL, deep links, navegação, proteção CSRF e componentes existentes.
+- [x] T021 — Integrar CTA e rotas /apply, /applicants, /applicants/:id e /onboarding ao frontend; preservar base URL, deep links, navegação, proteção CSRF e componentes existentes.
 - [x] T022 — Implementar wizard mobile-first com aviso de privacidade, apresentação/email, Turnstile, OTP, cooldown, recuperação de sessão e contato do scrum master somente após OTP.
 - [x] T023 — Implementar identificação, perfis com prefixos fixos, colagem de URL, handle e confirmação GitHub ausente; mostrar erros e validações sem bloquear verificações inconclusivas.
 - [x] T024 — Implementar origem com autocomplete local (qualquer palavra, sem caixa/acentos, seis sugestões aprovadas, texto livre obrigatório), interesse em colaboração e persistência das etapas.

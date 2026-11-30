@@ -6,6 +6,7 @@ use App\Models\AuthenticatedSession;
 use App\Models\VisitorObservation;
 use App\Services\ApplicantSessions;
 use App\Services\VisitorIdentifier;
+use App\Support\ApplicationPaths;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -27,7 +28,7 @@ class TrackVisitor
             $this->attributeAuthentication($request, $observation);
         }
 
-        if ($request->is('applications/*', 'admin/applications*')) {
+        if (ApplicationPaths::isApi($request)) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 

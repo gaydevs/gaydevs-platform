@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { AuthenticatedUser } from '../features/auth/api'
 import { BrandLogo } from './BrandLogo'
-import { platformRoute } from '../features/applications/presentation'
+import { platformRoute } from '../routes'
 
 interface AccountHeaderProps {
   user: AuthenticatedUser | null

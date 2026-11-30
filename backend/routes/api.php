@@ -40,7 +40,8 @@ Route::get('/polls/{identifier}', [PollController::class, 'show'])->name('poll.s
 Route::get('/social/preview/{path?}', SocialPreviewController::class)
     ->where('path', '.*');
 Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function (): void {
-    Route::prefix('admin/applications')->middleware(EnsureUserIsAdmin::class)->group(function (): void {
+    // Admin review shares the applications prefix; ids are UUIDs, so they never clash with the candidate routes.
+    Route::prefix('applications')->middleware(EnsureUserIsAdmin::class)->group(function (): void {
         Route::get('/', [AdminApplicationController::class, 'index']);
         Route::get('/{id}', [AdminApplicationController::class, 'show'])->whereUuid('id');
         Route::patch('/{id}/notes', [AdminApplicationController::class, 'notes'])->whereUuid('id');

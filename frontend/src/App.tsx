@@ -29,7 +29,8 @@ import type { Terms } from './features/applications/api'
 import { AdminApplications } from './features/applications/AdminApplications'
 import { PrivacyPage } from './features/applications/PrivacyPage'
 import { OnboardingPage } from './features/applications/OnboardingPage'
-import { platformRoute } from './features/applications/presentation'
+import { platformRoute } from './routes'
+import { NotFoundPage } from './features/NotFoundPage'
 
 export default function App() {
   // Os hooks mantêm autenticação e URL fora da árvore visual da landing page.
@@ -81,16 +82,16 @@ export default function App() {
     setPathname(target.pathname)
     window.scrollTo(0, 0)
   }, [])
-  const pollsMarker = '/polls'
-  const pollsIndex = pathname.indexOf(pollsMarker)
-  const pollIdentifier = pollsIndex >= 0 ? pathname.slice(pollsIndex + pollsMarker.length).replace(/^\/+|\/+$/g, '') || null : null
-  const createPoll = pollIdentifier === 'new'
-  const isPollsSection = pollsIndex >= 0
+  // Only known pages directly under BASE_URL match (routes.ts); anything else is "not found".
   const route = platformRoute(pathname)
-  const isApply = route.relative === 'apply'
-  const isAdmin = /^applicants(?:\/[^/]+)?$/.test(route.relative)
-  const isOnboarding = route.relative === 'onboarding'
-  const isLandingPage = !isPollsSection && !isApply && !isAdmin && !isOnboarding
+  const page = route.page
+  const pollIdentifier = page.name === 'polls' ? page.identifier : null
+  const createPoll = pollIdentifier === 'new'
+  const isPollsSection = page.name === 'polls'
+  const isApply = page.name === 'apply'
+  const isAdmin = page.name === 'applicants'
+  const isOnboarding = page.name === 'onboarding'
+  const isLandingPage = page.name === 'home'
   const onboardingShown = useRef<string | null>(null)
   useEffect(() => {
     if (!auth.user) { onboardingShown.current = null; return }
@@ -104,9 +105,9 @@ export default function App() {
   }, [auth.user, isOnboarding, privacyOpen, route.base])
   const applicationLink = {label: 'quero ser um gdev', href: route.path('apply')}
   const isPollsLanding = isPollsSection && pollIdentifier === null
-  const pollsPath = isPollsSection ? pathname.slice(0, pollsIndex) + pollsMarker : pollsMarker
-  const homePath = pollsPath.slice(0, -pollsMarker.length) || '/'
-  const applicantId = isAdmin ? route.relative.split('/')[1] : undefined
+  const pollsPath = route.path('polls')
+  const homePath = route.base || '/'
+  const applicantId = page.name === 'applicants' ? page.id ?? undefined : undefined
   // Section being browsed: its brand goes in the second header line (SectionNavBar).
   const currentSection: { key: SectionKey; path: string; atHome: boolean } | null = isPollsSection
     ? { key: 'polls', path: pollsPath, atHome: isPollsLanding }
@@ -153,7 +154,8 @@ export default function App() {
       {isApply ? <ApplicationPage home={route.base || '/'} onLogin={login.open} onMemberRefresh={refreshAuth} onBrandVisibilityChange={setBrandVisible} onPrivacyClick={(terms, onScrollToEnd) => setApplicationPrivacy({terms, onScrollToEnd})} /> :
       isAdmin ? <AdminApplications key={pathname} id={applicantId} user={auth.user} restoring={auth.restoring} base={route.path('applicants')} onNavigate={navigate} onLogin={openApplicantsLogin} onBrandVisibilityChange={setBrandVisible} /> :
       isOnboarding ? <OnboardingPage user={auth.user} restoring={auth.restoring} onLogin={login.open} onDone={async () => { await refreshAuth(); navigate(route.path('polls')) }} /> :
-      pollsIndex >= 0 ? <PollsPage identifier={createPoll ? null : pollIdentifier} create={createPoll} user={auth.user} sessionRestoring={auth.restoring} onLogin={isPollsLanding ? openPollsLogin : login.open} onNavigate={navigate} onAudit={openAudit} onError={showPollError} onBrandVisibilityChange={setBrandVisible} /> : <>
+      page.name === 'not-found' ? <NotFoundPage home={homePath} onNavigate={navigate} /> :
+      isPollsSection ? <PollsPage identifier={createPoll ? null : pollIdentifier} create={createPoll} user={auth.user} sessionRestoring={auth.restoring} onLogin={isPollsLanding ? openPollsLogin : login.open} onNavigate={navigate} onAudit={openAudit} onError={showPollError} onBrandVisibilityChange={setBrandVisible} /> : <>
       <Hero content={hero} mobile={images.heroMobile} desktop={images.heroDesktop} applicationLink={applicationLink} onBrandVisibilityChange={setBrandVisible} />
       <About content={about} />
       <Topics content={topics} />

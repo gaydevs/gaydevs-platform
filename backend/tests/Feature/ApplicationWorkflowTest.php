@@ -150,34 +150,36 @@ test('admin routes reject visitors members and candidates and sort by submission
     $a = workflowPending();
     $b = workflowPending();
     $b->forceFill(['submitted_at' => now()->subDay()])->save();
-    $this->getJson('/admin/applications')->assertUnauthorized();
+    $this->getJson('/applications')->assertUnauthorized();
     workflowCandidate($this);
-    $this->getJson('/admin/applications')->assertUnauthorized();
-    $this->actingAs(User::factory()->create())->getJson('/admin/applications')->assertForbidden();
+    $this->getJson('/applications')->assertUnauthorized();
+    $this->actingAs(User::factory()->create())->getJson('/applications')->assertForbidden();
     $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
-    $this->actingAs($admin)->getJson('/admin/applications')->assertOk()->assertJsonPath('data.0.id', $b->id)->assertJsonPath('data.1.id', $a->id);
+    // The admin list lives at the bare /applications prefix and stays private like the candidate routes.
+    $this->actingAs($admin)->getJson('/applications')->assertOk()->assertJsonPath('data.0.id', $b->id)->assertJsonPath('data.1.id', $a->id)
+        ->assertHeader('Cache-Control', 'no-store, private');
     // Every field collected by the wizard reaches the admin review.
-    $this->getJson('/admin/applications/'.$a->id)->assertOk()->assertJsonPath('fields.email', $a->email)
+    $this->getJson('/applications/'.$a->id)->assertOk()->assertJsonPath('fields.email', $a->email)
         ->assertJsonStructure(['fields' => [
             'email', 'first_name', 'last_name', 'whatsapp', 'linkedin', 'github', 'instagram', 'referral_source',
             'collaboration_interest', 'collaboration_community', 'collaboration_platform', 'collaboration_other', 'github_skip_confirmed',
         ]]);
-    $this->patchJson('/admin/applications/'.$a->id, ['first_name' => 'Other'])->assertStatus(405);
+    $this->patchJson('/applications/'.$a->id, ['first_name' => 'Other'])->assertStatus(405);
 });
 
 test('admin notes use revision and approval and rejection remain atomic', function () {
     $a = workflowPending();
     $b = workflowPending();
     $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
-    $this->actingAs($admin)->patchJson('/admin/applications/'.$a->id.'/notes', ['revision' => $a->revision, 'admin_notes' => 'Internal note', 'first_name' => 'Other'])->assertOk();
+    $this->actingAs($admin)->patchJson('/applications/'.$a->id.'/notes', ['revision' => $a->revision, 'admin_notes' => 'Internal note', 'first_name' => 'Other'])->assertOk();
     expect($a->refresh()->first_name)->toBe('Test')->and($a->admin_notes)->toBe('Internal note');
-    $this->patchJson('/admin/applications/'.$a->id.'/notes', ['revision' => 0, 'admin_notes' => 'Stale'])->assertConflict();
-    $this->postJson('/admin/applications/'.$a->id.'/approve')->assertOk()->assertJsonPath('status', 'approved');
-    $this->postJson('/admin/applications/'.$a->id.'/approve')->assertOk();
-    $this->postJson('/admin/applications/'.$a->id.'/reject')->assertConflict();
+    $this->patchJson('/applications/'.$a->id.'/notes', ['revision' => 0, 'admin_notes' => 'Stale'])->assertConflict();
+    $this->postJson('/applications/'.$a->id.'/approve')->assertOk()->assertJsonPath('status', 'approved');
+    $this->postJson('/applications/'.$a->id.'/approve')->assertOk();
+    $this->postJson('/applications/'.$a->id.'/reject')->assertConflict();
     expect(User::where('applicant_id', $a->id)->count())->toBe(1)
         ->and($a->refresh()->reviewed_by)->toBe($admin->id);
-    $this->postJson('/admin/applications/'.$b->id.'/reject')->assertOk()->assertJsonPath('status', 'rejected');
+    $this->postJson('/applications/'.$b->id.'/reject')->assertOk()->assertJsonPath('status', 'rejected');
     expect($b->refresh()->member)->toBeNull();
 });
 

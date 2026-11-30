@@ -58,7 +58,7 @@ test('production refuses activation while privacy terms are not finalized', func
 });
 
 test('shared authentication observations redact private page referer', function () {
-    $this->actingAs(User::factory()->create())->withHeaders(['Referer' => 'http://127.0.0.1:5173/gaydevs/platform/admin/applications/private-id?email=private@example.test'])
+    $this->actingAs(User::factory()->create())->withHeaders(['Referer' => 'http://127.0.0.1:5173/gaydevs/platform/applicants/private-id?email=private@example.test'])
         ->getJson('/auth/session')->assertOk();
     $observation = VisitorObservation::query()->latest('id')->firstOrFail();
     expect($observation->referer)->toBeNull()->and($observation->path)->toBe('auth/session');

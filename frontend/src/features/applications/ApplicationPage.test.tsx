@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ApplicationPage } from './ApplicationPage'
 import { ApiError } from '../auth/api'
 import * as api from './api'
-import { displayWhatsapp, documentScrollPercent, emptyFields, formatPhone, isKnownDdi, isValidWhatsapp, nextPhoneDigits, phonePlaceholder, originOptions, sanitizeHandle, splitWhatsapp, handleValue, matchingSuggestions, platformRoute, progress } from './presentation'
+import { displayWhatsapp, documentScrollPercent, emptyFields, formatPhone, isKnownDdi, isValidWhatsapp, nextPhoneDigits, phonePlaceholder, originOptions, sanitizeHandle, splitWhatsapp, handleValue, matchingSuggestions, progress } from './presentation'
 import type { Session, Step } from './api'
 vi.mock('./api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),startApplication:vi.fn(),issueCode:vi.fn(),verifyCode:vi.fn(),saveStep:vi.fn(),submitApplication:vi.fn(),exitCandidate:vi.fn()}))
 vi.mock('./Turnstile',()=>({Turnstile:({onToken}:{onToken:(v:string)=>void})=><button type="button" onClick={()=>onToken('test-token')}>validar antispam</button>}))
@@ -35,8 +35,6 @@ test('route base, fixed prefixes, accent insensitive search and persistent progr
   expect(phonePlaceholder('999')).toBe('número com DDD')
   // Deleting the "-" of "(11) 9998-7" removes the digit before it instead of getting stuck.
   expect(nextPhoneDigits('(11) 99987','1199987','(11) 9998-7')).toBe('119998')
-  expect(platformRoute('/gaydevs/platform/applicants/uuid').path('polls')).toBe('/gaydevs/platform/polls')
-  expect(platformRoute('/gaydevs/platform/polls/foo').relative).toBe('polls/foo')
   expect(handleValue('linkedin','https://www.linkedin.com/in/example/')).toBe('example')
   expect(handleValue('github','@example')).toBe('example')
   // Handles are lowercase and keep only characters valid in each network.

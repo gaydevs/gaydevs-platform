@@ -7,6 +7,7 @@ use App\Models\Visit;
 use App\Models\Visitor;
 use App\Models\VisitorObservation;
 use App\Services\GeoIp\IpGeolocationUpdater;
+use App\Support\ApplicationPaths;
 use App\Support\RequestCorrelation;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -31,10 +32,10 @@ class VisitorIdentifier
         $visitor = $this->visitor($request, $now);
         $visit = $this->visit($visitor, $now);
         $ipAddress = $this->ipAddress($request->ip(), $now);
-        $privateApplication = $request->is('applications/*', 'admin/applications*');
+        $privateApplication = ApplicationPaths::isApi($request);
         $referer = $request->headers->get('referer');
         $refererPath = is_string($referer) ? parse_url($referer, PHP_URL_PATH) : null;
-        $privateReferer = is_string($refererPath) && preg_match('#/(?:apply|admin/applications|onboarding)(?:/|$)#', $refererPath);
+        $privateReferer = ApplicationPaths::isPrivatePage($refererPath);
         $userAgent = $privateApplication ? null : ((string) $request->userAgent() ?: null);
         $ipGeolocationId = null;
 

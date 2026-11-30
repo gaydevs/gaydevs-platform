@@ -14,7 +14,7 @@ export function OnboardingPage({user,restoring,onLogin,onDone}:{user:Authenticat
     markOnboardingSeen().catch(e => { if (active) setError(messageForApiError(e)) })
     return () => { active = false }
   }, [eligible, userId, restoring])
-  return <section className="container application-page"><div className="application-panel"><p className="polls-eyebrow">/gdevs/onboarding</p><h1>boas-vindas, gdev!</h1>
+  return <section className="container application-page"><div className="application-panel"><p className="section-eyebrow">/gdevs/onboarding</p><h1>boas-vindas, gdev!</h1>
   {restoring?<p>carregando…</p>:!user?<button className="action-link" onClick={onLogin}>entrar</button>:!user.onboarding_eligible?<p>Onboarding disponível para membros admitidos pelo novo fluxo.</p>:<>
     <h2>primeiro, /gdevs</h2><p>Combine a inclusão manual no grupo principal SFW com o scrum master. Apresente-se: como conheceu o gaydevs, stack, experiência, desafios atuais e seus perfis de LinkedIn, Instagram e GitHub.</p>
     <h2>nossos espaços</h2>{community.map(c=><article key={c.path} className="application-space"><strong>{c.path}</strong><p>{c.label} · {c.description}</p>{c.path.includes('nsfw')&&<p>Único grupo NSFW, opcional. Conteúdo adulto e flerte ficam restritos a esse espaço.</p>}</article>)}

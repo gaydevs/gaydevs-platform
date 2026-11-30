@@ -41,4 +41,6 @@ páginas internas. Toda seção usa as mesmas peças, em `frontend/src/component
 4. Se exigir login, envolva a página em `SectionAuthGate` com o esqueleto da
    tela atual e abra o login por uma função que defina `requiredLoginExit`.
 5. Crie os esqueletos com `SectionListSkeleton` e `SectionDetailSkeleton`.
-6. Inclua a rota em `platformRoute` e em `frontend/public/.htaccess`.
+6. Inclua a página em `frontend/src/routes.ts` (`PlatformPage` e `matchPage`) e em
+   `frontend/public/.htaccess`. Só caminhos listados ali, logo abaixo do BASE_URL,
+   abrem uma página; qualquer outro mostra "página não encontrada".

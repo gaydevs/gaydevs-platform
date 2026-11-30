@@ -64,6 +64,29 @@ describe('applicants area authentication', () => {
   })
 })
 
+describe('unknown paths', () => {
+  it.each([
+    '/gaydevs/platform/xxxx/polls',
+    '/gaydevs/platform/tete/applicants/01a22142-5d37-7064-a0de-1c8bb152c5c5',
+  ])('%s shows not found instead of the section', async (path) => {
+    window.history.replaceState(null, '', path)
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    vi.mocked(useAuth).mockReturnValue({ user: null, restoring: false, refresh: vi.fn(), logout: vi.fn() })
+    const open = vi.fn()
+    vi.mocked(useLoginHash).mockReturnValue({ step: null, open, showStep: vi.fn(), close: vi.fn() })
+    const ui = userEvent.setup()
+
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'página não encontrada' })).toBeVisible()
+    expect(listPolls).not.toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
+    expect(document.querySelector('.section-submenu-bar')).not.toBeInTheDocument()
+    await ui.click(screen.getByRole('link', { name: 'ir para o início' }))
+    expect(window.location.pathname).toBe('/gaydevs/platform')
+  })
+})
+
 describe('poll landing authentication', () => {
   it('keeps the list skeleton behind automatic login and redirects home when canceled', async () => {
     window.history.replaceState(null, '', '/gaydevs/platform/polls')

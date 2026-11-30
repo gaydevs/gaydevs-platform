@@ -5,6 +5,7 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\ExpireAuthenticatedSessions;
 use App\Http\Middleware\TrackVisitor;
 use App\Services\ApplicationNotifications;
+use App\Support\ApplicationPaths;
 use App\Support\RequestCorrelation;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Console\Scheduling\Schedule;
@@ -34,10 +35,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(fn (Request $request, Throwable $exception): bool => $request->is('applications/*', 'admin/applications*') || $request->expectsJson());
+        $exceptions->shouldRenderJsonWhen(fn (Request $request, Throwable $exception): bool => ApplicationPaths::isApi($request) || $request->expectsJson());
         $exceptions->dontFlash(['email', 'code', 'turnstile_token', 'first_name', 'last_name', 'whatsapp', 'linkedin', 'github', 'instagram', 'referral_source', 'consents', 'admin_notes']);
         $exceptions->report(function (Throwable $exception) {
-            if (request()->is('applications/*', 'admin/applications*')) {
+            if (ApplicationPaths::isApi(request())) {
                 Log::channel('operational')->error('applications.unhandled_exception', [
                     'request_id' => RequestCorrelation::id(request()),
                     'exception_type' => $exception::class,
@@ -70,7 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->respond(function (Response $response): Response {
             $requestId = request()->attributes->get(RequestCorrelation::ATTRIBUTE);
             if ($response->getStatusCode() >= Response::HTTP_INTERNAL_SERVER_ERROR
-                && (request()->expectsJson() || request()->is('applications/*', 'admin/applications*'))
+                && (request()->expectsJson() || ApplicationPaths::isApi(request()))
                 && is_string($requestId)) {
                 $response = response()->json([
                     'message' => 'Erro interno do servidor.',
@@ -82,7 +83,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 $response->headers->set(RequestCorrelation::HEADER, $requestId);
             }
 
-            if (request()->is('applications/*', 'admin/applications*')) {
+            if (ApplicationPaths::isApi(request())) {
                 if ($response instanceof JsonResponse && $response->getStatusCode() >= 400) {
                     $payload = $response->getData(true);
                     foreach (['exception', 'file', 'line', 'trace'] as $key) {
