@@ -88,7 +88,7 @@ export function PollDetail({ poll, user, onLogin, onAudit, onError, onNavigate =
   }
 
   return <>
-    <section className="polls-page container" aria-labelledby="poll-title">
+    <section className="section-page container" aria-labelledby="poll-title">
       <div className="section-heading">
         <p className={`poll-card__status${poll.closed ? ' poll-card__status--closed' : ' poll-card__status--open'}`}>
           {statusLabel}

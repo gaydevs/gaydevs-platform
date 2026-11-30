@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ModalHeader } from '../components/ModalHeader'
 import { OverflowMenu } from '../components/OverflowMenu'
-import { PollsBrand } from '../components/PollsBrand'
+import { SectionBrand } from '../components/SectionBrand'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { PollCard } from './PollCard'
 import type { PollSuggestion } from './pollsApi'
@@ -111,7 +111,7 @@ export function PollSuggestionsDialog({ suggestions, onClose, onNavigate, basePa
   return <div className={`login-overlay${closing ? ' login-overlay--closing' : ''}`} role="presentation" onMouseDown={closeFromBackdrop}>
     <section className={`login-dialog login-dialog--scrollable poll-suggestions-dialog${closing ? ' login-dialog--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="poll-suggestions-title">
       <ModalHeader closeLabel="fechar sugestões" onClose={close}>
-        <PollsBrand wordmark="/gdevs/polls/suggestions" linked={false} />
+        <SectionBrand section="polls" wordmark="/gdevs/polls/suggestions" />
       </ModalHeader>
       <p className="login-dialog__eyebrow">OUTRAS ENQUETES</p>
       <h2 id="poll-suggestions-title">Participe de mais decisões</h2>

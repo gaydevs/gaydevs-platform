@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { ModalHeader } from '../components/ModalHeader'
-import { PollsBrand } from '../components/PollsBrand'
+import { SectionBrand } from '../components/SectionBrand'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { closePoll, getPollAudit, hidePollOption, pollErrorMessage, type Poll, type PollAudit, type PollOption } from './pollsApi'
 import { auditCancellationReason, auditEventActor, auditEventTitle, formatAuditDate } from './pollRoutes'
@@ -8,9 +8,9 @@ import { auditCancellationReason, auditEventActor, auditEventTitle, formatAuditD
 export function PollAuditLoading() {
   return <div className="poll-audit-list poll-audit-loading" role="status" aria-busy="true" aria-label="Carregando auditoria">
     {[0, 1, 2, 3].map((index) => <div className="poll-audit-entry poll-audit-loading__entry" key={index} aria-hidden="true">
-      <span className="poll-audit-loading__title poll-loading__shine" />
-      <span className="poll-audit-loading__actor poll-loading__shine" />
-      <span className="poll-audit-loading__date poll-loading__shine" />
+      <span className="poll-audit-loading__title skeleton__shine" />
+      <span className="poll-audit-loading__actor skeleton__shine" />
+      <span className="poll-audit-loading__date skeleton__shine" />
     </div>)}
   </div>
 }
@@ -48,7 +48,7 @@ export function PollErrorDialog({ message, onClose }: { message: string; onClose
 
   return <div className={`login-overlay${closing ? ' login-overlay--closing' : ''}`} role="presentation" onMouseDown={closeFromBackdrop}>
     <section className={`login-dialog poll-error-dialog${closing ? ' login-dialog--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="poll-error-title">
-      <ModalHeader closeLabel="fechar erro" onClose={closeDialog}><PollsBrand wordmark="/gdevs/polls/error" linked={false} /></ModalHeader>
+      <ModalHeader closeLabel="fechar erro" onClose={closeDialog}><SectionBrand section="polls" wordmark="/gdevs/polls/error" /></ModalHeader>
       <div className="poll-error-dialog__body">
         <p className="login-dialog__eyebrow">ERRO NA ENQUETE</p>
         <h2 id="poll-error-title">Não foi possível atualizar seu voto</h2>
@@ -81,7 +81,7 @@ export function PollCloseDialog({ poll, onClose, onClosed }: { poll: Poll; onClo
 
   return <div className={`login-overlay${closing ? ' login-overlay--closing' : ''}`} role="presentation" onMouseDown={closeFromBackdrop}>
     <section className={`login-dialog poll-close-dialog${closing ? ' login-dialog--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="poll-close-title">
-      <ModalHeader closeLabel="fechar confirmação" onClose={() => closeDialog()}><PollsBrand wordmark="/gdevs/polls/close" linked={false} /></ModalHeader>
+      <ModalHeader closeLabel="fechar confirmação" onClose={() => closeDialog()}><SectionBrand section="polls" wordmark="/gdevs/polls/close" /></ModalHeader>
       <div className="poll-close-dialog__body">
         <p className="login-dialog__eyebrow">ENCERRAR</p>
         <h2 id="poll-close-title">Encerrar esta enquete?</h2>
@@ -119,7 +119,7 @@ export function PollHideOptionDialog({ poll, option, onClose, onHidden }: { poll
 
   return <div className={`login-overlay${closing ? ' login-overlay--closing' : ''}`} role="presentation" onMouseDown={closeFromBackdrop}>
     <section className={`login-dialog poll-close-dialog${closing ? ' login-dialog--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="poll-hide-option-title">
-      <ModalHeader closeLabel="fechar confirmação" onClose={() => closeDialog()}><PollsBrand wordmark="/gdevs/polls/hide-option" linked={false} /></ModalHeader>
+      <ModalHeader closeLabel="fechar confirmação" onClose={() => closeDialog()}><SectionBrand section="polls" wordmark="/gdevs/polls/hide-option" /></ModalHeader>
       <div className="poll-close-dialog__body">
         <p className="login-dialog__eyebrow">OCULTAR</p>
         <h2 id="poll-hide-option-title">Ocultar esta opção?</h2>
@@ -173,7 +173,7 @@ export function PollAuditDialog({ poll, onClose }: { poll: Poll; onClose: () => 
 
   return <div className={`login-overlay${closing ? ' login-overlay--closing' : ''}`} role="presentation" onMouseDown={closeFromBackdrop}>
     <section className={`login-dialog login-dialog--scrollable poll-audit-dialog${closing ? ' login-dialog--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="poll-audit-title">
-      <ModalHeader closeLabel="fechar auditoria" onClose={closeDialog}><PollsBrand wordmark="/gdevs/polls/audit" linked={false} /></ModalHeader>
+      <ModalHeader closeLabel="fechar auditoria" onClose={closeDialog}><SectionBrand section="polls" wordmark="/gdevs/polls/audit" /></ModalHeader>
       <div className="poll-audit-dialog__body">
         <p className="login-dialog__eyebrow">AUDITORIA DA ENQUETE</p>
         <h2 id="poll-audit-title">{poll.question}</h2>

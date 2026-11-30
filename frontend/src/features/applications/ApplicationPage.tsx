@@ -5,7 +5,7 @@ import { LoadingSpinner } from '../../components/LoadingSpinner'
 import { WhatsAppButton } from '../../components/WhatsAppButton'
 import { OtpCodeInput } from '../auth/OtpCodeInput'
 import { ActionLink } from '../../components/ActionLink'
-import { ApplyBrand } from '../../components/ApplyBrand'
+import { SectionBrand } from '../../components/SectionBrand'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
 import { applicationBenefits, publicLinks } from '../../data/site'
 import { ApiError, messageForApiError, type OtpRequest } from '../auth/api'
@@ -250,7 +250,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   }
   return <><section className="container application-page"><div className="application-panel application-panel--dialog">
     {/* Same header as the platform dialogs (login, privacy), with the apply icon; it stays still while the steps swipe. */}
-    <div className="modal-header" ref={brand}><div className="modal-header__row"><ApplyBrand /></div><span className="modal-header__divider" aria-hidden="true" /></div>
+    <div className="modal-header" ref={brand}><div className="modal-header__row"><SectionBrand section="apply" /></div><span className="modal-header__divider" aria-hidden="true" /></div>
     <p className="login-dialog__eyebrow">candidatura</p>
     <div className={`application-panel__viewport${transition.resizing ? ' application-panel__viewport--resizing' : ''}`} style={panelHeight === null ? undefined : {height: panelHeight}}>
     <div ref={panelContent} className="application-panel__content">
@@ -258,8 +258,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     {(session?.status === 'draft' || session?.status === 'pending') && <div className="application-progress"><progress aria-label="progresso da candidatura" max={100} value={percent}/><span>{percent}%</span></div>}
     {loading ? <div className="application-skeleton" role="status" aria-busy="true"><span className="sr-only">Carregando candidatura…</span>
       {/* Same classes and hidden copy as the entry screen, so sizes match at every width. */}
-      <ul className="application-benefits application-skeleton__benefits" aria-hidden="true">{applicationBenefits.map(item=><li className="poll-loading__shine" key={item}>{item}</li>)}</ul>
-      {['conheça nossa proposta','estou ciente da política de privacidade'].map(text=><div className="application-check" aria-hidden="true" key={text}><span className="poll-loading__shine application-skeleton__check"/><span className="poll-loading__shine application-skeleton__text">{text}</span></div>)}
+      <ul className="application-benefits application-skeleton__benefits" aria-hidden="true">{applicationBenefits.map(item=><li className="skeleton__shine" key={item}>{item}</li>)}</ul>
+      {['conheça nossa proposta','estou ciente da política de privacidade'].map(text=><div className="application-check" aria-hidden="true" key={text}><span className="skeleton__shine application-skeleton__check"/><span className="skeleton__shine application-skeleton__text">{text}</span></div>)}
     </div> : <div key={`body:${screen}`} className={`${screenClass ?? ''} application-screen-body`.trim()} data-testid="application-screen">
     {error && screen !== 'email' && <p role="alert" className="login-error">{error}</p>}
     {member || session?.status==='approved' ? <><p>Entre com o login de membro para acessar a plataforma.</p><button className="action-link" onClick={onLogin}>entrar</button></> :

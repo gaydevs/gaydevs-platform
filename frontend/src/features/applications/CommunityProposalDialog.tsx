@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
-import { ApplyBrand } from '../../components/ApplyBrand'
+import { SectionBrand } from '../../components/SectionBrand'
 import { ModalHeader } from '../../components/ModalHeader'
 import type { Proposal } from './api'
 import { documentScrollPercent } from './presentation'
@@ -32,7 +32,7 @@ export function CommunityProposalDialog({ home, onClose, proposal, onScrollToEnd
   return <div className={`login-overlay${closing ? ' login-overlay--closing' : ''}`} role="presentation" onMouseDown={backdrop}>
     {/* Same layout as the privacy dialog: fixed header and a scrolling body. */}
     <section className={`login-dialog poll-audit-dialog privacy-dialog${closing ? ' login-dialog--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="community-proposal-title">
-      <ModalHeader closeLabel="fechar proposta" onClose={close}><ApplyBrand /></ModalHeader>
+      <ModalHeader closeLabel="fechar proposta" onClose={close}><SectionBrand section="apply" /></ModalHeader>
       <div ref={viewport} className="poll-audit-dialog__body community-proposal" onScroll={event => {
         if (lastParagraph.current) onScrollToEnd(documentScrollPercent(event.currentTarget, lastParagraph.current))
       }}>

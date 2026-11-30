@@ -1,45 +1,42 @@
-import { PollsBrand } from '../components/PollsBrand'
+import { SectionHero } from '../components/SectionHero'
+import { SectionDetailSkeleton, SectionListSkeleton, Shine, SkeletonCards } from '../components/SectionSkeletons'
 import { PollCard } from './PollCard'
 import type { Poll } from './pollsApi'
 import { pollsBase } from './pollRoutes'
 
 export function PollLoading() {
-  return <section className="polls-page container poll-loading" aria-busy="true" aria-live="polite">
-    <div className="section-heading" aria-hidden="true"><h1 className="polls-hero-title"><PollsBrand className="polls-hero-brand" linked={false} /></h1></div>
-    <div className="poll-list" aria-hidden="true">{[0, 1, 2].map((index) => <div className="poll-card poll-loading-card" key={index}><span className="poll-loading__status poll-loading__shine" /><span className="poll-loading__card-title poll-loading__shine" /><span className="poll-loading__card-date poll-loading__shine" /><span className="poll-loading__card-meta poll-loading__shine" /></div>)}</div>
-    <span className="sr-only">Carregando enquete…</span>
-  </section>
+  return <SectionListSkeleton section="polls" label="Carregando enquete…" />
 }
 
 export function PollListBatchLoading() {
-  return <div className="poll-list poll-list--batch-loading" aria-hidden="true">{[0, 1, 2].map((index) => <div className="poll-card poll-loading-card" key={index}><span className="poll-loading__status poll-loading__shine" /><span className="poll-loading__card-title poll-loading__shine" /><span className="poll-loading__card-date poll-loading__shine" /><span className="poll-loading__card-meta poll-loading__shine" /></div>)}</div>
+  return <SkeletonCards className="poll-list poll-list--batch-loading" />
 }
 
+/** Mesmo cabeçalho da enquete (status, pergunta, tags, data) e as opções com medidor. */
 export function PollDetailLoading() {
-  return <section className="polls-page container poll-detail-loading" aria-busy="true" aria-live="polite">
+  return <SectionDetailSkeleton label="Carregando enquete…">
     <div className="section-heading" aria-hidden="true">
-      <span className="poll-loading__eyebrow poll-loading__shine" />
-      <span className="poll-loading__detail-title poll-loading__shine" />
-      <div className="poll-loading__tags">
-        <span className="poll-loading__tag poll-loading__shine" />
-        <span className="poll-loading__tag poll-loading__shine" />
-        <span className="poll-loading__tag poll-loading__shine" />
+      <Shine className="skeleton__eyebrow" />
+      <Shine className="skeleton__detail-title" />
+      <div className="skeleton__tags">
+        <Shine className="skeleton__tag" />
+        <Shine className="skeleton__tag" />
+        <Shine className="skeleton__tag" />
       </div>
-      <span className="poll-loading__detail-date poll-loading__shine" />
+      <Shine className="skeleton__detail-date" />
     </div>
-    <div className="poll-options" aria-hidden="true">{[0, 1, 2, 3].map((index) => <div className="poll-option poll-loading-option" key={index}>
-      <span className="poll-loading__option-check poll-loading__shine" />
-      <span className="poll-loading__option-content"><span className="poll-loading__option-title poll-loading__shine" /><span className="poll-loading__option-meta poll-loading__shine" /></span>
-      <span className="poll-loading__option-meter"><span className="poll-loading__shine" /></span>
+    <div className="poll-options" aria-hidden="true">{[0, 1, 2, 3].map((index) => <div className="poll-option skeleton-option" key={index}>
+      <Shine className="skeleton__option-check" />
+      <span className="skeleton__option-content"><Shine className="skeleton__option-title" /><Shine className="skeleton__option-meta" /></span>
+      <span className="skeleton__option-meter"><span className="skeleton__shine" /></span>
     </div>)}</div>
-    <span className="sr-only">Carregando enquete…</span>
-  </section>
+  </SectionDetailSkeleton>
 }
 
 export function PollsLandingPreview({ polls, showCreate }: { polls: Poll[]; showCreate: boolean }) {
   const base = pollsBase()
-  return <section className="polls-page polls-page--landing container poll-route-transition__outgoing" aria-hidden="true">
-    <div className="section-heading polls-landing-heading"><h1 className="polls-hero-title"><PollsBrand className="polls-hero-brand" linked={false} /></h1>{showCreate && <span className="poll-create-button" aria-hidden="true">+</span>}</div>
+  return <section className="section-page section-page--landing container poll-route-transition__outgoing" aria-hidden="true">
+    <SectionHero section="polls">{showCreate && <span className="poll-create-button" aria-hidden="true">+</span>}</SectionHero>
     {polls.length > 0 && <div className="poll-list">{polls.map((item) => <PollCard item={item} path={`${base}/${item.slug}`} onNavigate={() => undefined} key={item.id} />)}</div>}
   </section>
 }

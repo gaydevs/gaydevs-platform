@@ -40,7 +40,7 @@ test('landing CTA is always visible without querying application availability',(
   expect(api.getConfig).not.toHaveBeenCalled()
 })
 test('admin deep link and menu remain scoped to platform base',async()=>{
-  window.history.replaceState(null,'','/gaydevs/platform/admin/applications')
+  window.history.replaceState(null,'','/gaydevs/platform/applicants')
   vi.mocked(useAuth).mockReturnValue({user:{id:'admin',name:'Admin',member_type:'admin'},restoring:false,refresh:vi.fn(),logout:vi.fn()})
   vi.mocked(api.listApplications).mockResolvedValue({data:[],current_page:1,last_page:1})
   render(<App/>)

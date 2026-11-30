@@ -1,0 +1,44 @@
+# Seções do frontend
+
+Uma **seção** é uma área da plataforma com marca própria (`/gdevs/polls`,
+`/gdevs/applicants`): ícone + wordmark, página inicial com título grande e
+páginas internas. Toda seção usa as mesmas peças, em `frontend/src/components/`.
+
+| Peça | Arquivo | Para que serve |
+| --- | --- | --- |
+| Registro | `sections.ts` | Ícone, wordmark e rótulo do link de cada seção; regra de visibilidade da segunda linha (`sectionNavVisible`). |
+| Marca | `SectionBrand.tsx` | Ícone + wordmark. `hero` no título da página inicial; `linked` na segunda linha do header; `wordmark` para sobrescrever em modais (`/gdevs/polls/audit`). |
+| Título grande | `SectionHero.tsx` | `h1` da página inicial com a marca em tamanho hero. Ações (ex.: `+` de nova enquete) entram como `children`. |
+| Segunda linha do header | `SectionNavBar.tsx` | Barra fixa abaixo do header com a marca linkando para a página inicial da seção. É a navegação de volta: páginas internas não têm botão "voltar". |
+| Exigir login | `SectionAuthGate.tsx` | Sem sessão: abre o login por cima do esqueleto (`fallback`). Fechar o login sem entrar volta para a home (`requiredLoginExit` em `App.tsx`). |
+| Esqueletos | `SectionSkeletons.tsx` | `SectionListSkeleton` (hero real + cards) para a página inicial; `SectionDetailSkeleton` para páginas internas, com a própria tela como `children`; `SkeletonText` (texto), `Shine` (controles) e `SkeletonCards` como blocos. |
+| Visibilidade do hero | `useSectionBrandVisibility.ts` | Observa o ícone do hero e avisa quando ele sai da tela, para a segunda linha aparecer. |
+
+## Regras
+
+- **Página inicial da seção**: `section-page section-page--landing` + `SectionHero`.
+  A segunda linha do header só aparece depois que o hero sai da tela.
+- **Página interna**: `section-page` (o espaço do topo já considera a barra) e
+  a segunda linha do header sempre visível. Sem hero e sem botão "voltar".
+- **Carregamento**: cada tela tem o esqueleto do próprio layout (lista → cards;
+  detalhe → o mesmo cabeçalho e o mesmo corpo da tela real). No detalhe, repita
+  as tags e classes da tela real e troque cada texto por `SkeletonText` dentro
+  da mesma tag: a altura sai igual à do conteúdo, sem medidas fixas. O esqueleto
+  também é o fundo do login quando a seção exige sessão.
+- **Sem permissão** (logado, mas sem acesso): só avisar
+  "você não tem permissão para acessar esta área.", sem botão de login.
+- Classes CSS genéricas: `.section-page`, `.section-hero`, `.section-brand`
+  (`--hero`, `--apply`), `.section-submenu-bar`, `.skeleton*`. Classes com
+  prefixo da seção (`poll-*`, `application-*`) são só do conteúdo dela.
+
+## Criar uma seção nova
+
+1. Registre a seção em `sections.ts` (ícone em `frontend/public/`).
+2. Na página inicial, use `SectionHero` com `iconRef` e chame
+   `useSectionBrandVisibility` repassando `onBrandVisibilityChange`.
+3. Em `App.tsx`, inclua a rota em `currentSection` (chave, caminho da página
+   inicial e se a rota atual é a inicial). A `SectionNavBar` passa a funcionar.
+4. Se exigir login, envolva a página em `SectionAuthGate` com o esqueleto da
+   tela atual e abra o login por uma função que defina `requiredLoginExit`.
+5. Crie os esqueletos com `SectionListSkeleton` e `SectionDetailSkeleton`.
+6. Inclua a rota em `platformRoute` e em `frontend/public/.htaccess`.

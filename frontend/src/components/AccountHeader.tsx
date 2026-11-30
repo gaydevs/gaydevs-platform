@@ -46,7 +46,7 @@ export function AccountHeader({ user, restoring, brandVisible, onLogin, onLogout
               {menuOpen && <nav className="account-header__menu-popover" aria-label="menu do gdev">
                 <button type="button" onClick={() => { setMenuOpen(false); onNavigate(homePath) }}>home</button>
                 <button type="button" onClick={() => { setMenuOpen(false); onNavigate(pollsPath) }}>enquetes</button>
-                {user.member_type === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); onNavigate(route.path('admin/applications')) }}>candidaturas</button>}
+                {user.member_type === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); onNavigate(route.path('applicants')) }}>candidaturas</button>}
                 {user.onboarding_eligible && <button type="button" onClick={() => { setMenuOpen(false); onNavigate(route.path('onboarding')) }}>onboarding</button>}
                 <button type="button" onClick={() => { setMenuOpen(false); void onLogout() }}>sair</button>
               </nav>}

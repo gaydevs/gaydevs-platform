@@ -9,7 +9,8 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, messageForApiError } from './auth/api'
 import type { AuthenticatedUser } from './auth/api'
-import { PollAuditDialog, PollCard, PollDetail, PollDetailLoading, PollErrorDialog, PollLoading, PollsPage, PollsSectionBar } from './PollsPage'
+import { PollAuditDialog, PollCard, PollDetail, PollDetailLoading, PollErrorDialog, PollLoading, PollsPage } from './PollsPage'
+import { SectionNavBar } from '../components/SectionNavBar'
 import { addPollOption, closePoll, createPoll, getPoll, getPollAudit, hidePollOption, listPolls, pollErrorMessage, submitPoll, type Poll, type PollSubmissionResponse, type PollSuggestion } from './pollsApi'
 import { dismissPollSuggestion, snoozePollSuggestions } from './userPreferencesApi'
 import { animatePollCardReorder, animatePollOptionReorder, elapsedPollTime, pollWithSelection, pollVoterSummary, roundedPercentages, voteLabel } from './pollPresentation'
@@ -434,16 +435,16 @@ describe('poll presentation', () => {
   })
 
   it('shows the polls submenu and a skeleton card while a poll loads', () => {
-    render(<><PollsSectionBar visible path="/polls" onNavigate={vi.fn()} /><PollLoading /></>)
+    render(<><SectionNavBar section="polls" visible path="/polls" onNavigate={vi.fn()} /><PollLoading /></>)
 
     expect(screen.getByRole('link', { name: 'abrir enquetes' })).toBeVisible()
-    expect(document.querySelector('.poll-loading')).toHaveAttribute('aria-busy', 'true')
+    expect(document.querySelector('.skeleton-list')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByText('Carregando enquete…')).toBeInTheDocument()
-    expect(document.querySelectorAll('.poll-loading-card')).toHaveLength(3)
-    const loadingCard = document.querySelector('.poll-loading-card')
+    expect(document.querySelectorAll('.skeleton-card')).toHaveLength(3)
+    const loadingCard = document.querySelector('.skeleton-card')
     expect(loadingCard).not.toBeNull()
-    const loadingDate = loadingCard!.querySelector('.poll-loading__card-date')
-    const loadingMeta = loadingCard!.querySelector('.poll-loading__card-meta')
+    const loadingDate = loadingCard!.querySelector('.skeleton__card-date')
+    const loadingMeta = loadingCard!.querySelector('.skeleton__card-meta')
     expect(loadingDate).not.toBeNull()
     expect(loadingMeta).not.toBeNull()
     expect(loadingDate!.compareDocumentPosition(loadingMeta!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -452,9 +453,9 @@ describe('poll presentation', () => {
   it('shows a detail skeleton while opening a poll', () => {
     render(<PollDetailLoading />)
 
-    expect(document.querySelector('.poll-detail-loading')).toHaveAttribute('aria-busy', 'true')
-    expect(document.querySelectorAll('.poll-loading-option')).toHaveLength(4)
-    expect(document.querySelectorAll('.poll-loading__option-check')).toHaveLength(4)
+    expect(document.querySelector('.skeleton-detail')).toHaveAttribute('aria-busy', 'true')
+    expect(document.querySelectorAll('.skeleton-option')).toHaveLength(4)
+    expect(document.querySelectorAll('.skeleton__option-check')).toHaveLength(4)
     expect(screen.getByText('Carregando enquete…')).toBeInTheDocument()
   })
 
@@ -517,7 +518,7 @@ describe('poll presentation', () => {
 
     await waitFor(() => {
       expect(document.querySelector('.poll-route-transition__outgoing')).toBeInTheDocument()
-      expect(document.querySelector('.poll-detail-loading')).toBeInTheDocument()
+      expect(document.querySelector('.skeleton-detail')).toBeInTheDocument()
     })
   })
 
@@ -543,7 +544,7 @@ describe('poll presentation', () => {
     await waitFor(() => expect(onLogin).toHaveBeenCalledOnce())
     expect(listPolls).not.toHaveBeenCalled()
     expect(screen.queryByText('Não autenticado')).not.toBeInTheDocument()
-    expect(document.querySelector('.poll-loading')).toBeInTheDocument()
+    expect(document.querySelector('.skeleton-list')).toBeInTheDocument()
   })
 
   it('refreshes the landing list and puts newly created polls first', async () => {
@@ -597,7 +598,7 @@ describe('poll presentation', () => {
 
     await waitFor(() => expect(observe).toHaveBeenCalled())
     await act(async () => { triggerIntersection?.() })
-    expect(document.querySelectorAll('.poll-list--batch-loading .poll-loading-card')).toHaveLength(3)
+    expect(document.querySelectorAll('.poll-list--batch-loading .skeleton-card')).toHaveLength(3)
 
     resolveNextPage(pollPage([
       poll({ id: 'poll-4', slug: 'quarto', question: 'Quarto?', created_at: '2026-10-27T09:00:00.000Z' }),

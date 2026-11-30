@@ -68,7 +68,7 @@ class ApplicationNotifications
             }
             try {
                 $this->sender->sendReserved($recipient, new ApplicationSubmittedMail(
-                    $claimed->map(fn (string $id) => $base.'/admin/applications/'.$id)->all(),
+                    $claimed->map(fn (string $id) => $base.'/applicants/'.$id)->all(),
                 ));
             } catch (Throwable) {
                 DB::table('application_notifications')->whereIn('applicant_id', $claimed)->where('status', 'sending')

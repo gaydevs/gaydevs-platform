@@ -35,7 +35,7 @@ test('route base, fixed prefixes, accent insensitive search and persistent progr
   expect(phonePlaceholder('999')).toBe('número com DDD')
   // Deleting the "-" of "(11) 9998-7" removes the digit before it instead of getting stuck.
   expect(nextPhoneDigits('(11) 99987','1199987','(11) 9998-7')).toBe('119998')
-  expect(platformRoute('/gaydevs/platform/admin/applications/uuid').path('polls')).toBe('/gaydevs/platform/polls')
+  expect(platformRoute('/gaydevs/platform/applicants/uuid').path('polls')).toBe('/gaydevs/platform/polls')
   expect(platformRoute('/gaydevs/platform/polls/foo').relative).toBe('polls/foo')
   expect(handleValue('linkedin','https://www.linkedin.com/in/example/')).toBe('example')
   expect(handleValue('github','@example')).toBe('example')

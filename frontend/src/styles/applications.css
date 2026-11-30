@@ -9,7 +9,7 @@
 .application-loading .loading-spinner { flex: 0 0 auto; }
 /* The skeleton mirrors the entry screen (benefits + two checks) with transparent copy. */
 .application-skeleton { display: grid; gap: 18px; }
-.application-skeleton__benefits li.poll-loading__shine { color: transparent; border-color: transparent; background: linear-gradient(100deg, #ffffff0d 20%, #ffffff26 42%, #ffffff0d 64%); background-size: 220% 100%; }
+.application-skeleton__benefits li.skeleton__shine { color: transparent; border-color: transparent; background: linear-gradient(100deg, #ffffff0d 20%, #ffffff26 42%, #ffffff0d 64%); background-size: 220% 100%; }
 .application-skeleton__check { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 5px; border-radius: 4px; }
 .application-skeleton__text { width: fit-content; color: transparent; border-radius: var(--radius-sm); }
 .application-version { color: var(--text-muted); font: .85rem var(--font-mono); }
@@ -130,3 +130,8 @@
 /* Stacked full-width buttons. */
 .application-actions--stack { flex-direction: column; align-items: stretch; }
 .application-actions--stack > .action-link { flex: none; width: 100%; }
+
+/* Admin application detail: polls page layout, readable column for the data and actions. */
+.application-admin-detail { display: grid; gap: 20px; }
+.application-admin-detail > :not(.section-heading) { max-width: 760px; }
+.application-admin-detail .section-heading { margin-bottom: 8px; }

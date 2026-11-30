@@ -20,7 +20,9 @@ import { useAuth } from './features/auth/useAuth'
 import { useLoginHash } from './features/auth/useLoginHash'
 import { AccountHeader } from './components/AccountHeader'
 import { LoginDialog } from './features/auth/LoginDialog'
-import { PollAuditDialog, PollErrorDialog, PollsPage, PollsSectionBar } from './features/PollsPage'
+import { PollAuditDialog, PollErrorDialog, PollsPage } from './features/PollsPage'
+import { SectionNavBar } from './components/SectionNavBar'
+import { sectionNavVisible, type SectionKey } from './components/sections'
 import type { Poll } from './features/pollsApi'
 import { ApplicationPage } from './features/applications/ApplicationPage'
 import type { Terms } from './features/applications/api'
@@ -40,7 +42,8 @@ export default function App() {
   const [pollError, setPollError] = useState<string | null>(null)
   const [privacyOpen, setPrivacyOpen] = useState(() => typeof window !== 'undefined' && window.location.hash === '#privacy')
   const [applicationPrivacy, setApplicationPrivacy] = useState<{ terms: Terms; onScrollToEnd: (percent: number) => void } | null>(null)
-  const pollsLoginPrompt = useRef(false)
+  // Where to go when a required-login dialog (polls, applicants) is closed without signing in.
+  const requiredLoginExit = useRef<string | null>(null)
   const loginCompleted = useRef(false)
   const [pathname, setPathname] = useState(() => typeof window === 'undefined' ? '/' : window.location.pathname)
   useEffect(() => {
@@ -85,7 +88,7 @@ export default function App() {
   const isPollsSection = pollsIndex >= 0
   const route = platformRoute(pathname)
   const isApply = route.relative === 'apply'
-  const isAdmin = /^admin\/applications(?:\/[^/]+)?$/.test(route.relative)
+  const isAdmin = /^applicants(?:\/[^/]+)?$/.test(route.relative)
   const isOnboarding = route.relative === 'onboarding'
   const isLandingPage = !isPollsSection && !isApply && !isAdmin && !isOnboarding
   const onboardingShown = useRef<string | null>(null)
@@ -103,7 +106,11 @@ export default function App() {
   const isPollsLanding = isPollsSection && pollIdentifier === null
   const pollsPath = isPollsSection ? pathname.slice(0, pollsIndex) + pollsMarker : pollsMarker
   const homePath = pollsPath.slice(0, -pollsMarker.length) || '/'
-  const showPollsSectionBar = isPollsSection && (!isPollsLanding || !brandVisible)
+  const applicantId = isAdmin ? route.relative.split('/')[1] : undefined
+  // Section being browsed: its brand goes in the second header line (SectionNavBar).
+  const currentSection: { key: SectionKey; path: string; atHome: boolean } | null = isPollsSection
+    ? { key: 'polls', path: pollsPath, atHome: isPollsLanding }
+    : isAdmin ? { key: 'applicants', path: route.path('applicants'), atHome: !applicantId } : null
   const openAudit = useCallback((poll: Poll) => {
     if (auth.user) setAuditPoll(poll)
     else openLogin()
@@ -115,17 +122,22 @@ export default function App() {
     setApplicationPrivacy(null)
   }, [])
   const openPollsLogin = useCallback(() => {
-    pollsLoginPrompt.current = true
+    requiredLoginExit.current = homePath
     loginCompleted.current = false
     openLogin()
-  }, [openLogin])
+  }, [homePath, openLogin])
+  const openApplicantsLogin = useCallback(() => {
+    requiredLoginExit.current = route.base || '/'
+    loginCompleted.current = false
+    openLogin()
+  }, [openLogin, route.base])
   const closeLogin = useCallback(() => {
-    const redirectToHome = pollsLoginPrompt.current && !loginCompleted.current
-    pollsLoginPrompt.current = false
+    const exit = loginCompleted.current ? null : requiredLoginExit.current
+    requiredLoginExit.current = null
     loginCompleted.current = false
     closeLoginHash()
-    if (redirectToHome) navigate(homePath)
-  }, [closeLoginHash, homePath, navigate])
+    if (exit) navigate(exit)
+  }, [closeLoginHash, navigate])
   const handleLoginAuthenticated = useCallback(async () => {
     const sessionUser = await refreshAuth()
     loginCompleted.current = true
@@ -136,10 +148,10 @@ export default function App() {
   return <>
     <a className="skip-link" href="#conteudo">{accessibility.skip}</a>
     <AccountHeader user={auth.user} restoring={auth.restoring} brandVisible={isLandingPage && brandVisible} onLogin={login.open} onLogout={auth.logout} onNavigate={navigate} />
-    <PollsSectionBar visible={showPollsSectionBar} path={pollsPath} onNavigate={navigate} />
+    {currentSection && <SectionNavBar section={currentSection.key} visible={sectionNavVisible({ atSectionHome: currentSection.atHome, heroVisible: brandVisible })} path={currentSection.path} onNavigate={navigate} />}
     <main id="conteudo">
       {isApply ? <ApplicationPage home={route.base || '/'} onLogin={login.open} onMemberRefresh={refreshAuth} onBrandVisibilityChange={setBrandVisible} onPrivacyClick={(terms, onScrollToEnd) => setApplicationPrivacy({terms, onScrollToEnd})} /> :
-      isAdmin ? <AdminApplications key={pathname} id={route.relative.split('/')[2]} user={auth.user} restoring={auth.restoring} base={route.path('admin/applications')} onNavigate={navigate} onLogin={login.open} /> :
+      isAdmin ? <AdminApplications key={pathname} id={applicantId} user={auth.user} restoring={auth.restoring} base={route.path('applicants')} onNavigate={navigate} onLogin={openApplicantsLogin} onBrandVisibilityChange={setBrandVisible} /> :
       isOnboarding ? <OnboardingPage user={auth.user} restoring={auth.restoring} onLogin={login.open} onDone={async () => { await refreshAuth(); navigate(route.path('polls')) }} /> :
       pollsIndex >= 0 ? <PollsPage identifier={createPoll ? null : pollIdentifier} create={createPoll} user={auth.user} sessionRestoring={auth.restoring} onLogin={isPollsLanding ? openPollsLogin : login.open} onNavigate={navigate} onAudit={openAudit} onError={showPollError} onBrandVisibilityChange={setBrandVisible} /> : <>
       <Hero content={hero} mobile={images.heroMobile} desktop={images.heroDesktop} applicationLink={applicationLink} onBrandVisibilityChange={setBrandVisible} />
