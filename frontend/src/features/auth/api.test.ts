@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, currentSession, logout, messageForApiError, requestOtp, resolveApiBase, searchUsers, verifyOtp } from './api'
+import { ApiError, currentSession, logout, messageForApiError, onUnauthorized, request, requestOtp, resolveApiBase, searchUsers, verifyOtp } from './api'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -95,5 +95,28 @@ describe('API client', () => {
 
     await expect(currentSession()).resolves.toBeNull()
     await expect(currentSession()).rejects.toMatchObject({ message: 'falha', status: 503 })
+  })
+
+  it('tells the session holder about a refused request, and waits for it before failing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ message: 'Não autenticado.' }), { status: 401 })))
+    const order: string[] = []
+    const stop = onUnauthorized(async () => { await Promise.resolve(); order.push('checked') })
+    try {
+      await request('polls').catch(() => order.push('failed'))
+      expect(order).toEqual(['checked', 'failed'])
+      // Asking for the session itself must not ask for the session again.
+      await currentSession()
+      expect(order).toEqual(['checked', 'failed'])
+    } finally { stop() }
+    await request('polls').catch(() => order.push('failed'))
+    expect(order).toEqual(['checked', 'failed', 'failed'])
+  })
+
+  it('keeps the original error when the session holder fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ message: 'Não autenticado.' }), { status: 401 })))
+    const stop = onUnauthorized(() => Promise.reject(new Error('sem rede')))
+    try {
+      await expect(request('polls')).rejects.toMatchObject({ status: 401, message: 'Não autenticado.' })
+    } finally { stop() }
   })
 })

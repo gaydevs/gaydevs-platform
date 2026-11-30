@@ -37,12 +37,13 @@ class ApplicationAuthController extends Controller
         $terms->validateAcceptance($data['consents'], ApplicationTerms::ENTRY_CONSENTS);
         // Each start without OTP proof abandons the previous unverified application and creates a
         // new one; its entry acceptances and document signals are stored right away. A confirmed
-        // (draft) application is resumed and only receives newer signals.
+        // (draft) application is resumed untouched: without the code, anyone who knows the e-mail
+        // could write to it. verify() records what the owner accepted and read.
         $subject = $lifecycle->restart($data['email']);
         if ($subject instanceof Applicant) {
             $lifecycle->withEmailLock($subject->email, fn () => DB::transaction(function () use ($subject, $terms, $data): void {
                 $current = Applicant::query()->lockForUpdate()->find($subject->id);
-                if ($current !== null && in_array($current->status, [ApplicantStatus::Unverified, ApplicantStatus::Draft], true)) {
+                if ($current?->status === ApplicantStatus::Unverified) {
                     $terms->record($current, ApplicationTerms::ENTRY_CONSENTS, $data['opened_documents'] ?? [], $data['scrolled_documents'] ?? null);
                 }
             }, 3));

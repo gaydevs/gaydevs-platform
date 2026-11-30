@@ -50,6 +50,11 @@ class ApplicationTerms
         return $document === null ? null : $this->current($document);
     }
 
+    private function title(string $key): string
+    {
+        return (string) DB::table('terms_documents')->where('key', $key)->value('title');
+    }
+
     /** Full text of each statement (as shown on the privacy page), keyed by statement. */
     public function texts(): array
     {
@@ -60,7 +65,7 @@ class ApplicationTerms
     /** Production only takes applications when every current text was reviewed (T035). */
     public function finalized(): bool
     {
-        return collect(['privacy', 'proposal', ...self::ENTRY_CONSENTS, ...self::TERMS_STEP_CONSENTS])
+        return collect(['privacy', 'proposal', 'rules', ...self::ENTRY_CONSENTS, ...self::TERMS_STEP_CONSENTS])
             ->every(fn (string $key) => ! $this->current($key)->is_draft);
     }
 
@@ -68,19 +73,23 @@ class ApplicationTerms
     {
         $privacy = $this->current('privacy');
         $proposal = $this->current('proposal');
+        $rules = $this->current('rules');
 
         return [
             'version' => $privacy->version,
             'proposal' => ['version' => $proposal->version, 'paragraphs' => $proposal->body['paragraphs'] ?? []],
+            'rules' => ['version' => $rules->version, 'paragraphs' => $rules->body['paragraphs'] ?? [], 'title' => $this->title('rules')],
             'privacy_notice' => $privacy->body['notice'] ?? '',
             'privacy_sections' => $privacy->body['sections'] ?? [],
-            // label: what the check shows (statements with the same label share one check); text: full statement.
+            // label: what the check shows (statements with the same label share one check); text: full statement;
+            // document: what the link_text part of the label opens.
             'consents' => collect([...self::ENTRY_CONSENTS, ...self::TERMS_STEP_CONSENTS])->map(function (string $key): array {
                 $version = $this->current($key);
 
                 return [
                     'key' => $key, 'version' => $version->version, 'text' => $version->body['text'] ?? '',
                     'label' => $version->body['label'] ?? '', 'link_text' => $version->body['link_text'] ?? null,
+                    'document' => $this->documentFor($key)?->document_key,
                     'step' => in_array($key, self::ENTRY_CONSENTS, true) ? 'entry' : 'terms',
                 ];
             })->values()->all(),
@@ -98,7 +107,7 @@ class ApplicationTerms
 
     /**
      * Records the acceptance of the current version of each statement, pointing to the exact version accepted and,
-     * for entry statements, to the document version opened. Repeated acceptances keep the first moment, the
+     * for statements about a document, to the document version opened. Repeated acceptances keep the first moment, the
      * "opened" mark and the highest reading percentage.
      */
     public function record(Applicant $applicant, array $keys, ?array $openedDocuments = null, ?array $scrolledDocuments = null): void

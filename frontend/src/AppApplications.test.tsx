@@ -46,7 +46,7 @@ test('admin deep link and menu remain scoped to platform base',async()=>{
   render(<App/>)
   expect(await screen.findByText('Nenhuma candidatura aguardando avaliação.')).toBeVisible()
   await userEvent.setup().click(screen.getByRole('button',{name:'abrir menu'}))
-  expect(screen.getByRole('button',{name:'candidaturas'})).toBeVisible()
+  expect(screen.getByRole('link',{name:'candidaturas'})).toHaveAttribute('href','/gaydevs/platform/applicants')
 })
 test('first authentication of admitted member opens onboarding',async()=>{
   window.history.replaceState(null,'','/gaydevs/platform/')
@@ -63,6 +63,8 @@ test('privacy deep link is public even for a member with onboarding pending',asy
   vi.mocked(api.getTerms).mockResolvedValue({version:'2026-11-28-draft-4',proposal,privacy_notice:'Aviso',privacy_sections:[{id:'direitos',title:'Seus direitos',text:'Contate a administração.'}],consents:[]})
   render(<App/>)
   expect(await screen.findByRole('heading',{name:'Seus direitos'})).toBeVisible()
+  // The group rules have their own place, opened from the final check.
+  expect(screen.queryByRole('heading',{name:'Regras de convivência'})).not.toBeInTheDocument()
   expect(screen.getByText('Versão:')).toBeInTheDocument()
   expect(screen.getByText('Versão:').tagName).toBe('STRONG')
   expect(screen.getByText('2026-11-28-draft-4')).toBeVisible()
@@ -90,6 +92,6 @@ test('application privacy link opens the version associated with the checkbox',a
   await userEvent.setup().click(link)
   expect(await screen.findByRole('dialog',{name:'Privacidade'})).toBeVisible()
   expect(screen.getByText('privacy-v2')).toBeVisible()
-  expect(screen.getByRole('checkbox',{name:'estou ciente da política de privacidade'})).not.toBeChecked()
+  expect(screen.getByRole('checkbox',{name:'autorizo o tratamento dos meus dados, conforme política de privacidade'})).not.toBeChecked()
   expect(api.getTerms).toHaveBeenCalledTimes(1)
 })

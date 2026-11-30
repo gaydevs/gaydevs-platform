@@ -152,7 +152,7 @@ export default function App() {
     {currentSection && <SectionNavBar section={currentSection.key} visible={sectionNavVisible({ atSectionHome: currentSection.atHome, heroVisible: brandVisible })} path={currentSection.path} onNavigate={navigate} />}
     <main id="conteudo">
       {isApply ? <ApplicationPage home={route.base || '/'} onLogin={login.open} onMemberRefresh={refreshAuth} onBrandVisibilityChange={setBrandVisible} onPrivacyClick={(terms, onScrollToEnd) => setApplicationPrivacy({terms, onScrollToEnd})} /> :
-      isAdmin ? <AdminApplications key={pathname} id={applicantId} user={auth.user} restoring={auth.restoring} base={route.path('applicants')} onNavigate={navigate} onLogin={openApplicantsLogin} onBrandVisibilityChange={setBrandVisible} /> :
+      isAdmin ? <AdminApplications key={`${pathname}:${auth.user?.id ?? ''}`} id={applicantId} user={auth.user} restoring={auth.restoring} base={route.path('applicants')} onNavigate={navigate} onLogin={openApplicantsLogin} onBrandVisibilityChange={setBrandVisible} /> :
       isOnboarding ? <OnboardingPage user={auth.user} restoring={auth.restoring} onLogin={login.open} onDone={async () => { await refreshAuth(); navigate(route.path('polls')) }} /> :
       page.name === 'not-found' ? <NotFoundPage home={homePath} onNavigate={navigate} /> :
       isPollsSection ? <PollsPage identifier={createPoll ? null : pollIdentifier} create={createPoll} user={auth.user} sessionRestoring={auth.restoring} onLogin={isPollsLanding ? openPollsLogin : login.open} onNavigate={navigate} onAudit={openAudit} onError={showPollError} onBrandVisibilityChange={setBrandVisible} /> : <>

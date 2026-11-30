@@ -24,7 +24,10 @@ export function PollsPage({ identifier, user, onLogin, onNavigate, onAudit, onEr
     if (identifier) return <div className="poll-route-transition">{transitioningToDetail && <PollsLandingPreview polls={polls} showCreate={user?.member_type === 'admin'} />}<PollDetailLoading /></div>
     return <PollLoading />
   }
-  if (error) return <section className="section-page container"><p className="poll-error">{error}</p></section>
+  if (error) return identifier
+    ? <section className="section-page container"><p className="poll-error">{error}</p></section>
+    // The list keeps the section's face, like the other sections.
+    : <section className="section-page section-page--landing container" aria-labelledby="polls-title"><SectionHero section="polls" titleId="polls-title" /><p className="poll-error">{error}</p></section>
   if (identifier && poll?.slug === identifier) return <PollDetail poll={poll} user={user} onLogin={onLogin} onAudit={() => onAudit?.(poll)} onError={onError} onNavigate={onNavigate} onUpdated={setPoll} />
   const base = pollsBase()
   const canCreate = user?.member_type === 'admin'

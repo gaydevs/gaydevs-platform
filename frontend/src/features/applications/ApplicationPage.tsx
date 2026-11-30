@@ -13,7 +13,7 @@ import { ApiError, messageForApiError, type OtpRequest } from '../auth/api'
 import * as api from './api'
 import { DEFAULT_DDI, displayWhatsapp, reviewItems, digitsOnly, formatPhone, isKnownDdi, isValidWhatsapp, nextPhoneDigits, phonePlaceholder, editableFields, emptyFields, handleValue, sanitizeHandle, splitWhatsapp, originOptions, prefixes, progress, steps, titles } from './presentation'
 import { Turnstile } from './Turnstile'
-import { CommunityProposalDialog } from './CommunityProposalDialog'
+import { TermsDocumentDialog } from './TermsDocumentDialog'
 import type { Fields, Session, Step, Terms, Config, EntryConsents } from './api'
 
 function EntryDocumentCheck({ checked, onCheck, prefix, name, children }: { checked: boolean; onCheck: () => void; prefix: string; name: string; children: ReactNode }) {
@@ -25,6 +25,23 @@ function EntryDocumentCheck({ checked, onCheck, prefix, name, children }: { chec
     </span>
     <span><label htmlFor={id}>{prefix}</label>{' '}{children}</span>
   </div>
+}
+
+/**
+ * A final check. When its label ends with a link to a document, the link stays outside the label, so opening it
+ * does not mark the check.
+ */
+function FinalCheck({ id, label, link, checked, onChange, onOpen }: { id: string; label: string; link?: string | null; checked: boolean; onChange: (checked: boolean) => void; onOpen: () => void }) {
+  const input = <input id={id} type="checkbox" aria-label={label} checked={checked} required onChange={event => onChange(event.target.checked)} />
+  if (!link || !label.endsWith(link)) return <label className="application-check">{input}<span>{label}</span></label>
+  return <div className="application-check">{input}<span><label htmlFor={id}>{label.slice(0, -link.length).trim()}</label>{' '}<button type="button" className="poll-inline-link application-document-link" aria-haspopup="dialog" onClick={onOpen}>{link}</button></span></div>
+}
+
+/** What was read of the group rules, sent with every statement that opens them; nothing when never opened. */
+function rulesSignals({version, percent}: {version?: string; percent?: number}, keys: string[]) {
+  if (!version) return {}
+  const each = (value: string | number) => Object.fromEntries(keys.map(key => [key, value]))
+  return {opened_documents: each(version), ...(percent === undefined ? {} : {scrolled_documents: each(percent)})}
 }
 
 // Higher positions are later in the journey; lower targets swipe in from the left.
@@ -75,8 +92,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   // The "continue without GitHub" check only appears after trying to continue without it.
   const [askSkipGithub, setAskSkipGithub] = useState(false)
   const [suggestOpen, setSuggestOpen] = useState(false)
-  const [proposalOpen, setProposalOpen] = useState(false)
-  const closeProposal = useCallback(() => setProposalOpen(false), [])
+  const [openDocument, setOpenDocument] = useState<'proposal' | 'rules' | null>(null)
+  const closeDocument = useCallback(() => setOpenDocument(null), [setOpenDocument])
   const openedDocuments = useRef<Partial<EntryConsents>>({})
   const scrolledDocuments = useRef<Partial<Record<keyof EntryConsents, number>>>({})
   const recordScroll = useCallback((key: keyof EntryConsents, percent: number) => {
@@ -84,6 +101,11 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   }, [])
   const recordProposalScroll = useCallback((percent: number) => recordScroll('community', percent), [recordScroll])
   const recordPrivacyScroll = useCallback((percent: number) => recordScroll('personal_data', percent), [recordScroll])
+  // The group rules are opened on the final step and go with it.
+  const rulesReading = useRef<{version?: string; percent?: number}>({})
+  const recordRulesScroll = useCallback((percent: number) => {
+    rulesReading.current.percent = Math.max(rulesReading.current.percent ?? 0, percent)
+  }, [])
   const emailInput = useRef<HTMLInputElement>(null)
   const [emailInvalid, setEmailInvalid] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -98,10 +120,11 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     if (!s) {
       openedDocuments.current = {}
       scrolledDocuments.current = {}
+      rulesReading.current = {}
     }
     setConfirmSkip(s?.fields?.github_skip_confirmed ?? false)
     setAskSkipGithub(s?.fields?.github_skip_confirmed ?? false)
-  }, [])
+  }, [setConfirmSkip, setAskSkipGithub])
   const reload = useCallback(async () => {
     const [settings, texts, s] = await Promise.all([api.getConfig(), api.getTerms(), api.getCandidate()])
     setConfig(settings); setTerms(texts); restore(s, texts)
@@ -128,7 +151,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     return () => observer.disconnect()
   }, [])
   const update = (key: keyof Fields, value: string | boolean) => setFields(f => ({...f,[key]:value}))
-  const captchaError = useCallback(() => {setError('Não foi possível carregar a proteção antispam. Tente novamente.');setCaptchaRetry(true)},[])
+  const captchaError = useCallback(() => {setError('Não foi possível carregar a proteção antispam. Tente novamente.');setCaptchaRetry(true)},[setError,setCaptchaRetry])
   const run = async (task: () => Promise<void>) => {
     setBusy(true);setError('');setFieldErrors({})
     try {await task()}
@@ -175,17 +198,18 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     return {name: label, prefix: label.endsWith(link) ? label.slice(0, -link.length).trim() : label, link}
   }
   // Final checks: statements with the same label share one check (SFW and NSFW).
-  const termsChecks = Object.values((terms?.consents ?? []).filter(item => item.step === 'terms').reduce<Record<string, {keys: string[]; label: string}>>((groups, item) => {
+  const termsChecks = Object.values((terms?.consents ?? []).filter(item => item.step === 'terms').reduce<Record<string, {keys: string[]; label: string; link?: string | null; document?: string | null}>>((groups, item) => {
     const label = item.label || item.text
-    groups[label] = {label, keys: [...(groups[label]?.keys ?? []), item.key]}
+    groups[label] = {label, keys: [...(groups[label]?.keys ?? []), item.key], link: item.link_text, document: item.document}
     return groups
   }, {}))
-  const proposalCheck = entryCheck('community', 'conheça nossa proposta', 'proposta')
-  const privacyCheck = entryCheck('personal_data', 'estou ciente da política de privacidade', 'política de privacidade')
+  const proposalCheck = entryCheck('community', 'conheço a proposta', 'proposta')
+  const privacyCheck = entryCheck('personal_data', 'autorizo o tratamento dos meus dados, conforme política de privacidade', 'política de privacidade')
+  const openRules = () => { rulesReading.current.version = terms?.rules?.version; setOpenDocument('rules') }
+  const ruleKeys = termsChecks.filter(check => check.document === 'rules').flatMap(check => check.keys)
   const accepted = (key: string) => Boolean(versionFor(key)) && accepts[key] === versionFor(key)
   const entryAccepted = accepted('personal_data') && accepted('community')
   const homeHref = home.endsWith('/') ? home : `${home}/`
-  const consent = (keys:string[], text:string, href?:string, linkText='ler detalhes') => <div key={keys.join(',')}><label className="application-check"><input type="checkbox" checked={keys.every(accepted)} required onChange={e=>setAccepts(a=>({...a,...Object.fromEntries(keys.map(key=>[key,e.target.checked ? versionFor(key) : '']))}))}/><span>{text}</span></label>{href && <a className="poll-inline-link" href={href}>{linkText}{href.startsWith('#privacy') ? '' : ' ↗'}</a>}</div>
   const save = () => run(async () => {
     if(!session || !terms)return
     const revision=session.revision!
@@ -197,7 +221,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     if(step==='origin')payload={revision,referral_source:fields.referral_source}
     // Optional areas: unchecked means false; none checked means no interest.
     if(step==='collaboration')payload={revision,collaboration_community:Boolean(fields.collaboration_community),collaboration_platform:Boolean(fields.collaboration_platform),collaboration_other:fields.collaboration_other?.trim()||null}
-    if(step==='terms')payload={revision,consents:accepts}
+    if(step==='terms')payload={revision,consents:accepts,...rulesSignals(rulesReading.current, ruleKeys)}
     if(step==='ready') {const result=await api.submitApplication(revision);setSession(s=>({...s,...result}));setFields(emptyFields);setAccepts({});return}
     const result=await api.saveStep(step,payload)
     setSession(s=>({...s,...result}));if(result.fields){setFields(editableFields(result.fields));setDdi(splitWhatsapp(result.fields.whatsapp).ddi)}
@@ -274,7 +298,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     {loading ? <div className="application-skeleton" role="status" aria-busy="true"><span className="sr-only">Carregando candidatura…</span>
       {/* Same classes and hidden copy as the entry screen, so sizes match at every width. */}
       <ul className="application-benefits application-skeleton__benefits" aria-hidden="true">{applicationBenefits.map(item=><li className="skeleton__shine" key={item}>{item}</li>)}</ul>
-      {['conheça nossa proposta','estou ciente da política de privacidade'].map(text=><div className="application-check" aria-hidden="true" key={text}><span className="skeleton__shine application-skeleton__check"/><span className="skeleton__shine application-skeleton__text">{text}</span></div>)}
+      {['conheço a proposta','autorizo o tratamento dos meus dados, conforme política de privacidade'].map(text=><div className="application-check" aria-hidden="true" key={text}><span className="skeleton__shine application-skeleton__check"/><span className="skeleton__shine application-skeleton__text">{text}</span></div>)}
     </div> : <div key={`body:${screen}`} className={`${screenClass ?? ''} application-screen-body`.trim()} data-testid="application-screen">
     {error && screen !== 'email' && <p role="alert" className="login-error">{error}</p>}
     {member || session?.status==='approved' ? <><p>Entre com o login de membro para acessar a plataforma.</p><button className="action-link" onClick={onLogin}>entrar</button></> :
@@ -294,7 +318,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
           <ul className="application-benefits">{applicationBenefits.map(benefit=><li key={benefit}>{benefit}</li>)}</ul>
         </div>
         <EntryDocumentCheck prefix={proposalCheck.prefix} name={proposalCheck.name} checked={accepted('community')} onCheck={()=>setAccepts(a=>({...a,community:versionFor('community')}))}>
-          <button type="button" className="poll-inline-link application-proposal-link" aria-haspopup="dialog" onClick={()=>{openedDocuments.current.community = terms.proposal.version;setProposalOpen(true)}}>{proposalCheck.link}</button>
+          <button type="button" className="poll-inline-link application-document-link" aria-haspopup="dialog" onClick={()=>{openedDocuments.current.community = terms.proposal.version;setOpenDocument('proposal')}}>{proposalCheck.link}</button>
         </EntryDocumentCheck>
         <EntryDocumentCheck prefix={privacyCheck.prefix} name={privacyCheck.name} checked={accepted('personal_data')} onCheck={()=>setAccepts(a=>({...a,personal_data:versionFor('personal_data')}))}>
           <a className="poll-inline-link" href="#privacy" aria-haspopup="dialog" onClick={() => {
@@ -319,7 +343,9 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
         {step==='origin' && <><div className="login-autocomplete"><div className="application-field"><FieldControl required role="combobox" aria-autocomplete="list" aria-controls="origin-options" aria-expanded={suggestOpen && originOptions(fields.referral_source??'').length>0} autoComplete="off" aria-label="Como conheceu o gaydevs?" maxLength={255} value={fields.referral_source??''} onChange={e=>{update('referral_source',e.target.value.toLowerCase());setSuggestOpen(true)}} onBlur={()=>setSuggestOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setSuggestOpen(false)}}/></div>
           {suggestOpen && originOptions(fields.referral_source??'').length>0 && <div id="origin-options" className="login-results" role="listbox" aria-label="sugestões de origem">{originOptions(fields.referral_source??'').map(option=><button type="button" role="option" aria-selected="false" className="login-result" key={option} onMouseDown={e=>e.preventDefault()} onClick={()=>{update('referral_source',option);setSuggestOpen(false)}}>{option}</button>)}</div>}</div></>}
         {step==='collaboration' && <fieldset className="application-fieldset"><legend className="sr-only">Quer colaborar? Marque as áreas que interessam (opcional)</legend>{([['collaboration_community','organização da comunidade'],['collaboration_platform','desenvolvimento da plataforma']] as const).map(([key,text])=><label className="application-check" key={key}><input type="checkbox" checked={Boolean(fields[key])} onChange={e=>update(key,e.target.checked)}/><span>{text}</span></label>)}<textarea className="application-textarea" aria-label="Outras formas de ajudar (opcional)" placeholder="posso ajudar de outras formas! (opcional)" maxLength={500} rows={3} value={fields.collaboration_other??''} onChange={e=>update('collaboration_other',e.target.value)}/></fieldset>}
-        {step==='terms' && <>{termsChecks.map(check=>consent(check.keys, check.label))}</>}
+        {step==='terms' && <>{termsChecks.map(check=><FinalCheck key={check.label} id={`application-check-${check.keys.join('-')}`} label={check.label} checked={check.keys.every(accepted)}
+          link={check.document === 'rules' && terms.rules ? check.link : null} onOpen={openRules}
+          onChange={checked=>setAccepts(a=>({...a,...Object.fromEntries(check.keys.map(key=>[key,checked ? versionFor(key) : '']))}))}/>)}</>}
         {/* "tudo pronto?": the data as an application form inside the card, with the gaydevs logo. */}
         {/* Badge: the person's name and e-mail head the form; the rainbow border marks the final step. */}
         {step==='ready' && <ApplicationReviewCard label="ficha de candidatura" listLabel="seus dados" header={{name: [fields.first_name, fields.last_name].filter(Boolean).join(' '), email: fields.email}} items={reviewItems(fields, ddi)} />}
@@ -336,5 +362,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   </div></div></div></section>
   {/* Shown during the whole candidate session (after OTP). Outside the animated card: a transformed ancestor would trap the fixed button. */}
   {session?.whatsapp_url && <WhatsAppButton href={session.whatsapp_url} label="dúvidas?" description="falar com o scrum master no WhatsApp" />}
-  {proposalOpen && terms && <CommunityProposalDialog home={homeHref} onClose={closeProposal} proposal={terms.proposal} onScrollToEnd={recordProposalScroll} />}</>
+  {openDocument==='proposal' && terms && <TermsDocumentDialog key="proposal" title="nossa proposta" closeLabel="fechar proposta" version={terms.proposal.version} paragraphs={terms.proposal.paragraphs} onClose={closeDocument} onScrollToEnd={recordProposalScroll}>
+    <a className="action-link" href={homeHref}>conheça o gaydevs completo</a>
+  </TermsDocumentDialog>}
+  {openDocument==='rules' && terms?.rules && <TermsDocumentDialog key="rules" title={terms.rules.title} closeLabel="fechar regras" version={terms.rules.version} paragraphs={terms.rules.paragraphs} onClose={closeDocument} onScrollToEnd={recordRulesScroll} />}</>
 }

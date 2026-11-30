@@ -583,6 +583,26 @@ describe('poll presentation', () => {
     expect(document.querySelector('.skeleton-list')).toBeInTheDocument()
   })
 
+  it('keeps the section brand when the poll list fails to load', async () => {
+    vi.mocked(listPolls).mockRejectedValue(new Error('indisponível'))
+    render(<PollsPage identifier={null} user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+
+    expect(await screen.findByText('erro')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('/gdevs/polls')
+  })
+
+  it('forgets the previous error after the session ends, so signing in again starts from the skeleton', async () => {
+    vi.mocked(listPolls).mockRejectedValueOnce(new ApiError('Não autenticado.', 401)).mockReturnValue(new Promise(() => undefined))
+    const view = render(<PollsPage identifier={null} user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+    await screen.findByText('erro')
+
+    view.rerender(<PollsPage identifier={null} user={null} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+    view.rerender(<PollsPage identifier={null} user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+
+    expect(screen.queryByText('erro')).not.toBeInTheDocument()
+    expect(document.querySelector('.skeleton-list')).toBeInTheDocument()
+  })
+
   it('refreshes the landing list and puts newly created polls first', async () => {
     vi.useFakeTimers()
     const existingPoll = poll()

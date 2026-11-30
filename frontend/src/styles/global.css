@@ -234,8 +234,8 @@ section, article, div, li { min-width: 0; }
 .account-header__status, .account-header__name { padding-inline: 12px; color: var(--text-muted); font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account-header__menu { position: relative; }
 .account-header__menu-popover { position: absolute; z-index: 1; top: calc(100% + 10px); right: 0; display: grid; min-width: 116px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-md); background: #0d1020; box-shadow: 0 12px 32px #0008; }
-.account-header__menu-popover button { padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: .8125rem; text-align: left; cursor: pointer; }
-.account-header__menu-popover button:hover { background: #20d7ff18; color: var(--cyan); }
+.account-header__menu-popover :is(a, button) { text-decoration: none; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: .8125rem; text-align: left; cursor: pointer; }
+.account-header__menu-popover :is(a, button):hover { background: #20d7ff18; color: var(--cyan); }
 .account-header__name strong { color: var(--text); }
 .account-header__button { min-height: 34px; padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: transparent; color: var(--text); font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
 .account-header__menu > .account-header__button:hover, .account-header__menu > .account-header__button[aria-expanded='true'] { border-color: var(--cyan); background: #20d7ff18; color: var(--cyan); }

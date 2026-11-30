@@ -61,7 +61,7 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 
 - [ ] T034 — Criar conta/widget Cloudflare Turnstile para vettoretti.dev; atualizar o .env persistente de produção com TURNSTILE_TEST_MODE=false, TURNSTILE_SITEKEY, TURNSTILE_SECRET e TURNSTILE_HOSTNAME=vettoretti.dev; manter TURNSTILE_ACTION=application_otp. Limpar/recriar cache de configuração conforme deploy e validar o widget/hostname/action com credenciais reais antes do release. Não registrar a secret no Git. Responsável: gdev solicitante.
 
-- [ ] T035 — Antes do release, revisar e aprovar os textos finais de privacidade e aceites, publicar por migration as versões definitivas (versão distinta, `is_draft = false`) de cada documento e frase em `terms_document_versions`, atualizar testes/documentação, somente após aprovação humana e demais gates. Aceites de minutas não valem como aceites da versão definitiva.
+- [x] T035 — Antes do release, revisar e aprovar os textos finais de privacidade e aceites, publicar por migration as versões definitivas (versão distinta, `is_draft = false`) de cada documento e frase em `terms_document_versions`, atualizar testes/documentação, somente após aprovação humana e demais gates. Aceites de minutas não valem como aceites da versão definitiva.
 
 ## Evidências de execução — 2026-11-27
 
@@ -117,4 +117,4 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 ## Limites
 
 Sem dashboard, exclusão automática de candidaturas, edição cadastral administrativa ou automação de inclusão WhatsApp/gdevs-team. Aprovação de conteúdo final de privacidade, review e release continuam humanas. Não gerar issues automaticamente a partir destas tasks.
-- T035 (parcial): a pedido do gdev solicitante em 2026-11-30, a migration `2026_11_30_000001_publish_final_terms_versions` publicou as versões `2026-11-30` finais (`is_draft = false`) dos dois documentos e das seis frases, com a mesma redação das últimas minutas; testes e documentação atualizados. Fica aberta até o gdev decidir as ressalvas de texto registradas em `pendencias.md`; T029, T032 e T034 seguem abertas.
+- T035 concluída em 2026-11-30: textos finais `2026-11-30` (`is_draft = false`) publicados pela migration `2026_11_30_000001_publish_final_terms_versions`, a pedido do gdev solicitante, com a redação aprovada em `revisao-textos.md` (4.1 a 4.9) e dois ajustes pedidos na conversa (seções "Dados e finalidades" e "Seus direitos"); aceites de minutas não valem para a versão atual; testes e documentação atualizados. T029, T032 e T034 seguem abertas e continuam necessárias antes do release.

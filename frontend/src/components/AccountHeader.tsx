@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { AuthenticatedUser } from '../features/auth/api'
 import { BrandLogo } from './BrandLogo'
+import { followInternalLink } from './internalLink'
 import { platformRoute } from '../routes'
 
 interface AccountHeaderProps {
@@ -24,6 +25,8 @@ export function AccountHeader({ user, restoring, brandVisible, onLogin, onLogout
     event.preventDefault()
     onNavigate(homePath)
   }
+  // Menu pages are real links: middle click and Ctrl/Cmd + click open a new tab and keep the menu open.
+  const menuLink = (label: string, path: string) => <a href={path} onClick={event => followInternalLink(event, path, target => { setMenuOpen(false); onNavigate(target) })}>{label}</a>
   useEffect(() => {
     if (!menuOpen) return
     const closeOnOutsideClick = (event: PointerEvent) => {
@@ -44,10 +47,10 @@ export function AccountHeader({ user, restoring, brandVisible, onLogin, onLogout
             <div ref={menuRef} className="account-header__menu">
               <button className="account-header__button" type="button" aria-label="abrir menu" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen((open) => !open)}>menu</button>
               {menuOpen && <nav className="account-header__menu-popover" aria-label="menu do gdev">
-                <button type="button" onClick={() => { setMenuOpen(false); onNavigate(homePath) }}>home</button>
-                <button type="button" onClick={() => { setMenuOpen(false); onNavigate(pollsPath) }}>enquetes</button>
-                {user.member_type === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); onNavigate(route.path('applicants')) }}>candidaturas</button>}
-                {user.onboarding_eligible && <button type="button" onClick={() => { setMenuOpen(false); onNavigate(route.path('onboarding')) }}>onboarding</button>}
+                {menuLink('home', homePath)}
+                {menuLink('enquetes', pollsPath)}
+                {user.member_type === 'admin' && menuLink('candidaturas', route.path('applicants'))}
+                {user.onboarding_eligible && menuLink('onboarding', route.path('onboarding'))}
                 <button type="button" onClick={() => { setMenuOpen(false); void onLogout() }}>sair</button>
               </nav>}
             </div>

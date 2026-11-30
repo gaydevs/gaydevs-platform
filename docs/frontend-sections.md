@@ -10,7 +10,7 @@ páginas internas. Toda seção usa as mesmas peças, em `frontend/src/component
 | Marca | `SectionBrand.tsx` | Ícone + wordmark. `hero` no título da página inicial; `linked` na segunda linha do header; `wordmark` para sobrescrever em modais (`/gdevs/polls/audit`). |
 | Título grande | `SectionHero.tsx` | `h1` da página inicial com a marca em tamanho hero. Ações (ex.: `+` de nova enquete) entram como `children`. |
 | Segunda linha do header | `SectionNavBar.tsx` | Barra fixa abaixo do header com a marca linkando para a página inicial da seção. É a navegação de volta: páginas internas não têm botão "voltar". |
-| Exigir login | `SectionAuthGate.tsx` | Sem sessão: abre o login por cima do esqueleto (`fallback`). Fechar o login sem entrar volta para a home (`requiredLoginExit` em `App.tsx`). |
+| Exigir login | `SectionAuthGate.tsx` | Sem sessão: abre o login por cima do esqueleto (`fallback`). Fechar o login sem entrar volta para a home (`requiredLoginExit` em `App.tsx`). Vale também quando a sessão acaba com a página aberta (outra aba, candidatura confirmada no mesmo navegador, expiração): um 401 faz o `useAuth` conferir a sessão (`onUnauthorized` em `features/auth/api.ts`). Testes em `AppSessionEnd.test.tsx`. |
 | Esqueletos | `SectionSkeletons.tsx` | `SectionListSkeleton` (hero real + cards) para a página inicial; `SectionDetailSkeleton` para páginas internas, com a própria tela como `children`; `SkeletonText` (texto), `Shine` (controles) e `SkeletonCards` como blocos. |
 | Status | `StatusLabel.tsx` | Linha de status acima do título (card e cabeçalho de detalhe). O tom diz o significado, não a seção: `info` (aguardando, aberta), `positive` (aprovada), `negative` (encerrada, recusada), `warning` (em andamento), `neutral` (sem efeito). As cores ficam em `.status-label--*`. |
 | Card de lista | `ListCard.tsx` | Card de enquete e de candidatura: status, título, tempo (`list-card__time`), meta e ações. Abre no clique ou Enter/Espaço; Ctrl/⌘ ou clique do meio abre em nova aba; links dentro do título continuam funcionando. Os cards ficam dentro de `.card-list`. |
@@ -28,6 +28,8 @@ páginas internas. Toda seção usa as mesmas peças, em `frontend/src/component
   as tags e classes da tela real e troque cada texto por `SkeletonText` dentro
   da mesma tag: a altura sai igual à do conteúdo, sem medidas fixas. O esqueleto
   também é o fundo do login quando a seção exige sessão.
+- **Navegação para páginas** (menu, cards, marca): sempre links reais, com `followInternalLink`, para o clique
+  do meio e Ctrl/⌘ abrirem em nova aba. Botões ficam para ações (ex.: sair).
 - **Sem permissão** (logado, mas sem acesso): só avisar
   "você não tem permissão para acessar esta área.", sem botão de login.
 - Classes CSS genéricas: `.section-page`, `.section-hero`, `.section-brand`, `.status-label`, `.list-card`, `.card-list`

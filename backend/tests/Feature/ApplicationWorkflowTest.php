@@ -132,6 +132,28 @@ test('profile step needs no separate consent and still requires confirming the g
         ->and($a->consents()->where('consent_key', 'external_profiles')->exists())->toBeFalse();
 });
 
+test('the final step records whether the group rules were opened and how far they were read', function () {
+    $a = workflowCandidate($this);
+    $a->forceFill(['current_step' => 'terms'])->save();
+    $rules = app(ApplicationTerms::class)->current('rules');
+    $save = fn (array $signals = []) => $this->patchJson('/applications/steps/terms', ['revision' => $a->refresh()->revision, 'consents' => workflowAcceptances(), ...$signals]);
+    $recorded = fn (string $column) => $a->consents()->whereIn('consent_key', ['sfw', 'nsfw'])->orderBy('consent_key')->get()->pluck($column)->all();
+
+    // The entry documents are not accepted through this step.
+    $save(['opened_documents' => ['personal_data' => $rules->version]])->assertUnprocessable();
+
+    $save()->assertOk();
+    expect($recorded('document_opened'))->toBe([false, false])
+        ->and($recorded('document_max_scroll_percent'))->toBe([null, null])
+        ->and($recorded('document_version_id'))->toBe([$rules->id, $rules->id]);
+
+    $save(['opened_documents' => ['sfw' => $rules->version, 'nsfw' => $rules->version], 'scrolled_documents' => ['sfw' => 80, 'nsfw' => 80]])->assertOk();
+    // Going back and finishing again without opening keeps what was read.
+    $save()->assertOk();
+    expect($recorded('document_opened'))->toBe([true, true])
+        ->and($recorded('document_max_scroll_percent'))->toBe([80, 80]);
+});
+
 test('submission rechecks current consents and rolls back if notification insert fails', function () {
     $a = workflowReady($this);
     // A final-step acceptance missing at submission blocks it until the step is confirmed again.

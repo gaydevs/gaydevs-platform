@@ -11,9 +11,10 @@ import type { Session, Step } from './api'
 vi.mock('./api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),startApplication:vi.fn(),issueCode:vi.fn(),verifyCode:vi.fn(),saveStep:vi.fn(),submitApplication:vi.fn(),exitCandidate:vi.fn()}))
 vi.mock('./Turnstile',()=>({Turnstile:({onToken}:{onToken:(v:string)=>void})=><button type="button" onClick={()=>onToken('test-token')}>validar antispam</button>}))
 // The check labels come from the terms API (database), as in production.
-const checkLabels:Record<string,string>={gay:'sou gay',developer:'estudo ou trabalho com desenvolvimento de software',sfw:'entendi as regras dos grupos SFW e NSFW',nsfw:'entendi as regras dos grupos SFW e NSFW',community:'conheça nossa proposta',personal_data:'estou ciente da política de privacidade'}
-const linkTexts:Record<string,string>={community:'proposta',personal_data:'política de privacidade'}
-const terms={version:'v1',proposal:{version:'proposal-v2',paragraphs:['A proposta do gaydevs.']},privacy_notice:'Aviso de teste',consents:['gay','developer','community','sfw','nsfw','personal_data'].map(key=>({key,version:key==='community'?'proposal-v2':'v1',text:key,label:checkLabels[key],link_text:linkTexts[key]??null,step:key==='community'||key==='personal_data'?'entry' as const:'terms' as const}))}
+const checkLabels:Record<string,string>={gay:'sou gay',developer:'estudo ou trabalho com desenvolvimento de software',sfw:'entendi as regras dos grupos SFW e NSFW',nsfw:'entendi as regras dos grupos SFW e NSFW',community:'conheço a proposta',personal_data:'autorizo o tratamento dos meus dados, conforme política de privacidade'}
+const linkTexts:Record<string,string>={community:'proposta',personal_data:'política de privacidade',sfw:'regras dos grupos SFW e NSFW',nsfw:'regras dos grupos SFW e NSFW'}
+const documents:Record<string,string>={community:'proposal',personal_data:'privacy',sfw:'rules',nsfw:'rules'}
+const terms={version:'v1',proposal:{version:'proposal-v2',paragraphs:['A proposta do gaydevs.']},rules:{version:'rules-v1',title:'Regras dos grupos',paragraphs:['Regra do grupo principal.','Regra do grupo NSFW.']},privacy_notice:'Aviso de teste',consents:['gay','developer','community','sfw','nsfw','personal_data'].map(key=>({key,version:key==='community'?'proposal-v2':'v1',text:key,label:checkLabels[key],link_text:linkTexts[key]??null,document:documents[key]??null,step:key==='community'||key==='personal_data'?'entry' as const:'terms' as const}))}
 const draft:Session={status:'draft',current_step:'identification',revision:1,fields:{...emptyFields,email:'test@example.test'},whatsapp_url:'https://wa.me/5511999999999',consents:[{consent_key:'personal_data',version:'v1',accepted_at:'2026-11-27T00:00:00Z'}]}
 beforeEach(()=>{
   vi.mocked(api.getConfig).mockResolvedValue({enabled:true,sitekey:'test',cooldown:60})
@@ -104,8 +105,8 @@ test('an e-mail submission error expands below the e-mail field, not under the t
   const ui=userEvent.setup()
   vi.mocked(api.startApplication).mockRejectedValue(new ApiError('Muitas tentativas. Tente novamente mais tarde.',429))
   page()
-  await ui.click(await screen.findByText('conheça nossa'))
-  await ui.click(screen.getByText('estou ciente da'))
+  await ui.click(await screen.findByText('conheço a'))
+  await ui.click(screen.getByText('autorizo o tratamento dos meus dados, conforme'))
   const emailInput=screen.getByLabelText('E-mail')
   await ui.type(emailInput,'test@example.test{Enter}')
   const alert=await screen.findByRole('alert')
@@ -120,8 +121,8 @@ test('security check and code sending are separate screens that swipe forward; a
   let send!: {resolve:(v:{otp_request_id:string;expires_at:string})=>void; reject:(e:unknown)=>void}
   vi.mocked(api.issueCode).mockImplementation(()=>new Promise((resolve,reject)=>{send={resolve,reject}}))
   page()
-  await ui.click(await screen.findByText('conheça nossa'))
-  await ui.click(screen.getByText('estou ciente da'))
+  await ui.click(await screen.findByText('conheço a'))
+  await ui.click(screen.getByText('autorizo o tratamento dos meus dados, conforme'))
   await ui.type(screen.getByLabelText('E-mail'),'test@example.test{Enter}')
   expect(await screen.findByRole('heading',{name:'verificação de segurança'})).toHaveClass('application-screen--forward')
   // Without an error there is no way back and no extra text.
@@ -254,15 +255,15 @@ test.each(wizardSteps)('%s: leaving says "aguarde…" on "sair" and disables the
 test('privacy and proposal links leave their checkboxes unchanged',async()=>{
   const ui=userEvent.setup()
   page()
-  const check=await screen.findByRole('checkbox',{name:'estou ciente da política de privacidade'})
+  const check=await screen.findByRole('checkbox',{name:'autorizo o tratamento dos meus dados, conforme política de privacidade'})
   expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument()
   await ui.click(screen.getByRole('link',{name:'política de privacidade'}))
   expect(check).not.toBeChecked()
-  await ui.click(screen.getByText('estou ciente da'))
+  await ui.click(screen.getByText('autorizo o tratamento dos meus dados, conforme'))
   expect(check).toBeChecked()
   expect(check).toBeDisabled()
   expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument()
-  const proposal = screen.getByRole('checkbox',{name:'conheça nossa proposta'})
+  const proposal = screen.getByRole('checkbox',{name:'conheço a proposta'})
   await ui.click(screen.getByRole('button',{name:'proposta'}))
   expect(screen.getByRole('dialog',{name:'nossa proposta'})).toBeVisible()
   expect(screen.getByText('proposal-v2')).toBeVisible()
@@ -270,10 +271,10 @@ test('privacy and proposal links leave their checkboxes unchanged',async()=>{
   expect(screen.getByRole('link',{name:'conheça o gaydevs completo'})).toHaveAttribute('href','/gaydevs/platform/')
   await ui.keyboard('{Escape}')
   await waitFor(()=>expect(screen.queryByRole('dialog',{name:'nossa proposta'})).not.toBeInTheDocument())
-  await ui.click(screen.getByText('conheça nossa'))
+  await ui.click(screen.getByText('conheço a'))
   expect(proposal).toBeChecked()
   expect(proposal).toBeDisabled()
-  await ui.click(screen.getByText('conheça nossa'))
+  await ui.click(screen.getByText('conheço a'))
   expect(proposal).toBeChecked()
   expect(screen.getByLabelText('E-mail')).toBeVisible()
 })
@@ -282,13 +283,13 @@ test('public wizard submits the proposal scroll and restores the application aft
   vi.mocked(api.issueCode).mockResolvedValue({otp_request_id:'otp',expires_at:new Date(Date.now()+600000).toISOString()})
   vi.mocked(api.verifyCode).mockResolvedValue({status:'draft'})
   page()
-  const proposal = await screen.findByRole('checkbox',{name:'conheça nossa proposta'})
+  const proposal = await screen.findByRole('checkbox',{name:'conheço a proposta'})
   expect(screen.getByText('🤝 conexões')).toBeVisible()
   expect(screen.getByRole('link',{name:/política de privacidade/})).toHaveAttribute('href','#privacy')
   expect(screen.queryByText(/sensíveis/)).not.toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   expect(screen.queryByRole('link',{name:/scrum master/})).not.toBeInTheDocument()
-  const privacy = screen.getByRole('checkbox',{name:'estou ciente da política de privacidade'})
+  const privacy = screen.getByRole('checkbox',{name:'autorizo o tratamento dos meus dados, conforme política de privacidade'})
   // Viewport of 100px over 220px; the last paragraph ends 89px below the initial viewport bottom.
   const spies = [
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100),
@@ -457,9 +458,10 @@ test('requires each consent independently and submits from the saved ready step'
   vi.mocked(api.submitApplication).mockResolvedValue({...draft,status:'pending',current_step:'submitted',revision:6})
   page()
   await screen.findByRole('heading',{name:'só pra confirmar'})
-  // Only three simple checks, without links; entry acceptances are not asked again.
+  // Only three simple checks; entry acceptances are not asked again.
   const checks=screen.getAllByRole('checkbox')
-  expect(checks.map(check=>check.closest('label')?.textContent)).toEqual(['sou gay','estudo ou trabalho com desenvolvimento de software','entendi as regras dos grupos SFW e NSFW'])
+  expect(checks).toHaveLength(3)
+  for(const [index,name] of ['sou gay','estudo ou trabalho com desenvolvimento de software','entendi as regras dos grupos SFW e NSFW'].entries()) expect(checks[index]).toHaveAccessibleName(name)
   expect(screen.queryByRole('link',{name:/sobre a comunidade|regras de convivência|política de privacidade/})).not.toBeInTheDocument()
   const finish=screen.getByRole('button',{name:'finalizar'})
   expect(finish).toHaveClass('action-link--accent')
@@ -477,4 +479,45 @@ test('requires each consent independently and submits from the saved ready step'
   await ui.click(screen.getByRole('button',{name:'enviar candidatura 🌈'}))
   expect(await screen.findByText('100%')).toBeVisible()
   expect(api.submitApplication).toHaveBeenCalledWith(5)
+})
+
+test('the group rules open from their check without marking it, and what was read goes with the step',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'terms',revision:4})
+  vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'ready',revision:5})
+  page()
+  const rules=await screen.findByRole('checkbox',{name:'entendi as regras dos grupos SFW e NSFW'})
+  await ui.click(screen.getByRole('button',{name:'regras dos grupos SFW e NSFW'}))
+  const dialog=screen.getByRole('dialog',{name:'Regras dos grupos'})
+  expect(within(dialog).getByText('Regra do grupo NSFW.')).toBeVisible()
+  expect(within(dialog).getByText('rules-v1')).toBeVisible()
+  // Only the rules: no link to the rest of the community pages.
+  expect(within(dialog).queryByRole('link')).not.toBeInTheDocument()
+  expect(rules).not.toBeChecked()
+  await ui.keyboard('{Escape}')
+  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // The words before the link still mark the check, which can be unmarked.
+  await ui.click(screen.getByText('entendi as'))
+  expect(rules).toBeChecked()
+  await ui.click(rules)
+  expect(rules).not.toBeChecked()
+  for(const check of screen.getAllByRole('checkbox')) await ui.click(check)
+  await ui.click(screen.getByRole('button',{name:'finalizar'}))
+  await screen.findByRole('heading',{name:'tudo pronto?'})
+  // A text that fits the dialog counts as fully read.
+  expect(api.saveStep).toHaveBeenCalledWith('terms',expect.objectContaining({opened_documents:{sfw:'rules-v1',nsfw:'rules-v1'},scrolled_documents:{sfw:100,nsfw:100}}))
+})
+
+test('finishing without opening the rules sends no reading',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'terms',revision:4})
+  vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'ready',revision:5})
+  page()
+  await screen.findByRole('heading',{name:'só pra confirmar'})
+  for(const check of screen.getAllByRole('checkbox')) await ui.click(check)
+  await ui.click(screen.getByRole('button',{name:'finalizar'}))
+  await screen.findByRole('heading',{name:'tudo pronto?'})
+  const payload=vi.mocked(api.saveStep).mock.calls[0][1]
+  expect(payload).not.toHaveProperty('opened_documents')
+  expect(payload).not.toHaveProperty('scrolled_documents')
 })

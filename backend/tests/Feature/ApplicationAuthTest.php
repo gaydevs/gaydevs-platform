@@ -8,6 +8,7 @@ use App\Mail\ApplicationOtpMail;
 use App\Models\Applicant;
 use App\Models\AuthenticatedSession;
 use App\Models\OtpRequest;
+use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Models\VisitorObservation;
 use App\Services\ApplicantSessions;
@@ -54,9 +55,9 @@ function requestApplicationCode($test, string $email): array
     return [$response->json('otp_request_id'), Mail::sent(ApplicationOtpMail::class)->last()->code];
 }
 
-function verifyApplicationCode($test, array $challenge)
+function verifyApplicationCode($test, array $challenge, array $signals = [])
 {
-    return $test->postJson('/applications/verify', ['otp_request_id' => $challenge[0], 'code' => $challenge[1], 'consents' => applicationEntryConsents()]);
+    return $test->postJson('/applications/verify', ['otp_request_id' => $challenge[0], 'code' => $challenge[1], 'consents' => applicationEntryConsents(), ...$signals]);
 }
 
 test('the application code e-mail shows the code in the subject', function () {
@@ -428,20 +429,21 @@ test('application events and candidate session requests keep the request origin,
 });
 
 // Each device is [how far the privacy policy was read (null = never opened), whether the e-mail code was confirmed].
-test('several devices for the same e-mail keep the highest reading and the first acceptance', function (array $devices, bool $opened, ?int $read) {
+test('several devices for the same e-mail keep the highest confirmed reading and the first acceptance', function (array $devices, bool $opened, ?int $read) {
     $email = 'device@example.test';
     $privacy = app(ApplicationTerms::class)->current('privacy')->version;
     $consent = fn () => Applicant::query()->where('active_email', $email)->sole()->consents()->where('consent_key', 'personal_data')->sole();
     $firstAcceptance = null;
 
     foreach ($devices as [$percent, $confirms]) {
-        $this->postJson('/applications/start', [
-            'email' => $email, 'consents' => applicationEntryConsents(),
+        // Like the form: the same reading goes with the e-mail and with the code.
+        $signals = [
             'opened_documents' => $percent === null ? [] : ['personal_data' => $privacy],
             ...($percent === null ? [] : ['scrolled_documents' => ['personal_data' => $percent]]),
-        ])->assertNoContent();
+        ];
+        $this->postJson('/applications/start', ['email' => $email, 'consents' => applicationEntryConsents(), ...$signals])->assertNoContent();
         if ($confirms) {
-            verifyApplicationCode($this, requestApplicationCode($this, $email))->assertOk();
+            verifyApplicationCode($this, requestApplicationCode($this, $email), $signals)->assertOk();
         }
         $firstAcceptance ??= $consent()->accepted_at;
         // The next device comes later, past the code cooldown and the hourly limits.
@@ -457,9 +459,26 @@ test('several devices for the same e-mail keep the highest reading and the first
     '10%, 100%, 15%, never opened' => [[[10, true], [100, true], [15, true], [null, true]], true, 100],
     'never opened, then 50%' => [[[null, true], [50, true]], true, 50],
     'never opened on any device' => [[[null, true], [null, true]], false, null],
-    // Once confirmed, the draft also keeps the reading of a start that never gets its code confirmed.
-    '10% confirmed, 100% without a code, 15% confirmed' => [[[10, true], [100, false], [15, true]], true, 100],
+    // After the first code, a start without a code changes nothing.
+    '10% confirmed, 100% without a code, 15% confirmed' => [[[10, true], [100, false], [15, true]], true, 15],
 ]);
+
+test('a confirmed application only gets a new acceptance after the code, not from a start with the e-mail alone', function () {
+    $email = 'owner@example.test';
+    $this->postJson('/applications/start', ['email' => $email, 'consents' => applicationEntryConsents()])->assertNoContent();
+    verifyApplicationCode($this, requestApplicationCode($this, $email))->assertOk();
+    $this->travel(1)->hour();
+
+    $current = app(ApplicationTerms::class)->current('personal_data');
+    TermsDocumentVersion::query()->create(['document_key' => 'personal_data', 'version' => 'next', 'body' => $current->body, 'is_draft' => false, 'published_at' => now()]);
+    $versions = fn () => Applicant::sole()->consents()->where('consent_key', 'personal_data')->pluck('version')->sort()->values()->all();
+
+    $this->postJson('/applications/start', ['email' => $email, 'consents' => applicationEntryConsents()])->assertNoContent();
+    expect($versions())->toBe([$current->version]);
+
+    verifyApplicationCode($this, requestApplicationCode($this, $email))->assertOk();
+    expect($versions())->toBe([$current->version, 'next']);
+});
 
 test('a device that never confirms its code keeps its reading in the abandoned application only', function () {
     $email = 'device@example.test';

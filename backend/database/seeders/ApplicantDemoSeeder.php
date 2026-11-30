@@ -42,7 +42,7 @@ class ApplicantDemoSeeder extends Seeder
             'submitted_at' => $now->subDays(2),
         ]);
         $this->entryConsents($rafael, $now->subDays(2)->subHours(3)->subMinutes(2), privacyRead: 100, proposalRead: null);
-        $this->termsConsents($rafael, $now->subDays(2)->subMinutes(4));
+        $this->termsConsents($rafael, $now->subDays(2)->subMinutes(4), rulesRead: 100);
         $this->notification($rafael, 'sent', $now->subDays(2));
 
         // Pending, sent 3 hours ago: no GitHub (confirmed), number from Portugal. The privacy notice changed version
@@ -67,7 +67,7 @@ class ApplicantDemoSeeder extends Seeder
             'collaboration_platform' => true, 'submitted_at' => $now->subDays(6), 'admin_notes' => 'Pedi o GitHub atualizado pelo zap.',
         ]);
         $this->entryConsents($thiago, $now->subDays(6)->subHours(1)->subMinutes(1), privacyRead: 15, proposalRead: 100);
-        $this->termsConsents($thiago, $now->subDays(6)->subMinutes(3));
+        $this->termsConsents($thiago, $now->subDays(6)->subMinutes(3), rulesRead: 70);
         $this->notification($thiago, 'unknown', $now->subDays(6));
 
         // In progress: stopped at the profiles step yesterday.
@@ -89,7 +89,7 @@ class ApplicantDemoSeeder extends Seeder
             'reviewed_at' => $now->subDay(), 'reviewed_by' => $admin?->id,
         ]);
         $this->entryConsents($lucas, $now->subDays(4)->subMinutes(1), privacyRead: 100, proposalRead: 100);
-        $this->termsConsents($lucas, $now->subDays(3)->subMinutes(5));
+        $this->termsConsents($lucas, $now->subDays(3)->subMinutes(5), rulesRead: 100);
         $this->notification($lucas, 'sent', $now->subDays(3));
 
         // Rejected 4 days ago, with notes.
@@ -167,16 +167,21 @@ class ApplicantDemoSeeder extends Seeder
         $this->consent($applicant, 'community', $this->terms->versionFor('community'), $at, $proposalRead !== null, $proposalRead);
     }
 
-    /** The final confirmations, all in one click. */
-    private function termsConsents(Applicant $applicant, CarbonImmutable $at): void
+    /** The final confirmations, all in one click, with how much of the group rules was read (null = not opened). */
+    private function termsConsents(Applicant $applicant, CarbonImmutable $at, ?int $rulesRead = null): void
     {
         foreach (ApplicationTerms::TERMS_STEP_CONSENTS as $key) {
             $current = $this->terms->current($key);
+            if ($this->terms->documentFor($key) !== null) {
+                $this->consent($applicant, $key, $current->version, $at, $rulesRead !== null, $rulesRead);
+
+                continue;
+            }
             $applicant->consents()->create(['consent_key' => $key, 'version' => $current->version, 'terms_version_id' => $current->id, 'accepted_at' => $at]);
         }
     }
 
-    /** An entry acceptance; an older version (not in the database) keeps only its version string, like old data. */
+    /** An acceptance about a document; an older version (not in the database) keeps only its version string, like old data. */
     private function consent(Applicant $applicant, string $key, string $version, CarbonImmutable $at, bool $opened, ?int $scroll): void
     {
         $statement = $this->terms->current($key);

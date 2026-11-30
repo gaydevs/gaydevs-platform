@@ -18,12 +18,15 @@ function publishTermsVersion(string $key, string $version, array $body, ?DateTim
 test('the texts come from the database: labels for the checks, full statements and documents', function () {
     $consents = collect($this->getJson('/applications/terms')->assertOk()->json('consents'))->keyBy('key');
 
-    expect($consents['personal_data'])->toMatchArray(['label' => 'estou ciente da política de privacidade', 'link_text' => 'política de privacidade', 'step' => 'entry'])
-        ->and($consents['gay'])->toMatchArray(['label' => 'sou gay', 'step' => 'terms'])
+    expect($consents['personal_data'])->toMatchArray(['label' => 'autorizo o tratamento dos meus dados, conforme política de privacidade', 'link_text' => 'política de privacidade', 'document' => 'privacy', 'step' => 'entry'])
+        ->and($consents['gay'])->toMatchArray(['label' => 'sou gay', 'document' => null, 'step' => 'terms'])
+        // The group rules open from the final check.
+        ->and($consents['sfw'])->toMatchArray(['link_text' => 'regras dos grupos SFW e NSFW', 'document' => 'rules'])
         // SFW and NSFW share one check (same label) but keep their own full statements.
         ->and($consents['sfw']['label'])->toBe($consents['nsfw']['label'])
         ->and($consents['sfw']['text'])->not->toBe($consents['nsfw']['text']);
-    $this->getJson('/applications/terms')->assertJsonCount(6, 'privacy_sections')->assertJsonCount(3, 'proposal.paragraphs');
+    $this->getJson('/applications/terms')->assertJsonCount(7, 'privacy_sections')->assertJsonCount(4, 'proposal.paragraphs')
+        ->assertJsonCount(2, 'rules.paragraphs')->assertJsonPath('rules.title', 'Regras dos grupos');
 });
 
 test('the current version is the latest published one; drafts in waiting and future dates do not count', function () {
@@ -39,13 +42,33 @@ test('the current version is the latest published one; drafts in waiting and fut
     $this->getJson('/applications/terms')->assertJsonFragment(['key' => 'gay', 'version' => '2026-12-01']);
 });
 
-test('the current texts are the final ones of 2026-11-30, with the wording of the last drafts', function () {
-    foreach (['privacy', 'proposal', 'personal_data', 'community', 'gay', 'developer', 'sfw', 'nsfw'] as $key) {
-        $current = app(ApplicationTerms::class)->current($key);
-        $draft = TermsDocumentVersion::query()->where('document_key', $key)->where('is_draft', true)->sole();
+test('the current texts are the final ones approved on 2026-11-30', function () {
+    $terms = app(ApplicationTerms::class);
+    foreach (['privacy', 'proposal', 'rules', 'personal_data', 'community', 'gay', 'developer', 'sfw', 'nsfw'] as $key) {
+        expect($terms->current($key)->version)->toBe('2026-11-30')->and($terms->current($key)->is_draft)->toBeFalse();
+    }
+    $sections = collect($terms->current('privacy')->body['sections'])->keyBy('id');
 
-        expect($current->version)->toBe('2026-11-30')->and($current->is_draft)->toBeFalse()
-            ->and($current->body)->toBe($draft->body);
+    expect($terms->current('personal_data')->body['label'])->toBe('autorizo o tratamento dos meus dados, conforme política de privacidade')
+        ->and($terms->current('community')->body)->toMatchArray(['label' => 'conheço a proposta', 'text' => 'Conheço a proposta do gaydevs.'])
+        ->and($terms->current('proposal')->body['paragraphs'][3])->toBe('A gente quer uma comunidade engajada e coesa, não necessariamente grande.')
+        ->and($sections->keys()->all())->toBe(['responsavel', 'dados', 'acesso', 'perfis', 'compartilhamento', 'retencao', 'direitos'])
+        ->and($sections['acesso']['title'])->toBe('Dados de acesso e leitura')
+        ->and($sections['acesso']['text'])->toContain('as regras dos grupos e até onde rolou cada texto')
+        ->and($sections['retencao']['text'])->toContain('o final do endereço IP é apagado 90 dias depois')
+        ->not->toContain('Não há exclusão automática')
+        ->and($sections['dados']['text'])->toContain('Esse dado é sensível por natureza e não é possível administrar a comunidade sem tratar dados sensíveis.')
+        ->and($sections['direitos']['text'])->toStartWith('Você pode solicitar confirmação e acesso,')
+        ->and($sections['acesso']['text'])->toContain('idioma, a página ou operação acessada e, nas páginas públicas, a página de onde você veio.')
+        ->and($terms->current('rules')->body['paragraphs'])->toBe([
+            'Grupo principal (SFW): é o primeiro grupo de ingresso. Valem respeito e convivência; não há conteúdo adulto nem flerte.',
+            'Grupo NSFW: é o único em que há conteúdo adulto e flerte.',
+        ])
+        // What is stored as accepted is exactly what the rules dialog shows.
+        ->and([$terms->current('sfw')->body['text'], $terms->current('nsfw')->body['text']])->toBe($terms->current('rules')->body['paragraphs']);
+    // The part that becomes the link closes the label, which is how the form splits it.
+    foreach (['personal_data', 'community', 'sfw', 'nsfw'] as $key) {
+        expect($terms->current($key)->body['label'])->toEndWith($terms->current($key)->body['link_text']);
     }
 });
 
@@ -57,6 +80,10 @@ test('production only takes applications when no current text is a draft (T035)'
 
     publishTermsVersion('gay', '2026-12-02', ['label' => 'sou gay', 'text' => 'sou gay']);
     expect(app(ApplicationTerms::class)->finalized())->toBeTrue();
+
+    // Documents count too, the group rules included.
+    publishTermsVersion('rules', '2026-12-03-draft', ['paragraphs' => ['x']], draft: true);
+    expect(app(ApplicationTerms::class)->finalized())->toBeFalse();
 });
 
 test('an acceptance points to the exact version accepted, and the admin keeps seeing that text after a new version', function () {
@@ -73,7 +100,7 @@ test('an acceptance points to the exact version accepted, and the admin keeps se
     $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
     $consents = collect($this->actingAs($admin)->getJson('/applications/'.$applicant->id)->assertOk()->json('consents'))->keyBy('consent_key');
     expect($consents['gay'])->toMatchArray(['label' => 'sou gay', 'text' => 'sou gay'])
-        ->and($consents['personal_data']['label'])->toBe('estou ciente da política de privacidade')
+        ->and($consents['personal_data']['label'])->toBe('autorizo o tratamento dos meus dados, conforme política de privacidade')
         ->and($consents['personal_data'])->not->toHaveKey('terms_version_id');
 });
 

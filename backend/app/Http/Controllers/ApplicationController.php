@@ -74,6 +74,7 @@ class ApplicationController extends Controller
         };
         $checks = [];
         $acceptedKeys = [];
+        $signals = [];
         if ($step === 'profiles') {
             // The lookup is covered by the privacy policy accepted at entry (no separate consent).
             foreach ($values as $network => $url) {
@@ -88,14 +89,21 @@ class ApplicationController extends Controller
         } elseif ($step === 'terms') {
             $acceptedKeys = ApplicationTerms::TERMS_STEP_CONSENTS;
             $this->terms->validateAcceptance($acceptances, $acceptedKeys);
+            // The group rules open from their check: whether it was opened and how far it was read.
+            $signals = $request->validate([
+                'opened_documents' => ['sometimes', 'array:sfw,nsfw'],
+                'opened_documents.*' => ['string', 'max:64'],
+                'scrolled_documents' => ['sometimes', 'array:sfw,nsfw'],
+                'scrolled_documents.*' => ['integer', 'min:0', 'max:100'],
+            ]);
         }
-        $current = $this->lifecycle->withEmailLock($applicant->email, fn () => DB::transaction(function () use ($request, $applicant, $index, $step, $revision, $values, $acceptedKeys): Applicant {
+        $current = $this->lifecycle->withEmailLock($applicant->email, fn () => DB::transaction(function () use ($request, $applicant, $index, $step, $revision, $values, $acceptedKeys, $signals): Applicant {
             $current = Applicant::query()->lockForUpdate()->findOrFail($applicant->id);
             $this->sessions->assertCurrent($request, $current);
             $this->ensureStep($current, $index, $revision);
             $next = max((int) array_search($current->current_step, ApplicationData::STEPS, true), $index + 1);
             $current->forceFill([...$values, 'current_step' => ApplicationData::STEPS[$next], 'revision' => $current->revision + 1])->save();
-            $this->terms->record($current, $acceptedKeys);
+            $this->terms->record($current, $acceptedKeys, $signals['opened_documents'] ?? [], $signals['scrolled_documents'] ?? null);
             $current->events()->create([
                 'event_key' => 'step:'.$step.':'.$current->revision,
                 'event_type' => 'step_completed',
