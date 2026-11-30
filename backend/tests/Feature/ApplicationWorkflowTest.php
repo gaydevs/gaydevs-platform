@@ -13,6 +13,7 @@ use App\Services\ApplicationRateLimiter;
 use App\Services\ApplicationTerms;
 use App\Services\EmailSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -185,8 +186,31 @@ test('outbox sends a minimal authenticated link only once and reserves shared bu
     $this->postJson('/applications/submit', ['revision' => $a->revision])->assertOk();
     $worker = app(ApplicationNotifications::class);
     expect($worker->process())->toBe(1)->and($worker->process())->toBe(0);
-    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrl === 'https://example.test/platform/admin/applications/'.$a->id && $mail->hasTo('admin@example.test'));
+    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrls === ['https://example.test/platform/admin/applications/'.$a->id] && $mail->hasTo('admin@example.test'));
     expect(DB::table('application_notifications')->where('applicant_id', $a->id)->value('status'))->toBe('sent');
+});
+
+test('the daily summary lists every pending application in a single e-mail', function () {
+    $worker = app(ApplicationNotifications::class);
+    $first = workflowPending();
+    $second = workflowPending();
+    $worker->enqueue($first);
+    $this->travel(1)->minute();
+    $worker->enqueue($second);
+    expect($worker->process())->toBe(2)->and($worker->process())->toBe(0);
+    Mail::assertSentCount(1);
+    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrls === [
+        'https://example.test/platform/admin/applications/'.$first->id,
+        'https://example.test/platform/admin/applications/'.$second->id,
+    ] && $mail->envelope()->subject === 'Candidaturas gaydevs para avaliar: 2');
+    expect(DB::table('application_notifications')->where('status', 'sent')->count())->toBe(2);
+});
+
+test('the summary is scheduled once a day at the configured time', function () {
+    Artisan::call('schedule:list');
+    expect(collect(explode('
+', Artisan::output()))->first(fn ($line) => str_contains($line, 'applications:notifications')))
+        ->toContain('0 9 * * *');
 });
 
 test('outbox defers pre-send failure and never repeats ambiguous delivery', function () {
@@ -194,10 +218,13 @@ test('outbox defers pre-send failure and never repeats ambiguous delivery', func
     $worker = app(ApplicationNotifications::class);
     $worker->enqueue($a);
     config(['applications.limits.mail_day' => 0]);
-    expect($worker->process())->toBe(0);
-    expect(DB::table('application_notifications')->where('applicant_id', $a->id)->value('status'))->toBe('pending');
+    // A quota refusal is not an attempt: the notification stays pending, with no attempt counted, and never fails for it.
+    foreach (range(1, 12) as $run) {
+        expect($worker->process())->toBe(0);
+    }
+    expect(DB::table('application_notifications')->where('applicant_id', $a->id)->first(['status', 'attempts']))
+        ->toEqual((object) ['status' => 'pending', 'attempts' => 0]);
     config(['applications.limits.mail_day' => 100]);
-    $this->travel(61)->minutes();
     $sender = Mockery::mock(EmailSender::class);
     $sender->shouldReceive('sendReserved')->once()->andThrow(new RuntimeException('simulated ambiguous SMTP result'));
     $worker = new ApplicationNotifications(app(ApplicationRateLimiter::class), $sender);
@@ -219,7 +246,7 @@ test('outbox builds development notification links from the shared frontend URL'
     $worker = app(ApplicationNotifications::class);
     $worker->enqueue($a);
     expect($worker->process())->toBe(1);
-    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrl === 'http://localhost:5173/gaydevs/platform/admin/applications/'.$a->id && $mail->hasTo('notifications@example.test'));
+    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrls === ['http://localhost:5173/gaydevs/platform/admin/applications/'.$a->id] && $mail->hasTo('notifications@example.test'));
 });
 
 test('outbox consumes the configured frontend URL without environment validation', function () {
@@ -228,7 +255,7 @@ test('outbox consumes the configured frontend URL without environment validation
     $worker = app(ApplicationNotifications::class);
     $worker->enqueue($a);
     expect($worker->process())->toBe(1);
-    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrl === 'http://example.test/platform?x=1#anchor/admin/applications/'.$a->id);
+    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->reviewUrls === ['http://example.test/platform?x=1#anchor/admin/applications/'.$a->id]);
 });
 
 test('outbox rejects a missing frontend URL', function () {

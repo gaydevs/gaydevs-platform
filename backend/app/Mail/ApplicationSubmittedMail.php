@@ -8,11 +8,12 @@ use Illuminate\Mail\Mailables\Envelope;
 
 class ApplicationSubmittedMail extends Mailable
 {
-    public function __construct(public readonly string $reviewUrl) {}
+    /** @param list<string> $reviewUrls one admin link per pending application (no personal data) */
+    public function __construct(public readonly array $reviewUrls) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Nova candidatura GayDevs');
+        return new Envelope(subject: 'Candidaturas gaydevs para avaliar: '.count($this->reviewUrls));
     }
 
     public function content(): Content

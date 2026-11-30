@@ -11,6 +11,9 @@ use Throwable;
 
 class ApplicationNotifications
 {
+    // Applications listed in one daily e-mail; any remainder goes in the next run.
+    private const BATCH_LIMIT = 200;
+
     public function __construct(private ApplicationRateLimiter $limits, private EmailSender $sender) {}
 
     // Invoked only inside submission transaction.
@@ -42,39 +45,42 @@ class ApplicationNotifications
             DB::table('application_notifications')->where('status', 'sending')
                 ->where('claimed_at', '<', now()->subMinutes(15))
                 ->update(['status' => 'unknown', 'updated_at' => now()]);
-            $sent = 0;
             $ids = DB::table('application_notifications')->where('status', 'pending')
-                ->where('available_at', '<=', now())->orderBy('available_at')->limit(10)->pluck('applicant_id');
-            foreach ($ids as $id) {
-                $claimed = DB::table('application_notifications')->where('applicant_id', $id)->where('status', 'pending')
-                    ->update(['status' => 'sending', 'claimed_at' => now(), 'updated_at' => now(), 'attempts' => DB::raw('attempts + 1')]);
-                if ($claimed !== 1) {
-                    continue;
-                }
-                try {
-                    $this->limits->mail();
-                } catch (Throwable) {
-                    // No SMTP call occurred. Only retry this provably pre-send failure.
-                    $attempts = DB::table('application_notifications')->where('applicant_id', $id)->value('attempts');
-                    DB::table('application_notifications')->where('applicant_id', $id)->where('status', 'sending')
-                        ->update(['status' => $attempts >= 10 ? 'failed' : 'pending', 'available_at' => now()->addHour(), 'updated_at' => now()]);
-                    break;
-                }
-                try {
-                    $this->sender->sendReserved($recipient, new ApplicationSubmittedMail($base.'/admin/applications/'.$id));
-                } catch (Throwable) {
-                    DB::table('application_notifications')->where('applicant_id', $id)->where('status', 'sending')
-                        ->update(['status' => 'unknown', 'updated_at' => now()]);
-                    Log::channel('operational')->error('applications.notification_delivery_unknown');
-
-                    continue;
-                }
-                DB::table('application_notifications')->where('applicant_id', $id)->where('status', 'sending')
-                    ->update(['status' => 'sent', 'sent_at' => now(), 'updated_at' => now()]);
-                $sent++;
+                ->where('available_at', '<=', now())->orderBy('available_at')->limit(self::BATCH_LIMIT)->pluck('applicant_id');
+            if ($ids->isEmpty()) {
+                return 0;
             }
+            try {
+                // One e-mail for the whole batch, so a single reservation.
+                $this->limits->mail();
+            } catch (Throwable) {
+                // Quota refusal is not a delivery attempt: rows stay pending, untouched, for the next run.
+                Log::channel('operational')->error('applications.notification_deferred_by_quota', ['pending' => $ids->count()]);
 
-            return $sent;
+                return 0;
+            }
+            DB::table('application_notifications')->whereIn('applicant_id', $ids)->where('status', 'pending')
+                ->update(['status' => 'sending', 'claimed_at' => now(), 'updated_at' => now(), 'attempts' => DB::raw('attempts + 1')]);
+            $claimed = DB::table('application_notifications')->whereIn('applicant_id', $ids)->where('status', 'sending')
+                ->orderBy('available_at')->pluck('applicant_id');
+            if ($claimed->isEmpty()) {
+                return 0;
+            }
+            try {
+                $this->sender->sendReserved($recipient, new ApplicationSubmittedMail(
+                    $claimed->map(fn (string $id) => $base.'/admin/applications/'.$id)->all(),
+                ));
+            } catch (Throwable) {
+                DB::table('application_notifications')->whereIn('applicant_id', $claimed)->where('status', 'sending')
+                    ->update(['status' => 'unknown', 'updated_at' => now()]);
+                Log::channel('operational')->error('applications.notification_delivery_unknown');
+
+                return 0;
+            }
+            DB::table('application_notifications')->whereIn('applicant_id', $claimed)->where('status', 'sending')
+                ->update(['status' => 'sent', 'sent_at' => now(), 'updated_at' => now()]);
+
+            return $claimed->count();
         }) ?? 0;
     }
 }

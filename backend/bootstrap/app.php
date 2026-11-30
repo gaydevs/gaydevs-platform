@@ -97,8 +97,9 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withSchedule(function (Schedule $schedule): void {
+        // One daily summary e-mail with every pending application, at 09:00 (app timezone).
         $schedule->call(fn () => app(ApplicationNotifications::class)->process())
-            ->name('applications:notifications')->everyMinute()->withoutOverlapping();
+            ->name('applications:notifications')->dailyAt('09:00')->withoutOverlapping();
         $schedule->command('visitors:anonymize-ips')
             ->name('visitors:anonymize-ips')
             ->dailyAt('03:00')

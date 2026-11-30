@@ -1,3 +1,5 @@
-Uma candidatura foi submetida. Acesse a área administrativa autenticada para analisar:
+{{ count($reviewUrls) === 1 ? '1 candidatura aguarda' : count($reviewUrls).' candidaturas aguardam' }} avaliação. Acesse a área administrativa autenticada para analisar:
 
-{{ $reviewUrl }}
+@foreach ($reviewUrls as $reviewUrl)
+- {{ $reviewUrl }}
+@endforeach

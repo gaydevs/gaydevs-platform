@@ -34,7 +34,7 @@ Backup restaurável e upgrade ensaiado com dados sintéticos em MySQL compatíve
 
 ## Scheduler e avisos
 
-applications:notifications a cada minuto, sem worker adicional; lock e claim condicional. Conferir schedule:list, cron e cache compartilhado. Uma intenção por candidatura na transação de submissão. Fila administrativa é fonte de verdade.
+applications:notifications uma vez por dia, às 09:00 (APP_TIMEZONE), enviando um único e-mail com todas as candidaturas pendentes; recusa por cota não conta como tentativa e a candidatura fica para a próxima execução; sem worker adicional; lock e claim condicional. Conferir schedule:list, cron e cache compartilhado. Uma intenção por candidatura na transação de submissão. Fila administrativa é fonte de verdade.
 
 | Estado | Ação |
 | --- | --- |
