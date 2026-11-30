@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LinkifiedText } from '../components/LinkifiedText'
+import { StatusLabel } from '../components/StatusLabel'
 import { FieldActionButton } from '../components/FieldActionButton'
 import { FieldControl } from '../components/FieldControl'
 import { PollSuggestionsDialog, PollSuggestionsToast } from './PollSuggestions'
@@ -90,9 +91,7 @@ export function PollDetail({ poll, user, onLogin, onAudit, onError, onNavigate =
   return <>
     <section className="section-page container" aria-labelledby="poll-title">
       <div className="section-heading">
-        <p className={`poll-card__status${poll.closed ? ' poll-card__status--closed' : ' poll-card__status--open'}`}>
-          {statusLabel}
-        </p>
+        <StatusLabel as="p" tone={poll.closed ? 'negative' : 'info'}>{statusLabel}</StatusLabel>
         <h1 id="poll-title"><LinkifiedText text={poll.question} /></h1>
         <div className="poll-detail__tags" aria-label="informações da enquete">
           <span className="poll-tag">{poll.allow_multiple ? 'múltipla escolha' : 'única escolha'}</span>

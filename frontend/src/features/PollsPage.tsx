@@ -31,10 +31,10 @@ export function PollsPage({ identifier, user, onLogin, onNavigate, onAudit, onEr
   return <section className="section-page section-page--landing container" aria-labelledby="polls-title">
     <SectionHero section="polls" titleId="polls-title" iconRef={brandIcon}>{canCreate && <button className="poll-create-button" type="button" aria-label="Nova enquete" title="Nova enquete" onClick={() => onNavigate(`${base}/new`)}>+</button>}</SectionHero>
     {polls.length === 0 ? <p className="poll-empty">Ainda não há enquetes.</p> : <>
-      <div className="poll-list">{polls.map((item) => <PollCard item={item} path={`${base}/${item.slug}`} onNavigate={onNavigate} cardRef={(node) => registerPollCard(item.id, node)} key={item.id} />)}</div>
-      {listPage.has_more && <div className="poll-list-loader" ref={pollListSentinel} aria-busy={loadingMore}>
+      <div className="card-list">{polls.map((item) => <PollCard item={item} path={`${base}/${item.slug}`} onNavigate={onNavigate} cardRef={(node) => registerPollCard(item.id, node)} key={item.id} />)}</div>
+      {listPage.has_more && <div className="card-list-loader" ref={pollListSentinel} aria-busy={loadingMore}>
         {loadingMore && <PollListBatchLoading />}
-        {listLoadError && <p className="poll-error poll-list-loader__error" role="alert">{listLoadError}</p>}
+        {listLoadError && <p className="poll-error card-list-loader__error" role="alert">{listLoadError}</p>}
       </div>}
     </>}
   </section>

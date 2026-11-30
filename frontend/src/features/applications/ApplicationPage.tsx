@@ -168,6 +168,20 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     restore(candidate, terms ?? undefined);await onMemberRefresh()
   })
   const versionFor = (key: string) => terms?.consents.find(consent => consent.key === key)?.version ?? ''
+  // Check labels come from the database (the exact words accepted). Entry checks: the label minus the link part.
+  const entryCheck = (key: string, fallback: string, fallbackLink: string) => {
+    const consent = terms?.consents.find(item => item.key === key)
+    const label = consent?.label || fallback, link = consent?.link_text || fallbackLink
+    return {name: label, prefix: label.endsWith(link) ? label.slice(0, -link.length).trim() : label, link}
+  }
+  // Final checks: statements with the same label share one check (SFW and NSFW).
+  const termsChecks = Object.values((terms?.consents ?? []).filter(item => item.step === 'terms').reduce<Record<string, {keys: string[]; label: string}>>((groups, item) => {
+    const label = item.label || item.text
+    groups[label] = {label, keys: [...(groups[label]?.keys ?? []), item.key]}
+    return groups
+  }, {}))
+  const proposalCheck = entryCheck('community', 'conheça nossa proposta', 'proposta')
+  const privacyCheck = entryCheck('personal_data', 'estou ciente da política de privacidade', 'política de privacidade')
   const accepted = (key: string) => Boolean(versionFor(key)) && accepts[key] === versionFor(key)
   const entryAccepted = accepted('personal_data') && accepted('community')
   const homeHref = home.endsWith('/') ? home : `${home}/`
@@ -268,7 +282,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     // The community links close the process, after the application is sent.
     session?.status==='pending' ? <><div className="application-notes"><p>🌈 {session.fields?.first_name?.trim() ? `obrigado, ${session.fields.first_name.trim()}!` : 'obrigado!'}</p><p>📲 entraremos em contato pelo zap{session.fields?.whatsapp ? ` ${displayWhatsapp(session.fields.whatsapp)}` : ''}</p><p>💬 dúvidas? clica no balão do zap abaixo</p><p>📸 <strong>siga o gaydevs no instagram</strong></p></div><ActionLink link={publicLinks.find(l=>l.href.includes('instagram.com'))!} accent/></> :
     !config?.enabled || !terms ? <><p>Cadastro temporariamente indisponível.</p><button className="action-link action-link--secondary" disabled={busy} onClick={()=>act('reload', reload)}>{actionLabel('reload','tentar novamente')}</button></> :
-    session?.status==='draft' && !session.consents?.some(c=>c.consent_key==='personal_data' && c.version===terms.version) ? <><p>Confirme novamente seu e-mail para aceitar a versão atual da política de privacidade.</p><button className="action-link" disabled={busy} onClick={()=>act('reconfirm', async()=>{await api.exitCandidate();restore(null);setChallenge(null);setToken('')})}>{actionLabel('reconfirm','confirmar e-mail novamente')}</button></> :
+    session?.status==='draft' && !session.consents?.some(c=>c.consent_key==='personal_data' && c.version===versionFor('personal_data')) ? <><p>Confirme novamente seu e-mail para aceitar a versão atual da política de privacidade.</p><button className="action-link" disabled={busy} onClick={()=>act('reconfirm', async()=>{await api.exitCandidate();restore(null);setChallenge(null);setToken('')})}>{actionLabel('reconfirm','confirmar e-mail novamente')}</button></> :
     <form noValidate className="application-form" onSubmit={form}>
       {/* On the e-mail screen only the field and arrow wait; the document links stay usable. */}
       <fieldset disabled={busy && screen !== 'email'} className="application-fieldset">
@@ -279,14 +293,14 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
           {(captchaRetry || error) && <button type="button" className="action-link" onClick={()=>{setChecking(false);setToken('');setCaptchaRetry(false);setError('');setWidgetKey(k=>k+1)}}>voltar</button>}</> : !challenge ? <><div className="application-intro">
           <ul className="application-benefits">{applicationBenefits.map(benefit=><li key={benefit}>{benefit}</li>)}</ul>
         </div>
-        <EntryDocumentCheck prefix="conheça nossa" name="conheça nossa proposta" checked={accepted('community')} onCheck={()=>setAccepts(a=>({...a,community:versionFor('community')}))}>
-          <button type="button" className="poll-inline-link application-proposal-link" aria-haspopup="dialog" onClick={()=>{openedDocuments.current.community = terms.proposal.version;setProposalOpen(true)}}>proposta</button>
+        <EntryDocumentCheck prefix={proposalCheck.prefix} name={proposalCheck.name} checked={accepted('community')} onCheck={()=>setAccepts(a=>({...a,community:versionFor('community')}))}>
+          <button type="button" className="poll-inline-link application-proposal-link" aria-haspopup="dialog" onClick={()=>{openedDocuments.current.community = terms.proposal.version;setProposalOpen(true)}}>{proposalCheck.link}</button>
         </EntryDocumentCheck>
-        <EntryDocumentCheck prefix="estou ciente da" name="estou ciente da política de privacidade" checked={accepted('personal_data')} onCheck={()=>setAccepts(a=>({...a,personal_data:versionFor('personal_data')}))}>
+        <EntryDocumentCheck prefix={privacyCheck.prefix} name={privacyCheck.name} checked={accepted('personal_data')} onCheck={()=>setAccepts(a=>({...a,personal_data:versionFor('personal_data')}))}>
           <a className="poll-inline-link" href="#privacy" aria-haspopup="dialog" onClick={() => {
             openedDocuments.current.personal_data = terms.version
             onPrivacyClick?.(terms, recordPrivacyScroll)
-          }}>política de privacidade</a>
+          }}>{privacyCheck.link}</a>
         </EntryDocumentCheck>
         <div className={`application-email-reveal${entryAccepted?' application-email-reveal--open':''}`} aria-hidden={!entryAccepted}>
         {entryAccepted && <FieldControl ref={emailInput} variant="compact" shellClassName={emailInvalid?'application-email-field--invalid':''} type="email" aria-label="E-mail" aria-invalid={emailInvalid || undefined} readOnly={busy} placeholder="e-mail" required autoComplete="email" value={email} onChange={e=>{setEmail(e.target.value);setEmailInvalid(false)}}
@@ -305,7 +319,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
         {step==='origin' && <><div className="login-autocomplete"><div className="application-field"><FieldControl required role="combobox" aria-autocomplete="list" aria-controls="origin-options" aria-expanded={suggestOpen && originOptions(fields.referral_source??'').length>0} autoComplete="off" aria-label="Como conheceu o gaydevs?" maxLength={255} value={fields.referral_source??''} onChange={e=>{update('referral_source',e.target.value.toLowerCase());setSuggestOpen(true)}} onBlur={()=>setSuggestOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setSuggestOpen(false)}}/></div>
           {suggestOpen && originOptions(fields.referral_source??'').length>0 && <div id="origin-options" className="login-results" role="listbox" aria-label="sugestões de origem">{originOptions(fields.referral_source??'').map(option=><button type="button" role="option" aria-selected="false" className="login-result" key={option} onMouseDown={e=>e.preventDefault()} onClick={()=>{update('referral_source',option);setSuggestOpen(false)}}>{option}</button>)}</div>}</div></>}
         {step==='collaboration' && <fieldset className="application-fieldset"><legend className="sr-only">Quer colaborar? Marque as áreas que interessam (opcional)</legend>{([['collaboration_community','organização da comunidade'],['collaboration_platform','desenvolvimento da plataforma']] as const).map(([key,text])=><label className="application-check" key={key}><input type="checkbox" checked={Boolean(fields[key])} onChange={e=>update(key,e.target.checked)}/><span>{text}</span></label>)}<textarea className="application-textarea" aria-label="Outras formas de ajudar (opcional)" placeholder="posso ajudar de outras formas! (opcional)" maxLength={500} rows={3} value={fields.collaboration_other??''} onChange={e=>update('collaboration_other',e.target.value)}/></fieldset>}
-        {step==='terms' && <>{consent(['gay'],'sou gay')}{consent(['developer'],'estudo ou trabalho com desenvolvimento de software')}{consent(['sfw','nsfw'],'entendi as regras dos grupos SFW e NSFW')}</>}
+        {step==='terms' && <>{termsChecks.map(check=>consent(check.keys, check.label))}</>}
         {/* "tudo pronto?": the data as an application form inside the card, with the gaydevs logo. */}
         {/* Badge: the person's name and e-mail head the form; the rainbow border marks the final step. */}
         {step==='ready' && <ApplicationReviewCard label="ficha de candidatura" listLabel="seus dados" header={{name: [fields.first_name, fields.last_name].filter(Boolean).join(' '), email: fields.email}} items={reviewItems(fields, ddi)} />}

@@ -44,7 +44,7 @@ beforeEach(function () {
 
 function applicationEntryConsents(): array
 {
-    return ['personal_data' => ApplicationTerms::PRIVACY_VERSION, 'community' => ApplicationTerms::PROPOSAL_VERSION];
+    return ['personal_data' => app(ApplicationTerms::class)->versionFor('personal_data'), 'community' => app(ApplicationTerms::class)->versionFor('community')];
 }
 
 function requestApplicationCode($test, string $email): array
@@ -335,7 +335,9 @@ test('turnstile rejects action mismatch and limits repeated invalid challenges',
     expect(Applicant::count())->toBe(0);
 });
 
-test('document version, opening and maximum scroll percentage are recorded when the e-mail is sent', function (array $openedDocuments, array $scrolledDocuments, array $expectedOpen, array $expectedScroll) {
+test('document version, opening and maximum scroll percentage are recorded when the e-mail is sent', function (array $openedKeys, array $scrolledDocuments, array $expectedOpen, array $expectedScroll) {
+    // Opened documents carry the current document version (read from the database, so built inside the test).
+    $openedDocuments = array_intersect_key(applicationEntryConsents(), array_flip($openedKeys));
     $start = ['email' => 'privacy@example.test'];
     $issue = [...$start, 'turnstile_token' => 'token'];
     $consents = applicationEntryConsents();
@@ -365,13 +367,13 @@ test('document version, opening and maximum scroll percentage are recorded when 
     $this->travel(1)->minute();
     $challenge = requestApplicationCode($this, $start['email']);
     $verify = ['otp_request_id' => $challenge[0], 'code' => $challenge[1]];
-    $this->postJson('/applications/verify', $verify + ['consents' => ['personal_data' => ApplicationTerms::PRIVACY_VERSION]])->assertUnprocessable()->assertJsonValidationErrors('consents');
+    $this->postJson('/applications/verify', $verify + ['consents' => ['personal_data' => app(ApplicationTerms::class)->versionFor('personal_data')]])->assertUnprocessable()->assertJsonValidationErrors('consents');
     $this->postJson('/applications/verify', $verify + ['consents' => $consents])->assertOk();
     // Proof without newer signals keeps the entry records and their original acceptance time.
     expect(Applicant::sole()->status)->toBe(ApplicantStatus::Draft)->and($assertRecorded())->toEqual($acceptedAt);
 })->with([
-    'both opened, privacy scrolled' => [applicationEntryConsents(), ['personal_data' => 68], ['personal_data' => true, 'community' => true], ['personal_data' => 68, 'community' => null]],
-    'scroll without opening' => [['community' => ApplicationTerms::PROPOSAL_VERSION], ['community' => 91, 'personal_data' => 47], ['personal_data' => false, 'community' => true], ['personal_data' => null, 'community' => 91]],
+    'both opened, privacy scrolled' => [['personal_data', 'community'], ['personal_data' => 68], ['personal_data' => true, 'community' => true], ['personal_data' => 68, 'community' => null]],
+    'scroll without opening' => [['community'], ['community' => 91, 'personal_data' => 47], ['personal_data' => false, 'community' => true], ['personal_data' => null, 'community' => 91]],
     'no clicks' => [[], [], ['personal_data' => false, 'community' => false], ['personal_data' => null, 'community' => null]],
 ]);
 
@@ -423,4 +425,56 @@ test('application events and candidate session requests keep the request origin,
     $before = VisitorObservation::query()->where('applicant_session_id', $session->id)->count();
     $this->postJson('/applications/logout')->assertNoContent();
     expect(VisitorObservation::query()->where('applicant_session_id', $session->id)->count())->toBe($before + 1);
+});
+
+// Each device is [how far the privacy policy was read (null = never opened), whether the e-mail code was confirmed].
+test('several devices for the same e-mail keep the highest reading and the first acceptance', function (array $devices, bool $opened, ?int $read) {
+    $email = 'device@example.test';
+    $privacy = app(ApplicationTerms::class)->current('privacy')->version;
+    $consent = fn () => Applicant::query()->where('active_email', $email)->sole()->consents()->where('consent_key', 'personal_data')->sole();
+    $firstAcceptance = null;
+
+    foreach ($devices as [$percent, $confirms]) {
+        $this->postJson('/applications/start', [
+            'email' => $email, 'consents' => applicationEntryConsents(),
+            'opened_documents' => $percent === null ? [] : ['personal_data' => $privacy],
+            ...($percent === null ? [] : ['scrolled_documents' => ['personal_data' => $percent]]),
+        ])->assertNoContent();
+        if ($confirms) {
+            verifyApplicationCode($this, requestApplicationCode($this, $email))->assertOk();
+        }
+        $firstAcceptance ??= $consent()->accepted_at;
+        // The next device comes later, past the code cooldown and the hourly limits.
+        $this->travel(1)->hour();
+    }
+
+    expect(Applicant::count())->toBe(1)->and(Applicant::sole()->status)->toBe(ApplicantStatus::Draft)
+        ->and($consent()->document_opened)->toBe($opened)
+        ->and($consent()->document_max_scroll_percent)->toBe($read)
+        ->and($consent()->accepted_at->equalTo($firstAcceptance))->toBeTrue();
+})->with([
+    '100% then 50%' => [[[100, true], [50, true]], true, 100],
+    '10%, 100%, 15%, never opened' => [[[10, true], [100, true], [15, true], [null, true]], true, 100],
+    'never opened, then 50%' => [[[null, true], [50, true]], true, 50],
+    'never opened on any device' => [[[null, true], [null, true]], false, null],
+    // Once confirmed, the draft also keeps the reading of a start that never gets its code confirmed.
+    '10% confirmed, 100% without a code, 15% confirmed' => [[[10, true], [100, false], [15, true]], true, 100],
+]);
+
+test('a device that never confirms its code keeps its reading in the abandoned application only', function () {
+    $email = 'device@example.test';
+    $privacy = app(ApplicationTerms::class)->current('privacy')->version;
+    $start = fn (int $percent) => $this->postJson('/applications/start', [
+        'email' => $email, 'consents' => applicationEntryConsents(),
+        'opened_documents' => ['personal_data' => $privacy], 'scrolled_documents' => ['personal_data' => $percent],
+    ])->assertNoContent();
+
+    $start(100);
+    $this->travel(1)->hour();
+    $start(50);
+    verifyApplicationCode($this, requestApplicationCode($this, $email))->assertOk();
+
+    $readings = fn (ApplicantStatus $status) => Applicant::query()->where('status', $status)->sole()
+        ->consents()->where('consent_key', 'personal_data')->sole()->document_max_scroll_percent;
+    expect($readings(ApplicantStatus::Draft))->toBe(50)->and($readings(ApplicantStatus::Abandoned))->toBe(100);
 });

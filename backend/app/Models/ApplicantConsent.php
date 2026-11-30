@@ -9,7 +9,7 @@ class ApplicantConsent extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['consent_key', 'version', 'accepted_at', 'document_version', 'document_opened', 'document_max_scroll_percent'];
+    protected $fillable = ['consent_key', 'version', 'terms_version_id', 'accepted_at', 'document_version', 'document_version_id', 'document_opened', 'document_max_scroll_percent'];
 
     protected function casts(): array
     {

@@ -8,8 +8,8 @@ export function Shine({ className }: { className: string }) {
 }
 
 /** Cards de carregamento no formato dos cards de lista (status, título, data e meta opcional). */
-export function SkeletonCards({ count = 3, meta = true, className = 'poll-list' }: { count?: number; meta?: boolean; className?: string }) {
-  return <div className={className} aria-hidden="true">{Array.from({ length: count }, (_, index) => <div className="poll-card skeleton-card" key={index}>
+export function SkeletonCards({ count = 3, meta = true, className = 'card-list' }: { count?: number; meta?: boolean; className?: string }) {
+  return <div className={className} aria-hidden="true">{Array.from({ length: count }, (_, index) => <div className="list-card skeleton-card" key={index}>
     <Shine className="skeleton__status" />
     <Shine className="skeleton__card-title" />
     <Shine className="skeleton__card-date" />
@@ -17,11 +17,11 @@ export function SkeletonCards({ count = 3, meta = true, className = 'poll-list' 
   </div>)}</div>
 }
 
-/** Esqueleto da página inicial de uma seção: o hero real da seção, a linha de resumo (`lead`, opcional) e cards de lista. */
-export function SectionListSkeleton({ section, label, meta = true, lead = false }: { section: SectionKey; label: string; meta?: boolean; lead?: boolean }) {
+/** Esqueleto da página inicial de uma seção: o hero real da seção, o que vem antes da lista (`beforeList`, ex.: abas) e cards. */
+export function SectionListSkeleton({ section, label, meta = true, beforeList }: { section: SectionKey; label: string; meta?: boolean; beforeList?: ReactNode }) {
   return <section className="section-page section-page--landing container skeleton-list" aria-busy="true" aria-live="polite">
     <div aria-hidden="true"><SectionHero section={section} /></div>
-    {lead && <p className="section-lead" aria-hidden="true"><SkeletonText width="16em" /></p>}
+    {beforeList}
     <SkeletonCards meta={meta} />
     <span className="sr-only">{label}</span>
   </section>

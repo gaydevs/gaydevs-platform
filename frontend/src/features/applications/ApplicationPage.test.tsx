@@ -10,7 +10,10 @@ import { displayWhatsapp, documentScrollPercent, emptyFields, formatPhone, isKno
 import type { Session, Step } from './api'
 vi.mock('./api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),startApplication:vi.fn(),issueCode:vi.fn(),verifyCode:vi.fn(),saveStep:vi.fn(),submitApplication:vi.fn(),exitCandidate:vi.fn()}))
 vi.mock('./Turnstile',()=>({Turnstile:({onToken}:{onToken:(v:string)=>void})=><button type="button" onClick={()=>onToken('test-token')}>validar antispam</button>}))
-const terms={version:'v1',proposal:{version:'proposal-v2',paragraphs:['A proposta do gaydevs.']},privacy_notice:'Aviso de teste',consents:['gay','developer','community','sfw','nsfw','personal_data'].map(key=>({key,version:key==='community'?'proposal-v2':'v1',text:key}))}
+// The check labels come from the terms API (database), as in production.
+const checkLabels:Record<string,string>={gay:'sou gay',developer:'estudo ou trabalho com desenvolvimento de software',sfw:'entendi as regras dos grupos SFW e NSFW',nsfw:'entendi as regras dos grupos SFW e NSFW',community:'conheça nossa proposta',personal_data:'estou ciente da política de privacidade'}
+const linkTexts:Record<string,string>={community:'proposta',personal_data:'política de privacidade'}
+const terms={version:'v1',proposal:{version:'proposal-v2',paragraphs:['A proposta do gaydevs.']},privacy_notice:'Aviso de teste',consents:['gay','developer','community','sfw','nsfw','personal_data'].map(key=>({key,version:key==='community'?'proposal-v2':'v1',text:key,label:checkLabels[key],link_text:linkTexts[key]??null,step:key==='community'||key==='personal_data'?'entry' as const:'terms' as const}))}
 const draft:Session={status:'draft',current_step:'identification',revision:1,fields:{...emptyFields,email:'test@example.test'},whatsapp_url:'https://wa.me/5511999999999',consents:[{consent_key:'personal_data',version:'v1',accepted_at:'2026-11-27T00:00:00Z'}]}
 beforeEach(()=>{
   vi.mocked(api.getConfig).mockResolvedValue({enabled:true,sitekey:'test',cooldown:60})

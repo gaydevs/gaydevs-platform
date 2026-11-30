@@ -12,6 +12,9 @@ páginas internas. Toda seção usa as mesmas peças, em `frontend/src/component
 | Segunda linha do header | `SectionNavBar.tsx` | Barra fixa abaixo do header com a marca linkando para a página inicial da seção. É a navegação de volta: páginas internas não têm botão "voltar". |
 | Exigir login | `SectionAuthGate.tsx` | Sem sessão: abre o login por cima do esqueleto (`fallback`). Fechar o login sem entrar volta para a home (`requiredLoginExit` em `App.tsx`). |
 | Esqueletos | `SectionSkeletons.tsx` | `SectionListSkeleton` (hero real + cards) para a página inicial; `SectionDetailSkeleton` para páginas internas, com a própria tela como `children`; `SkeletonText` (texto), `Shine` (controles) e `SkeletonCards` como blocos. |
+| Status | `StatusLabel.tsx` | Linha de status acima do título (card e cabeçalho de detalhe). O tom diz o significado, não a seção: `info` (aguardando, aberta), `positive` (aprovada), `negative` (encerrada, recusada), `warning` (em andamento), `neutral` (sem efeito). As cores ficam em `.status-label--*`. |
+| Card de lista | `ListCard.tsx` | Card de enquete e de candidatura: status, título, tempo (`list-card__time`), meta e ações. Abre no clique ou Enter/Espaço; Ctrl/⌘ ou clique do meio abre em nova aba; links dentro do título continuam funcionando. Os cards ficam dentro de `.card-list`. |
+| Confirmação | `ConfirmDialog.tsx` | Modal padrão antes de uma ação que muda estado (encerrar enquete, ocultar opção, aprovar ou recusar candidatura): marca da seção, o que será feito, cancelar e confirmar. Tom `danger` ou `positive`; se a ação falhar, o erro aparece no próprio modal, que continua aberto. O fechamento (Esc, clique fora, animação) vem de `useDialogClose.ts`, usado também pelos outros modais de enquete. |
 | Visibilidade do hero | `useSectionBrandVisibility.ts` | Observa o ícone do hero e avisa quando ele sai da tela, para a segunda linha aparecer. |
 
 ## Regras
@@ -27,7 +30,7 @@ páginas internas. Toda seção usa as mesmas peças, em `frontend/src/component
   também é o fundo do login quando a seção exige sessão.
 - **Sem permissão** (logado, mas sem acesso): só avisar
   "você não tem permissão para acessar esta área.", sem botão de login.
-- Classes CSS genéricas: `.section-page`, `.section-hero`, `.section-brand`
+- Classes CSS genéricas: `.section-page`, `.section-hero`, `.section-brand`, `.status-label`, `.list-card`, `.card-list`
   (`--hero`, `--apply`), `.section-submenu-bar`, `.skeleton*`. Classes com
   prefixo da seção (`poll-*`, `application-*`) são só do conteúdo dela.
 

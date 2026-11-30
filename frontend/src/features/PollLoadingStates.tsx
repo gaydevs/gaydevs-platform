@@ -9,7 +9,7 @@ export function PollLoading() {
 }
 
 export function PollListBatchLoading() {
-  return <SkeletonCards className="poll-list poll-list--batch-loading" />
+  return <SkeletonCards className="card-list card-list--batch-loading" />
 }
 
 /** Mesmo cabeçalho da enquete (status, pergunta, tags, data) e as opções com medidor. */
@@ -37,6 +37,6 @@ export function PollsLandingPreview({ polls, showCreate }: { polls: Poll[]; show
   const base = pollsBase()
   return <section className="section-page section-page--landing container poll-route-transition__outgoing" aria-hidden="true">
     <SectionHero section="polls">{showCreate && <span className="poll-create-button" aria-hidden="true">+</span>}</SectionHero>
-    {polls.length > 0 && <div className="poll-list">{polls.map((item) => <PollCard item={item} path={`${base}/${item.slug}`} onNavigate={() => undefined} key={item.id} />)}</div>}
+    {polls.length > 0 && <div className="card-list">{polls.map((item) => <PollCard item={item} path={`${base}/${item.slug}`} onNavigate={() => undefined} key={item.id} />)}</div>}
   </section>
 }

@@ -20,7 +20,7 @@ Somente no ambiente persistente do backend. Não incluir credenciais, telefone o
 | APPLICATION_MAIL_DAY | 100 (OTP + aviso) |
 | APPLICATION_SESSION_IDLE_DAYS / ABSOLUTE_DAYS | 30 / 90 |
 
-OTP: 6 dígitos, 10 minutos conforme passwordless. Cadastro e avisos não consomem a metade final das cotas globais horária e diária; falhas também consomem reserva. Cache compartilhado com locks atômicos, IP confiável, HTTPS e APP_KEY estável. Cookie candidato Secure/HttpOnly/SameSite=Lax independente da sessão de membro. Disponibilidade é derivada das configurações obrigatórias, sem flag manual. Config pública expõe apenas enabled, sitekey, action, cooldown. Produção exige ApplicationTerms::FINALIZED e transporte real. A versão dos aceites permanece em ApplicationTerms::VERSION; aprovação do conteúdo documentada antes de alterar FINALIZED, sem duplicar versão no ambiente.
+OTP: 6 dígitos, 10 minutos conforme passwordless. Cadastro e avisos não consomem a metade final das cotas globais horária e diária; falhas também consomem reserva. Cache compartilhado com locks atômicos, IP confiável, HTTPS e APP_KEY estável. Cookie candidato Secure/HttpOnly/SameSite=Lax independente da sessão de membro. Disponibilidade é derivada das configurações obrigatórias, sem flag manual. Config pública expõe apenas enabled, sitekey, action, cooldown. Produção exige transporte real e nenhuma versão atual de texto em minuta (`is_draft`) em `terms_document_versions`. As versões e os textos vivem no banco, sem variável de ambiente; versão final só após aprovação humana documentada.
 
 ## Turnstile e perfis
 
@@ -44,7 +44,7 @@ applications:notifications uma vez por dia, às 09:00 (APP_TIMEZONE), enviando u
 | failed | revisar configuração/cotas; falha pré-envio |
 | unknown | entrega não comprovada; não reenviar automaticamente |
 
-Admin consulta notification_status e fila. Verificar metadados autorizados do provedor. Se não confirmar entrega, atender manualmente pela fila; intervenção exige autorização, registro e backup. Não retornar unknown a pending sem prova de não entrega. Aviso contém somente a quantidade de candidaturas submetidas e o link autenticado para a lista (/applicants), sem dados pessoais; MAIL_MAILER=log apenas em QA isolado.
+Admin consulta notification_status e fila. Verificar metadados autorizados do provedor. Se não confirmar entrega, atender manualmente pela fila; intervenção exige autorização, registro e backup. Não retornar unknown a pending sem prova de não entrega. Textos da candidatura (política, proposta e frases dos checks) ficam em `terms_documents`/`terms_document_versions`. Para mudar um texto: criar uma migration que insere uma versão nova (nunca editar uma publicada), com `published_at` e `is_draft` (false só após aprovação humana, T035); o deploy aplica com `migrate --force`. Aceites antigos continuam apontando para a versão que a pessoa aceitou. Aviso contém somente a quantidade de candidaturas submetidas e o link autenticado para a lista (/applicants), sem dados pessoais; MAIL_MAILER=log apenas em QA isolado.
 
 ## Privacidade e gates
 

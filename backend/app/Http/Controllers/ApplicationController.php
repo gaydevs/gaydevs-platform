@@ -61,7 +61,7 @@ class ApplicationController extends Controller
             throw ValidationException::withMessages(['consents' => 'Informe os aceites.']);
         }
         $this->ensureStep($applicant, $index, $revision);
-        if ($step !== 'terms' && ! $applicant->consents()->where('consent_key', 'personal_data')->where('version', ApplicationTerms::PRIVACY_VERSION)->exists()) {
+        if ($step !== 'terms' && ! $applicant->consents()->where('consent_key', 'personal_data')->where('version', $this->terms->versionFor('personal_data'))->exists()) {
             throw ValidationException::withMessages(['consents' => 'Confirme o aviso de privacidade antes de continuar.']);
         }
         $values = match ($step) {

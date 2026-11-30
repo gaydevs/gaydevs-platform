@@ -194,7 +194,7 @@ describe('poll presentation', () => {
 
     expect(screen.getByText('2 opções · 8 votos')).toBeInTheDocument()
     expect(screen.getByText('aberta e sem seu voto')).toBeInTheDocument()
-    const dates = document.querySelector('.poll-card__dates')
+    const dates = document.querySelector('.list-card__time')
     const summary = screen.getByText('2 opções · 8 votos')
     expect(dates).not.toBeNull()
     expect(dates!.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -356,7 +356,7 @@ describe('poll presentation', () => {
     render(<PollCard item={poll()} path="/polls/qual-jogo" onNavigate={vi.fn()} />)
 
     expect(screen.queryByRole('button', { name: 'ver auditoria da enquete iniciada' })).not.toBeInTheDocument()
-    expect(document.querySelector('.poll-card__dates')).toHaveTextContent('iniciada')
+    expect(document.querySelector('.list-card__time')).toHaveTextContent('iniciada')
   })
 
   it('keeps the audit action on the poll detail relative date', async () => {
@@ -414,6 +414,42 @@ describe('poll presentation', () => {
 
     await waitFor(() => expect(hidePollOption).toHaveBeenCalledWith('qual-jogo', '1'))
     expect(onUpdated).toHaveBeenCalledWith(updatedPoll)
+  })
+
+  it.each([
+    ['close', 'encerrar', 'Encerrar'],
+    ['hide an option', 'ocultar', 'ocultar'],
+  ])('cancels the confirmation to %s without calling the API', async (_case, opener) => {
+    const ui = userEvent.setup()
+    render(<PollDetail poll={poll({ allow_new_options: true })} user={adminUser} onLogin={vi.fn()} onUpdated={vi.fn()} />)
+
+    if (opener === 'ocultar') await ui.click(screen.getByRole('button', { name: 'Ações da opção Primeiro' }))
+    await ui.click(screen.getByRole('button', { name: opener }))
+    await ui.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(closePoll).not.toHaveBeenCalled()
+    expect(hidePollOption).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['close', 'encerrar', 'Encerrar'],
+    ['hide an option', 'ocultar', 'ocultar'],
+  ])('keeps the confirmation to %s open with the error when it fails', async (_case, opener, confirm) => {
+    vi.mocked(closePoll).mockRejectedValue(new Error('falhou'))
+    vi.mocked(hidePollOption).mockRejectedValue(new Error('falhou'))
+    const onUpdated = vi.fn()
+    const ui = userEvent.setup()
+    render(<PollDetail poll={poll({ allow_new_options: true })} user={adminUser} onLogin={vi.fn()} onUpdated={onUpdated} />)
+
+    if (opener === 'ocultar') await ui.click(screen.getByRole('button', { name: 'Ações da opção Primeiro' }))
+    await ui.click(screen.getByRole('button', { name: opener }))
+    const dialog = screen.getByRole('dialog')
+    await ui.click(within(dialog).getByRole('button', { name: confirm }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('erro')
+    expect(within(dialog).getByRole('button', { name: confirm })).toBeEnabled()
+    expect(onUpdated).not.toHaveBeenCalled()
   })
 
   it('shows an ended status and relative closing time in the card', () => {
@@ -563,7 +599,7 @@ describe('poll presentation', () => {
     })
 
     expect(screen.getByText('Nova enquete?')).toBeInTheDocument()
-    const titles = [...document.querySelectorAll('.poll-card h2')].map((title) => title.textContent)
+    const titles = [...document.querySelectorAll('.list-card h2')].map((title) => title.textContent)
     expect(titles).toEqual(['Nova enquete?', 'Qual jogo atualizado?'])
     expect(screen.getByText('2 opções · 4 votos')).toBeInTheDocument()
     expect(screen.getByText('encerrada')).toBeInTheDocument()
@@ -598,7 +634,7 @@ describe('poll presentation', () => {
 
     await waitFor(() => expect(observe).toHaveBeenCalled())
     await act(async () => { triggerIntersection?.() })
-    expect(document.querySelectorAll('.poll-list--batch-loading .skeleton-card')).toHaveLength(3)
+    expect(document.querySelectorAll('.card-list--batch-loading .skeleton-card')).toHaveLength(3)
 
     resolveNextPage(pollPage([
       poll({ id: 'poll-4', slug: 'quarto', question: 'Quarto?', created_at: '2026-10-27T09:00:00.000Z' }),
@@ -608,7 +644,7 @@ describe('poll presentation', () => {
     await waitFor(() => expect(screen.getByText('Sexto?')).toBeInTheDocument())
 
     expect(listPolls).toHaveBeenNthCalledWith(2, { limit: 3, cursor: 'cursor-1' })
-    expect(document.querySelector('.poll-list-loader')).not.toBeInTheDocument()
+    expect(document.querySelector('.card-list-loader')).not.toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(6)
   })
 
@@ -632,7 +668,7 @@ describe('poll presentation', () => {
     vi.useRealTimers()
     await waitFor(() => expect(screen.getByText('Nova do topo?')).toBeInTheDocument())
 
-    const titles = [...document.querySelectorAll('.poll-card h2')].map((title) => title.textContent)
+    const titles = [...document.querySelectorAll('.list-card h2')].map((title) => title.textContent)
     expect(titles).toEqual(['Nova do topo?', 'Nova do meio?', 'Qual jogo?', 'Nova do fim?', 'Encerrada antiga?'])
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5)
     expect(screen.getByText('2 opções · 4 votos')).toBeInTheDocument()
@@ -650,9 +686,9 @@ describe('poll presentation', () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
     vi.useRealTimers()
-    await waitFor(() => expect(document.querySelectorAll('.poll-card__status--closed')).toHaveLength(2))
+    await waitFor(() => expect(document.querySelectorAll('.status-label--negative')).toHaveLength(2))
 
-    const titles = [...document.querySelectorAll('.poll-card h2')].map((title) => title.textContent)
+    const titles = [...document.querySelectorAll('.list-card h2')].map((title) => title.textContent)
     expect(titles).toEqual(['Continua aberta?', 'Vai fechar?', 'Encerrada antiga?'])
     expect(screen.getAllByText('Vai fechar?')).toHaveLength(1)
   })
@@ -670,7 +706,7 @@ describe('poll presentation', () => {
   it('uses the list status marker in the detail without duplicating it as a tag', () => {
     render(<PollDetail poll={poll()} user={user} onLogin={vi.fn()} onUpdated={vi.fn()} />)
 
-    expect(screen.getByText('aberta e sem seu voto')).toHaveClass('poll-card__status', 'poll-card__status--open')
+    expect(screen.getByText('aberta e sem seu voto')).toHaveClass('status-label', 'status-label--info')
     expect(screen.getByText('múltipla escolha')).toBeInTheDocument()
     expect(screen.queryByText('ENQUETE DA COMUNIDADE')).not.toBeInTheDocument()
     expect(document.querySelector('.poll-tag--open')).not.toBeInTheDocument()
@@ -691,14 +727,14 @@ describe('poll presentation', () => {
     const firstOption = screen.getAllByRole('checkbox')[0]
 
     await ui.click(firstOption)
-    expect(screen.getByText('aberta')).toHaveClass('poll-card__status', 'poll-card__status--open')
+    expect(screen.getByText('aberta')).toHaveClass('status-label', 'status-label--info')
     expect(screen.queryByText('aberta e sem seu voto')).not.toBeInTheDocument()
 
     resolveVote(submitResponse(poll({ selected_options: ['1'] })))
     await waitFor(() => expect(firstOption).toBeChecked())
     await ui.click(firstOption)
 
-    expect(screen.getByText('aberta e sem seu voto')).toHaveClass('poll-card__status', 'poll-card__status--open')
+    expect(screen.getByText('aberta e sem seu voto')).toHaveClass('status-label', 'status-label--info')
     expect(screen.queryByText('aberta')).not.toBeInTheDocument()
   })
 
@@ -939,12 +975,12 @@ describe('poll presentation', () => {
     expect(within(dialog).getAllByText(/4 opções · 8 votos/)).toHaveLength(3)
     const cards = within(dialog).getAllByRole('link')
     expect(cards).toHaveLength(3)
-    expect(cards.every((card) => card.classList.contains('poll-card--compact') && card.classList.contains('poll-card--with-actions'))).toBe(true)
+    expect(cards.every((card) => card.classList.contains('list-card--compact') && card.classList.contains('list-card--with-actions'))).toBe(true)
     expect(dialog.querySelectorAll('.overflow-menu')).toHaveLength(3)
     expect([...dialog.children].some((child) => child.classList.contains('overflow-menu'))).toBe(false)
     expect(within(dialog).queryByText('/gdevs/polls/outra-enquete')).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('link', { name: /Quarta decisão\?/ })).not.toBeInTheDocument()
-    expect(globalStylesheet).toMatch(/\.poll-card--compact h2\s*\{[^}]*-webkit-line-clamp:\s*2;/)
+    expect(globalStylesheet).toMatch(/\.list-card--compact h2\s*\{[^}]*-webkit-line-clamp:\s*2;/)
     await ui.click(within(dialog).getByRole('link', { name: /Qual filme assistir\?/ }))
 
     expect(onNavigate).toHaveBeenCalledWith('/polls/outra-enquete')

@@ -18,7 +18,7 @@ class ApplicationAvailability
             || ! self::frontendUrlConfigured((string) config('app.frontend_url'))
             || (app()->environment('production') && (
                 in_array(config('mail.default'), ['log', 'array'], true)
-                || ! ApplicationTerms::FINALIZED
+                || ! app(ApplicationTerms::class)->finalized()
                 || config('applications.turnstile.test_mode')
             ))) {
             Log::channel('operational')->error('applications.configuration_invalid');

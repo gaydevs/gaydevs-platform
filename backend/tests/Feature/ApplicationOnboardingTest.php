@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Applicant;
+use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Models\UserPreference;
 use App\Models\VisitorObservation;
@@ -40,7 +41,7 @@ test('only admitted members receive onboarding and seen preference is persistent
     $this->getJson('/auth/session')->assertOk()->assertJsonPath('user.onboarding_required', false)->assertJsonPath('user.onboarding_eligible', true);
 });
 
-test('production refuses activation while privacy terms are not finalized', function () {
+test('production refuses activation while a current text is a draft', function () {
     config([
         'mail.from.address' => 'admin@example.test',
         'app.frontend_url' => 'https://example.test/platform',
@@ -51,6 +52,12 @@ test('production refuses activation while privacy terms are not finalized', func
     $original = app()->environment();
     app()->instance('env', 'production');
     try {
+        // With the published final texts, nothing else in this configuration blocks the registration.
+        $this->getJson('/applications/config')->assertOk()->assertJsonPath('enabled', true);
+
+        TermsDocumentVersion::query()->create([
+            'document_key' => 'privacy', 'version' => 'next-draft', 'body' => ['sections' => []], 'is_draft' => true, 'published_at' => now(),
+        ]);
         $this->getJson('/applications/config')->assertOk()->assertExactJson(['enabled' => false]);
     } finally {
         app()->instance('env', $original);

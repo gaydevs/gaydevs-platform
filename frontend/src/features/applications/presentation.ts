@@ -1,7 +1,7 @@
 import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber, isValidPhoneNumber, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
 import mobileExamples from 'libphonenumber-js/examples.mobile.json'
 import metadata from 'libphonenumber-js/metadata.min.json'
-import type { Fields, Session, Step } from './api'
+import type { AdminTab, Fields, Session, Step } from './api'
 
 /**
  * Percentage of the document already brought into view. The end is the scroll
@@ -73,6 +73,8 @@ export function reviewItems(fields: Fields, ddi: string): [string, string, strin
     ['🤝', 'quer colaborar', areas.length ? areas.join(' · ') : 'não'],
   ]
 }
+/** Admin tabs, in display order. */
+export const adminTabs: AdminTab[] = ['pending', 'draft', 'approved', 'rejected', 'others']
 /** The admin's view of the form: stored values (full URLs, E.164 number) shown like the candidate saw them, WhatsApp linked to the chat. */
 export function adminReviewItems(fields: Fields, whatsappUrl: string | null): [string, string, string, string?][] {
   const items = reviewItems(editableFields(fields), splitWhatsapp(fields.whatsapp).ddi)

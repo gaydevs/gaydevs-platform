@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ModalHeader } from '../components/ModalHeader'
 import { SectionBrand } from '../components/SectionBrand'
-import { LoadingSpinner } from '../components/LoadingSpinner'
+import { useDialogClose } from '../components/useDialogClose'
 import { closePoll, getPollAudit, hidePollOption, pollErrorMessage, type Poll, type PollAudit, type PollOption } from './pollsApi'
 import { auditCancellationReason, auditEventActor, auditEventTitle, formatAuditDate } from './pollRoutes'
 
@@ -15,36 +16,8 @@ export function PollAuditLoading() {
   </div>
 }
 
-function useDialogClose(onClose: () => void, busy = false) {
-  const [closing, setClosing] = useState(false)
-  const closeTimer = useRef<number | null>(null)
-  const closeDialog = useCallback((force = false) => {
-    if (closing || (busy && !force)) return
-    setClosing(true)
-    closeTimer.current = window.setTimeout(onClose, 220)
-  }, [busy, closing, onClose])
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') closeDialog() }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.body.style.overflow = previousOverflow
-      window.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [closeDialog])
-
-  useEffect(() => () => {
-    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current)
-  }, [])
-
-  return { closing, closeDialog }
-}
-
 export function PollErrorDialog({ message, onClose }: { message: string; onClose: () => void }) {
-  const { closing, closeDialog } = useDialogClose(onClose)
-  const closeFromBackdrop = (event: MouseEvent<HTMLDivElement>) => { if (event.target === event.currentTarget) closeDialog() }
+  const { closing, closeDialog, closeFromBackdrop } = useDialogClose(onClose)
 
   return <div className={`login-overlay${closing ? ' login-overlay--closing' : ''}`} role="presentation" onMouseDown={closeFromBackdrop}>
     <section className={`login-dialog poll-error-dialog${closing ? ' login-dialog--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="poll-error-title">
@@ -60,79 +33,17 @@ export function PollErrorDialog({ message, onClose }: { message: string; onClose
 }
 
 export function PollCloseDialog({ poll, onClose, onClosed }: { poll: Poll; onClose: () => void; onClosed: (poll: Poll) => void }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const { closing, closeDialog } = useDialogClose(onClose, busy)
-  const closeFromBackdrop = (event: MouseEvent<HTMLDivElement>) => { if (event.target === event.currentTarget) closeDialog() }
-
-  const confirmClose = async () => {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
-      const updatedPoll = await closePoll(poll.slug)
-      onClosed(updatedPoll)
-      closeDialog(true)
-    } catch (reason) {
-      setError(pollErrorMessage(reason))
-      setBusy(false)
-    }
-  }
-
-  return <div className={`login-overlay${closing ? ' login-overlay--closing' : ''}`} role="presentation" onMouseDown={closeFromBackdrop}>
-    <section className={`login-dialog poll-close-dialog${closing ? ' login-dialog--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="poll-close-title">
-      <ModalHeader closeLabel="fechar confirmação" onClose={() => closeDialog()}><SectionBrand section="polls" wordmark="/gdevs/polls/close" /></ModalHeader>
-      <div className="poll-close-dialog__body">
-        <p className="login-dialog__eyebrow">ENCERRAR</p>
-        <h2 id="poll-close-title">Encerrar esta enquete?</h2>
-        <p className="poll-close-dialog__question">{poll.question}</p>
-        <p className="poll-close-dialog__description">Depois de encerrada, não será possível votar ou adicionar novas opções.</p>
-        {error && <p className="login-error" role="alert">{error}</p>}
-        <div className="poll-close-dialog__actions">
-          <button className="action-link action-link--secondary" type="button" disabled={busy} onClick={() => closeDialog()}>Cancelar</button>
-          <button className="action-link poll-close-dialog__confirm" type="button" disabled={busy} aria-busy={busy} onClick={() => void confirmClose()}><span>Encerrar</span>{busy && <LoadingSpinner />}</button>
-        </div>
-      </div>
-    </section>
-  </div>
+  return <ConfirmDialog section="polls" wordmark="/gdevs/polls/close" eyebrow="ENCERRAR" title="Encerrar esta enquete?" subject={poll.question}
+    confirmLabel="Encerrar" onConfirm={async () => onClosed(await closePoll(poll.slug))} errorMessage={pollErrorMessage} onClose={onClose}>
+    <p>Depois de encerrada, não será possível votar ou adicionar novas opções.</p>
+  </ConfirmDialog>
 }
 
 export function PollHideOptionDialog({ poll, option, onClose, onHidden }: { poll: Poll; option: PollOption; onClose: () => void; onHidden: (poll: Poll) => void }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const { closing, closeDialog } = useDialogClose(onClose, busy)
-  const closeFromBackdrop = (event: MouseEvent<HTMLDivElement>) => { if (event.target === event.currentTarget) closeDialog() }
-
-  const confirmHide = async () => {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
-      const updatedPoll = await hidePollOption(poll.slug, option.id)
-      onHidden(updatedPoll)
-      closeDialog(true)
-    } catch (reason) {
-      setError(pollErrorMessage(reason))
-      setBusy(false)
-    }
-  }
-
-  return <div className={`login-overlay${closing ? ' login-overlay--closing' : ''}`} role="presentation" onMouseDown={closeFromBackdrop}>
-    <section className={`login-dialog poll-close-dialog${closing ? ' login-dialog--closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="poll-hide-option-title">
-      <ModalHeader closeLabel="fechar confirmação" onClose={() => closeDialog()}><SectionBrand section="polls" wordmark="/gdevs/polls/hide-option" /></ModalHeader>
-      <div className="poll-close-dialog__body">
-        <p className="login-dialog__eyebrow">OCULTAR</p>
-        <h2 id="poll-hide-option-title">Ocultar esta opção?</h2>
-        <p className="poll-close-dialog__question">{option.label}</p>
-        <p className="poll-close-dialog__description">Os votos serão cancelados, mas continuarão registrados na auditoria.</p>
-        {error && <p className="login-error" role="alert">{error}</p>}
-        <div className="poll-close-dialog__actions">
-          <button className="action-link action-link--secondary" type="button" disabled={busy} onClick={() => closeDialog()}>Cancelar</button>
-          <button className="action-link poll-close-dialog__confirm" type="button" disabled={busy} aria-busy={busy} onClick={() => void confirmHide()}><span>ocultar</span>{busy && <LoadingSpinner />}</button>
-        </div>
-      </div>
-    </section>
-  </div>
+  return <ConfirmDialog section="polls" wordmark="/gdevs/polls/hide-option" eyebrow="OCULTAR" title="Ocultar esta opção?" subject={option.label}
+    confirmLabel="ocultar" onConfirm={async () => onHidden(await hidePollOption(poll.slug, option.id))} errorMessage={pollErrorMessage} onClose={onClose}>
+    <p>Os votos serão cancelados, mas continuarão registrados na auditoria.</p>
+  </ConfirmDialog>
 }
 
 export function PollAuditDialog({ poll, onClose }: { poll: Poll; onClose: () => void }) {
@@ -140,8 +51,7 @@ export function PollAuditDialog({ poll, onClose }: { poll: Poll; onClose: () => 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [auditFilter, setAuditFilter] = useState('all')
-  const { closing, closeDialog } = useDialogClose(onClose)
-  const closeFromBackdrop = (event: MouseEvent<HTMLDivElement>) => { if (event.target === event.currentTarget) closeDialog() }
+  const { closing, closeDialog, closeFromBackdrop } = useDialogClose(onClose)
 
   useEffect(() => {
     let active = true

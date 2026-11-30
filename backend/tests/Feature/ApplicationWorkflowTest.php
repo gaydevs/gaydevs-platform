@@ -53,7 +53,7 @@ function workflowReady($test): Applicant
     $test->patchJson('/applications/steps/whatsapp', ['revision' => $a->refresh()->revision, 'whatsapp' => '(11) 99999-9999'])->assertOk();
     $test->patchJson('/applications/steps/profiles', [
         'revision' => $a->refresh()->revision, 'linkedin' => 'test-candidate', 'github' => null, 'github_skip_confirmed' => true,
-        'instagram' => '@test.candidate', 'consents' => ['external_profiles' => ApplicationTerms::VERSION],
+        'instagram' => '@test.candidate', 'consents' => ['external_profiles' => app(ApplicationTerms::class)->versionFor('gay')],
     ])->assertOk();
     $test->patchJson('/applications/steps/origin', ['revision' => $a->refresh()->revision, 'referral_source' => 'Um evento específico'])->assertOk();
     // Collaboration interest has its own step and is required there.
@@ -80,10 +80,10 @@ function workflowAcceptances(): array
 }
 
 test('public terms contain no private contact and are versioned', function () {
-    $this->getJson('/applications/terms')->assertOk()->assertJsonPath('version', ApplicationTerms::PRIVACY_VERSION)
-        ->assertJsonPath('proposal.version', ApplicationTerms::PROPOSAL_VERSION)
-        ->assertJsonFragment(['key' => 'community', 'version' => ApplicationTerms::PROPOSAL_VERSION])
-        ->assertJsonFragment(['key' => 'personal_data', 'version' => ApplicationTerms::PRIVACY_VERSION])
+    $this->getJson('/applications/terms')->assertOk()->assertJsonPath('version', app(ApplicationTerms::class)->versionFor('personal_data'))
+        ->assertJsonPath('proposal.version', app(ApplicationTerms::class)->versionFor('community'))
+        ->assertJsonFragment(['key' => 'community', 'version' => app(ApplicationTerms::class)->versionFor('community')])
+        ->assertJsonFragment(['key' => 'personal_data', 'version' => app(ApplicationTerms::class)->versionFor('personal_data')])
         ->assertJsonCount(6, 'consents')->assertJsonMissing(['key' => 'external_profiles'])->assertJsonMissing(['whatsapp_url' => 'https://wa.me/5511999999999']);
 });
 
@@ -171,13 +171,57 @@ test('admin routes reject visitors members and candidates and sort by submission
     $this->patchJson('/applications/'.$a->id, ['first_name' => 'Other'])->assertStatus(405);
 });
 
+test('admin tabs list each status with counts, others included, and non-pending applications open read-only', function () {
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN, 'name' => 'Admin Gdev']);
+    $pending = workflowPending();
+    $draft = Applicant::factory()->draft()->create(['current_step' => 'profiles']);
+    $olderDraft = Applicant::factory()->draft()->create();
+    $olderDraft->forceFill(['updated_at' => now()->subDay()])->saveQuietly();
+    $approved = Applicant::factory()->rejected()->create(['status' => ApplicantStatus::Approved, 'reviewed_by' => $admin->id, 'reviewed_at' => now()->subHour()]);
+    $rejected = Applicant::factory()->rejected()->create(['reviewed_by' => $admin->id]);
+    $unverified = Applicant::factory()->create();
+    $abandoned = Applicant::factory()->create(['status' => ApplicantStatus::Abandoned]);
+    $abandoned->forceFill(['created_at' => now()->subDay()])->saveQuietly();
+    $this->actingAs($admin);
+
+    $this->getJson('/applications')->assertOk()->assertJsonPath('status', 'pending')->assertJsonPath('data.0.id', $pending->id)
+        ->assertJsonPath('counts', ['pending' => 1, 'draft' => 2, 'approved' => 1, 'rejected' => 1, 'others' => 2]);
+    // In progress: most recently active first, with the step and the confirmed e-mail (a draft may have no name yet).
+    $this->getJson('/applications?status=draft')->assertOk()->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.id', $draft->id)->assertJsonPath('data.0.current_step', 'profiles')->assertJsonPath('data.0.email', $draft->email)
+        ->assertJsonPath('data.1.id', $olderDraft->id);
+    $this->getJson('/applications?status=approved')->assertJsonPath('data.0.id', $approved->id)->assertJsonPath('data.0.reviewed_by_name', 'Admin Gdev');
+    $this->getJson('/applications?status=rejected')->assertJsonPath('data.0.id', $rejected->id);
+    // Others: every remaining status, newest first, each card with its own status.
+    $this->getJson('/applications?status=others')->assertOk()->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.id', $unverified->id)->assertJsonPath('data.0.status', 'unverified')
+        ->assertJsonPath('data.1.id', $abandoned->id)->assertJsonPath('data.1.status', 'abandoned');
+    $this->getJson('/applications?status=unverified')->assertUnprocessable();
+    // Page size: lazy loading pages and the live refresh of everything on screen.
+    $this->getJson('/applications?status=draft&per_page=1')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('last_page', 2)->assertJsonPath('total', 2);
+    $this->getJson('/applications?per_page=101')->assertUnprocessable();
+    $this->getJson('/applications/'.$unverified->id)->assertOk()->assertJsonPath('status', 'unverified');
+    $this->postJson('/applications/'.$unverified->id.'/approve')->assertConflict();
+
+    $this->getJson('/applications/'.$draft->id)->assertOk()->assertJsonPath('status', 'draft')->assertJsonPath('current_step', 'profiles');
+    $this->postJson('/applications/'.$draft->id.'/approve')->assertConflict();
+    $this->postJson('/applications/'.$draft->id.'/reject')->assertConflict();
+    $this->patchJson('/applications/'.$draft->id.'/notes', ['revision' => $draft->revision, 'admin_notes' => 'x'])->assertConflict();
+    expect($draft->refresh()->status)->toBe(ApplicantStatus::Draft);
+});
+
 test('the admin detail shows each acceptance with the text the candidate agreed to', function () {
     $a = workflowReady($this);
     $this->postJson('/applications/submit', ['revision' => $a->revision])->assertOk();
     $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
     $consents = collect($this->actingAs($admin)->getJson('/applications/'.$a->id)->assertOk()->json('consents'))->keyBy('consent_key');
+    // The record has the lifecycle events, without one entry per form step.
+    $types = collect($this->getJson('/applications/'.$a->id)->json('events'))->pluck('type');
+    expect($types->all())->toContain('submitted')->not->toContain('step_completed');
     expect($consents['gay']['text'])->toBe('sou gay')
-        ->and($consents['personal_data']['text'])->toBe(app(ApplicationTerms::class)->texts()['personal_data']);
+        ->and($consents['personal_data']['text'])->toBe(app(ApplicationTerms::class)->texts()['personal_data'])
+        // Same ISO 8601 format with offset as submitted_at, so the record orders correctly.
+        ->and($consents['gay']['accepted_at'])->toMatch('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/');
 });
 
 test('admin notes use revision and approval and rejection remain atomic', function () {
@@ -192,8 +236,10 @@ test('admin notes use revision and approval and rejection remain atomic', functi
     $this->postJson('/applications/'.$a->id.'/reject')->assertConflict();
     expect(User::where('applicant_id', $a->id)->count())->toBe(1)
         ->and($a->refresh()->reviewed_by)->toBe($admin->id);
-    // The decided application names who decided it.
-    $this->getJson('/applications/'.$a->id)->assertJsonPath('reviewed_by_name', $admin->name);
+    // The decided application names who decided it, also in its record of events.
+    $events = collect($this->getJson('/applications/'.$a->id)->assertJsonPath('reviewed_by_name', $admin->name)->json('events'));
+    expect($events->pluck('type')->all())->toContain('notes_updated', 'approved')
+        ->and($events->firstWhere('type', 'approved')['actor_name'])->toBe($admin->name);
     $this->postJson('/applications/'.$b->id.'/reject')->assertOk()->assertJsonPath('status', 'rejected');
     expect($b->refresh()->member)->toBeNull();
 });

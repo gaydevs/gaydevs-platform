@@ -127,11 +127,19 @@
 .application-actions--stack > .action-link { flex: none; width: 100%; }
 
 /* Admin area (/applicants): queue cards like the poll cards; detail = candidate form + sticky decision panel + git-log record. */
-.application-status--pending { color: var(--cyan); }
-.application-status--approved { color: var(--green); }
-.application-status--rejected { color: var(--status-closed); }
-.application-card { color: var(--text); text-decoration: none; }
-.application-card .poll-card__dates { display: block; margin-top: 10px; }
+/* Tabs by situation: the poll tag pills, the current one highlighted like the account menu. */
+.application-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: -12px 0 24px; }
+.application-tab { cursor: pointer; font: inherit; font-size: .875rem; transition: border-color var(--motion-fast), color var(--motion-fast), background var(--motion-fast); }
+.application-tab:hover { border-color: var(--cyan); color: var(--text); }
+.application-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.application-tab--active { border-color: var(--cyan); background: #20d7ff18; color: var(--cyan); }
+.application-tab__count { margin-left: 6px; font-family: var(--font-mono); font-size: .75rem; }
+.skeleton__tab { width: 112px; min-height: 34px; border-radius: var(--radius-pill); }
+.skeleton__tab--draft { width: 142px; }
+.skeleton__tab--approved { width: 118px; }
+.skeleton__tab--others { width: 84px; }
+.commit-verify { --commit-color: var(--violet); }
+.application-decision__info { color: var(--text-muted); }
 .application-pagination { justify-content: space-between; margin-top: 24px; color: var(--text-muted); font: .8125rem var(--font-mono); }
 .application-admin-error { margin-bottom: 24px; }
 .application-admin-detail .section-heading h1 { margin-top: 10px; }
@@ -146,8 +154,6 @@
 .application-decision__notes > span { color: var(--text-muted); font-size: .875rem; }
 .application-decision__notes > p { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .application-decision__verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.application-decision__confirm { display: grid; gap: 12px; }
-.application-decision__confirm > p { color: var(--text); }
 .application-decision__result { font: .8125rem var(--font-mono); line-height: 1.6; }
 @media (min-width: 900px) {
   .application-admin-layout { grid-template-areas: 'form decision' 'record decision'; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); grid-template-rows: auto 1fr; align-items: start; column-gap: 32px; }
