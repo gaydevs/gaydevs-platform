@@ -249,7 +249,10 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
       setChecking(true)
     })
   }
-  return <><section className="container application-page"><div className="section-heading polls-landing-heading" ref={brand}><div className="polls-hero-title"><ApplyBrand className="polls-hero-brand" /></div></div><div className="application-panel">
+  return <><section className="container application-page"><div className="application-panel application-panel--dialog">
+    {/* Same header as the platform dialogs (login, privacy), with the apply icon; it stays still while the steps swipe. */}
+    <div className="modal-header" ref={brand}><div className="modal-header__row"><ApplyBrand /></div><span className="modal-header__divider" aria-hidden="true" /></div>
+    <p className="login-dialog__eyebrow">candidatura</p>
     <div className={`application-panel__viewport${transition.resizing ? ' application-panel__viewport--resizing' : ''}`} style={panelHeight === null ? undefined : {height: panelHeight}}>
     <div ref={panelContent} className="application-panel__content">
     <h1 key={`title:${screen}`} className={screenClass} ref={heading} tabIndex={-1}>{headingText}</h1>

@@ -197,7 +197,8 @@ test('the ready step shows every value typed in the wizard',async()=>{
   const summary=document.querySelector<HTMLElement>('dl[aria-label="seus dados"]')!
   // Each row starts with an emoji; the form shows the gaydevs logo and the stacked green send button.
   expect(summary.querySelector('dt')!.textContent).toBe('📧 e-mail')
-  expect(screen.getByRole('region',{name:'ficha de candidatura'})).toContainElement(document.querySelector('.brand-logo'))
+  const form=screen.getByRole('region',{name:'ficha de candidatura'})
+  expect(form.querySelector('.brand-logo')).not.toBeNull()
   const buttons=Array.from(document.querySelectorAll('.application-actions--stack > button')).map(button=>button.textContent)
   expect(buttons).toEqual(['enviar candidatura 🌈','voltar'])
   expect(screen.getByRole('button',{name:'enviar candidatura 🌈'})).toHaveClass('action-link--accent')

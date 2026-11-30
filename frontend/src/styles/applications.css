@@ -1,7 +1,6 @@
 .application-page { padding-top: 88px; padding-bottom: 72px; }
-.application-page .polls-hero-brand { font-size: clamp(2rem, 6vw, 4.5rem); }
-.application-page .polls-hero-brand img { width: clamp(3rem, 8vw, 6rem); height: clamp(3rem, 8vw, 6rem); }
-@media (max-width: 600px) { .application-page .polls-landing-heading .polls-brand.polls-hero-brand { font-size: clamp(1.65rem, 8vw, 3rem); } }
+/* /gdevs/apply card: same width and header rhythm as the login dialog (header, eyebrow, title). */
+.application-panel.application-panel--dialog { max-width: 560px; gap: 0; }
 .application-panel { max-width: 640px; margin-inline: auto; display: grid; gap: 20px; overflow-x: clip; padding: clamp(18px, 4vw, 32px); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .application-panel--wide { max-width: 900px; }
 .application-panel h1 { font-size: clamp(2rem, 7vw, 3.5rem); letter-spacing: -.045em; }

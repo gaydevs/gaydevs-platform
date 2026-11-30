@@ -1,7 +1,9 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--bg); scroll-padding-top: 24px; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
-#root, main { min-height: 100vh; background: var(--bg); }
+/* Sticky footer: the page fills at least the viewport; short pages keep the footer at the bottom of the screen. */
+#root { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; background: var(--bg); }
+main { flex: 1 0 auto; background: var(--bg); }
 ::selection { background: #20d7ff40; color: white; }
 h1, h2, h3, p, figure, pre, ul, ol, dl, dd { margin: 0; }
 h1, h2, h3 { line-height: 1.15; font-weight: 600; }
@@ -20,7 +22,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8125rem; line-
 section, article, div, li { min-width: 0; }
 .container { width: 100%; max-width: 1180px; margin-inline: auto; padding-inline: 20px; }
 .section { padding-block: 72px; }
-.polls-page { min-height: 100vh; padding-top: 148px; padding-bottom: 96px; }
+.polls-page { padding-top: 148px; padding-bottom: 96px; }
 .polls-page h1 { max-width: 18ch; font-size: clamp(2.5rem, 8vw, 5.5rem); letter-spacing: -.06em; }
 .polls-page--landing { padding-top: 88px; }
 .polls-hero-title { margin: 0; }
@@ -71,7 +73,8 @@ section, article, div, li { min-width: 0; }
 .poll-loading__card-title { width: min(620px, 82%); height: 27px; margin-top: 14px; border-radius: var(--radius-sm); }
 .poll-loading__card-meta { width: min(300px, 55%); height: 16px; margin-top: 15px; border-radius: var(--radius-pill); }
 .poll-loading__card-date { width: min(250px, 45%); height: 13px; margin-top: 15px; border-radius: var(--radius-pill); }
-.poll-route-transition { position: relative; min-height: 100vh; }
+/* The outgoing list is absolutely positioned over the incoming page; clip it there instead of forcing a viewport height. */
+.poll-route-transition { position: relative; overflow: clip; }
 .poll-route-transition__outgoing { position: absolute; z-index: 1; top: 0; left: 50%; width: min(100%, 1180px); max-width: none; min-height: 100%; margin: 0; pointer-events: none; transform: translateX(-50%); animation: poll-list-exit 280ms ease both; }
 .poll-detail-loading { position: relative; z-index: 0; animation: poll-detail-loading-enter 320ms ease both; }
 .poll-detail-loading .section-heading { margin-bottom: 40px; }
@@ -212,6 +215,8 @@ section, article, div, li { min-width: 0; }
 .brand-logo, .polls-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-size: 1.25rem; font-weight: 700; letter-spacing: -.06em; line-height: 1; text-decoration: none; }
 .brand-logo img, .polls-brand img { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 0 24px #20d7ff80) drop-shadow(0 0 32px #ff3ac860); }
 .brand-logo > span > span { color: var(--cyan); font-weight: 400; }
+/* The apply icon is thin strokes, so the shared glow barely shows; a tighter, stronger glow matches the halo of the brand icon in the dialogs. */
+.apply-brand img { filter: drop-shadow(0 0 9px #20d7ffa8) drop-shadow(0 0 20px #ff3ac878); }
 .account-header__brand { display: none; margin-right: auto; }
 .account-header--scrolled { top: 0; right: 0; left: 0; max-width: none; border-radius: 0; padding-inline: max(16px, calc((100vw - 1180px) / 2 + 32px)); }
 .account-header--scrolled .account-header__brand { display: inline-flex; }
@@ -234,7 +239,9 @@ section, article, div, li { min-width: 0; }
 
 .login-overlay { --login-overlay-top-gap: 84px; position: fixed; z-index: 30; inset: 0; display: grid; place-items: start center; padding: var(--login-overlay-top-gap) 20px 20px; background: #03040dcc; backdrop-filter: blur(8px); overflow-y: auto; animation: login-overlay-enter 180ms ease-out both; }
 .login-overlay--closing { pointer-events: none; animation: login-overlay-exit 220ms ease-in both; }
-.login-dialog { position: relative; width: min(100%, 560px); max-height: calc(100vh - var(--login-overlay-top-gap) - 20px); overflow: visible; padding: 32px 24px 28px; border: 1px solid #49506f; border-radius: var(--radius-lg); background: linear-gradient(145deg, #181b34, #0d1020); box-shadow: 0 24px 80px #000c, 0 0 48px #8b5cf61c; animation: login-dialog-enter 260ms cubic-bezier(.2, .8, .2, 1) both; }
+/* Dialog surface shared by the platform dialogs and the application card (/gdevs/apply). */
+.login-dialog, .application-panel.application-panel--dialog { padding: 32px 24px 28px; border: 1px solid #49506f; border-radius: var(--radius-lg); background: linear-gradient(145deg, #181b34, #0d1020); box-shadow: 0 24px 80px #000c, 0 0 48px #8b5cf61c; }
+.login-dialog { position: relative; width: min(100%, 560px); max-height: calc(100vh - var(--login-overlay-top-gap) - 20px); overflow: visible; animation: login-dialog-enter 260ms cubic-bezier(.2, .8, .2, 1) both; }
 .login-dialog--scrollable { max-height: calc(100vh - var(--login-overlay-top-gap) - 20px); overflow-y: auto; }
 .login-dialog--closing { animation: login-dialog-exit 220ms cubic-bezier(.4, 0, 1, 1) both; }
 .modal-header { margin-bottom: 28px; }
@@ -340,7 +347,8 @@ section, article, div, li { min-width: 0; }
   .account-header { top: 24px; right: 24px; }
   .account-header--scrolled { top: 0; right: 0; }
   .login-overlay { --login-overlay-top-gap: 96px; }
-  .login-dialog { max-height: calc(100vh - var(--login-overlay-top-gap) - 20px); padding: 42px 44px 36px; }
+  .login-dialog { max-height: calc(100vh - var(--login-overlay-top-gap) - 20px); }
+  .login-dialog, .application-panel.application-panel--dialog { padding: 42px 44px 36px; }
 }
 
 /* Floating WhatsApp button: an icon pill anchored bottom-right that grows to the left on hover/focus to reveal its label. */
