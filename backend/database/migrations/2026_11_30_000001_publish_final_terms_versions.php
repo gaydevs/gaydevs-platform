@@ -4,8 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Publishes the final application texts (T035), as approved by the requesting gdev on 2026-11-30 (see the spec's
- * revisao-textos.md), and creates the group rules document that the SFW and NSFW check opens. The drafts stay in
+ * Publishes the final application texts (T035), as approved by the requesting gdev on 2026-11-30 (item by item review
+ * of the texts), and creates the group rules document that the SFW and NSFW check opens. The drafts stay in
  * the table for the acceptances that point to them.
  */
 return new class extends Migration
