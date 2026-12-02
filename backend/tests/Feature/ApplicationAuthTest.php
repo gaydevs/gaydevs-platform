@@ -191,6 +191,18 @@ test('rate limiter counts invalid inputs and turnstile requests before validatio
     Mail::assertNothingSent();
 });
 
+test('start and code request count apart per IP: a start does not spend the code requests', function () {
+    config(['applications.limits.start_ip_hour' => 3, 'applications.limits.ip_hour' => 1]);
+    foreach (['a', 'b', 'c'] as $name) {
+        $this->postJson('/applications/start', ['email' => "{$name}@example.test", 'consents' => applicationEntryConsents()])->assertNoContent();
+    }
+    // The fourth start is over its own limit.
+    $this->postJson('/applications/start', ['email' => 'd@example.test', 'consents' => applicationEntryConsents()])->assertTooManyRequests();
+    // Three starts left the single code request of this IP untouched.
+    requestApplicationCode($this, 'a@example.test');
+    Mail::assertSentCount(1);
+});
+
 test('email cooldown and shared mail budget prevent extra sends', function () {
     config(['applications.limits.mail_day' => 1]);
     requestApplicationCode($this, 'a@example.test');
@@ -202,8 +214,8 @@ test('email cooldown and shared mail budget prevent extra sends', function () {
 });
 
 test('a rate limited code request gets its own status and a later start creates a new applicant', function () {
-    // The start consumes the single request of this IP; the code request is refused.
-    config(['applications.limits.ip_hour' => 1]);
+    // The start has its own counter; the code request of this IP is refused.
+    config(['applications.limits.ip_hour' => 0]);
     $payload = ['email' => 'limited@example.test', 'consents' => applicationEntryConsents()];
     $this->postJson('/applications/start', $payload)->assertNoContent();
     $first = Applicant::sole();

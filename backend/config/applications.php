@@ -12,6 +12,7 @@ return [
     'limits' => [
         'cooldown' => (int) env('APPLICATION_OTP_COOLDOWN', 60),
         'email_hour' => (int) env('APPLICATION_OTP_EMAIL_HOUR', 5),
+        'start_ip_hour' => (int) env('APPLICATION_START_IP_HOUR', 20),
         'ip_hour' => (int) env('APPLICATION_OTP_IP_HOUR', 10),
         'otp_day' => (int) env('APPLICATION_OTP_DAY', 50),
         'verify_ip_hour' => (int) env('APPLICATION_VERIFY_IP_HOUR', 20),

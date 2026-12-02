@@ -124,7 +124,7 @@ Aprovada integralmente pelo gdev solicitante (2026-11-27, conversa ChatGPT da is
 
 Mudanças feitas durante o QA, depois da aprovação de 2026-11-27, aprovadas item a item pelo gdev solicitante Luciano Vettoretti em 2026-12-01, em levantamento com decisão registrada para cada item. A numeração A1–A9 e B1–B6 abaixo identifica esses itens.
 
-- A1. `POST /applications/start` grava a candidatura e os aceites de entrada antes do Turnstile e da prova do e-mail, para registrar também tentativas sem sucesso (spam). A retenção desses registros entra na T029.
+- A1. `POST /applications/start` grava a candidatura e os aceites de entrada antes do Turnstile e da prova do e-mail, para registrar também tentativas sem sucesso (spam). Sem exclusão automática desses registros: risco aceito em 2026-12-02 (ver "Riscos aceitos").
 - A2. Estados `abandoned` e `rate_limited`, descritos em "Ciclo de vida e dados".
 - A3. A etapa final tem quatro checks (o novo é "entendi a proposta progressista e de esquerda da comunidade", chave `values`, versão `2026-12-01`). O trecho "proposta progressista e de esquerda" abre um modal com texto próprio (documento `progressive`), como as regras SFW/NSFW: abrir não é obrigatório e o registro guarda se foi aberto e o percentual lido. A proposta da comunidade ganhou um parágrafo dizendo que o gaydevs é progressista e de esquerda (nova versão `2026-12-01`). Os aceites antigos de valores e de consulta a perfis seguem fora. Candidaturas em andamento confirmam a etapa final de novo. Textos aprovados pelo gdev solicitante em 2026-12-01 (parágrafo da proposta, texto do modal com "dentro e fora da comunidade" e modal opcional).
 - A4. Etapas próprias para WhatsApp e colaboração; colaboração com duas áreas opcionais e um texto livre (`collaboration_other`), sem automação.
@@ -139,3 +139,18 @@ Mudanças feitas durante o QA, depois da aprovação de 2026-11-27, aprovadas it
 - B4. A ficha mostra registro em linha do tempo, texto e leitura dos aceites e painel de decisão; aprovar e recusar pedem confirmação e salvam observações alteradas; edições simultâneas de observações dão conflito.
 - B5. Lista carregada de 10 em 10 e atualização a cada 15 segundos com a aba visível.
 - B6. `ApplicantDemoSeeder` (somente `local`) cria candidaturas de demonstração com nomes de pessoas assumidamente gays e contatos inventados.
+
+## Riscos aceitos
+
+### Candidaturas não confirmadas ficam sem exclusão automática (2026-12-02)
+
+Decisão do gdev solicitante Luciano Vettoretti em 2026-12-02: manter os registros `unverified`, `abandoned` e `rate_limited` sem prazo de exclusão automática, como a política de privacidade já informa ("Candidaturas não são excluídas automaticamente"). O gdev não considera isso um risco real; fica registrado como risco aceito. A exclusão ou anonimização continua possível sob pedido do titular, caso a caso, e a T029 só reavalia a decisão se o volume ou o uso mudar.
+
+Os registros guardam e-mail, aceites e dados técnicos de acesso. As respostas do formulário só existem depois da confirmação do e-mail. Esses registros existem para o admin enxergar e estudar tentativas de spam, por isso formas de spam conhecidas e as barreiras de cada uma:
+
+- **Chamadas diretas a `/start` sem passar pelo Turnstile:** criam registros `unverified`. Barreira: 20 pedidos por hora por IP (`APPLICATION_START_IP_HOUR`), contador próprio. Um bot com muitos IPs contorna o limite por IP.
+- **Pedido de código com o e-mail de outra pessoa (envio indesejado a terceiros):** exige o Turnstile. Barreiras: 1 código a cada 60 segundos e 5 por hora por e-mail, 10 por hora por IP (`APPLICATION_OTP_IP_HOUR`, contador próprio, separado do de `/start`), 50 por dia no total, e cotas de envio (100 por dia, no máximo metade do limite global).
+- **Esgotar os limites para bloquear candidatas legítimas:** pedir códigos até estourar o limite do e-mail de outra pessoa leva a candidatura não confirmada dela a `rate_limited`; em rede compartilhada, o limite por IP é gasto por poucas pessoas; e a cota global de e-mail é compartilhada com o login. Impacto baixo, porque um novo envio cria outra candidatura.
+- **Tentar adivinhar o código recebido:** 5 tentativas por código e 20 verificações por hora por IP.
+- **Recomeços repetidos pela mesma pessoa:** cada recomeço deixa uma candidatura `abandoned`, e a anterior fica preservada.
+- **E-mail digitado errado ou de propósito de terceiros:** fica `unverified`, sem que o titular saiba; a aba "outros" os mostra aos admins.

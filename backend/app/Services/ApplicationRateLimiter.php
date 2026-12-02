@@ -8,6 +8,13 @@ use Illuminate\Support\Facades\RateLimiter;
 
 class ApplicationRateLimiter
 {
+    /** `/start`: records the application and its entry acceptances. Sends nothing, so it has its own, wider counter. */
+    public function start(?string $ip): void
+    {
+        $this->reserve([[$this->key('start-ip', $ip ?? 'unknown'), $this->limit('start_ip_hour'), 3600]]);
+    }
+
+    /** `/otp`: sends the e-mail code. */
     public function request(?string $ip): void
     {
         $this->reserve([[$this->key('request-ip', $ip ?? 'unknown'), $this->limit('ip_hour'), 3600]]);

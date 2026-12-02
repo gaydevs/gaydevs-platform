@@ -27,7 +27,7 @@ class ApplicationAuthController extends Controller
 {
     public function start(Request $request, ApplicantLifecycle $lifecycle, ApplicationRateLimiter $limits, ApplicationTerms $terms, ApplicationAvailability $availability): Response
     {
-        $limits->request($request->ip());
+        $limits->start($request->ip());
         $availability->ensure();
         $data = $request->validate([
             'email' => ['required', 'string', 'max:255', 'email:rfc'],
