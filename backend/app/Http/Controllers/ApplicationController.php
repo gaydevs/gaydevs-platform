@@ -89,11 +89,11 @@ class ApplicationController extends Controller
         } elseif ($step === 'terms') {
             $acceptedKeys = ApplicationTerms::TERMS_STEP_CONSENTS;
             $this->terms->validateAcceptance($acceptances, $acceptedKeys);
-            // The group rules open from their check: whether it was opened and how far it was read.
+            // The group rules and the progressive proposal open from their checks: whether each was opened and how far it was read.
             $signals = $request->validate([
-                'opened_documents' => ['sometimes', 'array:sfw,nsfw'],
+                'opened_documents' => ['sometimes', 'array:values,sfw,nsfw'],
                 'opened_documents.*' => ['string', 'max:64'],
-                'scrolled_documents' => ['sometimes', 'array:sfw,nsfw'],
+                'scrolled_documents' => ['sometimes', 'array:values,sfw,nsfw'],
                 'scrolled_documents.*' => ['integer', 'min:0', 'max:100'],
             ]);
         }

@@ -338,7 +338,8 @@ test('turnstile rejects action mismatch and limits repeated invalid challenges',
 
 test('document version, opening and maximum scroll percentage are recorded when the e-mail is sent', function (array $openedKeys, array $scrolledDocuments, array $expectedOpen, array $expectedScroll) {
     // Opened documents carry the current document version (read from the database, so built inside the test).
-    $openedDocuments = array_intersect_key(applicationEntryConsents(), array_flip($openedKeys));
+    $documentVersions = ['personal_data' => app(ApplicationTerms::class)->current('privacy')->version, 'community' => app(ApplicationTerms::class)->current('proposal')->version];
+    $openedDocuments = array_intersect_key($documentVersions, array_flip($openedKeys));
     $start = ['email' => 'privacy@example.test'];
     $issue = [...$start, 'turnstile_token' => 'token'];
     $consents = applicationEntryConsents();
@@ -353,10 +354,10 @@ test('document version, opening and maximum scroll percentage are recorded when 
     Mail::assertNothingSent();
     // Everything is stored when the e-mail reaches the server, before Turnstile and OTP proof.
     $this->postJson('/applications/start', $start + ['consents' => $consents, 'opened_documents' => $openedDocuments, 'scrolled_documents' => $scrolledDocuments])->assertNoContent();
-    $assertRecorded = function () use ($consents, $expectedOpen, $expectedScroll) {
+    $assertRecorded = function () use ($consents, $documentVersions, $expectedOpen, $expectedScroll) {
         $recorded = Applicant::sole()->consents()->get()->keyBy('consent_key');
         expect($recorded->pluck('version', 'consent_key')->all())->toEqual($consents)
-            ->and($recorded->pluck('document_version', 'consent_key')->all())->toEqual($consents)
+            ->and($recorded->pluck('document_version', 'consent_key')->all())->toEqual($documentVersions)
             ->and($recorded->pluck('document_opened', 'consent_key')->all())->toEqual($expectedOpen)
             ->and($recorded->pluck('document_max_scroll_percent', 'consent_key')->all())->toEqual($expectedScroll)
             ->and($recorded->whereNotNull('accepted_at')->count())->toBe(2);

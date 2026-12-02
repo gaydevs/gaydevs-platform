@@ -22,11 +22,14 @@ test('the texts come from the database: labels for the checks, full statements a
         ->and($consents['gay'])->toMatchArray(['label' => 'sou gay', 'document' => null, 'step' => 'terms'])
         // The group rules open from the final check.
         ->and($consents['sfw'])->toMatchArray(['link_text' => 'regras dos grupos SFW e NSFW', 'document' => 'rules'])
+        // The progressive proposal has its own text, opened from its own check.
+        ->and($consents['values'])->toMatchArray(['link_text' => 'proposta progressista e de esquerda', 'document' => 'progressive', 'step' => 'terms'])
         // SFW and NSFW share one check (same label) but keep their own full statements.
         ->and($consents['sfw']['label'])->toBe($consents['nsfw']['label'])
         ->and($consents['sfw']['text'])->not->toBe($consents['nsfw']['text']);
-    $this->getJson('/applications/terms')->assertJsonCount(7, 'privacy_sections')->assertJsonCount(4, 'proposal.paragraphs')
-        ->assertJsonCount(2, 'rules.paragraphs')->assertJsonPath('rules.title', 'Regras dos grupos');
+    $this->getJson('/applications/terms')->assertJsonCount(7, 'privacy_sections')->assertJsonCount(5, 'proposal.paragraphs')
+        ->assertJsonCount(2, 'rules.paragraphs')->assertJsonPath('rules.title', 'Regras dos grupos')
+        ->assertJsonCount(3, 'progressive.paragraphs')->assertJsonPath('progressive.title', 'Proposta progressista e de esquerda');
 });
 
 test('the current version is the latest published one; drafts in waiting and future dates do not count', function () {
@@ -44,14 +47,28 @@ test('the current version is the latest published one; drafts in waiting and fut
 
 test('the current texts are the final ones approved on 2026-11-30', function () {
     $terms = app(ApplicationTerms::class);
-    foreach (['privacy', 'proposal', 'rules', 'personal_data', 'community', 'gay', 'developer', 'sfw', 'nsfw'] as $key) {
+    foreach (['privacy', 'rules', 'personal_data', 'community', 'gay', 'developer', 'sfw', 'nsfw'] as $key) {
         expect($terms->current($key)->version)->toBe('2026-11-30')->and($terms->current($key)->is_draft)->toBeFalse();
     }
+    // The proposal gained the progressive paragraph and the final check came with its own text (A3, 2026-12-01).
+    foreach (['proposal', 'progressive', 'values'] as $key) {
+        expect($terms->current($key)->version)->toBe('2026-12-01')->and($terms->current($key)->is_draft)->toBeFalse();
+    }
+    expect($terms->current('values')->body)->toMatchArray([
+        'label' => 'entendi a proposta progressista e de esquerda da comunidade',
+        'link_text' => 'proposta progressista e de esquerda',
+    ]);
     $sections = collect($terms->current('privacy')->body['sections'])->keyBy('id');
 
     expect($terms->current('personal_data')->body['label'])->toBe('autorizo o tratamento dos meus dados, conforme política de privacidade')
         ->and($terms->current('community')->body)->toMatchArray(['label' => 'conheço a proposta', 'text' => 'Conheço a proposta do gaydevs.'])
-        ->and($terms->current('proposal')->body['paragraphs'][3])->toBe('A gente quer uma comunidade engajada e coesa, não necessariamente grande.')
+        ->and($terms->current('proposal')->body['paragraphs'][3])->toBe('O gaydevs é uma comunidade progressista e de esquerda. O apoio mútuo que a gente busca nasce da luta por direitos e por mais diversidade na tecnologia, e a gente espera que quem entra concorde com isso.')
+        ->and($terms->current('proposal')->body['paragraphs'][4])->toBe('A gente quer uma comunidade engajada e coesa, não necessariamente grande.')
+        ->and($terms->current('progressive')->body['paragraphs'])->toBe([
+            'O gaydevs é uma comunidade progressista e de esquerda.',
+            'Isso orienta como a gente se organiza e quem a gente quer por perto: pessoas que respeitam a diversidade e a luta por direitos, dentro e fora da comunidade.',
+            'Antes de entrar, é preciso entender essa proposta e estar de acordo com ela.',
+        ])
         ->and($sections->keys()->all())->toBe(['responsavel', 'dados', 'acesso', 'perfis', 'compartilhamento', 'retencao', 'direitos'])
         ->and($sections['acesso']['title'])->toBe('Dados de acesso e leitura')
         ->and($sections['acesso']['text'])->toContain('as regras dos grupos e até onde rolou cada texto')
@@ -81,8 +98,11 @@ test('production only takes applications when no current text is a draft (T035)'
     publishTermsVersion('gay', '2026-12-02', ['label' => 'sou gay', 'text' => 'sou gay']);
     expect(app(ApplicationTerms::class)->finalized())->toBeTrue();
 
-    // Documents count too, the group rules included.
+    // Documents count too, the group rules and the progressive proposal included.
     publishTermsVersion('rules', '2026-12-03-draft', ['paragraphs' => ['x']], draft: true);
+    expect(app(ApplicationTerms::class)->finalized())->toBeFalse();
+    publishTermsVersion('rules', '2026-12-04', ['paragraphs' => ['x']]);
+    publishTermsVersion('progressive', '2026-12-05-draft', ['paragraphs' => ['x']], draft: true);
     expect(app(ApplicationTerms::class)->finalized())->toBeFalse();
 });
 

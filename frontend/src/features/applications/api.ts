@@ -20,7 +20,7 @@ export interface Consent {
 export type EntryConsents = { personal_data: string; community: string }
 export interface Proposal { version: string; paragraphs: string[] }
 export interface RulesDocument extends Proposal { title: string }
-export interface Terms { version: string; proposal: Proposal; rules?: RulesDocument; privacy_notice: string; privacy_sections?: {id:string; title:string; text:string}[]; consents: TermsConsent[] }
+export interface Terms { version: string; proposal: Proposal; rules?: RulesDocument; progressive?: RulesDocument; privacy_notice: string; privacy_sections?: {id:string; title:string; text:string}[]; consents: TermsConsent[] }
 /** A statement the candidate checks: label = what the check shows (same label = one check), text = full statement, link_text = end of the label that opens the document. */
 export interface TermsConsent { key: string; version: string; text: string; label?: string; link_text?: string | null; document?: string | null; step?: 'entry' | 'terms' }
 export interface Config { enabled: boolean; sitekey?: string; action?: string; cooldown?: number }

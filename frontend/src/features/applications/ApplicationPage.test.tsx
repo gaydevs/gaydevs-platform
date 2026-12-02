@@ -11,10 +11,10 @@ import type { Session, Step } from './api'
 vi.mock('./api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),startApplication:vi.fn(),issueCode:vi.fn(),verifyCode:vi.fn(),saveStep:vi.fn(),submitApplication:vi.fn(),exitCandidate:vi.fn()}))
 vi.mock('./Turnstile',()=>({Turnstile:({onToken}:{onToken:(v:string)=>void})=><button type="button" onClick={()=>onToken('test-token')}>validar antispam</button>}))
 // The check labels come from the terms API (database), as in production.
-const checkLabels:Record<string,string>={gay:'sou gay',developer:'estudo ou trabalho com desenvolvimento de software',sfw:'entendi as regras dos grupos SFW e NSFW',nsfw:'entendi as regras dos grupos SFW e NSFW',community:'conheço a proposta',personal_data:'autorizo o tratamento dos meus dados, conforme política de privacidade'}
-const linkTexts:Record<string,string>={community:'proposta',personal_data:'política de privacidade',sfw:'regras dos grupos SFW e NSFW',nsfw:'regras dos grupos SFW e NSFW'}
-const documents:Record<string,string>={community:'proposal',personal_data:'privacy',sfw:'rules',nsfw:'rules'}
-const terms={version:'v1',proposal:{version:'proposal-v2',paragraphs:['A proposta do gaydevs.']},rules:{version:'rules-v1',title:'Regras dos grupos',paragraphs:['Regra do grupo principal.','Regra do grupo NSFW.']},privacy_notice:'Aviso de teste',consents:['gay','developer','community','sfw','nsfw','personal_data'].map(key=>({key,version:key==='community'?'proposal-v2':'v1',text:key,label:checkLabels[key],link_text:linkTexts[key]??null,document:documents[key]??null,step:key==='community'||key==='personal_data'?'entry' as const:'terms' as const}))}
+const checkLabels:Record<string,string>={gay:'sou gay',developer:'estudo ou trabalho com desenvolvimento de software',values:'entendi a proposta progressista e de esquerda da comunidade',sfw:'entendi as regras dos grupos SFW e NSFW',nsfw:'entendi as regras dos grupos SFW e NSFW',community:'conheço a proposta',personal_data:'autorizo o tratamento dos meus dados, conforme política de privacidade'}
+const linkTexts:Record<string,string>={community:'proposta',values:'proposta progressista e de esquerda',personal_data:'política de privacidade',sfw:'regras dos grupos SFW e NSFW',nsfw:'regras dos grupos SFW e NSFW'}
+const documents:Record<string,string>={community:'proposal',values:'progressive',personal_data:'privacy',sfw:'rules',nsfw:'rules'}
+const terms={version:'v1',proposal:{version:'proposal-v2',paragraphs:['A proposta do gaydevs.']},progressive:{version:'progressive-v1',title:'Proposta progressista e de esquerda',paragraphs:['Somos progressistas e de esquerda.']},rules:{version:'rules-v1',title:'Regras dos grupos',paragraphs:['Regra do grupo principal.','Regra do grupo NSFW.']},privacy_notice:'Aviso de teste',consents:['gay','developer','values','community','sfw','nsfw','personal_data'].map(key=>({key,version:key==='community'?'proposal-v2':'v1',text:key,label:checkLabels[key],link_text:linkTexts[key]??null,document:documents[key]??null,step:key==='community'||key==='personal_data'?'entry' as const:'terms' as const}))}
 const draft:Session={status:'draft',current_step:'identification',revision:1,fields:{...emptyFields,email:'test@example.test'},whatsapp_url:'https://wa.me/5511999999999',consents:[{consent_key:'personal_data',version:'v1',accepted_at:'2026-11-27T00:00:00Z'}]}
 beforeEach(()=>{
   vi.mocked(api.getConfig).mockResolvedValue({enabled:true,sitekey:'test',cooldown:60})
@@ -222,7 +222,11 @@ const complete:Session={...draft,fields:{...emptyFields,email:'test@example.test
 const wizardSteps:[Step,string,string][]=[['identification','quem é você?','continuar'],['whatsapp','qual seu zap?','continuar'],['profiles','seus perfis','continuar'],['origin','como conheceu o gaydevs?','continuar'],['collaboration','quer colaborar?','continuar'],['terms','só pra confirmar','finalizar'],['ready','tudo pronto?','enviar candidatura 🌈']]
 const expectFormDisabled=()=>{
   for (const field of [...screen.queryAllByRole('textbox'),...screen.queryAllByRole('combobox'),...screen.queryAllByRole('checkbox')]) expect(field).toBeDisabled()
-  for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled()
+  // The document links of the final checks are anchors with role button: busy shows as aria-disabled.
+  for (const button of screen.getAllByRole('button')) {
+    if (button.tagName === 'A') expect(button).toHaveAttribute('aria-disabled', 'true')
+    else expect(button).toBeDisabled()
+  }
   // Only the clicked action says "aguarde…".
   expect(screen.getAllByRole('button',{name:'aguarde…'})).toHaveLength(1)
 }
@@ -460,8 +464,8 @@ test('requires each consent independently and submits from the saved ready step'
   await screen.findByRole('heading',{name:'só pra confirmar'})
   // Only three simple checks; entry acceptances are not asked again.
   const checks=screen.getAllByRole('checkbox')
-  expect(checks).toHaveLength(3)
-  for(const [index,name] of ['sou gay','estudo ou trabalho com desenvolvimento de software','entendi as regras dos grupos SFW e NSFW'].entries()) expect(checks[index]).toHaveAccessibleName(name)
+  expect(checks).toHaveLength(4)
+  for(const [index,name] of ['sou gay','estudo ou trabalho com desenvolvimento de software','entendi a proposta progressista e de esquerda da comunidade','entendi as regras dos grupos SFW e NSFW'].entries()) expect(checks[index]).toHaveAccessibleName(name)
   expect(screen.queryByRole('link',{name:/sobre a comunidade|regras de convivência|política de privacidade/})).not.toBeInTheDocument()
   const finish=screen.getByRole('button',{name:'finalizar'})
   expect(finish).toHaveClass('action-link--accent')
@@ -474,8 +478,8 @@ test('requires each consent independently and submits from the saved ready step'
   for(const check of checks) if(!(check as HTMLInputElement).checked) await ui.click(check)
   await ui.click(screen.getByRole('button',{name:'finalizar'}))
   await screen.findByRole('heading',{name:'tudo pronto?'})
-  // The final step sends its own four acceptances (entry ones were recorded on the e-mail screen).
-  expect(api.saveStep).toHaveBeenCalledWith('terms',{revision:4,consents:expect.objectContaining({gay:'v1',developer:'v1',sfw:'v1',nsfw:'v1'})})
+  // The final step sends its own five acceptances (entry ones were recorded on the e-mail screen).
+  expect(api.saveStep).toHaveBeenCalledWith('terms',{revision:4,consents:expect.objectContaining({gay:'v1',developer:'v1',values:'v1',sfw:'v1',nsfw:'v1'})})
   await ui.click(screen.getByRole('button',{name:'enviar candidatura 🌈'}))
   expect(await screen.findByText('100%')).toBeVisible()
   expect(api.submitApplication).toHaveBeenCalledWith(5)
@@ -506,6 +510,29 @@ test('the group rules open from their check without marking it, and what was rea
   await screen.findByRole('heading',{name:'tudo pronto?'})
   // A text that fits the dialog counts as fully read.
   expect(api.saveStep).toHaveBeenCalledWith('terms',expect.objectContaining({opened_documents:{sfw:'rules-v1',nsfw:'rules-v1'},scrolled_documents:{sfw:100,nsfw:100}}))
+})
+
+test('the progressive proposal opens from its own check like the rules, and each text is reported on its own',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'terms',revision:4})
+  vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'ready',revision:5})
+  page()
+  const values=await screen.findByRole('checkbox',{name:'entendi a proposta progressista e de esquerda da comunidade'})
+  await ui.click(screen.getByRole('button',{name:'proposta progressista e de esquerda'}))
+  const dialog=screen.getByRole('dialog',{name:'Proposta progressista e de esquerda'})
+  expect(within(dialog).getByText('Somos progressistas e de esquerda.')).toBeVisible()
+  expect(within(dialog).getByText('progressive-v1')).toBeVisible()
+  // Opening does not mark the check, as with the rules.
+  expect(values).not.toBeChecked()
+  await ui.keyboard('{Escape}')
+  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  for(const check of screen.getAllByRole('checkbox')) await ui.click(check)
+  await ui.click(screen.getByRole('button',{name:'finalizar'}))
+  await screen.findByRole('heading',{name:'tudo pronto?'})
+  // Only the opened text is reported: the rules were not opened.
+  const payload=vi.mocked(api.saveStep).mock.calls[0][1] as {opened_documents:object;scrolled_documents:object}
+  expect(payload.opened_documents).toEqual({values:'progressive-v1'})
+  expect(payload.scrolled_documents).toEqual({values:100})
 })
 
 test('finishing without opening the rules sends no reading',async()=>{

@@ -18,7 +18,7 @@ class ApplicationTerms
     public const ENTRY_CONSENTS = ['personal_data', 'community'];
 
     // Simple checks of the final step; entry consents were already recorded on the e-mail screen.
-    public const TERMS_STEP_CONSENTS = ['gay', 'developer', 'sfw', 'nsfw'];
+    public const TERMS_STEP_CONSENTS = ['gay', 'developer', 'values', 'sfw', 'nsfw'];
 
     /** @var array<string, TermsDocumentVersion>|null current version per key, loaded once per instance */
     private ?array $current = null;
@@ -65,7 +65,7 @@ class ApplicationTerms
     /** Production only takes applications when every current text was reviewed (T035). */
     public function finalized(): bool
     {
-        return collect(['privacy', 'proposal', 'rules', ...self::ENTRY_CONSENTS, ...self::TERMS_STEP_CONSENTS])
+        return collect(['privacy', 'proposal', 'rules', 'progressive', ...self::ENTRY_CONSENTS, ...self::TERMS_STEP_CONSENTS])
             ->every(fn (string $key) => ! $this->current($key)->is_draft);
     }
 
@@ -74,11 +74,13 @@ class ApplicationTerms
         $privacy = $this->current('privacy');
         $proposal = $this->current('proposal');
         $rules = $this->current('rules');
+        $progressive = $this->current('progressive');
 
         return [
             'version' => $privacy->version,
             'proposal' => ['version' => $proposal->version, 'paragraphs' => $proposal->body['paragraphs'] ?? []],
             'rules' => ['version' => $rules->version, 'paragraphs' => $rules->body['paragraphs'] ?? [], 'title' => $this->title('rules')],
+            'progressive' => ['version' => $progressive->version, 'paragraphs' => $progressive->body['paragraphs'] ?? [], 'title' => $this->title('progressive')],
             'privacy_notice' => $privacy->body['notice'] ?? '',
             'privacy_sections' => $privacy->body['sections'] ?? [],
             // label: what the check shows (statements with the same label share one check); text: full statement;

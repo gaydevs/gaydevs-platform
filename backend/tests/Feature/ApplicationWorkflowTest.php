@@ -81,10 +81,10 @@ function workflowAcceptances(): array
 
 test('public terms contain no private contact and are versioned', function () {
     $this->getJson('/applications/terms')->assertOk()->assertJsonPath('version', app(ApplicationTerms::class)->versionFor('personal_data'))
-        ->assertJsonPath('proposal.version', app(ApplicationTerms::class)->versionFor('community'))
+        ->assertJsonPath('proposal.version', app(ApplicationTerms::class)->current('proposal')->version)
         ->assertJsonFragment(['key' => 'community', 'version' => app(ApplicationTerms::class)->versionFor('community')])
         ->assertJsonFragment(['key' => 'personal_data', 'version' => app(ApplicationTerms::class)->versionFor('personal_data')])
-        ->assertJsonCount(6, 'consents')->assertJsonMissing(['key' => 'external_profiles'])->assertJsonMissing(['whatsapp_url' => 'https://wa.me/5511999999999']);
+        ->assertJsonCount(7, 'consents')->assertJsonMissing(['key' => 'external_profiles'])->assertJsonMissing(['whatsapp_url' => 'https://wa.me/5511999999999']);
 });
 
 test('wizard saves canonical fields and submits exactly one notification intent', function () {
@@ -92,7 +92,7 @@ test('wizard saves canonical fields and submits exactly one notification intent'
     expect($a->whatsapp)->toBe('+5511999999999')
         ->and($a->linkedin)->toBe('https://linkedin.com/in/test-candidate')
         ->and($a->instagram)->toBe('https://instagram.com/test.candidate')
-        ->and($a->consents()->count())->toBe(6)
+        ->and($a->consents()->count())->toBe(7)
         ->and($a->events()->where('event_type', 'step_completed')->count())->toBe(6);
     $this->getJson('/applications/session')->assertOk()->assertJsonPath('fields.referral_source', 'Um evento específico')
         ->assertJsonPath('fields.collaboration_interest', true)->assertJsonPath('fields.collaboration_community', false)
@@ -132,6 +132,16 @@ test('profile step needs no separate consent and still requires confirming the g
         ->and($a->consents()->where('consent_key', 'external_profiles')->exists())->toBeFalse();
 });
 
+test('the final step needs the acceptance of the progressive proposal too', function () {
+    $a = workflowCandidate($this);
+    $a->forceFill(['current_step' => 'terms'])->save();
+    $without = collect(workflowAcceptances())->except('values')->all();
+
+    $this->patchJson('/applications/steps/terms', ['revision' => $a->revision, 'consents' => $without])->assertUnprocessable();
+    $this->patchJson('/applications/steps/terms', ['revision' => $a->refresh()->revision, 'consents' => workflowAcceptances()])->assertOk();
+    expect($a->consents()->where('consent_key', 'values')->count())->toBe(1);
+});
+
 test('the final step records whether the group rules were opened and how far they were read', function () {
     $a = workflowCandidate($this);
     $a->forceFill(['current_step' => 'terms'])->save();
@@ -152,6 +162,24 @@ test('the final step records whether the group rules were opened and how far the
     $save()->assertOk();
     expect($recorded('document_opened'))->toBe([true, true])
         ->and($recorded('document_max_scroll_percent'))->toBe([80, 80]);
+});
+
+test('the final step records the reading of the progressive proposal on its own', function () {
+    $a = workflowCandidate($this);
+    $a->forceFill(['current_step' => 'terms'])->save();
+    $progressive = app(ApplicationTerms::class)->current('progressive');
+
+    $this->patchJson('/applications/steps/terms', [
+        'revision' => $a->revision, 'consents' => workflowAcceptances(),
+        'opened_documents' => ['values' => $progressive->version], 'scrolled_documents' => ['values' => 60],
+    ])->assertOk();
+
+    $values = $a->consents()->where('consent_key', 'values')->sole();
+    expect($values->document_version_id)->toBe($progressive->id)
+        ->and($values->document_opened)->toBeTrue()
+        ->and($values->document_max_scroll_percent)->toBe(60)
+        // The rules were not opened.
+        ->and($a->consents()->where('consent_key', 'sfw')->sole()->document_opened)->toBeFalse();
 });
 
 test('submission rechecks current consents and rolls back if notification insert fails', function () {
