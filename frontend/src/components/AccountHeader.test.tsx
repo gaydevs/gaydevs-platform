@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AccountHeader } from './AccountHeader'
@@ -65,18 +65,42 @@ describe('AccountHeader', () => {
     expect(screen.getByText('Gdev Exemplo')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'abrir menu' }))
-    expect(screen.getByRole('button', { name: 'enquetes' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'enquetes' })).toBeInTheDocument()
     await user.click(document.body)
-    expect(screen.queryByRole('button', { name: 'enquetes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'enquetes' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'abrir menu' }))
-    expect(screen.getByRole('button', { name: 'home' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'enquetes' }))
+    expect(screen.getByRole('link', { name: 'home' })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'enquetes' }))
     expect(onNavigate).toHaveBeenCalledWith('/polls')
 
     await user.click(screen.getByRole('button', { name: 'abrir menu' }))
     await user.click(screen.getByRole('button', { name: 'sair' }))
     expect(onLogout).toHaveBeenCalledOnce()
+  })
+
+  it('menu pages are real links, so middle click and Ctrl/Cmd + click open them in a new tab', async () => {
+    const onNavigate = vi.fn()
+    const user = userEvent.setup()
+    window.history.pushState(null, '', '/gaydevs/platform/polls')
+    render(<AccountHeader user={{ id: 'admin', name: 'Admin', member_type: 'admin', onboarding_eligible: true }} restoring={false} brandVisible onLogin={vi.fn()} onLogout={vi.fn()} onNavigate={onNavigate} />)
+    await user.click(screen.getByRole('button', { name: 'abrir menu' }))
+
+    const pages = { home: '/gaydevs/platform/', enquetes: '/gaydevs/platform/polls', candidaturas: '/gaydevs/platform/applicants', onboarding: '/gaydevs/platform/onboarding' }
+    for (const [name, href] of Object.entries(pages)) expect(screen.getByRole('link', { name })).toHaveAttribute('href', href)
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+      // Not prevented: the browser opens the new tab, and the menu stays for the next one.
+      expect(fireEvent.click(screen.getByRole('link', { name: 'enquetes' }), modifier)).toBe(true)
+    }
+    expect(onNavigate).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('link', { name: 'candidaturas' }))
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('/gaydevs/platform/applicants')
+    expect(screen.queryByRole('link', { name: 'candidaturas' })).not.toBeInTheDocument()
+    // Leaving the account is an action, not a page.
+    await user.click(screen.getByRole('button', { name: 'abrir menu' }))
+    expect(screen.getByRole('button', { name: 'sair' })).toBeInTheDocument()
+    window.history.pushState(null, '', '/')
   })
 
   it('returns to the landing page from a poll route', async () => {

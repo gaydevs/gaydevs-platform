@@ -45,6 +45,11 @@ export function usePollList({ identifier, create, userId, sessionRestoring, requ
   const unauthenticatedLanding = !identifier && !create && !sessionRestoring && !userId
   const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null)
   const [transitioningToDetail, setTransitioningToDetail] = useState(false)
+  // Sem sessão, o que foi carregado antes deixa de valer: um novo login começa pelo esqueleto, sem o erro antigo.
+  if (unauthenticatedLanding && loadedRequestKey !== null) {
+    setLoadedRequestKey(null)
+    setError('')
+  }
   const pollCardNodes = useRef(new Map<string, HTMLElement>())
   const pollCardPositionsBeforeUpdate = useRef<Map<string, DOMRect> | null>(null)
   const pollListSentinel = useRef<HTMLDivElement | null>(null)

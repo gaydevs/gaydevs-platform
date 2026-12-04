@@ -1,0 +1,178 @@
+.application-page { padding-top: 88px; padding-bottom: 72px; }
+/* /gdevs/apply card: same width and header rhythm as the login dialog (header, eyebrow, title). */
+.application-panel.application-panel--dialog { max-width: 560px; gap: 0; }
+.application-panel { max-width: 640px; margin-inline: auto; display: grid; gap: 20px; overflow-x: clip; padding: clamp(18px, 4vw, 32px); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.application-panel--wide { max-width: 900px; }
+.application-panel h1 { font-size: clamp(2rem, 7vw, 3.5rem); letter-spacing: -.045em; }
+.application-panel h2 { font-size: 1.4rem; }
+.application-loading { display: flex; align-items: center; gap: 10px; color: var(--text-muted); }
+.application-loading .loading-spinner { flex: 0 0 auto; }
+/* The skeleton mirrors the entry screen (benefits + two checks) with transparent copy. */
+.application-skeleton { display: grid; gap: 18px; }
+.application-skeleton__benefits li.skeleton__shine { color: transparent; border-color: transparent; background: linear-gradient(100deg, #ffffff0d 20%, #ffffff26 42%, #ffffff0d 64%); background-size: 220% 100%; }
+.application-skeleton__check { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 5px; border-radius: 4px; }
+.application-skeleton__text { width: fit-content; color: transparent; border-radius: var(--radius-sm); }
+.application-version { color: var(--text-muted); font: .85rem var(--font-mono); }
+.application-version strong { color: var(--text); font-weight: 600; }
+.application-panel h1:focus { outline: none; }
+.application-progress { display: flex; align-items: center; gap: 12px; color: var(--cyan); font: .85rem var(--font-mono); }
+.application-progress progress { flex: 1; width: 100%; height: 8px; border: 0; border-radius: var(--radius-pill); overflow: hidden; background: var(--bg); }
+.application-progress progress::-webkit-progress-bar { background: var(--bg); }
+.application-progress progress::-webkit-progress-value { background: var(--rainbow); border-radius: var(--radius-pill); }
+.application-progress progress::-moz-progress-bar { background: var(--rainbow); border-radius: var(--radius-pill); }
+.privacy-dialog { display: flex; flex-direction: column; max-height: calc(100vh - var(--login-overlay-top-gap) - 20px); overflow: hidden; padding: 0; }
+.privacy-dialog .modal-header { flex: 0 0 auto; margin-bottom: 0; padding: 32px 24px 0; }
+.privacy-dialog .poll-audit-dialog__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 28px; }
+.privacy-dialog--loading .poll-audit-dialog__body { overflow: hidden; }
+.privacy-dialog .poll-audit-dialog__body section h2 { margin-top: 32px; }
+.privacy-dialog h2::first-letter { text-transform: lowercase; }
+.privacy-loading { display: grid; gap: 32px; margin-top: 32px; }
+.privacy-loading__section { display: grid; gap: 12px; }
+.privacy-loading__version, .privacy-loading__heading, .privacy-loading__line { display: block; border-radius: var(--radius-sm); }
+.privacy-loading__version { width: 180px; height: 14px; }
+.privacy-loading__heading { width: min(320px, 72%); height: 26px; margin-bottom: 4px; }
+.privacy-loading__line { width: 100%; height: 14px; }
+.privacy-loading__line--short { width: 68%; }
+.application-intro { display: grid; gap: 18px; }
+.application-document-link { border: 0; padding: 0; background: none; font: inherit; }
+.application-intro > p { color: var(--text); font-size: 1.0625rem; }
+.application-benefits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.application-benefits li { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); color: var(--text); line-height: 1.4; }
+.terms-document { display: grid; gap: 18px; }
+.terms-document .action-link { width: fit-content; }
+/* Flex column (not grid): a collapsed reveal's negative margin can cancel the gap only in flex; grid clamps rows at 0. */
+.application-form, .application-fieldset { display: flex; flex-direction: column; gap: 18px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.application-field { display: grid; gap: 6px; font-weight: 600; min-width: 0; }
+.application-field input { font-weight: 400; }
+.application-prefix { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); padding-left: 12px; min-width: 0; }
+.application-prefix > span:first-child { color: var(--cyan); font: clamp(.67rem, 2.5vw, .85rem) var(--font-mono); flex-shrink: 0; }
+/* The inner control is transparent so it can never paint over the outer border (e.g. at fractional zoom). */
+.application-prefix .field-control { border: 0; flex: 1; background: transparent; }
+/* The focus ring wraps the whole prefixed field (prefix + input), like a plain field. */
+.application-prefix { transition: border-color 180ms, outline 180ms; }
+.application-prefix:focus-within { border-color: var(--cyan); outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.application-prefix .field-control:focus-within { outline: none; }
+.application-check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+.application-check input { accent-color: var(--cyan); width: 18px; height: 18px; flex-shrink: 0; margin-top: 5px; }
+.application-entry-check__box { position: relative; display: inline-grid; flex: 0 0 18px; height: 18px; margin-top: 5px; }
+.application-entry-check__box input { margin: 0; }
+.application-entry-check__box input:checked { opacity: 0; }
+.application-entry-check__mark { display: none; position: absolute; inset: 0; place-items: center; color: var(--cyan); font-size: 1.125rem; font-weight: 700; line-height: 1; }
+.application-entry-check__box input:checked + .application-entry-check__mark { display: grid; }
+/* While closed, the negative margin cancels the fieldset gap so no empty space remains. */
+.application-email-reveal { display: grid; grid-template-rows: 0fr; margin-top: -18px; opacity: 0; transition: grid-template-rows 260ms ease, margin-top 260ms ease, opacity 220ms ease; }
+.application-email-reveal--open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; }
+.application-sending { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.application-notes { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.application-sending .loading-spinner { flex: 0 0 auto; }
+.application-sending strong { min-width: 0; }
+.application-fieldset .login-code { margin: 0; }
+.application-reveal { display: grid; grid-template-rows: 0fr; margin-top: -18px; opacity: 0; transition: grid-template-rows 260ms ease, margin-top 260ms ease, opacity 220ms ease; }
+.application-reveal--open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; }
+/* The wrapper collapses as a whole, including the padding and border of its content. */
+/* The bleed (offset by negative margins) keeps focus outlines and shakes visible inside the clipped wrapper.
+   The vertical part applies only when open: a collapsed wrapper cannot shrink its padding and would leave a gap. */
+.application-reveal > * { min-height: 0; overflow: hidden; margin-inline: -8px; padding-inline: 8px; }
+.application-reveal--open > * { margin-block: -6px; padding-block: 6px; }
+.application-email-reveal > .field-control { min-height: 0; overflow: hidden; }
+/* A missing required field shakes when continuing (button or Enter). */
+.application-invalid { animation: poll-option-error-shake 420ms ease-in-out; }
+.application-email-field--invalid { animation: poll-option-error-shake 420ms ease-in-out; }
+/* The viewport follows the measured content height; the 8px bleed keeps focus rings and shakes visible. */
+/* Clipping is needed only while the height animates; otherwise dropdowns may extend past the card. */
+.application-panel__viewport { box-sizing: content-box; margin: -8px; padding: 8px; }
+.application-panel__viewport--resizing { overflow: clip; transition: height 300ms cubic-bezier(.2, .8, .2, 1); }
+.application-panel__content { display: grid; gap: 20px; min-width: 0; }
+.application-screen { animation: application-swipe-forward 300ms cubic-bezier(.2, .8, .2, 1) both; }
+.application-screen--back { animation-name: application-swipe-back; }
+.application-screen-body { display: grid; gap: 20px; min-width: 0; }
+@keyframes application-swipe-forward { from { opacity: 0; transform: translateX(48px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes application-swipe-back { from { opacity: 0; transform: translateX(-48px); } to { opacity: 1; transform: translateX(0); } }
+.application-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+/* Form buttons fill the row: "continuar" alone spans it; with "voltar" both share it equally. */
+.application-actions--form > .action-link { flex: 1 1 0; min-width: 0; }
+.application-panel button { font-family: inherit; cursor: pointer; }
+.application-panel button:disabled { opacity: .5; cursor: not-allowed; }
+.application-text-button { border: 0; background: none; color: var(--cyan); text-align: left; padding: 6px 0; font-size: 1rem; text-decoration: underline; }
+.application-error { color: var(--danger); }
+.application-panel details { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.application-panel details summary { cursor: pointer; color: var(--cyan); }
+.application-panel textarea, .application-decision textarea { min-height: 120px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text); font: inherit; resize: vertical; }
+.application-space { overflow-wrap: anywhere; }
+.application-suggestions { display: grid; gap: 6px; }
+.application-suggestions button { text-align: left; background: var(--surface-soft); color: var(--text); padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+/* WhatsApp step: a short DDI field (+55 by default) beside the DDD + number field. */
+.application-phone { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; align-items: start; }
+/* The "+" prefix is one character: reserve only its width instead of the default 64px. */
+.application-phone .field-control--before input { padding-left: 30px; padding-right: 10px; }
+/* Free-text field in the wizard: same look and focus ring as the other fields. */
+.application-textarea { min-height: 96px; outline: 0; transition: border-color 180ms, outline 180ms; }
+.application-textarea::placeholder { color: var(--text-muted); }
+.application-textarea:focus { border-color: var(--cyan); outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+/* "tudo pronto?": application form card with the gaydevs logo and dashed form lines. */
+/* Rainbow border (padding-box/border-box) and the icons' cyan/pink glow mark the final step. */
+.application-review { display: grid; gap: 14px; padding: clamp(16px, 4vw, 22px); border: 1px solid transparent; border-radius: var(--radius-lg); background: linear-gradient(var(--surface-soft), var(--surface-soft)) padding-box, var(--rainbow) border-box; box-shadow: 0 0 28px #20d7ff26, 0 0 46px #ff3ac81c; }
+.application-review__header { display: grid; gap: 2px; padding-bottom: 14px; border-bottom: 1px dashed var(--border); }
+.application-review__header h2 { margin: 0; overflow-wrap: anywhere; }
+.application-review__header p { color: var(--text-muted); font-size: .9rem; overflow-wrap: anywhere; }
+.application-review__list { display: grid; margin: 0; }
+.application-review__row { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 2px 12px; padding: 10px 0; border-bottom: 1px dashed var(--border); }
+.application-review__row:last-child { border-bottom: 0; }
+.application-review__row dt { color: var(--text-muted); font-size: .9rem; }
+.application-review__row dd { margin: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .application-review__row { grid-template-columns: 1fr; } }
+/* Stacked full-width buttons. */
+.application-actions--stack { flex-direction: column; align-items: stretch; }
+.application-actions--stack > .action-link { flex: none; width: 100%; }
+
+/* Admin area (/applicants): queue cards like the poll cards; detail = candidate form + sticky decision panel + git-log record. */
+/* Tabs by situation: the poll tag pills, the current one highlighted like the account menu. */
+.application-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: -12px 0 24px; }
+.application-tab { cursor: pointer; font: inherit; font-size: .875rem; transition: border-color var(--motion-fast), color var(--motion-fast), background var(--motion-fast); }
+.application-tab:hover { border-color: var(--cyan); color: var(--text); }
+.application-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.application-tab--active { border-color: var(--cyan); background: #20d7ff18; color: var(--cyan); }
+.application-tab__count { margin-left: 6px; font-family: var(--font-mono); font-size: .75rem; }
+.skeleton__tab { width: 112px; min-height: 34px; border-radius: var(--radius-pill); }
+.skeleton__tab--draft { width: 142px; }
+.skeleton__tab--approved { width: 118px; }
+.skeleton__tab--others { width: 84px; }
+.commit-verify { --commit-color: var(--violet); }
+.application-decision__info { color: var(--text-muted); }
+.application-pagination { justify-content: space-between; margin-top: 24px; color: var(--text-muted); font: .8125rem var(--font-mono); }
+.application-admin-error { margin-bottom: 24px; }
+.application-admin-detail .section-heading h1 { margin-top: 10px; }
+.application-admin-detail .section-heading .poll-date-meta { margin-top: 14px; }
+.application-admin-layout { display: grid; grid-template-areas: 'form' 'decision' 'record'; gap: 32px; }
+.application-admin-layout > .application-review { grid-area: form; min-width: 0; }
+.application-admin-layout > .application-decision { grid-area: decision; }
+.application-admin-layout > .application-record { grid-area: record; min-width: 0; margin-top: 16px; }
+.application-decision { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.application-decision .action-link { width: 100%; }
+.application-decision__notes { display: grid; gap: 8px; }
+.application-decision__notes > span { color: var(--text-muted); font-size: .875rem; }
+.application-decision__notes > p { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.application-decision__verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.application-decision__result { font: .8125rem var(--font-mono); line-height: 1.6; }
+@media (min-width: 900px) {
+  .application-admin-layout { grid-template-areas: 'form decision' 'record decision'; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); grid-template-rows: auto 1fr; align-items: start; column-gap: 32px; }
+  /* Stays in view under the header and the section bar while the form and record scroll. */
+  .application-decision { position: sticky; top: 132px; }
+}
+.application-record > h2 { margin-bottom: 24px; font-size: clamp(1.4rem, 3vw, 2rem); }
+.application-record .timeline-entry::before { box-shadow: 0 0 0 5px var(--bg); }
+.application-record .timeline-entry h3 { font-family: var(--font-sans); font-size: 1rem; letter-spacing: 0; }
+.application-record__lines { display: grid; gap: 14px; padding: 0; list-style: none; }
+.commit-consent { --commit-color: var(--cyan); }
+.commit-submit { --commit-color: var(--yellow); }
+.commit-approved { --commit-color: var(--green); }
+.commit-rejected { --commit-color: var(--status-closed); }
+/* Wider label column than the candidate's dialog, so labels stay on one line. */
+.application-admin-layout .application-review__row { grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); }
+@media (max-width: 520px) { .application-admin-layout .application-review__row { grid-template-columns: 1fr; } }
+/* Detail skeleton: the form without the rainbow border, textarea as tall as the real one, same heading margin as the page. */
+.application-admin-detail.skeleton-detail .section-heading { margin-bottom: 36px; }
+@media (min-width: 1024px) { .application-admin-detail.skeleton-detail .section-heading { margin-bottom: 48px; } }
+.skeleton-detail .application-review { border-color: var(--border); background: var(--surface-soft); box-shadow: none; }
+.skeleton__textarea--notes { height: 120px; }

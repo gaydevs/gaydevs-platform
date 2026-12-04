@@ -7,6 +7,7 @@ use App\Models\Visit;
 use App\Models\Visitor;
 use App\Models\VisitorObservation;
 use App\Services\GeoIp\IpGeolocationUpdater;
+use App\Support\ApplicationPaths;
 use App\Support\RequestCorrelation;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -31,7 +32,11 @@ class VisitorIdentifier
         $visitor = $this->visitor($request, $now);
         $visit = $this->visit($visitor, $now);
         $ipAddress = $this->ipAddress($request->ip(), $now);
-        $userAgent = (string) $request->userAgent() ?: null;
+        $privateApplication = ApplicationPaths::isApi($request);
+        $referer = $request->headers->get('referer');
+        $refererPath = is_string($referer) ? parse_url($referer, PHP_URL_PATH) : null;
+        $privateReferer = ApplicationPaths::isPrivatePage($refererPath);
+        $userAgent = $privateApplication ? null : ((string) $request->userAgent() ?: null);
         $ipGeolocationId = null;
 
         if ($ipAddress !== null) {
@@ -53,14 +58,14 @@ class VisitorIdentifier
             'user_agent' => $userAgent,
             ...$this->userAgents->parse($userAgent),
             'language' => mb_substr(
-                (string) $request->header('Accept-Language'),
+                $privateApplication ? '' : (string) $request->header('Accept-Language'),
                 0,
                 (int) config('visitors.observation.language_max_characters'),
             ) ?: null,
-            'referer' => $request->headers->get('referer'),
+            'referer' => ($privateApplication || $privateReferer) ? null : $referer,
             'method' => $request->getMethod(),
             'path' => mb_substr(
-                $request->path(),
+                $privateApplication ? 'applications' : $request->path(),
                 0,
                 (int) config('visitors.observation.path_max_characters'),
             ),

@@ -9,7 +9,8 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, messageForApiError } from './auth/api'
 import type { AuthenticatedUser } from './auth/api'
-import { PollAuditDialog, PollCard, PollDetail, PollDetailLoading, PollErrorDialog, PollLoading, PollsPage, PollsSectionBar } from './PollsPage'
+import { PollAuditDialog, PollCard, PollDetail, PollDetailLoading, PollErrorDialog, PollLoading, PollsPage } from './PollsPage'
+import { SectionNavBar } from '../components/SectionNavBar'
 import { addPollOption, closePoll, createPoll, getPoll, getPollAudit, hidePollOption, listPolls, pollErrorMessage, submitPoll, type Poll, type PollSubmissionResponse, type PollSuggestion } from './pollsApi'
 import { dismissPollSuggestion, snoozePollSuggestions } from './userPreferencesApi'
 import { animatePollCardReorder, animatePollOptionReorder, elapsedPollTime, pollWithSelection, pollVoterSummary, roundedPercentages, voteLabel } from './pollPresentation'
@@ -193,7 +194,7 @@ describe('poll presentation', () => {
 
     expect(screen.getByText('2 opções · 8 votos')).toBeInTheDocument()
     expect(screen.getByText('aberta e sem seu voto')).toBeInTheDocument()
-    const dates = document.querySelector('.poll-card__dates')
+    const dates = document.querySelector('.list-card__time')
     const summary = screen.getByText('2 opções · 8 votos')
     expect(dates).not.toBeNull()
     expect(dates!.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -355,7 +356,7 @@ describe('poll presentation', () => {
     render(<PollCard item={poll()} path="/polls/qual-jogo" onNavigate={vi.fn()} />)
 
     expect(screen.queryByRole('button', { name: 'ver auditoria da enquete iniciada' })).not.toBeInTheDocument()
-    expect(document.querySelector('.poll-card__dates')).toHaveTextContent('iniciada')
+    expect(document.querySelector('.list-card__time')).toHaveTextContent('iniciada')
   })
 
   it('keeps the audit action on the poll detail relative date', async () => {
@@ -415,6 +416,42 @@ describe('poll presentation', () => {
     expect(onUpdated).toHaveBeenCalledWith(updatedPoll)
   })
 
+  it.each([
+    ['close', 'encerrar', 'Encerrar'],
+    ['hide an option', 'ocultar', 'ocultar'],
+  ])('cancels the confirmation to %s without calling the API', async (_case, opener) => {
+    const ui = userEvent.setup()
+    render(<PollDetail poll={poll({ allow_new_options: true })} user={adminUser} onLogin={vi.fn()} onUpdated={vi.fn()} />)
+
+    if (opener === 'ocultar') await ui.click(screen.getByRole('button', { name: 'Ações da opção Primeiro' }))
+    await ui.click(screen.getByRole('button', { name: opener }))
+    await ui.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(closePoll).not.toHaveBeenCalled()
+    expect(hidePollOption).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['close', 'encerrar', 'Encerrar'],
+    ['hide an option', 'ocultar', 'ocultar'],
+  ])('keeps the confirmation to %s open with the error when it fails', async (_case, opener, confirm) => {
+    vi.mocked(closePoll).mockRejectedValue(new Error('falhou'))
+    vi.mocked(hidePollOption).mockRejectedValue(new Error('falhou'))
+    const onUpdated = vi.fn()
+    const ui = userEvent.setup()
+    render(<PollDetail poll={poll({ allow_new_options: true })} user={adminUser} onLogin={vi.fn()} onUpdated={onUpdated} />)
+
+    if (opener === 'ocultar') await ui.click(screen.getByRole('button', { name: 'Ações da opção Primeiro' }))
+    await ui.click(screen.getByRole('button', { name: opener }))
+    const dialog = screen.getByRole('dialog')
+    await ui.click(within(dialog).getByRole('button', { name: confirm }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('erro')
+    expect(within(dialog).getByRole('button', { name: confirm })).toBeEnabled()
+    expect(onUpdated).not.toHaveBeenCalled()
+  })
+
   it('shows an ended status and relative closing time in the card', () => {
     vi.setSystemTime(new Date('2026-10-27T12:00:00.000Z'))
     render(<PollCard item={poll({ closed: true, closed_at: '2026-10-20T12:00:00.000Z' })} path="/polls/qual-jogo" onNavigate={vi.fn()} />)
@@ -434,16 +471,16 @@ describe('poll presentation', () => {
   })
 
   it('shows the polls submenu and a skeleton card while a poll loads', () => {
-    render(<><PollsSectionBar visible path="/polls" onNavigate={vi.fn()} /><PollLoading /></>)
+    render(<><SectionNavBar section="polls" visible path="/polls" onNavigate={vi.fn()} /><PollLoading /></>)
 
     expect(screen.getByRole('link', { name: 'abrir enquetes' })).toBeVisible()
-    expect(document.querySelector('.poll-loading')).toHaveAttribute('aria-busy', 'true')
+    expect(document.querySelector('.skeleton-list')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByText('Carregando enquete…')).toBeInTheDocument()
-    expect(document.querySelectorAll('.poll-loading-card')).toHaveLength(3)
-    const loadingCard = document.querySelector('.poll-loading-card')
+    expect(document.querySelectorAll('.skeleton-card')).toHaveLength(3)
+    const loadingCard = document.querySelector('.skeleton-card')
     expect(loadingCard).not.toBeNull()
-    const loadingDate = loadingCard!.querySelector('.poll-loading__card-date')
-    const loadingMeta = loadingCard!.querySelector('.poll-loading__card-meta')
+    const loadingDate = loadingCard!.querySelector('.skeleton__card-date')
+    const loadingMeta = loadingCard!.querySelector('.skeleton__card-meta')
     expect(loadingDate).not.toBeNull()
     expect(loadingMeta).not.toBeNull()
     expect(loadingDate!.compareDocumentPosition(loadingMeta!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -452,9 +489,9 @@ describe('poll presentation', () => {
   it('shows a detail skeleton while opening a poll', () => {
     render(<PollDetailLoading />)
 
-    expect(document.querySelector('.poll-detail-loading')).toHaveAttribute('aria-busy', 'true')
-    expect(document.querySelectorAll('.poll-loading-option')).toHaveLength(4)
-    expect(document.querySelectorAll('.poll-loading__option-check')).toHaveLength(4)
+    expect(document.querySelector('.skeleton-detail')).toHaveAttribute('aria-busy', 'true')
+    expect(document.querySelectorAll('.skeleton-option')).toHaveLength(4)
+    expect(document.querySelectorAll('.skeleton__option-check')).toHaveLength(4)
     expect(screen.getByText('Carregando enquete…')).toBeInTheDocument()
   })
 
@@ -517,7 +554,7 @@ describe('poll presentation', () => {
 
     await waitFor(() => {
       expect(document.querySelector('.poll-route-transition__outgoing')).toBeInTheDocument()
-      expect(document.querySelector('.poll-detail-loading')).toBeInTheDocument()
+      expect(document.querySelector('.skeleton-detail')).toBeInTheDocument()
     })
   })
 
@@ -543,7 +580,27 @@ describe('poll presentation', () => {
     await waitFor(() => expect(onLogin).toHaveBeenCalledOnce())
     expect(listPolls).not.toHaveBeenCalled()
     expect(screen.queryByText('Não autenticado')).not.toBeInTheDocument()
-    expect(document.querySelector('.poll-loading')).toBeInTheDocument()
+    expect(document.querySelector('.skeleton-list')).toBeInTheDocument()
+  })
+
+  it('keeps the section brand when the poll list fails to load', async () => {
+    vi.mocked(listPolls).mockRejectedValue(new Error('indisponível'))
+    render(<PollsPage identifier={null} user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+
+    expect(await screen.findByText('erro')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('/gdevs/polls')
+  })
+
+  it('forgets the previous error after the session ends, so signing in again starts from the skeleton', async () => {
+    vi.mocked(listPolls).mockRejectedValueOnce(new ApiError('Não autenticado.', 401)).mockReturnValue(new Promise(() => undefined))
+    const view = render(<PollsPage identifier={null} user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+    await screen.findByText('erro')
+
+    view.rerender(<PollsPage identifier={null} user={null} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+    view.rerender(<PollsPage identifier={null} user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+
+    expect(screen.queryByText('erro')).not.toBeInTheDocument()
+    expect(document.querySelector('.skeleton-list')).toBeInTheDocument()
   })
 
   it('refreshes the landing list and puts newly created polls first', async () => {
@@ -562,7 +619,7 @@ describe('poll presentation', () => {
     })
 
     expect(screen.getByText('Nova enquete?')).toBeInTheDocument()
-    const titles = [...document.querySelectorAll('.poll-card h2')].map((title) => title.textContent)
+    const titles = [...document.querySelectorAll('.list-card h2')].map((title) => title.textContent)
     expect(titles).toEqual(['Nova enquete?', 'Qual jogo atualizado?'])
     expect(screen.getByText('2 opções · 4 votos')).toBeInTheDocument()
     expect(screen.getByText('encerrada')).toBeInTheDocument()
@@ -571,12 +628,13 @@ describe('poll presentation', () => {
   })
 
   it('loads the next three polls only when the list sentinel becomes visible', async () => {
-    let triggerIntersection: () => void = () => undefined
+    let triggerIntersection: (() => void) | undefined
+    const observe = vi.fn()
     vi.stubGlobal('IntersectionObserver', class {
       constructor(callback: IntersectionObserverCallback) {
         triggerIntersection = () => callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
       }
-      observe() {}
+      observe = observe
       disconnect() {}
       unobserve() {}
     })
@@ -594,8 +652,9 @@ describe('poll presentation', () => {
     expect(listPolls).toHaveBeenCalledWith({ limit: 3 })
     expect(screen.queryByText('Quarto?')).not.toBeInTheDocument()
 
-    await act(async () => { triggerIntersection() })
-    expect(document.querySelectorAll('.poll-list--batch-loading .poll-loading-card')).toHaveLength(3)
+    await waitFor(() => expect(observe).toHaveBeenCalled())
+    await act(async () => { triggerIntersection?.() })
+    expect(document.querySelectorAll('.card-list--batch-loading .skeleton-card')).toHaveLength(3)
 
     resolveNextPage(pollPage([
       poll({ id: 'poll-4', slug: 'quarto', question: 'Quarto?', created_at: '2026-10-27T09:00:00.000Z' }),
@@ -605,7 +664,7 @@ describe('poll presentation', () => {
     await waitFor(() => expect(screen.getByText('Sexto?')).toBeInTheDocument())
 
     expect(listPolls).toHaveBeenNthCalledWith(2, { limit: 3, cursor: 'cursor-1' })
-    expect(document.querySelector('.poll-list-loader')).not.toBeInTheDocument()
+    expect(document.querySelector('.card-list-loader')).not.toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(6)
   })
 
@@ -629,7 +688,7 @@ describe('poll presentation', () => {
     vi.useRealTimers()
     await waitFor(() => expect(screen.getByText('Nova do topo?')).toBeInTheDocument())
 
-    const titles = [...document.querySelectorAll('.poll-card h2')].map((title) => title.textContent)
+    const titles = [...document.querySelectorAll('.list-card h2')].map((title) => title.textContent)
     expect(titles).toEqual(['Nova do topo?', 'Nova do meio?', 'Qual jogo?', 'Nova do fim?', 'Encerrada antiga?'])
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5)
     expect(screen.getByText('2 opções · 4 votos')).toBeInTheDocument()
@@ -647,9 +706,9 @@ describe('poll presentation', () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
     vi.useRealTimers()
-    await waitFor(() => expect(document.querySelectorAll('.poll-card__status--closed')).toHaveLength(2))
+    await waitFor(() => expect(document.querySelectorAll('.status-label--negative')).toHaveLength(2))
 
-    const titles = [...document.querySelectorAll('.poll-card h2')].map((title) => title.textContent)
+    const titles = [...document.querySelectorAll('.list-card h2')].map((title) => title.textContent)
     expect(titles).toEqual(['Continua aberta?', 'Vai fechar?', 'Encerrada antiga?'])
     expect(screen.getAllByText('Vai fechar?')).toHaveLength(1)
   })
@@ -667,7 +726,7 @@ describe('poll presentation', () => {
   it('uses the list status marker in the detail without duplicating it as a tag', () => {
     render(<PollDetail poll={poll()} user={user} onLogin={vi.fn()} onUpdated={vi.fn()} />)
 
-    expect(screen.getByText('aberta e sem seu voto')).toHaveClass('poll-card__status', 'poll-card__status--open')
+    expect(screen.getByText('aberta e sem seu voto')).toHaveClass('status-label', 'status-label--info')
     expect(screen.getByText('múltipla escolha')).toBeInTheDocument()
     expect(screen.queryByText('ENQUETE DA COMUNIDADE')).not.toBeInTheDocument()
     expect(document.querySelector('.poll-tag--open')).not.toBeInTheDocument()
@@ -688,14 +747,14 @@ describe('poll presentation', () => {
     const firstOption = screen.getAllByRole('checkbox')[0]
 
     await ui.click(firstOption)
-    expect(screen.getByText('aberta')).toHaveClass('poll-card__status', 'poll-card__status--open')
+    expect(screen.getByText('aberta')).toHaveClass('status-label', 'status-label--info')
     expect(screen.queryByText('aberta e sem seu voto')).not.toBeInTheDocument()
 
     resolveVote(submitResponse(poll({ selected_options: ['1'] })))
     await waitFor(() => expect(firstOption).toBeChecked())
     await ui.click(firstOption)
 
-    expect(screen.getByText('aberta e sem seu voto')).toHaveClass('poll-card__status', 'poll-card__status--open')
+    expect(screen.getByText('aberta e sem seu voto')).toHaveClass('status-label', 'status-label--info')
     expect(screen.queryByText('aberta')).not.toBeInTheDocument()
   })
 
@@ -936,12 +995,12 @@ describe('poll presentation', () => {
     expect(within(dialog).getAllByText(/4 opções · 8 votos/)).toHaveLength(3)
     const cards = within(dialog).getAllByRole('link')
     expect(cards).toHaveLength(3)
-    expect(cards.every((card) => card.classList.contains('poll-card--compact') && card.classList.contains('poll-card--with-actions'))).toBe(true)
+    expect(cards.every((card) => card.classList.contains('list-card--compact') && card.classList.contains('list-card--with-actions'))).toBe(true)
     expect(dialog.querySelectorAll('.overflow-menu')).toHaveLength(3)
     expect([...dialog.children].some((child) => child.classList.contains('overflow-menu'))).toBe(false)
     expect(within(dialog).queryByText('/gdevs/polls/outra-enquete')).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('link', { name: /Quarta decisão\?/ })).not.toBeInTheDocument()
-    expect(globalStylesheet).toMatch(/\.poll-card--compact h2\s*\{[^}]*-webkit-line-clamp:\s*2;/)
+    expect(globalStylesheet).toMatch(/\.list-card--compact h2\s*\{[^}]*-webkit-line-clamp:\s*2;/)
     await ui.click(within(dialog).getByRole('link', { name: /Qual filme assistir\?/ }))
 
     expect(onNavigate).toHaveBeenCalledWith('/polls/outra-enquete')

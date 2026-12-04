@@ -17,7 +17,7 @@ export function PollCreate({ user, onNavigate }: { user: AuthenticatedUser | nul
   const [addingOption, setAddingOption] = useState(false)
   const [validationErrorFields, setValidationErrorFields] = useState<Set<string>>(new Set())
   const [validationErrorMessages, setValidationErrorMessages] = useState<Record<string, string>>({})
-  if (user?.member_type !== 'admin') return <section className="polls-page container"><p className="poll-error">Apenas admins podem criar enquetes.</p></section>
+  if (user?.member_type !== 'admin') return <section className="section-page container"><p className="poll-error">Apenas admins podem criar enquetes.</p></section>
   const updateOption = (index: number, value: string) => setOptions((current) => current.map((option, currentIndex) => currentIndex === index ? value : option))
   const updateAllowNewOptions = (enabled: boolean) => {
     setAllowNewOptions(enabled)
@@ -66,7 +66,7 @@ export function PollCreate({ user, onNavigate }: { user: AuthenticatedUser | nul
     } finally { setBusy(false) }
   }
 
-  return <section className="polls-page container" aria-labelledby="new-poll-title" onPointerDownCapture={clearValidationPopups}>
+  return <section className="section-page container" aria-labelledby="new-poll-title" onPointerDownCapture={clearValidationPopups}>
     <h1 id="new-poll-title" className="poll-create-title">Nova enquete</h1>
     <div className={`poll-form${busy ? ' poll-form--busy' : ''}`} aria-busy={busy}>
       <FieldControl shellClassName={`poll-form__question${validationErrorFields.has('question') ? ' poll-form__field--invalid' : ''}`} error={validationErrorMessages.question} aria-label="Pergunta" placeholder="Pergunta" value={question} disabled={busy} onChange={(event) => { setQuestion(event.target.value); clearValidationError('question') }} />

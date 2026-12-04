@@ -17,10 +17,10 @@ describe('SectionSubmenuBar', () => {
   })
 
   it('exposes the visible state and preserves feature-specific classes', () => {
-    const view = render(<SectionSubmenuBar visible className="polls-section-bar">/gdevs/polls</SectionSubmenuBar>)
+    const view = render(<SectionSubmenuBar visible className="custom-bar">/gdevs/polls</SectionSubmenuBar>)
     const bar = view.container.firstElementChild as HTMLElement
 
-    expect(bar).toHaveClass('section-submenu-bar', 'polls-section-bar', 'section-submenu-bar--visible')
+    expect(bar).toHaveClass('section-submenu-bar', 'custom-bar', 'section-submenu-bar--visible')
     expect(bar).toHaveAttribute('aria-hidden', 'false')
   })
 })

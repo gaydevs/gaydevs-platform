@@ -1,0 +1,102 @@
+import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber, isValidPhoneNumber, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
+import mobileExamples from 'libphonenumber-js/examples.mobile.json'
+import metadata from 'libphonenumber-js/metadata.min.json'
+import type { AdminTab, Fields, Session, Step } from './api'
+
+/**
+ * Percentage of the document already brought into view. The end is the scroll
+ * position where `lastElement` is fully visible (or the maximum scroll), so
+ * trailing actions after the text do not count. Content that fits is 100%.
+ */
+export function documentScrollPercent(viewport: HTMLElement, lastElement?: HTMLElement | null): number {
+  const maxScroll = viewport.scrollHeight - viewport.clientHeight
+  let end = maxScroll
+  if (lastElement) {
+    const viewportBottom = viewport.getBoundingClientRect().top + viewport.clientTop + viewport.clientHeight
+    end = Math.min(maxScroll, viewport.scrollTop + lastElement.getBoundingClientRect().bottom - viewportBottom)
+  }
+  if (end <= 0) return 100
+  return Math.round(Math.min(100, Math.max(0, viewport.scrollTop / end * 100)))
+}
+export const steps: Step[] = ['identification', 'whatsapp', 'profiles', 'origin', 'collaboration', 'terms', 'ready']
+export const titles: Record<Step, string> = {identification: 'quem é você?', whatsapp: 'qual seu zap?', profiles: 'seus perfis', origin: 'como conheceu o gaydevs?', collaboration: 'quer colaborar?', terms: 'só pra confirmar', ready: 'tudo pronto?'}
+export const progress = (session: Session | null, challenge: boolean) => session?.status === 'pending' ? 100 : session?.status === 'draft' ? ({identification:45, whatsapp:52, profiles:60, origin:70, collaboration:78, terms:86, ready:99, submitted:100}[session.current_step ?? 'identification']) : challenge ? 20 : 0
+export const suggestions = ['app de relacionamento','scruff','grindr','hornet','instagram','facebook','rede social','tiktok','amigo','trabalho','evento','pesquisa na internet','google']
+const fold = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+export const matchingSuggestions = (value: string) => suggestions.filter(item => fold(item).includes(fold(value.trim())))
+/** Dropdown options while typing: only with text, without repeating an exact match already typed. */
+export const originOptions = (value: string) => value.trim() ? matchingSuggestions(value).filter(item => fold(item) !== fold(value.trim())) : []
+export const prefixes = {linkedin:'linkedin.com/in/', github:'github.com/', instagram:'instagram.com/'}
+// Characters and lengths each network accepts in a handle (mirrors ApplicationProfileUrl on the server).
+const handleRules: Record<keyof typeof prefixes, {invalid: RegExp; max: number}> = {
+  linkedin: {invalid: /[^a-z0-9-]/g, max: 100},
+  github: {invalid: /[^a-z0-9-]/g, max: 39},
+  instagram: {invalid: /[^a-z0-9_.]/g, max: 30},
+}
+/** Removes accents, lowercases and keeps only characters valid in a handle of the network, within its maximum length. */
+export const sanitizeHandle = (network: keyof typeof prefixes, value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(handleRules[network].invalid, '').slice(0, handleRules[network].max)
+/** Extracts the handle from a pasted URL or @handle and sanitizes it. */
+export function handleValue(network: keyof typeof prefixes, value: string): string {
+  const clean = value.trim()
+  const stripped = clean.replace(/^https:\/\//i, '').replace(/^www\./i, '')
+  if (stripped.toLowerCase().startsWith(prefixes[network])) return sanitizeHandle(network, stripped.slice(prefixes[network].length).replace(/\/$/, ''))
+  return sanitizeHandle(network, clean.replace(/^@/, ''))
+}
+// Phone formatting and validation use libphonenumber-js (Google's numbering metadata, updated with the package).
+const knownDdis = new Set<string>(getCountries().map(country => getCountryCallingCode(country)))
+export const isKnownDdi = (ddi: string) => knownDdis.has(ddi)
+export const digitsOnly = (value: string) => value.replace(/\D/g, '')
+/** Formats the national part as typed, following the country of the DDI (e.g. 55 → "(11) 99988-7766"). */
+export const formatPhone = (ddi: string, digits: string) => isKnownDdi(ddi) ? new AsYouType({defaultCallingCode: ddi}).input(digits) : digits
+/** Digits after an edit; deleting only a formatting character ("-", ")") also removes the digit before it. */
+export function nextPhoneDigits(typed: string, previousDigits: string, previousFormatted: string): string {
+  const next = digitsOnly(typed).slice(0, 15)
+  return next === previousDigits && typed.length < previousFormatted.length ? next.slice(0, -1) : next
+}
+/** Placeholder: an example mobile number of the DDI's main country, in its national format (55 → "(11) 96123-4567"). */
+export function phonePlaceholder(ddi: string): string {
+  const country = (metadata.country_calling_codes as Record<string, string[]>)[ddi]?.[0]
+  return (country && getExampleNumber(country as CountryCode, mobileExamples)?.formatNational()) || 'número com DDD'
+}
+export const isValidWhatsapp =(ddi: string, digits: string) => isKnownDdi(ddi) && isValidPhoneNumber(`+${ddi}${digits}`)
+export const DEFAULT_DDI = '55'
+/** Rows of the "tudo pronto?" summary below the badge (name and e-mail are its header): emoji, label, value and, for profiles, its link. */
+export function reviewItems(fields: Fields, ddi: string): [string, string, string, string?][] {
+  const profile = (network: keyof typeof prefixes): [string, string?] => fields[network] ? [prefixes[network] + fields[network], `https://${prefixes[network]}${fields[network]}`] : ['não informado']
+  const areas = [fields.collaboration_community && 'organização da comunidade', fields.collaboration_platform && 'desenvolvimento da plataforma', fields.collaboration_other?.trim()].filter(Boolean)
+  return [
+    ['📱', 'whatsapp', fields.whatsapp ? `+${ddi} ${formatPhone(ddi, fields.whatsapp)}` : '—'],
+    ['💼', 'linkedin', ...profile('linkedin')],
+    ['🐙', 'github', ...profile('github')],
+    ['📸', 'instagram', ...profile('instagram')],
+    ['🧭', 'como conheceu o gaydevs', fields.referral_source || '—'],
+    ['🤝', 'quer colaborar', areas.length ? areas.join(' · ') : 'não'],
+  ]
+}
+/** Admin tabs, in display order. */
+export const adminTabs: AdminTab[] = ['pending', 'draft', 'approved', 'rejected', 'others']
+/** The admin's view of the form: stored values (full URLs, E.164 number) shown like the candidate saw them, WhatsApp linked to the chat. */
+export function adminReviewItems(fields: Fields, whatsappUrl: string | null): [string, string, string, string?][] {
+  const items = reviewItems(editableFields(fields), splitWhatsapp(fields.whatsapp).ddi)
+  return [
+    ['✉️', 'e-mail', fields.email || '—', fields.email ? `mailto:${fields.email}` : undefined],
+    ...items.map((item): [string, string, string, string?] => item[1] === 'whatsapp' ? [item[0], item[1], displayWhatsapp(fields.whatsapp) || '—', whatsappUrl ?? undefined] : item),
+  ]
+}
+/** Splits a stored "+55…" number into DDI and local part; other countries keep the whole number with an empty DDI. */
+export function splitWhatsapp(value: string | null): {ddi: string; number: string} {
+  if (!value) return {ddi: DEFAULT_DDI, number: ''}
+  if (value.startsWith('+55')) return {ddi: '55', number: value.slice(3)}
+  return {ddi: '', number: value.replace(/^\+/, '')}
+}
+/** A stored E.164 number for display: Brazil as "+55 (11) 99988-7766", other countries in international format. */
+export function displayWhatsapp(value: string | null | undefined): string {
+  if (!value) return ''
+  const {ddi, number} = splitWhatsapp(value)
+  return ddi ? `+${ddi} ${formatPhone(ddi, number)}` : parsePhoneNumberFromString(value)?.formatInternational() ?? value
+}
+/** Fields as edited in the wizard: profile handles without prefixes and the WhatsApp number without the DDI. */
+export function editableFields(fields: Fields): Fields {
+  return {...fields, ...Object.fromEntries(Object.keys(prefixes).map(key=>[key,handleValue(key as keyof typeof prefixes,fields[key as keyof typeof prefixes]??'')])), whatsapp: splitWhatsapp(fields.whatsapp).number || null}
+}
+export const emptyFields: Fields = {email:'', first_name:null, last_name:null, whatsapp:null, linkedin:null, github:null, instagram:null, referral_source:null, collaboration_interest:null, collaboration_community:null, collaboration_platform:null, collaboration_other:null, github_skip_confirmed:false}

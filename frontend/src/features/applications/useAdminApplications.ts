@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { messageForApiError } from '../auth/api'
+import * as api from './api'
+import type { AdminTab, Detail, Page, Summary } from './api'
+import { adminTabs } from './presentation'
+
+/** Cards per lazy-loaded page and the live refresh interval (same 15s as the polls). */
+export const ADMIN_PAGE_SIZE = 10
+export const ADMIN_REFRESH_INTERVAL_MS = 15_000
+
+/** Runs `refresh` every 15s while the page is visible; skipped while `paused`. */
+function useLiveRefresh(enabled: boolean, refresh: () => Promise<void>) {
+  const inFlight = useRef(false)
+  useEffect(() => {
+    if (!enabled) return
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'hidden' || inFlight.current) return
+      inFlight.current = true
+      void refresh().catch(() => undefined).finally(() => { inFlight.current = false })
+    }, ADMIN_REFRESH_INTERVAL_MS)
+    return () => window.clearInterval(interval)
+  }, [enabled, refresh])
+}
+
+const mergeById = (current: Summary[], incoming: Summary[]) => {
+  const seen = new Set(current.map(item => item.id))
+  return [...current, ...incoming.filter(item => !seen.has(item.id))]
+}
+
+export interface ApplicationList {
+  /** Last answer for the current tab (null while the tab loads). */
+  page: Page | null
+  items: Summary[]
+  counts: Page['counts']
+  hasMore: boolean
+  loadingMore: boolean
+  loadMoreError: string
+  error: string
+  sentinel: RefObject<HTMLDivElement | null>
+  retry: () => void
+}
+
+/**
+ * The list of one tab, like the polls list: first page, more pages as the end of the list comes into view,
+ * and a refresh every 15s of everything on screen (new applications, status changes, tab counts).
+ * When the requested tab is empty and another is not, `onEmptyTab` receives the first tab with applications.
+ */
+export function useApplicationList({ enabled, tab, onEmptyTab }: { enabled: boolean; tab: AdminTab; onEmptyTab: (tab: AdminTab) => void }): ApplicationList {
+  const [page, setPage] = useState<Page | null>(null)
+  const [items, setItems] = useState<Summary[]>([])
+  const [counts, setCounts] = useState<Page['counts']>()
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState('')
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const sentinel = useRef<HTMLDivElement | null>(null)
+  const version = useRef(0)
+  const loadedPage = useRef(1)
+  const itemsRef = useRef<Summary[]>([])
+  const onEmptyTabRef = useRef(onEmptyTab)
+  useEffect(() => { onEmptyTabRef.current = onEmptyTab }, [onEmptyTab])
+  useEffect(() => { itemsRef.current = items }, [items])
+  // Answers of a previous tab stay in state until the new tab loads; they are never shown for the new tab.
+  const ready = (page?.status ?? 'pending') === tab && page !== null
+  const hasMore = Boolean(ready && page && page.current_page < page.last_page)
+
+  useEffect(() => {
+    if (!enabled) return
+    const current = ++version.current
+    api.listApplications(tab, 1, ADMIN_PAGE_SIZE).then(first => {
+      if (current !== version.current) return
+      const firstWithItems = adminTabs.find(t => (first.counts?.[t] ?? 0) > 0)
+      if (first.counts && (first.counts[tab] ?? 0) === 0 && firstWithItems && firstWithItems !== tab) { onEmptyTabRef.current(firstWithItems); return }
+      loadedPage.current = 1
+      setError(''); setLoadMoreError('')
+      setPage(first); setItems(first.data); setCounts(first.counts)
+    }).catch(reason => { if (current === version.current) setError(messageForApiError(reason)) })
+  }, [enabled, tab, attempt])
+
+  const loadMore = useCallback(async () => {
+    if (!page || loadingMore || page.current_page >= page.last_page) return
+    const current = version.current
+    setLoadingMore(true)
+    try {
+      const next = await api.listApplications(tab, loadedPage.current + 1, ADMIN_PAGE_SIZE)
+      if (current !== version.current) return
+      loadedPage.current = next.current_page
+      setPage(next); setItems(previous => mergeById(previous, next.data)); setCounts(next.counts); setLoadMoreError('')
+    } catch (reason) {
+      if (current === version.current) setLoadMoreError(messageForApiError(reason))
+    } finally {
+      if (current === version.current) setLoadingMore(false)
+    }
+  }, [page, loadingMore, tab])
+
+  useEffect(() => {
+    if (!hasMore || loadingMore || loadMoreError) return
+    const node = sentinel.current
+    if (!node || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) void loadMore() }, { rootMargin: '480px 0px' })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [hasMore, loadingMore, loadMoreError, loadMore])
+
+  // Live refresh: one request for everything already on screen, so additions, removals and counts stay current.
+  const refresh = useCallback(async () => {
+    const current = version.current
+    const onScreen = Math.min(100, Math.max(ADMIN_PAGE_SIZE, itemsRef.current.length))
+    const latest = await api.listApplications(tab, 1, onScreen)
+    if (current !== version.current) return
+    setItems(latest.data); setCounts(latest.counts)
+    // Keep paging consistent with what is on screen: the next page continues after the loaded items.
+    loadedPage.current = Math.ceil(latest.data.length / ADMIN_PAGE_SIZE) || 1
+    setPage(previous => previous && { ...previous, total: latest.total, last_page: Math.max(1, Math.ceil((latest.total ?? latest.data.length) / ADMIN_PAGE_SIZE)), current_page: loadedPage.current })
+  }, [tab])
+  useLiveRefresh(enabled && ready && !loadingMore, refresh)
+
+  return { page: ready ? page : null, items: ready ? items : [], counts, hasMore, loadingMore, loadMoreError, error, sentinel, retry: () => { setError(''); setAttempt(value => value + 1) } }
+}
+
+/** One application, refreshed every 15s (decisions and notes by another admin show up without reloading). */
+export function useApplicationDetail({ enabled, id, paused }: { enabled: boolean; id?: string; paused: boolean }) {
+  const [detail, setDetail] = useState<Detail | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (!enabled || !id) return
+    let active = true
+    api.getApplication(id).then(value => { if (active) { setError(''); setDetail(value) } })
+      .catch(reason => { if (active) setError(messageForApiError(reason)) })
+    return () => { active = false }
+  }, [enabled, id, attempt])
+  const refresh = useCallback(async () => {
+    if (!id) return
+    const latest = await api.getApplication(id)
+    setDetail(previous => previous && JSON.stringify(previous) === JSON.stringify(latest) ? previous : latest)
+  }, [id])
+  useLiveRefresh(enabled && Boolean(id) && detail?.id === id && !paused, refresh)
+  return { detail: detail?.id === id ? detail : null, setDetail, error, setError, retry: () => { setError(''); setAttempt(value => value + 1) } }
+}
