@@ -26,7 +26,7 @@ OTP: 6 dígitos, 10 minutos conforme passwordless. Cadastro e avisos não consom
 
 CSP: permitir script-src e frame-src de https://challenges.cloudflare.com sem ampliar outras diretivas. Usar [chaves dummy oficiais](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) somente com modo de teste explícito; a disponibilidade continua recusando esse modo em produção. Siteverify continua obrigatório. Validar hostname/action reais em QA isolado, nunca usar chaves dummy em produção.
 
-GitHub usa [REST Get a user](https://docs.github.com/en/rest/users/users#get-a-user) com DNS IPv4 público pinado, TLS, sem proxy/redirect, 3s de orçamento, corpo/cabeçalhos limitados e sem credenciais. 200 com login correspondente confirma perfil público, não identidade; 404 pode ser restrição, portanto inconclusivo; 410 inválido. LinkedIn/Instagram: validar sintaxe e revisar manualmente, sem consulta automatizada sem autorização. Escopo aprovado pelo gdev solicitante em 2026-11-27; T015 concluída. Conferir manualmente a existência dos perfis LinkedIn e Instagram antes da decisão de admissão. Host precisa de cURL, PHP CLI compatível e proc_open; falhas de perfil são inconclusivas, Turnstile falha fechado.
+Perfis: o servidor só valida formato e domínio dos links de LinkedIn, GitHub e Instagram e não consulta nenhuma rede para confirmar que o perfil existe (consulta ao GitHub removida pelo gdev solicitante em 2026-12-03). Conferir manualmente a existência dos perfis antes da decisão de admissão. Turnstile falha fechado.
 
 ## Migrations e recuperação
 

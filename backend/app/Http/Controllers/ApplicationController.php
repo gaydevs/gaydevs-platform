@@ -9,8 +9,6 @@ use App\Services\ApplicantSessions;
 use App\Services\ApplicationAvailability;
 use App\Services\ApplicationData;
 use App\Services\ApplicationNotifications;
-use App\Services\ApplicationProfileVerifier;
-use App\Services\ApplicationRateLimiter;
 use App\Services\ApplicationTerms;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,15 +44,12 @@ class ApplicationController extends Controller
         return response()->json($this->terms->publicData())->header('Cache-Control', 'no-store, private');
     }
 
-    public function step(Request $request, string $step, ApplicationProfileVerifier $profiles, ApplicationRateLimiter $limits): Response
+    public function step(Request $request, string $step): Response
     {
         $this->availability->ensure();
         $applicant = $request->attributes->get('applicant');
         $index = array_search($step, ApplicationData::STEPS, true);
         abort_if(! in_array($step, ApplicationData::EDITABLE_STEPS, true), 404);
-        if ($step === 'profiles') {
-            $limits->links($request->ip());
-        }
         $revision = (int) $request->validate(['revision' => ['required', 'integer', 'min:0']])['revision'];
         $acceptances = $request->input('consents', []);
         if (! is_array($acceptances)) {
@@ -72,19 +67,10 @@ class ApplicationController extends Controller
             'collaboration' => $this->data->collaboration($request->only(['collaboration_community', 'collaboration_platform', 'collaboration_other'])),
             'terms' => [],
         };
-        $checks = [];
         $acceptedKeys = [];
         $signals = [];
         if ($step === 'profiles') {
-            // The lookup is covered by the privacy policy accepted at entry (no separate consent).
-            foreach ($values as $network => $url) {
-                if ($url !== null) {
-                    $checks[$network] = $profiles->check($network, $url);
-                    if ($checks[$network] === 'invalid') {
-                        throw ValidationException::withMessages([$network => 'Perfil não encontrado. Confira o identificador.']);
-                    }
-                }
-            }
+            // Only the format of the links is checked; the administrator confirms the profiles by hand.
             $values['github_skip_confirmed_at'] = $values['github'] === null ? now() : null;
         } elseif ($step === 'terms') {
             $acceptedKeys = ApplicationTerms::TERMS_STEP_CONSENTS;
@@ -119,7 +105,6 @@ class ApplicationController extends Controller
             'current_step' => $current->current_step,
             'revision' => $current->revision,
             'fields' => $this->data->fields($current),
-            'profile_checks' => $checks,
         ]);
     }
 

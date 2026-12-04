@@ -8,7 +8,7 @@ Revisão de implementação, não aprovação humana. Evidência automatizada em
 | 002 | ApplicationAuth: OTP, antispam, quotas e unverified |
 | 003 | ApplicationPage, ApplicationWorkflow: progresso, etapas, revisão e retomada; smoke Chromium responsivo com API simulada e posteriormente HTTPS/backend real |
 | 004 | ApplicationProfile, ApplicationWorkflow, ApplicationPage: handles, origem livre e ausência GitHub |
-| 005 | ApplicationProfile: allowlist, SSRF, API GitHub; LinkedIn/Instagram inconclusivos e conferência manual conforme ajuste aprovado; T015 concluída |
+| 005 | ApplicationProfile: allowlist de hosts e paths, sem consulta de rede; existência dos perfis conferida manualmente (C1, 2026-12-03) |
 | 006 | ApplicationAuth, ApplicationPage: contato após OTP e redes |
 | 007 | ApplicationWorkflow, ApplicationPage, ApplicationOnboarding: aceites versionados, aviso, página pública, cinco checks e consentimento antes do OTP; bloqueio de ativação enquanto minuta |
 | 008 | ApplicationWorkflow: intenção única e falhas SMTP simuladas; ApplicationPage: pending |

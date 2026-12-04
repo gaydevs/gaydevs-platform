@@ -25,11 +25,6 @@ class ApplicationRateLimiter
         $this->reserve([[$this->key('verify-ip', $ip ?? 'unknown'), $this->limit('verify_ip_hour'), 3600]]);
     }
 
-    public function links(?string $ip): void
-    {
-        $this->reserve([[$this->key('links-ip', $ip ?? 'unknown'), $this->limit('verify_ip_hour'), 3600]]);
-    }
-
     public function sendOtp(string $email): void
     {
         $this->reserve([

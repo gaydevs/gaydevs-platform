@@ -70,6 +70,8 @@ test('the current texts are the final ones approved on 2026-11-30', function () 
             'Antes de entrar, é preciso entender essa proposta e estar de acordo com ela.',
         ])
         ->and($sections->keys()->all())->toBe(['responsavel', 'dados', 'acesso', 'perfis', 'compartilhamento', 'retencao', 'direitos'])
+        ->and($sections['perfis']['text'])->toContain('para analisar candidaturas.')->not->toContain('validar')
+        ->and($sections['compartilhamento']['text'])->toContain('proteção antispam processam os dados necessários à operação. Esses serviços')->not->toContain('GitHub')
         ->and($sections['acesso']['title'])->toBe('Dados de acesso e leitura')
         ->and($sections['acesso']['text'])->toContain('as regras dos grupos e até onde rolou cada texto')
         ->and($sections['retencao']['text'])->toContain('o final do endereço IP é apagado 90 dias depois')

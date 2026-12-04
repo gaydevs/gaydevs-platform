@@ -24,7 +24,7 @@ export interface Terms { version: string; proposal: Proposal; rules?: RulesDocum
 /** A statement the candidate checks: label = what the check shows (same label = one check), text = full statement, link_text = end of the label that opens the document. */
 export interface TermsConsent { key: string; version: string; text: string; label?: string; link_text?: string | null; document?: string | null; step?: 'entry' | 'terms' }
 export interface Config { enabled: boolean; sitekey?: string; action?: string; cooldown?: number }
-export interface Session { status: Status; current_step?: Step | 'submitted'; revision?: number; fields?: Fields; whatsapp_url?: string; consents?: Consent[]; terms_version?: string; profile_checks?: Record<string, 'valid' | 'invalid' | 'inconclusive'> }
+export interface Session { status: Status; current_step?: Step | 'submitted'; revision?: number; fields?: Fields; whatsapp_url?: string; consents?: Consent[]; terms_version?: string }
 /** Admin tabs: draft is "em andamento" (e-mail confirmed, still filling in the form); others holds every other status. */
 export type AdminTab = 'pending' | 'draft' | 'approved' | 'rejected' | 'others'
 export interface Summary {

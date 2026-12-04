@@ -15,6 +15,14 @@ return new class extends Migration
             $table->string('consent_key', 64);
             $table->string('version', 64);
             $table->timestamp('accepted_at');
+            // The exact statement version accepted and, for statements about a document, the document version opened.
+            // Null when the version is unknown (history, demo data).
+            $table->foreignId('terms_version_id')->nullable()->constrained('terms_document_versions')->restrictOnDelete();
+            $table->string('document_version', 64)->nullable();
+            $table->foreignId('document_version_id')->nullable()->constrained('terms_document_versions')->restrictOnDelete();
+            // Null means the signal was not collected for that consent (history or non-document keys).
+            $table->boolean('document_opened')->nullable();
+            $table->unsignedTinyInteger('document_max_scroll_percent')->nullable();
 
             $table->unique(['applicant_id', 'consent_key', 'version']);
         });

@@ -17,7 +17,7 @@ Oferecer uma porta de entrada pública para a comunidade GayDevs, com candidatur
 3. Após OTP válido, o candidato pode acessar somente a própria candidatura. O contato do scrum master fica disponível em todas as etapas seguintes, inclusive tela final. O número é configurável no ambiente e não integra conteúdo público do frontend.
 4. O wizard é mobile-first, com progresso não linear (avanço inicial mais rápido), navegação por etapas e salvamento persistente. Retomar por novo OTP restaura a etapa e os dados já registrados.
 5. Dados obrigatórios: nome, sobrenome, WhatsApp e LinkedIn, além do e-mail validado. GitHub e Instagram são opcionais. Se GitHub estiver vazio ao avançar, explicar sua importância e pedir confirmação para continuar sem ele. Registrar interesse em colaborar, sem acionar nenhuma automação de colaboração: desde 2026-11-28, em etapa própria "quer colaborar?" com duas áreas opcionais (organização da comunidade; desenvolvimento da plataforma), em que nenhuma marcada significa sem interesse. Perguntar obrigatoriamente como conheceu o GayDevs, em campo de texto livre com autocomplete: App de relacionamento (Tinder, Scruff, Grindr etc.), Rede social (Instagram, Facebook, TikTok etc.), Amigos, Trabalho, Evento de tecnologia e Pesquisa na internet. A busca deve corresponder a qualquer parte das sugestões, inclusive palavras nos exemplos, ignorando caixa e acentos. Permitir resposta personalizada sem exigir seleção; não incluir opções “Outro gdev” ou “Outro”.
-6. Validar formato e domínio dos perfis LinkedIn, GitHub e Instagram. Consultar disponibilidade automaticamente apenas no GitHub via API oficial. LinkedIn e Instagram têm disponibilidade inconclusiva por padrão, com conferência manual pelo administrador; não realizar consultas automatizadas nessas redes. Bloquear links sintaticamente inválidos ou comprovadamente inexistentes pelo verificador automático; não bloquear resultados inconclusivos. Ajuste aprovado pelo gdev solicitante em 2026-11-27 (conversa ChatGPT).
+6. Validar formato e domínio dos perfis LinkedIn, GitHub e Instagram e bloquear links sintaticamente inválidos. Não consultar nenhuma rede para confirmar que o perfil existe: a existência dos três perfis é conferida manualmente pelo administrador antes da decisão de admissão. Ajuste aprovado pelo gdev solicitante em 2026-12-03 (C1), que removeu a consulta automática ao GitHub prevista em 2026-11-27.
 7. Incentivar seguir Instagram e GitHub do GayDevs e do luvittor, sem verificação automática de seguidores.
 8. Exibir termos e confirmações diretas. Registrar individualmente as versões e timestamps dos aceites exigidos:
    - Ser gay (aceite próprio) e trabalhar ou estudar com desenvolvimento de software (aceite próprio); conhecer a proposta de uma comunidade engajada e coesa, não necessariamente grande (aceite da entrada).
@@ -70,7 +70,7 @@ Dashboard/indicadores de funil; exclusão automática de candidaturas; edição 
 - REQ-002: OTP inicial, controles antispam e candidatura persistida antes da confirmação; nenhum acesso privilegiado antes da validação.
 - REQ-003: Wizard responsivo, progresso não linear, persistência de etapas e retomada autenticada.
 - REQ-004: Campos obrigatórios/opcionais, confirmação explícita da ausência de GitHub, interesse de colaboração registrado e origem obrigatória em texto livre com autocomplete.
-- REQ-005: Validação segura de formato/domínio nas três redes, disponibilidade automática no GitHub com distinção entre inexistência e resultado inconclusivo, e conferência manual de existência no LinkedIn e Instagram.
+- REQ-005: Validação segura de formato/domínio nas três redes, sem consulta automática a nenhuma delas, e conferência manual de existência dos perfis pelo administrador (C1, 2026-12-03).
 - REQ-006: Contato do scrum master fornecido exclusivamente após verificação e links de redes sociais.
 - REQ-007: Termos e autorizações individuais (desde 2026-11-28, três checks simples na etapa final; desde 2026-11-30, o das regras dos grupos abre o texto e registra a leitura, além dos aceites de proposta e privacidade na entrada), política pública no rodapé, consentimento específico antes de solicitar OTP (a consulta de perfis não tem aceite próprio desde 2026-11-28); versões e datas persistidas.
 - REQ-008: Submissão idempotente, estado pending, notificação administrativa e tela final com WhatsApp.
@@ -91,7 +91,7 @@ Dashboard/indicadores de funil; exclusão automática de candidaturas; edição 
 - Dado candidato draft, quando salva etapas e retorna mediante novo OTP, então dados, etapa e progresso são recuperados.
 - Dado candidato sem GitHub, quando tenta avançar, então confirma explicitamente a ausência antes de prosseguir.
 - Dado candidato preenchendo a origem, quando digita qualquer palavra das sugestões (ex.: Grindr ou instagram), então vê correspondências sem distinção de caixa ou acentos; pode selecionar uma sugestão ou salvar texto próprio, que fica disponível ao admin. Campo vazio impede submissão.
-- Dado link sintaticamente inválido ou perfil GitHub comprovadamente inexistente, quando informa o link, então recebe orientação para corrigir; resultado inconclusivo não bloqueia a etapa. A existência dos perfis LinkedIn e Instagram é conferida pelo administrador.
+- Dado link sintaticamente inválido, quando informa o link, então recebe orientação para corrigir. A existência dos perfis LinkedIn, GitHub e Instagram não é consultada pelo sistema; é conferida pelo administrador.
 - Dado dado obrigatório ou aceite ausente, quando tenta submeter, então permanece draft e nenhuma notificação é disparada.
 - Dada candidatura completa, quando submete, então fica pending, registra aceites/submissão e notifica admin; a tela final orienta contato via WhatsApp. Submissões duplicadas não criam outra candidatura nem outra notificação.
 - Dada candidatura pending, quando retorna por OTP, então vê a mesma tela final; não altera dados submetidos.
@@ -107,7 +107,7 @@ Dashboard/indicadores de funil; exclusão automática de candidaturas; edição 
 ## Dependências e questões abertas
 
 - Nenhum blocked by/blocking registrado na consulta GitHub da issue em 2026-11-27.
-- Dependências operacionais: transporte de e-mail existente e configuração Turnstile; telefone do scrum master no ambiente.
+- Dependências operacionais: transporte de e-mail existente e configuração Turnstile; telefone do scrum master no ambiente. Em 2026-12-03 o gdev Luciano Vettoretti confirmou que a caixa de `MAIL_FROM_ADDRESS`, destinatária do aviso diário, está funcional; o cron `schedule:run` é provisionado e conferido pelos workflows `backend-provision-scheduler.yml` e `backend-deploy.yml`.
 - Decisões para o plan: pesos exatos da barra e etapas, configuração dos limites e validade de OTP/sessões, persistência de aceites/eventos, validação externa e tratamento de falhas de notificação.
 - Questões a validar no gate de spec: texto final e finalidades do aviso de privacidade/consentimentos; forma de disponibilizar o onboarding ao membro aprovado (primeiro acesso e/ou revisita). Não presumir aprovação legal da retenção por prazo indeterminado.
 - A política de retenção e resposta a pedidos de titulares exige avaliação própria; exclusão automática está fora do escopo, sem afastar obrigações legais.
@@ -140,6 +140,10 @@ Mudanças feitas durante o QA, depois da aprovação de 2026-11-27, aprovadas it
 - B5. Lista carregada de 10 em 10 e atualização a cada 15 segundos com a aba visível.
 - B6. `ApplicantDemoSeeder` (somente `local`) cria candidaturas de demonstração com nomes de pessoas assumidamente gays e contatos inventados.
 
+## Ajustes aprovados em 2026-12-03
+
+- C1. Removida a consulta automática de existência do perfil no GitHub (`ApplicationProfileVerifier` e `ApplicationProfileProbe`), aprovada pelo gdev solicitante Luciano Vettoretti em 2026-12-03. Na prática ela quase nunca barrava um perfil: só o 410 era `invalid`, o 404 (inclusive de conta oculta) ficava `inconclusive`, o resultado não era gravado nem mostrado ao admin e a busca do DNS dependia do caminho do PHP no host. Fica só a validação de formato e domínio dos três links; a administração confere a existência dos perfis à mão, antes da decisão. Saem também o limite por IP da etapa de perfis (`links-ip`) e o campo `profile_checks` da resposta. A política de privacidade (versão `2026-11-30`, ainda não implantada) foi editada na própria migration dos textos, sem a frase "a validação do GitHub consulta o identificador informado" e sem "validar links".
+
 ## Riscos aceitos
 
 ### Candidaturas não confirmadas ficam sem exclusão automática (2026-12-02)
@@ -150,7 +154,27 @@ Os registros guardam e-mail, aceites e dados técnicos de acesso. As respostas d
 
 - **Chamadas diretas a `/start` sem passar pelo Turnstile:** criam registros `unverified`. Barreira: 20 pedidos por hora por IP (`APPLICATION_START_IP_HOUR`), contador próprio. Um bot com muitos IPs contorna o limite por IP.
 - **Pedido de código com o e-mail de outra pessoa (envio indesejado a terceiros):** exige o Turnstile. Barreiras: 1 código a cada 60 segundos e 5 por hora por e-mail, 10 por hora por IP (`APPLICATION_OTP_IP_HOUR`, contador próprio, separado do de `/start`), 50 por dia no total, e cotas de envio (100 por dia, no máximo metade do limite global).
-- **Esgotar os limites para bloquear candidatas legítimas:** pedir códigos até estourar o limite do e-mail de outra pessoa leva a candidatura não confirmada dela a `rate_limited`; em rede compartilhada, o limite por IP é gasto por poucas pessoas; e a cota global de e-mail é compartilhada com o login. Impacto baixo, porque um novo envio cria outra candidatura.
+- **Esgotar os limites para bloquear candidatas legítimas:** pedir códigos até estourar o limite do e-mail de outra pessoa leva a candidatura não confirmada dela a `rate_limited`; em rede compartilhada, o limite por IP é gasto por poucas pessoas; e a cota global de e-mail é compartilhada com o login. Impacto baixo, porque um novo envio cria outra candidatura; aceito em 2026-12-02 (a pessoa mal-intencionada não acessa dados nem confirma o e-mail, e o estado `rate_limited` serve para o admin ver a tentativa).
 - **Tentar adivinhar o código recebido:** 5 tentativas por código e 20 verificações por hora por IP.
 - **Recomeços repetidos pela mesma pessoa:** cada recomeço deixa uma candidatura `abandoned`, e a anterior fica preservada.
 - **E-mail digitado errado ou de propósito de terceiros:** fica `unverified`, sem que o titular saiba; a aba "outros" os mostra aos admins.
+
+### Dados técnicos de acesso ligados à candidatura (2026-12-02)
+
+Decisão do gdev solicitante Luciano Vettoretti em 2026-12-02: manter como está (A7). Cada evento da candidatura aponta para a observação de visita que o originou, e as requisições da sessão do candidato apontam para a sessão, o que liga a candidatura a IP, localização aproximada, aparelho e página de origem. Serve para auditoria e antiabuso e só os admins veem, na ficha. A política de privacidade já cita esses dados; o final do IP é apagado 90 dias depois do último acesso, e a localização e os dados do aparelho continuam guardados. A aba "outros" mostra aos admins e-mails nunca confirmados (B3), que podem ser de terceiros. Os dois pontos ficam como risco aceito; a T029 só os reavalia se o uso mudar.
+
+### Aviso diário depende da cota de e-mail (2026-12-02)
+
+Decisão do gdev solicitante Luciano Vettoretti em 2026-12-02: manter o aviso diário às 09:00 (`APP_TIMEZONE`) e aceitar que, com a cota de e-mail esgotada nesse horário, as candidaturas entrem no resumo do dia seguinte. A cota diária é uma janela móvel de 24 horas, não um dia de calendário, então nenhum horário a evita. Nada se perde: as candidaturas continuam na fila do admin.
+
+### Reserva de cota sem estorno (2026-12-02)
+
+Decisão do gdev solicitante Luciano Vettoretti em 2026-12-02: aceitar que `ApplicationRateLimiter::mail()` reserve as cotas da candidatura antes da global, sem devolvê-las se a global recusar. Só ocorre com a cota global cheia, quando nenhum e-mail sai de qualquer jeito. A revisão geral dos contadores encadeados, com a decisão de onde estornar, é a Issue #127 (Tech Debt, prioridade Low).
+
+### Cota de e-mail da candidatura depende do uso do login (2026-12-02)
+
+Decisão do gdev solicitante Luciano Vettoretti em 2026-12-02: manter a divisão do contador global de e-mail, em que a candidatura usa no máximo metade (e o login a outra parte). Num pico em que o login passe da metade, códigos e avisos de candidatura são recusados até a janela expirar. O volume atual está bem abaixo das cotas; se crescer, ajustar `RATE_LIMIT_GLOBAL_EMAIL_*` ou separar as cotas (revisão geral na Issue #127).
+
+### Aviso diário `unknown` não é reenviado (2026-12-03)
+
+Decisão do gdev solicitante Luciano Vettoretti em 2026-12-03: aceitar que o aviso diário marcado `unknown` (falha do servidor de e-mail no meio do envio, ou processo travado por mais de 15 minutos) não seja reenviado nem tenha reenvio manual, para nunca duplicar o aviso. Só ocorre numa falha do SMTP durante o envio. O admin pode deixar de receber o resumo daquele dia, mas as candidaturas continuam na fila; o log `applications.notification_delivery_unknown` e o status na ficha registram o caso.

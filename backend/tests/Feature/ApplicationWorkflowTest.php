@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Services\ApplicantSessions;
 use App\Services\ApplicationData;
 use App\Services\ApplicationNotifications;
-use App\Services\ApplicationProfileProbe;
 use App\Services\ApplicationRateLimiter;
 use App\Services\ApplicationTerms;
 use App\Services\EmailSender;
@@ -29,10 +28,6 @@ beforeEach(function () {
     ]);
     $this->withCredentials()->withHeaders(['Origin' => 'http://127.0.0.1:5173', 'Referer' => 'http://127.0.0.1:5173/gaydevs/platform/']);
     Mail::fake();
-    $probe = Mockery::mock(ApplicationProfileProbe::class);
-    $probe->shouldReceive('resolve')->andReturn(['8.8.8.8']);
-    $probe->shouldReceive('lookup')->andReturn(['status' => 403, 'login' => null]);
-    app()->instance(ApplicationProfileProbe::class, $probe);
 });
 
 function workflowCandidate($test): Applicant
@@ -122,9 +117,6 @@ test('candidate cannot skip steps or submit incomplete data and stale revision i
 test('profile step needs no separate consent and still requires confirming the github absence', function () {
     $a = workflowCandidate($this);
     $a->forceFill(['current_step' => 'profiles'])->save();
-    $probe = Mockery::mock(ApplicationProfileProbe::class);
-    $probe->shouldNotReceive('resolve');
-    app()->instance(ApplicationProfileProbe::class, $probe);
     $this->patchJson('/applications/steps/profiles', ['revision' => $a->revision, 'linkedin' => 'test'])->assertUnprocessable();
     expect($a->refresh()->linkedin)->toBeNull();
     $this->patchJson('/applications/steps/profiles', ['revision' => $a->revision, 'linkedin' => 'test', 'github_skip_confirmed' => true])->assertOk();
