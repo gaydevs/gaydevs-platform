@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import { fireEvent } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AdminApplications } from './AdminApplications'
+import { ApiError } from '../auth/api'
 import * as api from './api'
 import { emptyFields } from './presentation'
 import type { Detail, Page, Summary } from './api'
@@ -38,6 +39,15 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals(); intersect = null })
 
+/**
+ * Advances to the next live refresh. The interval is set in an effect, which can run after the screen already shows
+ * the data; advancing before it exists would skip the refresh, so wait for it first.
+ */
+const nextRefresh = async () => {
+  await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0))
+  await act(async () => { vi.advanceTimersByTime(ADMIN_REFRESH_INTERVAL_MS) })
+}
+
 test('the list loads the next page as its end comes into view, like the polls', async () => {
   const first = Array.from({ length: 10 }, (_, index) => card(`a${index}`, `Pessoa${index}`))
   vi.mocked(api.listApplications).mockResolvedValueOnce(page(first, 1, 2, 11)).mockResolvedValueOnce(page([card('a10', 'Ultima')], 2, 2, 11))
@@ -61,7 +71,7 @@ test('the list refreshes on its own: new applications and tab counts show up', a
     .mockResolvedValueOnce({ ...page([card('a1', 'Ana'), card('a2', 'Bruno')], 1, 1, 2), counts: { ...counts(2), approved: 1 } })
   render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
   expect(await screen.findByRole('tab', { name: 'pendentes 1' })).toBeVisible()
-  await act(async () => { vi.advanceTimersByTime(ADMIN_REFRESH_INTERVAL_MS) })
+  await nextRefresh()
   expect(await screen.findByRole('link', { name: /Bruno Teste/ })).toBeVisible()
   // One request for everything on screen (at least one page).
   expect(api.listApplications).toHaveBeenLastCalledWith('pending', 1, 10)
@@ -75,7 +85,7 @@ test('the application refreshes on its own: a decision by another admin shows up
     .mockResolvedValueOnce({ ...detail, status: 'approved', reviewed_at: '2026-11-30T10:00:00-03:00', reviewed_by_name: 'Outro Admin', events: [...detail.events!, { type: 'approved', step: null, occurred_at: '2026-11-30T10:00:00-03:00', actor_name: 'Outro Admin' }] })
   render(<AdminApplications id="candidate" user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
   expect(await screen.findByRole('button', { name: 'aprovar' })).toBeVisible()
-  await act(async () => { vi.advanceTimersByTime(ADMIN_REFRESH_INTERVAL_MS) })
+  await nextRefresh()
   expect(await screen.findByText(/^aprovada por Outro Admin em/)).toBeVisible()
   expect(screen.queryByRole('button', { name: 'aprovar' })).not.toBeInTheDocument()
   expect(within(screen.getByRole('region', { name: 'registro' })).getByText('aprovada por Outro Admin')).toBeVisible()
@@ -88,7 +98,7 @@ test('an open confirmation closes when another admin decides first', async () =>
   render(<AdminApplications id="candidate" user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
   fireEvent.click(await screen.findByRole('button', { name: 'aprovar' }))
   expect(screen.getByRole('dialog', { name: 'Aprovar esta candidatura?' })).toBeVisible()
-  await act(async () => { vi.advanceTimersByTime(ADMIN_REFRESH_INTERVAL_MS) })
+  await nextRefresh()
   expect(await screen.findByText(/^recusada por Outro Admin em/)).toBeVisible()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(api.decideApplication).not.toHaveBeenCalled()
@@ -102,7 +112,7 @@ test('notes being typed survive a refresh and are saved against the revision the
   const notes = await screen.findByRole('textbox', { name: 'observações internas' })
   expect(notes).toHaveValue('nota antiga')
   fireEvent.change(notes, { target: { value: 'minha nota' } })
-  await act(async () => { vi.advanceTimersByTime(ADMIN_REFRESH_INTERVAL_MS) })
+  await nextRefresh()
   await waitFor(() => expect(api.getApplication).toHaveBeenCalledTimes(2))
   expect(screen.getByRole('textbox', { name: 'observações internas' })).toHaveValue('minha nota')
   fireEvent.click(screen.getByRole('button', { name: 'salvar observações' }))
@@ -116,8 +126,86 @@ test('untouched notes follow the refresh', async () => {
   vi.mocked(api.getApplication).mockResolvedValueOnce(detail).mockResolvedValueOnce({ ...detail, revision: 4, admin_notes: 'nota de outro admin' })
   render(<AdminApplications id="candidate" user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
   expect(await screen.findByRole('textbox', { name: 'observações internas' })).toHaveValue('nota antiga')
-  await act(async () => { vi.advanceTimersByTime(ADMIN_REFRESH_INTERVAL_MS) })
+  await nextRefresh()
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'observações internas' })).toHaveValue('nota de outro admin'))
+})
+
+test('a list that fails to load says why and loads again on request', async () => {
+  vi.mocked(api.listApplications).mockRejectedValueOnce(new ApiError('Servidor ocupado.', 503)).mockResolvedValueOnce(page([card('a1', 'Ana')], 1, 1, 1))
+  render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Servidor ocupado.')
+  fireEvent.click(screen.getByRole('button', { name: 'tentar novamente' }))
+  expect(await screen.findByRole('link', { name: /Ana Teste/ })).toBeVisible()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a next page that fails to load says so under the list, keeping what is there', async () => {
+  const first = Array.from({ length: 10 }, (_, index) => card(`a${index}`, `Pessoa${index}`))
+  vi.mocked(api.listApplications).mockResolvedValueOnce(page(first, 1, 2, 11)).mockRejectedValueOnce(new ApiError('Falha ao carregar mais.', 503))
+  render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  expect(await screen.findByRole('link', { name: /Pessoa0 Teste/ })).toBeVisible()
+  await waitFor(() => expect(intersect).not.toBeNull())
+  await act(async () => { intersect?.() })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Falha ao carregar mais.')
+  expect(screen.getAllByRole('link', { name: /Teste/ })).toHaveLength(10)
+  // After a failure the end of the list is no longer watched, so it does not retry in a loop.
+  expect(intersect).toBeNull()
+})
+
+test('nothing refreshes while the page is hidden, and a failed refresh keeps the list', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  try {
+    vi.mocked(api.listApplications).mockResolvedValueOnce(page([card('a1', 'Ana')], 1, 1, 1)).mockRejectedValueOnce(new ApiError('Falha.', 503))
+    render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+    expect(await screen.findByRole('link', { name: /Ana Teste/ })).toBeVisible()
+    await nextRefresh()
+    expect(api.listApplications).toHaveBeenCalledOnce()
+    visibility.mockReturnValue('visible')
+    await nextRefresh()
+    await waitFor(() => expect(api.listApplications).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('link', { name: /Ana Teste/ })).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  } finally {
+    visibility.mockRestore()
+  }
+})
+
+test('an application that fails to load says why and loads again on request', async () => {
+  vi.mocked(api.getApplication).mockRejectedValueOnce(new ApiError('Candidatura não encontrada.', 404)).mockResolvedValueOnce(detail)
+  render(<AdminApplications id="candidate" user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Candidatura não encontrada.')
+  fireEvent.click(screen.getByRole('button', { name: 'tentar novamente' }))
+  expect(await screen.findByRole('button', { name: 'aprovar' })).toBeVisible()
+})
+
+test('notes that fail to save show the error, and trying again reloads the application', async () => {
+  vi.mocked(api.getApplication).mockResolvedValueOnce(detail).mockResolvedValueOnce({ ...detail, admin_notes: 'nota de outro admin', revision: 4 })
+  vi.mocked(api.saveNotes).mockRejectedValue(new ApiError('Servidor ocupado.', 503))
+  render(<AdminApplications id="candidate" user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  fireEvent.change(await screen.findByRole('textbox', { name: 'observações internas' }), { target: { value: 'minha nota' } })
+  fireEvent.click(screen.getByRole('button', { name: 'salvar observações' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Servidor ocupado.')
+  fireEvent.click(screen.getByRole('button', { name: 'tentar novamente' }))
+  await waitFor(() => expect(api.getApplication).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+})
+
+test('the record names the restarts, the limit, a new application and unknown events', async () => {
+  vi.mocked(api.getApplication).mockResolvedValueOnce({ ...detail, events: [
+    { type: 'abandoned', step: null, occurred_at: '2026-11-28T06:41:00-03:00', actor_name: null },
+    { type: 'rate_limited', step: null, occurred_at: '2026-11-28T06:42:00-03:00', actor_name: null },
+    { type: 'reapplication', step: null, occurred_at: '2026-11-28T06:42:30-03:00', actor_name: null },
+    { type: 'imported', step: null, occurred_at: '2026-11-28T06:43:00-03:00', actor_name: null },
+  ] })
+  render(<AdminApplications id="candidate" user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  const record = await screen.findByRole('region', { name: 'registro' })
+  for (const text of ['recomeçou com o mesmo e-mail antes de confirmar o código', 'pedido de código recusado pelo limite de tentativas', 'começou uma nova candidatura depois da recusa']) {
+    expect(within(record).getByText(text)).toBeVisible()
+  }
+  expect([...record.querySelectorAll('.commit-badge')].map(badge => badge.textContent)).toEqual(expect.arrayContaining(['recomeço', 'limite', 'nova candidatura', 'imported']))
+  // An event the screen does not know yet shows its raw type instead of disappearing.
+  expect(within(record).getAllByText('imported')).toHaveLength(2)
 })
 
 test('the record lists the lifecycle events and is never empty', async () => {

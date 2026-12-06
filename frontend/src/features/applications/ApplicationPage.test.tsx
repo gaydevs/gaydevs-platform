@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ApplicationPage } from './ApplicationPage'
@@ -9,7 +9,7 @@ import * as api from './api'
 import { displayWhatsapp, documentScrollPercent, emptyFields, formatPhone, isKnownDdi, isValidWhatsapp, nextPhoneDigits, phonePlaceholder, originOptions, sanitizeHandle, splitWhatsapp, handleValue, matchingSuggestions, progress } from './presentation'
 import type { Session, Step } from './api'
 vi.mock('./api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),startApplication:vi.fn(),issueCode:vi.fn(),verifyCode:vi.fn(),saveStep:vi.fn(),submitApplication:vi.fn(),exitCandidate:vi.fn()}))
-vi.mock('./Turnstile',()=>({Turnstile:({onToken}:{onToken:(v:string)=>void})=><button type="button" onClick={()=>onToken('test-token')}>validar antispam</button>}))
+vi.mock('./Turnstile',()=>({Turnstile:({onToken,onError}:{onToken:(v:string)=>void;onError:()=>void})=><><button type="button" onClick={()=>onToken('test-token')}>validar antispam</button><button type="button" onClick={onError}>falhar antispam</button></>}))
 // The check labels come from the terms API (database), as in production.
 const checkLabels:Record<string,string>={gay:'sou gay',developer:'estudo ou trabalho com desenvolvimento de software',values:'entendi a proposta progressista e de esquerda da comunidade',sfw:'entendi as regras dos grupos SFW e NSFW',nsfw:'entendi as regras dos grupos SFW e NSFW',community:'conheço a proposta',personal_data:'autorizo o tratamento dos meus dados, conforme política de privacidade'}
 const linkTexts:Record<string,string>={community:'proposta',values:'proposta progressista e de esquerda',personal_data:'política de privacidade',sfw:'regras dos grupos SFW e NSFW',nsfw:'regras dos grupos SFW e NSFW'}
@@ -533,6 +533,300 @@ test('the progressive proposal opens from its own check like the rules, and each
   const payload=vi.mocked(api.saveStep).mock.calls[0][1] as {opened_documents:object;scrolled_documents:object}
   expect(payload.opened_documents).toEqual({values:'progressive-v1'})
   expect(payload.scrolled_documents).toEqual({values:100})
+})
+
+// Accepts both entry checks and sends the e-mail, reaching the security check.
+const toSecurityCheck=async(ui:ReturnType<typeof userEvent.setup>)=>{
+  await ui.click(await screen.findByText('conheço a'))
+  await ui.click(screen.getByText('autorizo o tratamento dos meus dados, conforme'))
+  await ui.type(screen.getByLabelText('E-mail'),'test@example.test{Enter}')
+  await screen.findByRole('heading',{name:'verificação de segurança'})
+}
+
+test('a member confirming the code is sent to the member login, without loading an application',async()=>{
+  const ui=userEvent.setup()
+  const onLogin=vi.fn()
+  vi.mocked(api.issueCode).mockResolvedValue({otp_request_id:'otp',expires_at:new Date(Date.now()+600000).toISOString()})
+  vi.mocked(api.verifyCode).mockResolvedValue({status:'member'})
+  render(<ApplicationPage home="/" onLogin={onLogin} onMemberRefresh={vi.fn()}/>)
+  await toSecurityCheck(ui)
+  await ui.click(screen.getByRole('button',{name:'validar antispam'}))
+  await screen.findByLabelText('dígito 1 do código')
+  await ui.keyboard('123456')
+  expect(await screen.findByRole('heading',{name:'já é gdev?'})).toBeVisible()
+  expect(screen.getByText('Entre com o login de membro para acessar a plataforma.')).toBeVisible()
+  expect(api.getCandidate).toHaveBeenCalledTimes(1)
+  await ui.click(screen.getByRole('button',{name:'entrar'}))
+  expect(onLogin).toHaveBeenCalledOnce()
+})
+
+test('an approved application shows the member login instead of the journey',async()=>{
+  vi.mocked(api.getCandidate).mockResolvedValue({status:'approved'})
+  page()
+  expect(await screen.findByRole('heading',{name:'já é gdev?'})).toBeVisible()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+})
+
+test('a rejected application starts over from the e-mail',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({status:'rejected'})
+  vi.mocked(api.exitCandidate).mockResolvedValue()
+  page()
+  expect(await screen.findByText('Você pode iniciar uma nova candidatura confirmando seu e-mail.')).toBeVisible()
+  await ui.click(screen.getByRole('button',{name:'nova candidatura'}))
+  expect(await screen.findByRole('heading',{name:'quero ser um gdev'})).toBeVisible()
+  expect(api.exitCandidate).toHaveBeenCalledOnce()
+  expect(screen.getByRole('checkbox',{name:'conheço a proposta'})).not.toBeChecked()
+})
+
+test('closed applications say so, and "tentar novamente" loads them once they reopen',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getConfig).mockResolvedValue({enabled:false,sitekey:'test',cooldown:60})
+  page()
+  expect(await screen.findByText('Cadastro temporariamente indisponível.')).toBeVisible()
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  vi.mocked(api.getConfig).mockResolvedValue({enabled:true,sitekey:'test',cooldown:60})
+  await ui.click(screen.getByRole('button',{name:'tentar novamente'}))
+  expect(await screen.findByRole('checkbox',{name:'conheço a proposta'})).toBeVisible()
+  expect(screen.queryByText('Cadastro temporariamente indisponível.')).not.toBeInTheDocument()
+})
+
+test('a failure loading the page shows the error and a way to retry',async()=>{
+  vi.mocked(api.getTerms).mockRejectedValue(new ApiError('Serviço indisponível.',503))
+  page()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Serviço indisponível.')
+  expect(screen.getByRole('button',{name:'tentar novamente'})).toBeEnabled()
+})
+
+test('a draft accepted under an old privacy policy asks to confirm the e-mail again',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,consents:[{consent_key:'personal_data',version:'v0',accepted_at:'2026-11-27T00:00:00Z'}]})
+  vi.mocked(api.exitCandidate).mockResolvedValue()
+  page()
+  expect(await screen.findByText('Confirme novamente seu e-mail para aceitar a versão atual da política de privacidade.')).toBeVisible()
+  expect(screen.queryByRole('textbox',{name:'Nome'})).not.toBeInTheDocument()
+  await ui.click(screen.getByRole('button',{name:'confirmar e-mail novamente'}))
+  expect(await screen.findByRole('heading',{name:'quero ser um gdev'})).toBeVisible()
+  expect(api.exitCandidate).toHaveBeenCalledOnce()
+})
+
+test('server validation errors show under their field, and "voltar" clears them',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:'whatsapp'})
+  vi.mocked(api.saveStep).mockRejectedValue(new ApiError('Dados inválidos.',422,undefined,undefined,{whatsapp:['Número de WhatsApp inválido.']}))
+  page()
+  const phone=await screen.findByRole('textbox',{name:'WhatsApp com DDD'})
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  const message=await screen.findByText('Número de WhatsApp inválido.',{selector:'small'})
+  expect(message).toHaveClass('application-error')
+  expect(phone).toHaveAttribute('aria-invalid','true')
+  expect(screen.getByRole('heading',{name:'qual seu zap?'})).toBeVisible()
+  await ui.click(screen.getByRole('button',{name:'voltar'}))
+  expect(await screen.findByRole('heading',{name:'quem é você?'})).toBeVisible()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  // The first step has nowhere to go back to.
+  expect(screen.queryByRole('button',{name:'voltar'})).not.toBeInTheDocument()
+})
+
+test('an expired session returns to the e-mail screen with the message',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:'identification'})
+  vi.mocked(api.saveStep).mockRejectedValue(new ApiError('Sua sessão expirou.',401))
+  page()
+  await screen.findByRole('heading',{name:'quem é você?'})
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(await screen.findByRole('heading',{name:'quero ser um gdev'})).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('Sua sessão expirou.')
+  expect(screen.queryByRole('link',{name:/scrum master/})).not.toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+})
+
+test('a conflict reloads the application where it really is and keeps the message',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValueOnce({...complete,current_step:'identification'}).mockResolvedValueOnce({...complete,current_step:'origin',revision:3})
+  vi.mocked(api.saveStep).mockRejectedValue(new ApiError('A candidatura foi alterada em outra aba.',409))
+  page()
+  await screen.findByRole('heading',{name:'quem é você?'})
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(await screen.findByRole('heading',{name:'como conheceu o gaydevs?'})).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('A candidatura foi alterada em outra aba.')
+  expect(api.getCandidate).toHaveBeenCalledTimes(2)
+})
+
+test('a failed security check offers "voltar", which keeps the e-mail to try again',async()=>{
+  const ui=userEvent.setup()
+  page()
+  await toSecurityCheck(ui)
+  await ui.click(screen.getByRole('button',{name:'falhar antispam'}))
+  expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar a proteção antispam. Tente novamente.')
+  expect(screen.queryByRole('button',{name:'validar antispam'})).not.toBeInTheDocument()
+  await ui.click(screen.getByRole('button',{name:'voltar'}))
+  expect(await screen.findByRole('heading',{name:'quero ser um gdev'})).toHaveClass('application-screen--back')
+  expect(screen.getByLabelText('E-mail')).toHaveValue('test@example.test')
+  await ui.type(screen.getByLabelText('E-mail'),'{Enter}')
+  expect(await screen.findByRole('button',{name:'validar antispam'})).toBeVisible()
+  expect(api.startApplication).toHaveBeenCalledTimes(2)
+  expect(api.issueCode).not.toHaveBeenCalled()
+})
+
+test('"voltar" on the code screen returns to the e-mail without checking any code',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.issueCode).mockResolvedValue({otp_request_id:'otp',expires_at:new Date(Date.now()+600000).toISOString()})
+  page()
+  await toSecurityCheck(ui)
+  await ui.click(screen.getByRole('button',{name:'validar antispam'}))
+  await screen.findByRole('heading',{name:'confirme seu e-mail'})
+  await ui.click(screen.getByRole('button',{name:'voltar'}))
+  expect(await screen.findByRole('heading',{name:'quero ser um gdev'})).toHaveClass('application-screen--back')
+  expect(screen.getByLabelText('E-mail')).toHaveValue('test@example.test')
+  expect(api.verifyCode).not.toHaveBeenCalled()
+})
+
+test('an unknown DDI shakes instead of saving, and a foreign number is sent in international form',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'whatsapp'})
+  vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'profiles',revision:2})
+  page()
+  const ddi=await screen.findByRole('textbox',{name:'DDI'})
+  const phone=screen.getByRole('textbox',{name:'WhatsApp com DDD'})
+  await ui.clear(ddi)
+  await ui.type(ddi,'999')
+  await ui.type(phone,'912345678')
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(api.saveStep).not.toHaveBeenCalled()
+  expect(ddi.closest('.field-control')).toHaveClass('application-invalid')
+  await ui.clear(ddi)
+  await ui.type(ddi,'351')
+  expect(phone).toHaveValue('912 345 678')
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('whatsapp',{revision:1,whatsapp:'+351912345678'}))
+})
+
+test('a saved final step restores only the acceptances of the current versions',async()=>{
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:'terms',consents:complete.consents!.map(c=>c.consent_key==='values'?{...c,version:'v0'}:c)})
+  page()
+  await screen.findByRole('heading',{name:'só pra confirmar'})
+  expect(screen.getByRole('checkbox',{name:'sou gay'})).toBeChecked()
+  expect(screen.getByRole('checkbox',{name:'entendi as regras dos grupos SFW e NSFW'})).toBeChecked()
+  expect(screen.getByRole('checkbox',{name:'entendi a proposta progressista e de esquerda da comunidade'})).not.toBeChecked()
+})
+
+test('the document link of a final check opens with Space, closes by its button, and does nothing while the step is saving',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:'terms'})
+  vi.mocked(api.saveStep).mockImplementation(()=>new Promise(()=>{}))
+  page()
+  const link=await screen.findByRole('button',{name:'regras dos grupos SFW e NSFW'})
+  link.focus()
+  await ui.keyboard(' ')
+  expect(screen.getByRole('dialog',{name:'Regras dos grupos'})).toBeVisible()
+  expect(screen.getByRole('checkbox',{name:'entendi as regras dos grupos SFW e NSFW'})).toBeChecked()
+  await ui.click(screen.getByRole('button',{name:'fechar regras'}))
+  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await ui.click(screen.getByRole('button',{name:'finalizar'}))
+  expect(link).toHaveAttribute('aria-disabled','true')
+  await ui.click(link)
+  link.focus()
+  await ui.keyboard(' ')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('typing a GitHub after confirming to go without it hides and undoes that confirmation',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:'profiles',fields:{...complete.fields!,github:null,github_skip_confirmed:true}})
+  vi.mocked(api.saveStep).mockResolvedValue({...complete,current_step:'origin',revision:2})
+  page()
+  const skip=await screen.findByLabelText(/Confirmo que quero continuar sem ele/)
+  expect(skip).toBeChecked()
+  expect(skip.closest('.application-reveal')).toHaveClass('application-reveal--open')
+  // Only characters valid in a GitHub user name are kept.
+  await ui.type(screen.getByRole('textbox',{name:'GitHub'}),'Octo.Cat')
+  expect(screen.getByRole('textbox',{name:'GitHub'})).toHaveValue('octocat')
+  expect(skip.closest('.application-reveal')).not.toHaveClass('application-reveal--open')
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('profiles',expect.objectContaining({github:'octocat',github_skip_confirmed:false})))
+})
+
+test('server errors also show under the name and profile fields',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:'identification'})
+  vi.mocked(api.saveStep).mockRejectedValueOnce(new ApiError('Dados inválidos.',422,undefined,undefined,{first_name:['Informe o nome completo.']}))
+  page()
+  const name=await screen.findByRole('textbox',{name:'Nome'})
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(await screen.findByText('Informe o nome completo.',{selector:'small'})).toBeVisible()
+  expect(name).toHaveAttribute('aria-invalid','true')
+  expect(screen.getByRole('textbox',{name:'Sobrenome'})).toHaveAttribute('aria-invalid','false')
+  cleanup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:'profiles'})
+  vi.mocked(api.saveStep).mockRejectedValueOnce(new ApiError('Dados inválidos.',422,undefined,undefined,{github:['Perfil do GitHub inválido.']}))
+  page()
+  const github=await screen.findByRole('textbox',{name:'GitHub'})
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(await screen.findByText('Perfil do GitHub inválido.',{selector:'small'})).toBeVisible()
+  expect(github).toHaveAttribute('aria-invalid','true')
+})
+
+test('the origin suggestions close with Escape and when the field loses focus',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'origin'})
+  page()
+  const origin=await screen.findByRole('combobox',{name:'Como conheceu o gaydevs?'})
+  await ui.type(origin,'gr')
+  expect(screen.getByRole('listbox',{name:'sugestões de origem'})).toBeVisible()
+  expect(origin).toHaveAttribute('aria-expanded','true')
+  await ui.keyboard('{Escape}')
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  expect(origin).toHaveAttribute('aria-expanded','false')
+  await ui.type(origin,'i')
+  expect(screen.getByRole('listbox',{name:'sugestões de origem'})).toBeVisible()
+  await ui.click(screen.getByRole('heading',{name:'como conheceu o gaydevs?'}))
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  expect(origin).toHaveValue('gri')
+})
+
+test('the shake ends with its animation, so the next attempt can shake again',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue(draft)
+  page()
+  const surname=await screen.findByRole('textbox',{name:'Sobrenome'})
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  const shell=surname.closest('.field-control')!
+  expect(shell).toHaveClass('application-invalid')
+  fireEvent.animationEnd(shell)
+  expect(shell).not.toHaveClass('application-invalid')
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(shell).toHaveClass('application-invalid')
+})
+
+test('the card follows the height of its content, animating only while screens swipe',async()=>{
+  const ui=userEvent.setup()
+  const observers:{callback:ResizeObserverCallback;disconnect:ReturnType<typeof vi.fn>}[]=[]
+  vi.stubGlobal('ResizeObserver',class {
+    disconnect=vi.fn()
+    constructor(callback:ResizeObserverCallback){observers.push({callback,disconnect:this.disconnect})}
+    observe(){}
+  })
+  const height=vi.spyOn(HTMLElement.prototype,'offsetHeight','get').mockReturnValue(321)
+  try {
+    vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'whatsapp'})
+    const {unmount}=page()
+    await screen.findByRole('heading',{name:'qual seu zap?'})
+    const viewport=document.querySelector<HTMLElement>('.application-panel__viewport')!
+    expect(viewport.style.height).toBe('')
+    act(()=>observers.forEach(observer=>observer.callback([],{} as ResizeObserver)))
+    expect(viewport.style.height).toBe('321px')
+    expect(viewport).not.toHaveClass('application-panel__viewport--resizing')
+    await ui.click(screen.getByRole('button',{name:'voltar'}))
+    expect(viewport).toHaveClass('application-panel__viewport--resizing')
+    await waitFor(()=>expect(viewport).not.toHaveClass('application-panel__viewport--resizing'))
+    unmount()
+    expect(observers.every(observer=>observer.disconnect.mock.calls.length===1)).toBe(true)
+  } finally {
+    height.mockRestore()
+    vi.unstubAllGlobals()
+  }
 })
 
 test('finishing without opening the rules sends no reading',async()=>{
