@@ -90,3 +90,50 @@ Aprovados item a item pelo gdev solicitante Luciano Vettoretti em 2026-12-01; o 
 - Estados `abandoned` e `rate_limited` e gravação dos aceites de entrada no `/start` (A1 e A2) permanecem como descritos nos ajustes finais do QA.
 - Admin: abas por status (`?status=`), contagens, lista paginada de 10 em 10 e atualização a cada 15 segundos, ficha com registro e aceites, modal de confirmação com salvamento de observações e conflito por `revision`.
 - Dados de demonstração: `ApplicantDemoSeeder`, somente em `local`; o deploy nunca roda seeders.
+
+## Ajuste aprovado em 2026-12-06 — data de nascimento (D1)
+
+Implementa o D1 da spec, aprovado pelo gdev solicitante Luciano Vettoretti em 2026-12-06. Plan aprovado pelo mesmo gdev em 2026-12-06, em conversa com o agente durante o QA da PR #121 ("aprovado, segue pras tasks e implementa"), o que autoriza tasks e implementação, não review, merge ou release.
+
+- **Dados.** Coluna `birth_date` (`date`, nullable até a etapa) na migration `2026_11_27_000000_create_applicants_table`, logo depois de `last_name`; a migration ainda não foi para produção e é editada no lugar, sem migration nova. `Applicant`: fillable e cast `date`. `ApplicationData::fields()` devolve `birth_date` (`Y-m-d`). Sem coluna de menoridade: a idade é sempre calculada da data, no fuso `APP_TIMEZONE`.
+- **Etapa.** `birth_date` entra em `ApplicationData::STEPS` e `EDITABLE_STEPS` entre `identification` e `whatsapp`. `ApplicationData::birthDate()` valida `Y-m-d`, não futura e idade até 120 anos. No `PATCH /applications/steps/birth_date`:
+  - maior de 18: grava e avança, como as demais etapas;
+  - menor de 18: grava a data, mantém `current_step = birth_date`, incrementa `revision` e registra o evento `minor_blocked` (sem conteúdo do campo); a resposta traz `minor: true`;
+  - data gravada que ainda resulta em menor de 18: o PATCH é recusado (422, "a data de nascimento não pode ser alterada; fale com a administração"), qualquer que seja a data enviada;
+  - etapas seguintes já são barradas por `ensureStep`, porque `current_step` não avança.
+- **Ao completar 18.** `GET /applications/session` devolve `minor` calculado no momento. Com `minor: false` e `current_step = birth_date`, a etapa mostra a data gravada e permite avançar (o PATCH com a mesma data passa a valer como maior de 18). Nenhuma tarefa agendada.
+- **Submissão.** `validateSubmission()` exige `birth_date` válida e idade de pelo menos 18 anos no momento da submissão.
+- **Admin.** A lista (`GET /applications`) ganha `minor` (booleano calculado), sem a data. A ficha (`GET /applications/{id}`) ganha `birth_date`; idade, signo e os avisos de menor de 18 e de menor de 12 são calculados no frontend (`presentation.ts`), sem gravar. O aviso de menor de 12 orienta a conversar e anonimizar pelo atendimento manual. O evento `minor_blocked` aparece no registro da ficha.
+- **Frontend do candidato.** Nova etapa no wizard com `<input type="date">` e rótulo acessível. Se a idade calculada no navegador for menor de 18, um modal de confirmação ("Você nasceu em DD/MM/AAAA, então tem N anos. Está certo?", com "corrigir data" e "confirmar"), usando o `ConfirmDialog` das confirmações do admin e das enquetes. Depois de gravada a data de menor, a etapa mostra o bloqueio com o link do WhatsApp do scrum master, sem campo editável e sem "avançar"; ao retomar, a tela volta direto ao bloqueio. A revisão final do candidato e a do admin listam a data de nascimento.
+- **Progresso.** identification 45, birth_date 50, whatsapp 55, profiles 62, origin 70, collaboration 78, terms 86, ready 99, submitted 100.
+- **Política de privacidade.** A seção "Dados e finalidades" da versão `2026-11-30` passa a citar a data de nascimento e suas finalidades: confirmar a maioridade, apoiar a análise da candidatura e estatísticas agregadas da comunidade. Editada no lugar na migration `2026_11_26_000000_create_terms_documents_tables`, como no C1, porque a versão ainda não foi implantada. `docs/privacy-operations.md` ganha o procedimento manual de correção da data e de anonimização de candidatura de menor de 12.
+- **Seeder.** `ApplicantDemoSeeder` grava datas de maiores de 18 nas candidaturas já preenchidas e acrescenta uma candidatura `draft` de menor de 18 parada em `birth_date`, com o evento `minor_blocked`.
+- **Banco local.** Depois das migrations editadas, `php artisan migrate:fresh --seed` no MySQL local (`.env`). Isso apaga todos os dados locais, inclusive o membro de teste; só executar com confirmação do gdev no momento.
+- **Validação.**
+  - Pest: etapa nova, limites de data (hoje, futuro, 120 anos), aniversário de 18 hoje e amanhã, 29 de fevereiro, menor gravado e travado, desbloqueio ao completar 18, submissão de menor recusada, `minor` na lista e `birth_date` na ficha, ordem de etapas e progresso.
+  - Vitest: etapa, confirmação do menor, bloqueio e retomada, idade e signo nas fronteiras (incluindo 29 de fevereiro e virada de signo), avisos de menor de 18 e de 12 na ficha.
+  - Testes afetados primeiro; no fim, suítes completas, lint e typecheck. Mutação (Stryker) em `presentation.ts` para idade e signo.
+- **Fora deste ajuste.** Estatística por faixa etária e aniversários no grupo (Issue própria, a criar).
+
+## Ajuste aprovado em 2026-12-07 — aba "menores de 18" (D2)
+
+Implementa o D2 da spec, aprovado pelo gdev solicitante Luciano Vettoretti em 2026-12-07. Sem migration, coluna ou estado novos. O mesmo gdev respondeu ao pedido de aprovação deste plan, em 2026-12-07, com "nos testes tbm tire prints para eu ver funcionando"; o agente tomou a resposta como aprovação para seguir com tasks e implementação, com prints do fluxo real. Não autoriza review, merge ou release.
+
+- **Critério único.** `ApplicationData::minorBirthCutoff()` devolve a data limite: hoje em `APP_TIMEZONE` menos 18 anos, com `subYearsNoOverflow` (em 29 de fevereiro o limite é 28 de fevereiro, não 1º de março). Uma data de nascimento posterior ao limite é de menor. `isMinor()` passa a usar o mesmo limite, para que a marca da lista e a aba nunca discordem. Teste de equivalência com `age()` nas fronteiras: aniversário de 18 hoje e amanhã, nascido em 29 de fevereiro num ano comum e hoje em 29 de fevereiro.
+- **API (`GET /applications`).**
+  - Nova aba `minors`, aceita em `status`.
+  - `minors`: `status = draft` e `birth_date > limite`, ordenada como "em andamento" (atividade mais recente primeiro).
+  - `draft`: passa a excluir essas candidaturas (`birth_date` nula ou até o limite).
+  - `counts` ganha `minors`, e `draft` deixa de contá-las. As outras contagens não mudam. Os menores continuam fora de "outros", porque estão em `draft`.
+- **Frontend.**
+  - `AdminTab` ganha `minors`.
+  - `adminTabs` fica na ordem pendentes, em andamento, menores de 18, aprovadas, recusadas e outros.
+  - Rótulo "menores de 18". A mensagem de aba vazia, "Nenhuma candidatura parada por idade agora.", aparece quando a atualização automática esvazia a aba aberta.
+  - O esqueleto de carregamento não mostra a aba nova, que é rara.
+  - A regra de exibição das abas (só com candidaturas ou aberta) e a ida para a primeira aba com candidaturas quando a atual esvazia já existem e valem para a nova aba sem código novo.
+  - O card continua com "parou em data de nascimento · menor de 18", e a ficha não muda.
+- **Seeder.** A candidatura de menor do `ApplicantDemoSeeder` passa a aparecer na nova aba, sem mudança no seeder; o teste do seeder confere a contagem `minors`.
+- **Validação.**
+  - Pest: filtro e ordem da aba `minors`, `draft` sem menores, contagens, menor que completa 18 volta para `draft`, rascunho sem data fica em `draft`, `status` inválido recusado, equivalência do limite com `age()`.
+  - Vitest: aba visível só com contagem, rótulo e ordem, navegação por `?status=minors`, ida para outra aba quando esvazia.
+  - Testes afetados primeiro; no fim, suítes completas, lint e typecheck.

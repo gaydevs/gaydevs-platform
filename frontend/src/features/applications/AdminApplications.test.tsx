@@ -19,7 +19,7 @@ const detail:Detail={id:'candidate',status:'pending',first_name:'Test',last_name
     {consent_key:'gay',version:'d6',accepted_at:'2026-11-27T11:50:00Z',text:'sou gay'},
   ],
   admin_notes:null,whatsapp_url:'https://wa.me/5511999887766',reviewed_at:null,reviewed_by:null,notification_status:'sent'}
-const page:Page={current_page:1,last_page:1,total:2,status:'pending',counts:{pending:2,draft:1,approved:3,rejected:0,others:0},data:[
+const page:Page={current_page:1,last_page:1,total:2,status:'pending',counts:{pending:2,draft:1,minors:0,approved:3,rejected:0,others:0},data:[
   {id:'a1',first_name:'Ana',last_name:'Souza',status:'pending',submitted_at:new Date(Date.now()-3*86_400_000).toISOString(),referral_source:'amigo',collaboration_interest:true},
   {id:'b2',first_name:'Bruno',last_name:'Lima',status:'pending',submitted_at:new Date(Date.now()-2*3_600_000).toISOString(),referral_source:null,collaboration_interest:false},
 ]}
@@ -47,7 +47,7 @@ test('without a session on one application the dialog opens over that applicatio
   // Mirrors the detail: no hero (the brand lives in the second header line), heading, form rows and decision panel.
   expect(document.querySelector('.section-hero')).not.toBeInTheDocument()
   expect(document.querySelector('.skeleton-detail.application-admin-detail h1 .skeleton__text')).toBeInTheDocument()
-  expect(document.querySelectorAll('.application-review__row dd .skeleton__text')).toHaveLength(7)
+  expect(document.querySelectorAll('.application-review__row dd .skeleton__text')).toHaveLength(8)
   expect(document.querySelectorAll('.application-decision .skeleton__button')).toHaveLength(4)
   expect(api.getApplication).not.toHaveBeenCalled()
 })
@@ -87,14 +87,14 @@ test('the pending tab shows cards like the poll cards, linking to each applicati
   expect(onNavigate).toHaveBeenCalledTimes(1)
 })
 test('without any application there are no tabs, only a message',async()=>{
-  vi.mocked(api.listApplications).mockResolvedValue({...page,total:0,data:[],counts:{pending:0,draft:0,approved:0,rejected:0,others:0}})
+  vi.mocked(api.listApplications).mockResolvedValue({...page,total:0,data:[],counts:{pending:0,draft:0,minors:0,approved:0,rejected:0,others:0}})
   render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()}/>)
   expect(await screen.findByText('Nenhuma candidatura ainda.')).toBeVisible()
   expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
 })
 test('an empty pending tab opens the first tab with applications',async()=>{
   window.history.replaceState(null,'','/applicants')
-  const counts={pending:0,draft:0,approved:0,rejected:0,others:1}
+  const counts={pending:0,draft:0,minors:0,approved:0,rejected:0,others:1}
   vi.mocked(api.listApplications).mockResolvedValueOnce({...page,total:0,data:[],counts}).mockResolvedValueOnce({...page,status:'others',total:1,counts,data:[
     {id:'o1',first_name:null,last_name:null,email:'codigo@example.test',status:'unverified',submitted_at:null,created_at:new Date(Date.now()-2*3_600_000).toISOString()},
   ]})
@@ -123,6 +123,7 @@ test('tabs switch the list, keep the hero and remember the tab in the address',a
   const drafts:Page={...page,status:'draft',data:[
     {id:'d1',first_name:null,last_name:null,email:'nova@example.test',status:'draft',submitted_at:null,current_step:'identification',updated_at:new Date(Date.now()-20*60_000).toISOString()},
     {id:'d2',first_name:'Pedro',last_name:'Saraiva',email:'pedro@example.test',status:'draft',submitted_at:null,current_step:'profiles',updated_at:new Date(Date.now()-26*3_600_000).toISOString()},
+    {id:'d3',first_name:'Caio',last_name:'Novo',email:'caio@example.test',status:'draft',submitted_at:null,current_step:'birth_date',minor:true,updated_at:new Date(Date.now()-3_600_000).toISOString()},
   ]}
   let resolveDrafts:(value:Page)=>void=()=>undefined
   vi.mocked(api.listApplications).mockResolvedValue(page).mockResolvedValueOnce(page).mockReturnValueOnce(new Promise<Page>(resolve=>{resolveDrafts=resolve}))
@@ -141,8 +142,44 @@ test('tabs switch the list, keep the hero and remember the tab in the address',a
   expect(within(unnamed).getByText('atualizada agora')).toBeVisible()
   expect(within(unnamed).getByText('parou em nome')).toBeVisible()
   expect(within(screen.getByRole('link',{name:/Pedro Saraiva/})).getByText('parou em perfis')).toBeVisible()
+  // A minor stopped at the birth date is marked on the card.
+  expect(within(screen.getByRole('link',{name:/Caio Novo/})).getByText('parou em data de nascimento · menor de 18')).toBeVisible()
   await ui.click(screen.getByRole('tab',{name:'pendentes 2'}))
   expect(window.location.search).toBe('')
+})
+test('minors stopped by age have their own tab, after em andamento, only while there are any',async()=>{
+  const ui=userEvent.setup()
+  window.history.replaceState(null,'','/applicants')
+  const counts={pending:2,draft:1,minors:2,approved:3,rejected:0,others:0}
+  const minors:Page={...page,status:'minors',total:2,counts,data:[
+    {id:'m1',first_name:'Caio',last_name:'Novo',email:'caio@example.test',status:'draft',submitted_at:null,current_step:'birth_date',minor:true,updated_at:new Date(Date.now()-3_600_000).toISOString()},
+    {id:'m2',first_name:'Davi',last_name:'Jovem',email:'davi@example.test',status:'draft',submitted_at:null,current_step:'birth_date',minor:true,updated_at:new Date(Date.now()-2*86_400_000).toISOString()},
+  ]}
+  vi.mocked(api.listApplications).mockResolvedValueOnce({...page,counts}).mockResolvedValue(minors)
+  render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()}/>)
+  const tabs=await screen.findByRole('tablist',{name:'candidaturas por situação'})
+  expect(within(tabs).getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['pendentes 2','em andamento 1','menores de 18 2','aprovadas 3'])
+  await ui.click(within(tabs).getByRole('tab',{name:'menores de 18 2'}))
+  expect(api.listApplications).toHaveBeenLastCalledWith('minors',1,10)
+  expect(window.location.search).toBe('?status=minors')
+  // The card is the same as in "em andamento": where it stopped and the mark.
+  const caio=await screen.findByRole('link',{name:/Caio Novo/})
+  expect(within(caio).getByText('em andamento')).toBeVisible()
+  expect(within(caio).getByText('parou em data de nascimento · menor de 18')).toBeVisible()
+  expect(screen.getByRole('link',{name:/Davi Jovem/})).toBeVisible()
+  window.history.replaceState(null,'','/')
+})
+test('without minors the tab is hidden; opened by the address it says so, then moves to a tab with applications',async()=>{
+  window.history.replaceState(null,'','/applicants?status=minors')
+  const counts={pending:2,draft:1,minors:0,approved:3,rejected:0,others:0}
+  vi.mocked(api.listApplications).mockResolvedValueOnce({...page,status:'minors',total:0,data:[],counts}).mockResolvedValue({...page,counts})
+  render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()}/>)
+  expect(api.listApplications).toHaveBeenCalledWith('minors',1,10)
+  // The last minor turned 18 (or was anonymized): the list goes to the first tab with applications.
+  expect(await screen.findByRole('link',{name:/Ana Souza/})).toBeVisible()
+  expect(window.location.search).toBe('')
+  expect(screen.queryByRole('tab',{name:/menores de 18/})).not.toBeInTheDocument()
+  window.history.replaceState(null,'','/')
 })
 test('decided tabs say when and by whom',async()=>{
   window.history.replaceState(null,'','/applicants?status=approved')
@@ -306,4 +343,32 @@ test('an application in progress opens read-only, saying where it stopped',async
   expect(screen.getByText('começou há 2 dias')).toBeVisible()
   for (const name of ['aprovar','recusar','salvar observações']) expect(screen.queryByRole('button',{name})).not.toBeInTheDocument()
   expect(within(screen.getByRole('region',{name:'registro'})).queryByText('candidatura enviada')).not.toBeInTheDocument()
+})
+const minorDetail=(birth_date:string):Detail=>({...detail,status:'draft',current_step:'birth_date',submitted_at:null,email_verified_at:'2026-12-06T10:00:00Z',consents:[],notification_status:null,
+  fields:{...detail.fields,birth_date},events:[{type:'minor_blocked',step:'birth_date',occurred_at:'2026-12-06T10:05:00Z',actor_name:null}]})
+test('a minor shows birth date, age and sign, a note to talk on WhatsApp and the block in the record',async()=>{
+  vi.useFakeTimers({toFake:['Date'],now:new Date('2026-12-06T12:00:00')})
+  try {
+    renderDetail(minorDetail('2010-03-14'))
+    const form=await screen.findByRole('region',{name:'ficha do candidato'})
+    expect(within(form).getByText('14/03/2010 · 16 anos · ♓ peixes')).toBeVisible()
+    expect(screen.getByText('Menor de 18 anos: a candidatura fica parada na data de nascimento até a pessoa completar 18. Converse pelo WhatsApp.')).toBeVisible()
+    expect(screen.queryByText(/Menor de 12 anos/)).not.toBeInTheDocument()
+    const record=screen.getByRole('region',{name:'registro'})
+    expect(within(record).getByText('informou data de nascimento de menor de 18 e parou nessa etapa')).toBeVisible()
+    expect(within(record).getByText('menor de 18')).toBeVisible()
+  } finally { vi.useRealTimers() }
+})
+test('a child under 12 also gets the warning to talk and anonymize',async()=>{
+  vi.useFakeTimers({toFake:['Date'],now:new Date('2026-12-06T12:00:00')})
+  try {
+    renderDetail(minorDetail('2015-01-10'))
+    expect(await screen.findByText('Menor de 12 anos: pela LGPD, dado de criança só pode ser mantido com consentimento de um dos pais. Converse com a pessoa e anonimize a candidatura pelo procedimento de atendimento aos titulares.')).toBeVisible()
+    expect(screen.getByText(/^Menor de 18 anos/)).toBeVisible()
+  } finally { vi.useRealTimers() }
+})
+test('an adult has no age note',async()=>{
+  renderDetail({...detail,fields:{...detail.fields,birth_date:'1990-05-20'}})
+  await screen.findByRole('region',{name:'ficha do candidato'})
+  expect(screen.queryByText(/^Menor de/)).not.toBeInTheDocument()
 })

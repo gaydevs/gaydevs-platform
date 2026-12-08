@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Session } from './api'
-import { adminReviewItems, displayWhatsapp, documentScrollPercent, emptyFields, handleValue, matchingSuggestions, nextPhoneDigits, originOptions, progress, reviewItems } from './presentation'
+import { adminReviewItems, ageOn, displayWhatsapp, documentScrollPercent, emptyFields, formatBirthDate, handleValue, matchingSuggestions, nextPhoneDigits, originOptions, progress, reviewItems, steps, titles, zodiacSign } from './presentation'
 
 test('the reading ends when the last paragraph is fully visible, counting the border of the viewport', () => {
   const viewport = { scrollHeight: 1000, clientHeight: 200, scrollTop: 100, clientTop: 10, getBoundingClientRect: () => ({ top: 50 }) } as unknown as HTMLElement
@@ -32,8 +32,63 @@ test('phone digits: at most 15, and only deleting a formatting character removes
   expect(nextPhoneDigits('(11) 99987', '1199987', '(11) 99987')).toBe('1199987')
 })
 
+test('the birth date step comes right after the name, at 50%', () => {
+  const at = (current_step: string) => progress({ status: 'draft', current_step } as Session, false)
+  expect(steps.slice(0, 3)).toEqual(['identification', 'birth_date', 'whatsapp'])
+  expect(['identification', 'birth_date', 'whatsapp', 'profiles', 'origin', 'collaboration', 'terms', 'ready'].map(at)).toEqual([45, 50, 55, 62, 70, 78, 86, 99])
+  expect(titles.birth_date).toBe('quando você nasceu?')
+})
+
+test('age counts whole years from the birthday itself, February 29 included', () => {
+  const day = (value: string) => new Date(`${value}T12:00:00`)
+  expect(ageOn('2008-12-06', day('2026-12-06'))).toBe(18)
+  expect(ageOn('2008-12-07', day('2026-12-06'))).toBe(17)
+  expect(ageOn('2008-11-07', day('2026-12-06'))).toBe(18)
+  expect(ageOn('2009-01-01', day('2026-12-06'))).toBe(17)
+  // An earlier month than the birthday's is still before it.
+  expect(ageOn('2008-12-01', day('2026-11-30'))).toBe(17)
+  expect(ageOn('2008-02-29', day('2026-02-28'))).toBe(17)
+  expect(ageOn('2008-02-29', day('2026-03-01'))).toBe(18)
+  expect(ageOn('2026-12-06', day('2026-12-06'))).toBe(0)
+  expect(ageOn('', day('2026-12-06'))).toBeNull()
+  expect(ageOn('14/03/2010', day('2026-12-06'))).toBeNull()
+})
+
+test('the sign follows the first and last day of each one', () => {
+  const cases: [string, string][] = [
+    ['2000-03-21', '♈ áries'], ['2000-04-19', '♈ áries'], ['2000-04-20', '♉ touro'], ['2000-05-20', '♉ touro'],
+    ['2000-05-21', '♊ gêmeos'], ['2000-06-20', '♊ gêmeos'], ['2000-06-21', '♋ câncer'], ['2000-07-22', '♋ câncer'],
+    ['2000-07-23', '♌ leão'], ['2000-08-22', '♌ leão'], ['2000-08-23', '♍ virgem'], ['2000-09-22', '♍ virgem'],
+    ['2000-09-23', '♎ libra'], ['2000-10-22', '♎ libra'], ['2000-10-23', '♏ escorpião'], ['2000-11-21', '♏ escorpião'],
+    ['2000-11-22', '♐ sagitário'], ['2000-12-21', '♐ sagitário'], ['2000-12-22', '♑ capricórnio'], ['2000-01-19', '♑ capricórnio'],
+    ['2000-01-20', '♒ aquário'], ['2000-02-18', '♒ aquário'], ['2000-02-19', '♓ peixes'], ['2000-03-20', '♓ peixes'],
+    ['2000-02-29', '♓ peixes'], ['2000-01-01', '♑ capricórnio'], ['2000-12-31', '♑ capricórnio'],
+  ]
+  for (const [date, sign] of cases) expect([date, zodiacSign(date)]).toEqual([date, sign])
+  expect(zodiacSign('')).toBe('')
+})
+
+test('birth dates read as day/month/year', () => {
+  expect(formatBirthDate('2010-03-14')).toBe('14/03/2010')
+  expect(formatBirthDate(null)).toBe('')
+  expect(formatBirthDate('ontem')).toBe('')
+  // Only the whole value is a date, nothing before or after it.
+  expect(formatBirthDate('x2010-03-14')).toBe('')
+  expect(formatBirthDate('2010-03-14x')).toBe('')
+})
+
+test('the admin sees the birth date with age and sign; the candidate sees only the date', () => {
+  const fields = { ...emptyFields, birth_date: '1990-03-14' }
+  expect(reviewItems(fields, '55')[0]).toEqual(['🎂', 'data de nascimento', '14/03/1990'])
+  const today = new Date('2026-12-06T12:00:00')
+  expect(adminReviewItems(fields, null, today)[1]).toEqual(['🎂', 'nascimento', '14/03/1990 · 36 anos · ♓ peixes'])
+  expect(adminReviewItems({ ...fields, birth_date: '2025-06-01' }, null, today)[1]).toEqual(['🎂', 'nascimento', '01/06/2025 · 1 ano · ♊ gêmeos'])
+  expect(adminReviewItems(emptyFields, null, today)[1]).toEqual(['🎂', 'nascimento', '—'])
+})
+
 test('the summary shows what is missing and every collaboration area chosen', () => {
   expect(reviewItems({ ...emptyFields, collaboration_other: '   ' }, '55')).toEqual([
+    ['🎂', 'data de nascimento', '—'],
     ['📱', 'whatsapp', '—'],
     ['💼', 'linkedin', 'não informado'],
     ['🐙', 'github', 'não informado'],
@@ -46,8 +101,9 @@ test('the summary shows what is missing and every collaboration area chosen', ()
 })
 
 test('the admin sees the e-mail linked and a dash for what is missing', () => {
-  expect(adminReviewItems({ ...emptyFields, email: 'test@example.test' }, null).slice(0, 2)).toEqual([
+  expect(adminReviewItems({ ...emptyFields, email: 'test@example.test' }, null).slice(0, 3)).toEqual([
     ['✉️', 'e-mail', 'test@example.test', 'mailto:test@example.test'],
+    ['🎂', 'nascimento', '—'],
     ['📱', 'whatsapp', '—', undefined],
   ])
   expect(adminReviewItems(emptyFields, null)[0]).toEqual(['✉️', 'e-mail', '—', undefined])

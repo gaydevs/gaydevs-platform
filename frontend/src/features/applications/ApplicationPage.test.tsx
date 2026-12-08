@@ -78,7 +78,7 @@ test('each journey screen swipes inside the card, from the left when going back'
   expect(screen.getByTestId('application-screen')).toHaveClass('application-screen--back')
   expect(screen.getByText('entraremos em contato por esse whatsapp e ele será adicionado ao grupo')).toBeVisible()
   // The bar keeps the furthest saved step (profiles) while going back.
-  expect(screen.getByText('60%')).toBeVisible()
+  expect(screen.getByText('62%')).toBeVisible()
   vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'profiles',revision:2})
   // DDI (Brazil by default) and the DDD + number are separate fields, joined in international form.
   expect(screen.getByRole('textbox',{name:'DDI'})).toHaveValue('55')
@@ -192,8 +192,96 @@ test('wizard fields use placeholders, and Enter with a missing field shakes it i
   await ui.type(surname,'Gdev{Enter}')
   await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('identification',{revision:1,first_name:'Teste',last_name:'Gdev'}))
 })
+// Only the clock is fake, so typing and clicking still run on real timers.
+const today=()=>vi.useFakeTimers({toFake:['Date'],now:new Date('2026-12-06T12:00:00')})
+test('an adult birth date is saved without confirmation and the wizard moves on',async()=>{
+  today()
+  try {
+    const ui=userEvent.setup()
+    vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'birth_date'})
+    vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'whatsapp',revision:2,minor:false,fields:{...draft.fields!,birth_date:'1990-05-20'}})
+    page()
+    expect(await screen.findByRole('heading',{name:'quando você nasceu?'})).toBeVisible()
+    const date=screen.getByLabelText('Data de nascimento')
+    expect(date).toHaveAttribute('type','date')
+    expect(date).toHaveAttribute('max','2026-12-06')
+    expect(date).toHaveAttribute('min','1905-12-07')
+    fireEvent.change(date,{target:{value:'1990-05-20'}})
+    await ui.click(screen.getByRole('button',{name:'continuar'}))
+    await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('birth_date',{revision:1,birth_date:'1990-05-20'}))
+    expect(await screen.findByRole('heading',{name:'qual seu zap?'})).toBeVisible()
+    expect(screen.queryByText(/está certo\?/i)).not.toBeInTheDocument()
+  } finally { vi.useRealTimers() }
+})
+test('a minor confirms the date and age before saving, then is stopped with the WhatsApp link',async()=>{
+  today()
+  try {
+    const ui=userEvent.setup()
+    vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'birth_date'})
+    page()
+    const date=await screen.findByLabelText('Data de nascimento')
+    fireEvent.change(date,{target:{value:'2010-03-14'}})
+    await ui.click(screen.getByRole('button',{name:'continuar'}))
+    // The question opens in a modal; nothing is saved yet.
+    const question=screen.getByRole('dialog',{name:'Está certo?'})
+    expect(question).toHaveTextContent('Você nasceu em 14/03/2010, então tem 16 anos.')
+    expect(api.saveStep).not.toHaveBeenCalled()
+    // Correcting closes the modal and goes back to the field, nothing is saved.
+    await ui.click(within(question).getByRole('button',{name:'corrigir data'}))
+    await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(date).toHaveFocus()
+    expect(api.saveStep).not.toHaveBeenCalled()
+    // Changing the date after asking asks again for the new one.
+    fireEvent.change(date,{target:{value:'2012-01-01'}})
+    await ui.click(screen.getByRole('button',{name:'continuar'}))
+    expect(screen.getByRole('dialog',{name:'Está certo?'})).toHaveTextContent('Você nasceu em 01/01/2012, então tem 14 anos.')
+    let saved!:(value:Session)=>void
+    vi.mocked(api.saveStep).mockReturnValue(new Promise<Session>(resolve=>{saved=resolve}))
+    await ui.click(screen.getByRole('button',{name:'confirmar'}))
+    await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('birth_date',{revision:1,birth_date:'2012-01-01'}))
+    // While saving, the button says "aguarde…" (as in the wizard) and both buttons are disabled.
+    const waiting=within(screen.getByRole('dialog')).getByRole('button',{name:'aguarde…'})
+    expect(waiting).toBeDisabled()
+    expect(waiting.querySelector('.loading-spinner')).not.toBeNull()
+    expect(screen.getByRole('button',{name:'corrigir data'})).toBeDisabled()
+    await act(async()=>saved({...draft,current_step:'birth_date',revision:2,minor:true,fields:{...draft.fields!,birth_date:'2012-01-01'}}))
+    expect(await screen.findByText(/menos de 18 anos/)).toBeVisible()
+    await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // Same step, new content: the title takes the focus again.
+    await waitFor(()=>expect(screen.getByRole('heading',{name:'quando você nasceu?'})).toHaveFocus())
+    expect(screen.getByRole('link',{name:'falar com a administração'})).toHaveAttribute('href','https://wa.me/5511999999999')
+    expect(screen.queryByLabelText('Data de nascimento')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button',{name:'continuar'})).not.toBeInTheDocument()
+    expect(screen.getByRole('button',{name:'voltar'})).toBeEnabled()
+  } finally { vi.useRealTimers() }
+})
+test('a minor coming back sees the block; on turning 18 the saved date continues',async()=>{
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'birth_date',minor:true,fields:{...draft.fields!,birth_date:'2010-03-14'}})
+  page()
+  expect(await screen.findByRole('link',{name:'falar com a administração'})).toBeVisible()
+  expect(screen.queryByRole('button',{name:'continuar'})).not.toBeInTheDocument()
+  cleanup()
+
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'birth_date',minor:false,fields:{...draft.fields!,birth_date:'2008-03-14'}})
+  vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'whatsapp',revision:2,minor:false,fields:{...draft.fields!,birth_date:'2008-03-14'}})
+  page()
+  expect(await screen.findByLabelText('Data de nascimento')).toHaveValue('2008-03-14')
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('birth_date',{revision:1,birth_date:'2008-03-14'}))
+  expect(screen.queryByText(/Está certo\?/)).not.toBeInTheDocument()
+})
+test('a missing birth date shakes the field instead of saving',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'birth_date'})
+  page()
+  const date=await screen.findByLabelText('Data de nascimento')
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(api.saveStep).not.toHaveBeenCalled()
+  expect(date.closest('.field-control')).toHaveClass('application-invalid')
+})
 test('the ready step shows every value typed in the wizard',async()=>{
-  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'ready',fields:{...emptyFields,email:'test@example.test',first_name:'Teste',last_name:'Gdev',whatsapp:'+5511999887766',linkedin:'https://linkedin.com/in/teste',github:null,instagram:'https://instagram.com/teste.gdev',referral_source:'grindr',collaboration_interest:true,collaboration_community:true,collaboration_platform:false,collaboration_other:'design',github_skip_confirmed:true}})
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'ready',fields:{...emptyFields,email:'test@example.test',first_name:'Teste',last_name:'Gdev',birth_date:'1990-05-20',whatsapp:'+5511999887766',linkedin:'https://linkedin.com/in/teste',github:null,instagram:'https://instagram.com/teste.gdev',referral_source:'grindr',collaboration_interest:true,collaboration_community:true,collaboration_platform:false,collaboration_other:'design',github_skip_confirmed:true}})
   page()
   expect(await screen.findByRole('heading',{name:'tudo pronto?'})).toBeVisible()
   const summary=document.querySelector<HTMLElement>('dl[aria-label="seus dados"]')!
@@ -202,12 +290,13 @@ test('the ready step shows every value typed in the wizard',async()=>{
   expect(within(form).getByRole('heading',{name:'Teste Gdev'})).toBeVisible()
   expect(within(form).getByText('test@example.test')).toBeVisible()
   expect(form.querySelector('.brand-logo')).toBeNull()
-  expect(summary.querySelector('dt')!.textContent).toBe('📱 whatsapp')
+  expect(summary.querySelector('dt')!.textContent).toBe('🎂 data de nascimento')
   const buttons=Array.from(document.querySelectorAll('.application-actions--stack > button')).map(button=>button.textContent)
   expect(buttons).toEqual(['enviar candidatura 🌈','voltar'])
   expect(screen.getByRole('button',{name:'enviar candidatura 🌈'})).toHaveClass('action-link--accent')
   const rows=Object.fromEntries(Array.from(summary.querySelectorAll('div')).map(row=>[row.querySelector('dt')!.textContent!.replace(/^\S+ /,''),row.querySelector('dd')!.textContent]))
   expect(rows).toEqual({
+    'data de nascimento':'20/05/1990',
     'whatsapp':'+55 (11) 99988-7766',
     'linkedin':'linkedin.com/in/teste','github':'não informado','instagram':'instagram.com/teste.gdev',
     'como conheceu o gaydevs':'grindr','quer colaborar':'organização da comunidade · design',
@@ -218,8 +307,8 @@ test('the ready step shows every value typed in the wizard',async()=>{
   expect(screen.queryByRole('link',{name:'não informado'})).not.toBeInTheDocument()
 })
 // A draft with every step valid, so each step can continue right away.
-const complete:Session={...draft,fields:{...emptyFields,email:'test@example.test',first_name:'Teste',last_name:'Gdev',whatsapp:'+5511999887766',linkedin:'https://linkedin.com/in/teste',github:'https://github.com/teste',instagram:null,referral_source:'grindr',collaboration_interest:false,collaboration_community:false,collaboration_platform:false,collaboration_other:null,github_skip_confirmed:false},consents:terms.consents.map(c=>({consent_key:c.key,version:c.version,accepted_at:'2026-11-27T00:00:00Z'}))}
-const wizardSteps:[Step,string,string][]=[['identification','quem é você?','continuar'],['whatsapp','qual seu zap?','continuar'],['profiles','seus perfis','continuar'],['origin','como conheceu o gaydevs?','continuar'],['collaboration','quer colaborar?','continuar'],['terms','só pra confirmar','finalizar'],['ready','tudo pronto?','enviar candidatura 🌈']]
+const complete:Session={...draft,fields:{...emptyFields,email:'test@example.test',first_name:'Teste',last_name:'Gdev',birth_date:'1990-05-20',whatsapp:'+5511999887766',linkedin:'https://linkedin.com/in/teste',github:'https://github.com/teste',instagram:null,referral_source:'grindr',collaboration_interest:false,collaboration_community:false,collaboration_platform:false,collaboration_other:null,github_skip_confirmed:false},consents:terms.consents.map(c=>({consent_key:c.key,version:c.version,accepted_at:'2026-11-27T00:00:00Z'}))}
+const wizardSteps:[Step,string,string][]=[['identification','quem é você?','continuar'],['birth_date','quando você nasceu?','continuar'],['whatsapp','qual seu zap?','continuar'],['profiles','seus perfis','continuar'],['origin','como conheceu o gaydevs?','continuar'],['collaboration','quer colaborar?','continuar'],['terms','só pra confirmar','finalizar'],['ready','tudo pronto?','enviar candidatura 🌈']]
 const expectFormDisabled=()=>{
   for (const field of [...screen.queryAllByRole('textbox'),...screen.queryAllByRole('combobox'),...screen.queryAllByRole('checkbox')]) expect(field).toBeDisabled()
   // The document links of the final checks are anchors with role button: busy shows as aria-disabled.
@@ -239,6 +328,7 @@ test.each(wizardSteps)('%s: continuing says "aguarde…" on its button and disab
   await screen.findByRole('heading',{name:title})
   await ui.click(screen.getByRole('button',{name:action}))
   expect(screen.getByRole('button',{name:'aguarde…'})).toHaveAttribute('type','submit')
+  expect(screen.getByRole('button',{name:'aguarde…'}).querySelector('.loading-spinner')).not.toBeNull()
   expect(screen.getByRole('button',{name:'sair da candidatura'})).toBeDisabled()
   expectFormDisabled()
 })
@@ -623,8 +713,10 @@ test('server validation errors show under their field, and "voltar" clears them'
   expect(phone).toHaveAttribute('aria-invalid','true')
   expect(screen.getByRole('heading',{name:'qual seu zap?'})).toBeVisible()
   await ui.click(screen.getByRole('button',{name:'voltar'}))
-  expect(await screen.findByRole('heading',{name:'quem é você?'})).toBeVisible()
+  expect(await screen.findByRole('heading',{name:'quando você nasceu?'})).toBeVisible()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await ui.click(screen.getByRole('button',{name:'voltar'}))
+  expect(await screen.findByRole('heading',{name:'quem é você?'})).toBeVisible()
   // The first step has nowhere to go back to.
   expect(screen.queryByRole('button',{name:'voltar'})).not.toBeInTheDocument()
 })

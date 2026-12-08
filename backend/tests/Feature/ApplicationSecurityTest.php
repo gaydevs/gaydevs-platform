@@ -49,7 +49,7 @@ test('candidate write requires valid CSRF token when framework protection is act
 test('private application failure is reported without exception payload or field values', function () {
     $candidate = Applicant::factory()->draft()->create(['current_step' => 'ready']);
     $candidate->forceFill([
-        'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123',
+        'first_name' => 'Test', 'last_name' => 'Candidate', 'birth_date' => '1990-05-20', 'whatsapp' => '+12025550123',
         'linkedin' => 'https://linkedin.com/in/test', 'github_skip_confirmed_at' => now(),
         'referral_source' => 'Test referral', 'collaboration_interest' => true,
         'collaboration_community' => true, 'collaboration_platform' => false,

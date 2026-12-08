@@ -275,7 +275,14 @@ section, article, div, li { min-width: 0; }
 .confirm-dialog__confirm--danger { border-color: #ff687580; background: #ff4f6420; color: #ffb0ba; }
 .confirm-dialog__confirm--danger:hover { border-color: #ff8493; background: #ff4f6435; box-shadow: 0 0 24px #ff4f6428; }
 .confirm-dialog__confirm--positive { border-color: var(--cyan); background: var(--cyan); color: var(--bg); }
-.confirm-dialog__confirm .loading-spinner { position: absolute; width: 18px; height: 18px; }
+/* While confirming both buttons look disabled. Without a busy text the spinner covers the blurred label (as in "Criar enquete"). */
+.confirm-dialog__actions .action-link:disabled { cursor: not-allowed; transform: none; box-shadow: none; opacity: .5; }
+.confirm-dialog__confirm[aria-busy="true"] { cursor: wait; }
+.confirm-dialog__confirm[aria-busy="true"]:not(.confirm-dialog__confirm--text) > span:not(.loading-spinner) { filter: blur(4px); opacity: .45; }
+.confirm-dialog__confirm .loading-spinner:not(.action-link__spinner) { position: absolute; top: 50%; left: 50%; width: 24px; height: 24px; margin: -12px; border-color: color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; }
+/* "aguarde…" with a spinner beside it, in the button's text color so it shows on any background. */
+.action-link:has(> .action-link__spinner) { gap: 10px; }
+.loading-spinner.action-link__spinner { flex: none; border-color: color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; }
 .poll-audit-dialog { width: min(100%, 720px); }
 .poll-audit-dialog__body { min-width: 0; }
 .poll-audit-dialog__description { margin-top: 14px; color: var(--text-muted); }

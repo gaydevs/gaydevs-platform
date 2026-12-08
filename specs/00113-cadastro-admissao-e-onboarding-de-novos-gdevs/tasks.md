@@ -54,7 +54,7 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 
 - [x] T030 — Executar testes backend Pest e lint/Pint, incluindo regressão de autenticação/polls, concorrência em MySQL isolado e upgrade de schema em MySQL e SQLite. Registrar comandos e evidências; não alegar execução de ambiente indisponível.
 - [x] T031 — Executar testes frontend Vitest/Testing Library, lint, typecheck, build e check:content; cobrir fluxos principais, regressões e casos de erro.
-- [ ] T032 — QA manual mobile/desktop isolado, deep links e smoke Turnstile com test keys/e-mail fake; verificar privacidade, sessão e regras de acesso; confrontar todos os 14 REQs e 19 cenários de aceite da spec.
+- [ ] T032 — QA manual mobile/desktop isolado, deep links e smoke Turnstile com test keys/e-mail fake; verificar privacidade, sessão e regras de acesso; confrontar todos os 14 REQs e 20 cenários de aceite da spec (20 desde o D1, 2026-12-06).
 - [x] T033 — Revisão de diff, migrations, contratos, riscos e evidências; atualizar checklist e documentação; publicar branch e abrir PR para develop com Refs #113 e Spec: 00113. Sincronizar Project conforme workflow; solicitar revisão de outro gdev. Não aprovar/merge/release automaticamente.
 
 ## Pré-release — tarefa manual do responsável
@@ -64,6 +64,22 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 - [x] T035 — Antes do release, revisar e aprovar os textos finais de privacidade e aceites, publicar por migration as versões definitivas (versão distinta, `is_draft = false`) de cada documento e frase em `terms_document_versions`, atualizar testes/documentação, somente após aprovação humana e demais gates. Aceites de minutas não valem como aceites da versão definitiva.
 
 - [ ] T036 — Último passo antes do deploy: conferir e atualizar o `.env` persistente de produção (arquivo fora do repositório no servidor) com as variáveis novas ou alteradas desta feature, em especial `APPLICATION_START_IP_HOUR=20` (limite de `/start` por IP, separado de `APPLICATION_OTP_IP_HOUR=10`); sem a variável vale o padrão 20, então confirmar só o que o responsável quiser fixar.
+
+## Data de nascimento (D1, aprovado em 2026-12-06)
+
+- [x] T037 — Backend: coluna `birth_date` na migration de applicants, etapa `birth_date` (validação, bloqueio e trava de menor de 18, evento `minor_blocked`, desbloqueio aos 18), `minor` na sessão e na lista do admin, `birth_date` na ficha, submissão exige 18 anos; testes Pest.
+- [x] T038 — Frontend do candidato: etapa da data, confirmação de idade para menor de 18, tela de bloqueio com o WhatsApp, retomada, progresso recalculado e data na revisão final; testes Vitest.
+- [x] T039 — Frontend do admin: marca "menor de 18" na lista, data, idade e signo na ficha, avisos de menor de 18 e de 12; testes Vitest e mutação de idade e signo.
+- [x] T040 — Política de privacidade (seção "Dados e finalidades", editada na migration dos textos), `docs/privacy-operations.md` (correção da data e anonimização de menor de 12) e `ApplicantDemoSeeder` (datas e candidatura de menor de 18).
+- [ ] T041 — `migrate:fresh --seed` no banco local, com confirmação do gdev, e suítes completas de backend e frontend, lint, Pint e typecheck.
+- Evidências D1 (2026-12-06, local, sem dados reais): backend `--filter=Application` 116 testes aprovados (1032 assertions), incluindo `ApplicationBirthDateTest` (17 testes); `ApplicantDemoSeederTest` aprovado; Pint corrigiu só a formatação do seeder. Suíte backend completa (`--parallel`): 286 aprovados, 1 ignorado e 8 falhas em `GeoIpUpdateCommandTest`/`LocalGeoIpLookupTest`, que não foram alterados e dependem da configuração MaxMind do `.env` local; conferir no CI. Frontend: 32 arquivos e 325 testes aprovados, lint, typecheck e check:content aprovados. Stryker em `presentation.ts`: 96,10% no arquivo; nas linhas de data, idade e signo, 97,47%, com 2 mutantes equivalentes (`?? ''` e `toUpperCase` do `fold`, anterior ao D1). Pendentes na T041: `migrate:fresh` com seed local, com confirmação do gdev, e o CI.
+
+## Aba "menores de 18" (D2, aprovado em 2026-12-07)
+
+- [x] T042 — Backend: limite único de menoridade (`minorBirthCutoff`, usado também por `isMinor`), aba `minors` em `GET /applications`, `draft` sem menores e contagens; testes Pest.
+- [x] T043 — Frontend do admin: aba "menores de 18" (tipo, ordem, rótulo, mensagem vazia, `?status=minors`); testes Vitest.
+- [x] T044 — Prints do fluxo real no banco local (lista com a aba, aba aberta, "em andamento" sem menores) e suítes completas, lint, Pint e typecheck.
+- Evidências D2 (2026-12-07, local, sem dados reais): `ApplicationBirthDateTest` 25 testes aprovados (143 assertions), com a equivalência do limite com `age()` em 29 de fevereiro de ano bissexto (com `subYears` o limite seria 2010-03-01 e o caso falharia). Suíte backend completa (`--parallel`): 294 aprovados, 1 ignorado e as mesmas 8 falhas de `GeoIpUpdateCommandTest`/`LocalGeoIpLookupTest` do D1, que dependem da configuração MaxMind do `.env` local; Pint aprovado nos arquivos alterados. Frontend: 32 arquivos e 327 testes aprovados, lint e typecheck aprovados. Testes extras (2026-12-08): Pest para fuso horário da aba, só `draft` na aba (pendente com data de menor gravada direto no banco fica em pendentes) e acesso só de admin; Vitest para a aba que aparece na atualização automática e a aba aberta que esvazia (mensagem de vazio). Mutação manual no backend: 9 mutantes (comparações `>`/`<=`, `whereNull`, filtro de status, contagem, ordem, `subYears` com overflow, `isMinor`), todos mortos por `ApplicationBirthDateTest`/`ApplicationWorkflowTest`/`ApplicantDemoSeederTest` (28 testes no primeiro arquivo). Prints no banco local, com candidaturas de teste: abas "pendentes 3 · em andamento 4 · menores de 18 5 · aprovadas 1 · recusadas 1 · outros 3", `?status=minors` com as cinco candidaturas paradas por idade, "em andamento" sem menores e ficha de menor de 12 inalterada.
 
 ## Evidências de execução — 2026-11-27
 

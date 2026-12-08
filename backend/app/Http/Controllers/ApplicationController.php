@@ -61,6 +61,7 @@ class ApplicationController extends Controller
         }
         $values = match ($step) {
             'identification' => $this->data->identification($request->only(['first_name', 'last_name'])),
+            'birth_date' => $this->data->birthDate($request->only(['birth_date'])),
             'whatsapp' => $this->data->whatsapp($request->only(['whatsapp'])),
             'profiles' => $this->data->profiles($request->only(['linkedin', 'github', 'instagram', 'github_skip_confirmed'])),
             'origin' => $this->data->origin($request->only(['referral_source'])),
@@ -87,6 +88,24 @@ class ApplicationController extends Controller
             $current = Applicant::query()->lockForUpdate()->findOrFail($applicant->id);
             $this->sessions->assertCurrent($request, $current);
             $this->ensureStep($current, $index, $revision);
+            if ($step === 'birth_date') {
+                // A minor's date is locked: changing it would just get around the block. Typos go through the admin.
+                if ($this->data->isMinor($current)) {
+                    throw ValidationException::withMessages(['birth_date' => 'A data de nascimento não pode ser alterada. Fale com a administração pelo WhatsApp.']);
+                }
+                if ($this->data->age($values['birth_date']) < ApplicationData::ADULT_AGE) {
+                    // Minors stop here: the date is kept and the application waits until they turn 18.
+                    $current->forceFill([...$values, 'current_step' => $step, 'revision' => $current->revision + 1])->save();
+                    $current->events()->create([
+                        'event_key' => 'minor:'.$current->revision,
+                        'event_type' => 'minor_blocked',
+                        'step' => $step,
+                        'occurred_at' => now(),
+                    ]);
+
+                    return $current;
+                }
+            }
             $next = max((int) array_search($current->current_step, ApplicationData::STEPS, true), $index + 1);
             $current->forceFill([...$values, 'current_step' => ApplicationData::STEPS[$next], 'revision' => $current->revision + 1])->save();
             $this->terms->record($current, $acceptedKeys, $signals['opened_documents'] ?? [], $signals['scrolled_documents'] ?? null);
@@ -105,6 +124,7 @@ class ApplicationController extends Controller
             'current_step' => $current->current_step,
             'revision' => $current->revision,
             'fields' => $this->data->fields($current),
+            'minor' => $this->data->isMinor($current),
         ]);
     }
 

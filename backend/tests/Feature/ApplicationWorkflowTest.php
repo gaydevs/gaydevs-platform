@@ -43,6 +43,7 @@ function workflowReady($test): Applicant
 {
     $a = workflowCandidate($test);
     $test->patchJson('/applications/steps/identification', ['revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate'])->assertOk();
+    $test->patchJson('/applications/steps/birth_date', ['revision' => $a->refresh()->revision, 'birth_date' => '1990-05-20'])->assertOk();
     // The WhatsApp number has its own step and is validated there.
     $test->patchJson('/applications/steps/whatsapp', ['revision' => $a->refresh()->revision, 'whatsapp' => 'abc'])->assertUnprocessable();
     $test->patchJson('/applications/steps/whatsapp', ['revision' => $a->refresh()->revision, 'whatsapp' => '(11) 99999-9999'])->assertOk();
@@ -88,7 +89,8 @@ test('wizard saves canonical fields and submits exactly one notification intent'
         ->and($a->linkedin)->toBe('https://linkedin.com/in/test-candidate')
         ->and($a->instagram)->toBe('https://instagram.com/test.candidate')
         ->and($a->consents()->count())->toBe(7)
-        ->and($a->events()->where('event_type', 'step_completed')->count())->toBe(6);
+        ->and($a->birth_date->toDateString())->toBe('1990-05-20')
+        ->and($a->events()->where('event_type', 'step_completed')->count())->toBe(7);
     $this->getJson('/applications/session')->assertOk()->assertJsonPath('fields.referral_source', 'Um evento específico')
         ->assertJsonPath('fields.collaboration_interest', true)->assertJsonPath('fields.collaboration_community', false)
         ->assertJsonPath('fields.collaboration_platform', true)->assertJsonPath('fields.collaboration_other', 'posso ajudar com design')
@@ -227,7 +229,7 @@ test('admin tabs list each status with counts, others included, and non-pending 
     $this->actingAs($admin);
 
     $this->getJson('/applications')->assertOk()->assertJsonPath('status', 'pending')->assertJsonPath('data.0.id', $pending->id)
-        ->assertJsonPath('counts', ['pending' => 1, 'draft' => 2, 'approved' => 1, 'rejected' => 1, 'others' => 2]);
+        ->assertJsonPath('counts', ['pending' => 1, 'draft' => 2, 'minors' => 0, 'approved' => 1, 'rejected' => 1, 'others' => 2]);
     // In progress: most recently active first, with the step and the confirmed e-mail (a draft may have no name yet).
     $this->getJson('/applications?status=draft')->assertOk()->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.id', $draft->id)->assertJsonPath('data.0.current_step', 'profiles')->assertJsonPath('data.0.email', $draft->email)

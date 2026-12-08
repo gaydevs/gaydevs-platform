@@ -21,10 +21,13 @@ class AdminApplicationController extends Controller
     public function __construct(private ApplicantLifecycle $lifecycle, private ApplicationData $data, private ApplicationTerms $terms) {}
 
     /**
-     * Admin tabs: one per main status (draft = e-mail confirmed and still filling in the form, "em andamento")
+     * Admin tabs: one per main status (draft = e-mail confirmed and still filling in the form, "em andamento"),
+     * "minors" for drafts stopped at the birth date for being under 18 (out of "em andamento"),
      * and "others" for every remaining status (code requested but not confirmed, restarted, rate limited).
      */
     private const MAIN_TABS = ['pending', 'draft', 'approved', 'rejected'];
+
+    private const MINORS = 'minors';
 
     private const OTHERS = 'others';
 
@@ -32,19 +35,27 @@ class AdminApplicationController extends Controller
 
     public function index(Request $request): Response
     {
-        $tabs = [...self::MAIN_TABS, self::OTHERS];
+        $tabs = [...self::MAIN_TABS, self::MINORS, self::OTHERS];
         $input = $request->validate([
             'status' => ['nullable', Rule::in($tabs)],
             // Lazy loading asks page by page; the live refresh asks once for everything already on screen.
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
         $status = $input['status'] ?? 'pending';
+        // Computed from the birth date on every request: whoever turns 18 goes back to "em andamento" on their own.
+        $cutoff = $this->data->minorBirthCutoff()->toDateString();
+        $minors = fn ($q) => $q->where('status', ApplicantStatus::Draft)->where('birth_date', '>', $cutoff);
         $query = Applicant::query()->with('reviewer:id,name');
-        $status === self::OTHERS ? $query->whereNotIn('status', self::MAIN_TABS) : $query->where('status', $status);
-        // Queue: oldest first. In progress: most recently active first. Decided: most recent decision first. Others: newest first.
+        match ($status) {
+            self::OTHERS => $query->whereNotIn('status', self::MAIN_TABS),
+            self::MINORS => $minors($query),
+            'draft' => $query->where('status', $status)->where(fn ($q) => $q->whereNull('birth_date')->orWhere('birth_date', '<=', $cutoff)),
+            default => $query->where('status', $status),
+        };
+        // Queue: oldest first. In progress (minors included): most recently active first. Decided: most recent decision first. Others: newest first.
         match ($status) {
             'pending' => $query->orderBy('submitted_at')->orderBy('id'),
-            'draft' => $query->orderByDesc('updated_at')->orderBy('id'),
+            'draft', self::MINORS => $query->orderByDesc('updated_at')->orderBy('id'),
             self::OTHERS => $query->orderByDesc('created_at')->orderBy('id'),
             default => $query->orderByDesc('reviewed_at')->orderBy('id'),
         };
@@ -62,14 +73,21 @@ class AdminApplicationController extends Controller
             'reviewed_by_name' => $a->reviewer?->name,
             // Shown on the queue card, so the admin can triage without opening each application.
             'referral_source' => $a->referral_source, 'collaboration_interest' => (bool) $a->collaboration_interest,
+            // Only the mark goes to the list; the date itself is on the detail.
+            'minor' => $this->data->isMinor($a),
         ]);
         $counts = Applicant::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $minorCount = $minors(Applicant::query())->count();
 
         return response()->json([
             ...$page->toArray(),
             'status' => $status,
             'counts' => [
-                ...collect(self::MAIN_TABS)->mapWithKeys(fn (string $tab) => [$tab => (int) ($counts[$tab] ?? 0)]),
+                'pending' => (int) ($counts['pending'] ?? 0),
+                'draft' => (int) ($counts['draft'] ?? 0) - $minorCount,
+                self::MINORS => $minorCount,
+                'approved' => (int) ($counts['approved'] ?? 0),
+                'rejected' => (int) ($counts['rejected'] ?? 0),
                 self::OTHERS => (int) $counts->except(self::MAIN_TABS)->sum(),
             ],
         ]);

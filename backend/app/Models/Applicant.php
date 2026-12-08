@@ -27,6 +27,7 @@ class Applicant extends Model
         'email',
         'first_name',
         'last_name',
+        'birth_date',
         'whatsapp',
         'linkedin',
         'github',
@@ -43,6 +44,7 @@ class Applicant extends Model
         'active_email',
         'first_name',
         'last_name',
+        'birth_date',
         'whatsapp',
         'linkedin',
         'github',
@@ -62,6 +64,7 @@ class Applicant extends Model
     {
         return [
             'status' => ApplicantStatus::class,
+            'birth_date' => 'date:Y-m-d',
             'collaboration_interest' => 'boolean',
             'collaboration_community' => 'boolean',
             'collaboration_platform' => 'boolean',

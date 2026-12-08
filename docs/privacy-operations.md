@@ -12,6 +12,7 @@ O controlador é a pessoa física responsável pela administração. O gdev soli
 | --- | --- | --- | --- |
 | E-mail, OTP, sessão e cookies necessários | Verificação e autenticação | Consentimento na candidatura; prevenção de fraude/segurança quando aplicável | Backend e provedor de e-mail |
 | Identificação, WhatsApp, links, origem, colaboração | Análise de candidatura e gestão de membros | Consentimento específico/informado | Administração autorizada |
+| Data de nascimento (idade e signo só calculados, não gravados) | Confirmar maioridade, apoiar a análise da candidatura e estatísticas agregadas | Consentimento específico/informado; menores de 12 exigem consentimento de um dos pais (art. 14) | Administração autorizada; a lista mostra só a marca "menor de 18" |
 | Condição de participante e aceites (podem revelar orientação sexual) | Admissão, administração, evidência de aceite | Art. 11 I LGPD; outras hipóteses do art. 11 somente quando efetivamente aplicáveis | Administração autorizada |
 | Identificador de perfil informado e dados disponibilizados pelo titular | Análise da candidatura | Autorização específica; conferência manual da administração, sem consulta automatizada | Administração |
 | IP, visitor observations, logs técnicos, antispam | Segurança, prevenção de abuso, operação | Avaliar hipótese aplicável por categoria, minimização e retenção | Hospedagem, Turnstile, administração |
@@ -26,6 +27,12 @@ Preservar histórico enquanto necessário à finalidade e fundamento legal; sem 
 ## Atendimento aos titulares
 
 Receber via contatos do rodapé; confirmar recebimento, verificar identidade proporcionalmente (preferir prova de controle do e-mail, sem pedir documentos desnecessários). Responder gratuitamente: confirmação/acesso, correção, bloqueio, anonimização/eliminação, compartilhamento, portabilidade conforme regulamentação, revogação e consequências, e demais direitos aplicáveis. Confirmação/acesso simplificado imediato ou declaração completa em até 15 dias conforme art. 19; verificar prazos legais dos demais pedidos. Registrar solicitação, avaliação, resposta e execução em armazenamento restrito, não no GitHub. Se negar total/parcialmente, informar motivo legal e direito de petição à ANPD. Revogar consentimento impede tratamento baseado nele, salvo fundamento independente demonstrado; interromper novos usos e avaliar efeito sobre participação.
+
+### Data de nascimento de menores
+
+- **Menor de 18 anos.** A candidatura para na etapa da data de nascimento, em `draft`, e não pode ser enviada; a pessoa é orientada a falar com a administração pelo WhatsApp. A data gravada não pode ser alterada pelo candidato. Ao completar 18 anos, a pessoa retoma pelo código do e-mail e continua do ponto salvo.
+- **Correção da data (erro de digitação).** Confirmar a identidade pelo controle do e-mail ou pelo WhatsApp da candidatura, registrar o pedido no armazenamento restrito e corrigir `applicants.birth_date` diretamente no banco, com backup e sem alterar os demais campos. Se a idade corrigida for de maior de 18, a candidatura continua da etapa da data na próxima entrada.
+- **Menor de 12 anos.** A ficha do admin mostra o aviso. Dado de criança só pode ser mantido com consentimento específico de um dos pais (art. 14 da LGPD), que a plataforma não coleta. Conversar com a pessoa, se fizer sentido, e anonimizar a candidatura: apagar nome, e-mail (substituir por um endereço inválido único), WhatsApp, perfis, origem, texto de colaboração e data de nascimento, e encerrar as sessões de candidato. Manter estado, datas e eventos, que não identificam a pessoa. Registrar a execução no armazenamento restrito, não no GitHub.
 
 ## Segurança, incidentes e fornecedores
 

@@ -5,13 +5,14 @@ import { LoadingSpinner } from '../../components/LoadingSpinner'
 import { WhatsAppButton } from '../../components/WhatsAppButton'
 import { OtpCodeInput } from '../auth/OtpCodeInput'
 import { ActionLink } from '../../components/ActionLink'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { SectionBrand } from '../../components/SectionBrand'
 import { ApplicationReviewCard } from './ApplicationReviewCard'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
 import { applicationBenefits, publicLinks } from '../../data/site'
 import { ApiError, messageForApiError, type OtpRequest } from '../auth/api'
 import * as api from './api'
-import { DEFAULT_DDI, displayWhatsapp, reviewItems, digitsOnly, formatPhone, isKnownDdi, isValidWhatsapp, nextPhoneDigits, phonePlaceholder, editableFields, emptyFields, handleValue, sanitizeHandle, splitWhatsapp, originOptions, prefixes, progress, steps, titles } from './presentation'
+import { ADULT_AGE, ageOn, birthDateLimits, formatBirthDate, DEFAULT_DDI, displayWhatsapp, reviewItems, digitsOnly, formatPhone, isKnownDdi, isValidWhatsapp, nextPhoneDigits, phonePlaceholder, editableFields, emptyFields, handleValue, sanitizeHandle, splitWhatsapp, originOptions, prefixes, progress, steps, titles } from './presentation'
 import { Turnstile } from './Turnstile'
 import { TermsDocumentDialog } from './TermsDocumentDialog'
 import type { Fields, Session, Step, Terms, Config, EntryConsents } from './api'
@@ -85,7 +86,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   // Action waiting for the server: the screen is busy (form disabled) and only that button says "aguarde…".
   const [pendingAction, setPendingAction] = useState<string | null>(null)
   const act = (action: string, task: () => Promise<void>) => { setPendingAction(action); void run(task).finally(() => setPendingAction(null)) }
-  const actionLabel = (action: string, label: string) => pendingAction === action ? 'aguarde…' : label
+  const actionLabel = (action: string, label: string): ReactNode => pendingAction === action ? <><span>aguarde…</span><LoadingSpinner className="action-link__spinner" /></> : label
   const ddiInput = useRef<HTMLInputElement>(null)
   const phoneInput = useRef<HTMLInputElement>(null)
   // An unknown DDI or a number invalid for its country makes "continue" shake the field instead of sending.
@@ -108,6 +109,9 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   const [confirmSkip, setConfirmSkip] = useState(false)
   // The "continue without GitHub" check only appears after trying to continue without it.
   const [askSkipGithub, setAskSkipGithub] = useState(false)
+  // A minor's date is locked once saved, so the age is confirmed first; holds the date being confirmed.
+  const [askMinor, setAskMinor] = useState<string | null>(null)
+  const birthInput = useRef<HTMLInputElement>(null)
   const [suggestOpen, setSuggestOpen] = useState(false)
   const [openDocument, setOpenDocument] = useState<'proposal' | FinalDocument | null>(null)
   const closeDocument = useCallback(() => setOpenDocument(null), [setOpenDocument])
@@ -145,7 +149,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     }
     setConfirmSkip(s?.fields?.github_skip_confirmed ?? false)
     setAskSkipGithub(s?.fields?.github_skip_confirmed ?? false)
-  }, [setConfirmSkip, setAskSkipGithub])
+    setAskMinor(null)
+  }, [setConfirmSkip, setAskSkipGithub, setAskMinor])
   const reload = useCallback(async () => {
     const [settings, texts, s] = await Promise.all([api.getConfig(), api.getTerms(), api.getCandidate()])
     setConfig(settings); setTerms(texts); restore(s, texts)
@@ -161,7 +166,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   const [sendFailed, setSendFailed] = useState(false)
   const sending = checking && (Boolean(token) || sendFailed)
   // Each screen focuses its title, except the code screen, where the first digit keeps the focus.
-  useEffect(() => {if (!(hasChallenge && !checking)) heading.current?.focus()},[step,session?.status,hasChallenge,checking,sending])
+  // A minor stays on the same step: the block replaces the field, so the title takes the focus again.
+  useEffect(() => {if (!(hasChallenge && !checking)) heading.current?.focus()},[step,session?.status,session?.minor,hasChallenge,checking,sending])
   const panelContent = useRef<HTMLDivElement>(null)
   const [panelHeight, setPanelHeight] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -240,6 +246,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     const revision=session.revision!
     let payload:object = {revision}
     if(step==='identification')payload={revision,first_name:fields.first_name,last_name:fields.last_name}
+    if(step==='birth_date')payload={revision,birth_date:fields.birth_date}
     // DDI and number are separate fields; the server receives the international form (+55…).
     if(step==='whatsapp')payload={revision,whatsapp:`+${ddi}${(fields.whatsapp??'').replace(/\D/g,'')}`}
     if(step==='profiles')payload={revision,linkedin:handleValue('linkedin',fields.linkedin??''),github:handleValue('github',fields.github??''),instagram:handleValue('instagram',fields.instagram??''),github_skip_confirmed:confirmSkip}
@@ -250,6 +257,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     if(step==='ready') {const result=await api.submitApplication(revision);setSession(s=>({...s,...result}));setFields(emptyFields);setAccepts({});return}
     const result=await api.saveStep(step,payload)
     setSession(s=>({...s,...result}));if(result.fields){setFields(editableFields(result.fields));setDdi(splitWhatsapp(result.fields.whatsapp).ddi)}
+    // A minor stays at the birth date step, which now shows the block.
+    if(step==='birth_date'&&result.minor)return
     setStep(steps[steps.indexOf(step)+1])
   })
   // Wizard fields show a placeholder instead of a visible label; the name stays accessible.
@@ -300,6 +309,12 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
       if (missing.length || needsGithubChoice) {
         missing.forEach(field => shakeField(field))
         missing[0]?.focus()
+        return
+      }
+      // The browser only asks; the server recalculates the age and decides the block.
+      const age = step === 'birth_date' ? ageOn(fields.birth_date) : null
+      if (age !== null && age < ADULT_AGE && askMinor !== fields.birth_date) {
+        setAskMinor(fields.birth_date ?? null)
         return
       }
       setPendingAction('submit')
@@ -362,6 +377,10 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
         {/* No resend: "voltar" returns to the initial e-mail screen to restart. */}{!checking && challenge && <>{<button type="button" className="action-link" onClick={()=>{setChallenge(null);setToken('');setError('');setOtpShake(false);setWidgetKey(k=>k+1)}}>voltar</button>}</>}
       </> : <>
         {step==='identification' && <>{input('first_name','Nome')}{input('last_name','Sobrenome')}</>}
+        {/* A minor's saved date cannot change: the step only points to the administration until they turn 18. */}
+        {step==='birth_date' && (session.minor ? <><div className="application-notes"><p>Como você tem menos de 18 anos, a candidatura fica parada aqui por enquanto.</p><p>💬 Clique no botão abaixo e fale com a administração pelo zap.</p></div>
+          {session.whatsapp_url && <a className="action-link" href={session.whatsapp_url} target="_blank" rel="noopener noreferrer">falar com a administração</a>}</>
+          : <><div className="application-field"><FieldControl ref={birthInput} name="birth_date" type="date" required aria-label="Data de nascimento" {...birthDateLimits()} value={fields.birth_date ?? ''} onChange={e=>update('birth_date',e.target.value)} aria-invalid={Boolean(fieldErrors.birth_date)}/>{fieldErrors.birth_date?.map(m=><small className="application-error" key={m}>{m}</small>)}</div></>)}
         {step==='whatsapp' && <><p>entraremos em contato por esse whatsapp e ele será adicionado ao grupo</p><div className="application-phone"><div className="application-field"><FieldControl ref={ddiInput} name="ddi" aria-label="DDI" before="+" placeholder={DEFAULT_DDI} inputMode="numeric" maxLength={3} value={ddi} onChange={e=>setDdi(digitsOnly(e.target.value))}/></div><div className="application-field"><FieldControl ref={phoneInput} name="whatsapp" type="tel" required autoComplete="tel-national" aria-label="WhatsApp com DDD" placeholder={phonePlaceholder(ddi)} value={formatPhone(ddi, fields.whatsapp??'')} onChange={e=>update('whatsapp',nextPhoneDigits(e.target.value, fields.whatsapp??'', formatPhone(ddi, fields.whatsapp??'')))} aria-invalid={Boolean(fieldErrors.whatsapp)}/>{fieldErrors.whatsapp?.map(m=><small className="application-error" key={m}>{m}</small>)}</div></div></>}
         {step==='profiles' && <>{social('linkedin','LinkedIn (obrigatório)',true)}{social('github','GitHub')}<div className={`application-reveal${askSkipGithub && !fields.github ? ' application-reveal--open' : ''}`} aria-hidden={!(askSkipGithub && !fields.github)}><div>{askSkipGithub && <label className="application-check"><input type="checkbox" checked={confirmSkip} required={!fields.github} onChange={e=>setConfirmSkip(e.target.checked)}/><span>O GitHub ajuda os gdevs a conhecer seus projetos. Confirmo que quero continuar sem ele.</span></label>}</div></div>{social('instagram','Instagram')}</>}
         {/* Free text with a dropdown of matching options while typing (same pattern as the member search). */}
@@ -379,7 +398,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
         {/* "finalizar" (last confirmation) and "enviar candidatura 🌈" use the palette green; on "tudo pronto?" the buttons stack: send, back, then exit. */}
         {step==='ready' && submitButton}
         {steps.indexOf(step)>0 && <button type="button" className="action-link action-link--secondary" onClick={()=>{setFieldErrors({});setError('');setStep(steps[steps.indexOf(step)-1])}}>voltar</button>}
-        {step!=='ready' && submitButton}
+        {step!=='ready' && !(step==='birth_date' && session.minor) && submitButton}
       </div>}</fieldset>
     </form>}
     {session && <button type="button" className="action-link action-link--secondary" disabled={busy} onClick={()=>act('exit', async()=>{await api.exitCandidate();restore(null);setChallenge(null);setToken('')})}>{actionLabel('exit','sair da candidatura')}</button>}
@@ -387,6 +406,11 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   </div></div></div></section>
   {/* Shown during the whole candidate session (after OTP). Outside the animated card: a transformed ancestor would trap the fixed button. */}
   {session?.whatsapp_url && <WhatsAppButton href={session.whatsapp_url} label="dúvidas?" description="falar com o scrum master no WhatsApp" />}
+  {/* The browser only asks; the server recalculates the age and decides the block. After saving, the date field is gone, so only "corrigir data" (or a failed save) focuses it again. */}
+  {step==='birth_date' && askMinor && askMinor===fields.birth_date && <ConfirmDialog section="apply" wordmark="/gdevs/apply/birth-date" eyebrow="DATA DE NASCIMENTO" title="Está certo?" subject={`Você nasceu em ${formatBirthDate(askMinor)}, então tem ${ageOn(askMinor)} anos.`}
+    confirmLabel="confirmar" cancelLabel="corrigir data" busyLabel="aguarde…" tone="positive" onConfirm={save} errorMessage={messageForApiError} onClose={()=>{setAskMinor(null);birthInput.current?.focus()}}>
+    <p>Confira a data antes de continuar.</p>
+  </ConfirmDialog>}
   {openDocument==='proposal' && terms && <TermsDocumentDialog key="proposal" title="nossa proposta" closeLabel="fechar proposta" version={terms.proposal.version} paragraphs={terms.proposal.paragraphs} onClose={closeDocument} onScrollToEnd={recordProposalScroll}>
     <a className="action-link" href={homeHref}>conheça o gaydevs completo</a>
   </TermsDocumentDialog>}

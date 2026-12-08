@@ -16,8 +16,9 @@ use RuntimeException;
  * Local demo data for the admin area (/applicants): applications in every tab and the states that never show there.
  * Run with `php artisan db:seed --class=ApplicantDemoSeeder`; running again replaces the previous demo data.
  *
- * The names are of publicly out gay people; everything else is made up (e-mails demo.*@example.test, profile
- * handles with "demo-gaydevs", phone numbers that do not exist). Refuses to run outside the local environment.
+ * The names are of publicly out gay people, except the minor's, which is made up. Everything else is made up too
+ *
+ * (birth dates, e-mails demo.*@example.test, profile handles with "demo-gaydevs", phone numbers that do not exist). Refuses to run outside the local environment.
  */
 class ApplicantDemoSeeder extends Seeder
 {
@@ -36,7 +37,7 @@ class ApplicantDemoSeeder extends Seeder
 
         // Pending, sent 2 days ago: opened and read the privacy notice to the end, did not open the proposal; e-mail sent.
         $turing = $this->applicant('demo.turing@example.test', ApplicantStatus::Pending, 'ready', $now->subDays(2)->subHours(3), [
-            'first_name' => 'Alan', 'last_name' => 'Turing', 'whatsapp' => '+5511900000001',
+            'first_name' => 'Alan', 'last_name' => 'Turing', 'birth_date' => '1991-06-23', 'whatsapp' => '+5511900000001',
             'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-turing', 'github' => 'https://github.com/demo-gaydevs-turing',
             'referral_source' => 'amigo', 'collaboration_interest' => true, 'collaboration_community' => true,
             'collaboration_platform' => false, 'collaboration_other' => 'posso ajudar com design',
@@ -49,7 +50,7 @@ class ApplicantDemoSeeder extends Seeder
         // Pending, sent 3 hours ago: no GitHub (confirmed), number from Portugal. The privacy notice changed version
         // while filling in: the old version was read up to 40%, the new one again (both show in the record).
         $cook = $this->applicant('demo.cook@example.test', ApplicantStatus::Pending, 'ready', $now->subHours(5), [
-            'first_name' => 'Tim', 'last_name' => 'Cook', 'whatsapp' => '+351900000002',
+            'first_name' => 'Tim', 'last_name' => 'Cook', 'birth_date' => '1985-11-01', 'whatsapp' => '+351900000002',
             'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-cook', 'instagram' => 'https://instagram.com/demo.gaydevs.cook',
             'github_skip_confirmed_at' => $now->subHours(4), 'referral_source' => 'instagram', 'collaboration_interest' => false,
             'collaboration_community' => false, 'collaboration_platform' => false, 'submitted_at' => $now->subHours(3),
@@ -62,7 +63,7 @@ class ApplicantDemoSeeder extends Seeder
 
         // Pending for 6 days, with saved notes; the admin e-mail could not be confirmed.
         $hall = $this->applicant('demo.hall@example.test', ApplicantStatus::Pending, 'ready', $now->subDays(6)->subHours(1), [
-            'first_name' => 'Jon', 'last_name' => 'Maddog Hall', 'whatsapp' => '+5521900000003',
+            'first_name' => 'Jon', 'last_name' => 'Maddog Hall', 'birth_date' => '1970-02-19', 'whatsapp' => '+5521900000003',
             'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-hall', 'github' => 'https://github.com/demo-gaydevs-hall',
             'referral_source' => 'evento gaydevs', 'collaboration_interest' => true, 'collaboration_community' => false,
             'collaboration_platform' => true, 'submitted_at' => $now->subDays(6), 'admin_notes' => 'Pedi o GitHub atualizado pelo zap.',
@@ -73,7 +74,7 @@ class ApplicantDemoSeeder extends Seeder
 
         // In progress: stopped at the profiles step yesterday.
         $gustavo = $this->applicant('demo.gustavo@example.test', ApplicantStatus::Draft, 'profiles', $now->subDays(1)->subHours(2), [
-            'first_name' => 'Paulo', 'last_name' => 'Gustavo', 'whatsapp' => '+5521900000004',
+            'first_name' => 'Paulo', 'last_name' => 'Gustavo', 'birth_date' => '1998-10-30', 'whatsapp' => '+5521900000004',
         ], updatedAt: $now->subDays(1));
         $this->entryConsents($gustavo, $now->subDays(1)->subHours(2)->subMinutes(1), privacyRead: null, proposalRead: null);
 
@@ -81,9 +82,16 @@ class ApplicantDemoSeeder extends Seeder
         $sivan = $this->applicant('demo.sivan@example.test', ApplicantStatus::Draft, 'identification', $now->subMinutes(20), [], updatedAt: $now->subMinutes(20));
         $this->entryConsents($sivan, $now->subMinutes(21), privacyRead: 60, proposalRead: null);
 
+        // In progress: a minor stopped at the birth date an hour ago (16 years old). Made-up name: not a real person.
+        $minor = $this->applicant('demo.menor@example.test', ApplicantStatus::Draft, 'birth_date', $now->subHours(2), [
+            'first_name' => 'Caio', 'last_name' => 'Demo', 'birth_date' => $now->subYears(16)->subMonths(3)->toDateString(),
+        ], updatedAt: $now->subHour());
+        $this->entryConsents($minor, $now->subHours(2)->subMinutes(1), privacyRead: 100, proposalRead: 100);
+        $minor->events()->create(['event_key' => 'demo:minor_blocked', 'event_type' => 'minor_blocked', 'step' => 'birth_date', 'occurred_at' => $now->subHour()]);
+
         // Approved yesterday, with notes.
         $martin = $this->applicant('demo.martin@example.test', ApplicantStatus::Approved, 'submitted', $now->subDays(4), [
-            'first_name' => 'Ricky', 'last_name' => 'Martin', 'whatsapp' => '+5511900000006',
+            'first_name' => 'Ricky', 'last_name' => 'Martin', 'birth_date' => '1994-12-24', 'whatsapp' => '+5511900000006',
             'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-martin', 'github' => 'https://github.com/demo-gaydevs-martin',
             'referral_source' => 'linkedin', 'collaboration_interest' => true, 'collaboration_community' => true,
             'collaboration_platform' => true, 'submitted_at' => $now->subDays(3), 'admin_notes' => 'Conversamos no zap, gente boa.',
@@ -95,7 +103,7 @@ class ApplicantDemoSeeder extends Seeder
 
         // Rejected 4 days ago, with notes.
         $john = $this->applicant('demo.john@example.test', ApplicantStatus::Rejected, 'submitted', $now->subDays(8), [
-            'first_name' => 'Elton', 'last_name' => 'John', 'whatsapp' => '+5541900000007',
+            'first_name' => 'Elton', 'last_name' => 'John', 'birth_date' => '1988-03-25', 'whatsapp' => '+5541900000007',
             'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-john', 'github_skip_confirmed_at' => $now->subDays(7),
             'referral_source' => 'google', 'collaboration_interest' => false, 'submitted_at' => $now->subDays(7),
             'admin_notes' => 'Exemplo de recusa para teste.', 'reviewed_at' => $now->subDays(4), 'reviewed_by' => $admin?->id,

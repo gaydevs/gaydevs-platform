@@ -16,6 +16,9 @@ interface ConfirmDialogProps {
   /** O que acontece ao confirmar. */
   children: ReactNode
   confirmLabel: string
+  cancelLabel?: string
+  /** Texto do botão enquanto confirma, ao lado do spinner (como no wizard de candidatura); sem ele, o spinner cobre o rótulo borrado. */
+  busyLabel?: string
   /** `danger` (vermelho) para ações que desfazem ou encerram; `positive` para as que admitem. */
   tone?: 'danger' | 'positive'
   /** A ação. Se rejeitar, o modal continua aberto com a mensagem de `errorMessage`. */
@@ -25,7 +28,7 @@ interface ConfirmDialogProps {
 }
 
 /** Modal padrão de confirmação: marca da seção, o que será feito, cancelar e confirmar. */
-export function ConfirmDialog({ section, wordmark, eyebrow, title, subject, children, confirmLabel, tone = 'danger', onConfirm, errorMessage, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({ section, wordmark, eyebrow, title, subject, children, confirmLabel, cancelLabel = 'Cancelar', busyLabel, tone = 'danger', onConfirm, errorMessage, onClose }: ConfirmDialogProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const { closing, closeDialog, closeFromBackdrop } = useDialogClose(onClose, busy)
@@ -54,8 +57,8 @@ export function ConfirmDialog({ section, wordmark, eyebrow, title, subject, chil
         <div className="confirm-dialog__description">{children}</div>
         {error && <p className="login-error" role="alert">{error}</p>}
         <div className="confirm-dialog__actions">
-          <button className="action-link action-link--secondary" type="button" disabled={busy} onClick={() => closeDialog()}>Cancelar</button>
-          <button className={`action-link confirm-dialog__confirm confirm-dialog__confirm--${tone}`} type="button" disabled={busy} aria-busy={busy} onClick={() => void confirm()}><span>{confirmLabel}</span>{busy && <LoadingSpinner />}</button>
+          <button className="action-link action-link--secondary" type="button" disabled={busy} onClick={() => closeDialog()}>{cancelLabel}</button>
+          <button className={`action-link confirm-dialog__confirm confirm-dialog__confirm--${tone}${busyLabel ? ' confirm-dialog__confirm--text' : ''}`} type="button" disabled={busy} aria-busy={busy} onClick={() => void confirm()}><span>{busy && busyLabel ? busyLabel : confirmLabel}</span>{busy && <LoadingSpinner className={busyLabel ? 'action-link__spinner' : undefined} />}</button>
         </div>
       </div>
     </section>

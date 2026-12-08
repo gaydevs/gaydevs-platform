@@ -152,6 +152,8 @@ class ApplicationAuthController extends Controller
             'current_step' => $applicant->current_step,
             'revision' => $applicant->revision,
             'fields' => $data->fields($applicant),
+            // Calculated on every access: on turning 18 the candidate continues from the birth date step.
+            'minor' => $data->isMinor($applicant),
             'terms_version' => $terms->versionFor('gay'), // version of the final-step statements
             'consents' => $applicant->consents()->get(['consent_key', 'version', 'accepted_at', 'document_version', 'document_opened', 'document_max_scroll_percent']),
 

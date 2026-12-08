@@ -13,7 +13,7 @@ import { ADMIN_REFRESH_INTERVAL_MS } from './useAdminApplications'
 vi.mock('./api', () => ({ listApplications: vi.fn(), getApplication: vi.fn(), saveNotes: vi.fn(), decideApplication: vi.fn() }))
 const admin = { id: 'admin', name: 'Admin', member_type: 'admin' }
 const card = (id: string, name: string): Summary => ({ id, first_name: name, last_name: 'Teste', status: 'pending', submitted_at: new Date(Date.now() - 3_600_000).toISOString() })
-const counts = (pending: number) => ({ pending, draft: 0, approved: 0, rejected: 0, others: 0 })
+const counts = (pending: number) => ({ pending, draft: 0, minors: 0, approved: 0, rejected: 0, others: 0 })
 const page = (data: Summary[], current_page: number, last_page: number, total: number): Page => ({ data, current_page, last_page, total, status: 'pending', counts: counts(total) })
 const detail: Detail = {
   id: 'candidate', status: 'pending', first_name: 'Test', last_name: 'Candidate', submitted_at: '2026-11-28T17:37:01-03:00', revision: 3,
@@ -77,6 +77,34 @@ test('the list refreshes on its own: new applications and tab counts show up', a
   expect(api.listApplications).toHaveBeenLastCalledWith('pending', 1, 10)
   expect(screen.getByRole('tab', { name: 'pendentes 2' })).toBeVisible()
   expect(screen.getByRole('tab', { name: 'aprovadas 1' })).toBeVisible()
+})
+
+test('the minors tab shows up on a refresh when someone under 18 stops at the birth date', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  vi.mocked(api.listApplications).mockResolvedValueOnce(page([card('a1', 'Ana')], 1, 1, 1))
+    .mockResolvedValueOnce({ ...page([card('a1', 'Ana')], 1, 1, 1), counts: { ...counts(1), minors: 1 } })
+  render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  expect(await screen.findByRole('tab', { name: 'pendentes 1' })).toBeVisible()
+  expect(screen.queryByRole('tab', { name: /menores de 18/ })).not.toBeInTheDocument()
+  await nextRefresh()
+  expect(await screen.findByRole('tab', { name: 'menores de 18 1' })).toBeVisible()
+  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['pendentes 1', 'menores de 18 1'])
+})
+
+test('with the minors tab open, a refresh that empties it keeps the tab and says so', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  window.history.replaceState(null, '', '/applicants?status=minors')
+  const minor: Summary = { id: 'm1', first_name: 'Caio', last_name: 'Teste', email: 'caio@example.test', status: 'draft', submitted_at: null, current_step: 'birth_date', minor: true, updated_at: new Date(Date.now() - 3_600_000).toISOString() }
+  vi.mocked(api.listApplications).mockResolvedValueOnce({ ...page([minor], 1, 1, 1), status: 'minors', counts: { ...counts(1), minors: 1 } })
+    // Caio turned 18: back to "em andamento".
+    .mockResolvedValueOnce({ ...page([], 1, 1, 0), status: 'minors', counts: { ...counts(1), draft: 1, minors: 0 } })
+  render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  expect(await screen.findByRole('link', { name: /Caio Teste/ })).toBeVisible()
+  await nextRefresh()
+  expect(await screen.findByText('Nenhuma candidatura parada por idade agora.')).toBeVisible()
+  expect(api.listApplications).toHaveBeenLastCalledWith('minors', 1, 10)
+  expect(screen.getByRole('tab', { name: 'menores de 18 0' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tab', { name: 'em andamento 1' })).toBeVisible()
 })
 
 test('the application refreshes on its own: a decision by another admin shows up', async () => {

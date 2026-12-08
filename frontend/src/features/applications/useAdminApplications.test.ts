@@ -11,7 +11,7 @@ vi.mock('./api', () => ({ listApplications: vi.fn(), getApplication: vi.fn() }))
 const card = (id: string): Summary => ({ id, first_name: id, last_name: 'Teste', status: 'pending', submitted_at: '2026-11-28T17:37:01-03:00' })
 const cards = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => card(`a${from + index}`))
 const page = (data: Summary[], current_page: number, last_page: number, total: number, status: AdminTab = 'pending'): Page =>
-  ({ data, current_page, last_page, total, status, counts: { pending: 0, draft: 0, approved: 0, rejected: 0, others: 0, [status]: total } })
+  ({ data, current_page, last_page, total, status, counts: { pending: 0, draft: 0, minors: 0, approved: 0, rejected: 0, others: 0, [status]: total } })
 const deferred = <T>() => {
   let resolve: (value: T) => void = () => undefined
   let reject: (reason: unknown) => void = () => undefined

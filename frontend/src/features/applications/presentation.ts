@@ -18,9 +18,41 @@ export function documentScrollPercent(viewport: HTMLElement, lastElement?: HTMLE
   if (end <= 0) return 100
   return Math.round(Math.min(100, Math.max(0, viewport.scrollTop / end * 100)))
 }
-export const steps: Step[] = ['identification', 'whatsapp', 'profiles', 'origin', 'collaboration', 'terms', 'ready']
-export const titles: Record<Step, string> = {identification: 'quem é você?', whatsapp: 'qual seu zap?', profiles: 'seus perfis', origin: 'como conheceu o gaydevs?', collaboration: 'quer colaborar?', terms: 'só pra confirmar', ready: 'tudo pronto?'}
-export const progress = (session: Session | null, challenge: boolean) => session?.status === 'pending' ? 100 : session?.status === 'draft' ? ({identification:45, whatsapp:52, profiles:60, origin:70, collaboration:78, terms:86, ready:99, submitted:100}[session.current_step ?? 'identification']) : challenge ? 20 : 0
+export const steps: Step[] = ['identification', 'birth_date', 'whatsapp', 'profiles', 'origin', 'collaboration', 'terms', 'ready']
+export const titles: Record<Step, string> = {identification: 'quem é você?', birth_date: 'quando você nasceu?', whatsapp: 'qual seu zap?', profiles: 'seus perfis', origin: 'como conheceu o gaydevs?', collaboration: 'quer colaborar?', terms: 'só pra confirmar', ready: 'tudo pronto?'}
+export const progress = (session: Session | null, challenge: boolean) => session?.status === 'pending' ? 100 : session?.status === 'draft' ? ({identification:45, birth_date:50, whatsapp:55, profiles:62, origin:70, collaboration:78, terms:86, ready:99, submitted:100}[session.current_step ?? 'identification']) : challenge ? 20 : 0
+export const ADULT_AGE = 18
+export const CHILD_AGE = 12
+const pad = (value: number) => String(value).padStart(2, '0')
+const birthParts = (value: string | null | undefined) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '')
+  return match ? {year: Number(match[1]), month: Number(match[2]), day: Number(match[3])} : null
+}
+/** A local day as YYYY-MM-DD, the value of a date input. */
+export const isoDay = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+/** Whole years completed on the given day (local calendar), like the server; February 29 completes a year on March 1. */
+export function ageOn(birthDate: string | null | undefined, today = new Date()): number | null {
+  const born = birthParts(birthDate)
+  if (!born) return null
+  const month = today.getMonth() + 1
+  const beforeBirthday = month < born.month || (month === born.month && today.getDate() < born.day)
+  return today.getFullYear() - born.year - (beforeBirthday ? 1 : 0)
+}
+/** Limits of the date input: today and the oldest day of someone 120 years old. */
+export const birthDateLimits = (today = new Date()) => ({max: isoDay(today), min: isoDay(new Date(today.getFullYear() - 121, today.getMonth(), today.getDate() + 1))})
+export const formatBirthDate = (value: string | null | undefined) => {
+  const born = birthParts(value)
+  return born ? `${pad(born.day)}/${pad(born.month)}/${born.year}` : ''
+}
+// First day (month * 100 + day) of each sign; before January 20 it is still Capricorn.
+const signs: [number, string][] = [[120,'♒ aquário'],[219,'♓ peixes'],[321,'♈ áries'],[420,'♉ touro'],[521,'♊ gêmeos'],[621,'♋ câncer'],[723,'♌ leão'],[823,'♍ virgem'],[923,'♎ libra'],[1023,'♏ escorpião'],[1122,'♐ sagitário'],[1222,'♑ capricórnio']]
+export function zodiacSign(birthDate: string | null | undefined): string {
+  const born = birthParts(birthDate)
+  if (!born) return ''
+  const day = born.month * 100 + born.day
+  return signs.filter(([start]) => start <= day).at(-1)?.[1] ?? '♑ capricórnio'
+}
+const years = (age: number) => `${age} ${age === 1 ? 'ano' : 'anos'}`
 export const suggestions = ['app de relacionamento','scruff','grindr','hornet','instagram','facebook','rede social','tiktok','amigo','trabalho','evento','pesquisa na internet','google']
 const fold = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 export const matchingSuggestions = (value: string) => suggestions.filter(item => fold(item).includes(fold(value.trim())))
@@ -65,6 +97,7 @@ export function reviewItems(fields: Fields, ddi: string): [string, string, strin
   const profile = (network: keyof typeof prefixes): [string, string?] => fields[network] ? [prefixes[network] + fields[network], `https://${prefixes[network]}${fields[network]}`] : ['não informado']
   const areas = [fields.collaboration_community && 'organização da comunidade', fields.collaboration_platform && 'desenvolvimento da plataforma', fields.collaboration_other?.trim()].filter(Boolean)
   return [
+    ['🎂', 'data de nascimento', formatBirthDate(fields.birth_date) || '—'],
     ['📱', 'whatsapp', fields.whatsapp ? `+${ddi} ${formatPhone(ddi, fields.whatsapp)}` : '—'],
     ['💼', 'linkedin', ...profile('linkedin')],
     ['🐙', 'github', ...profile('github')],
@@ -74,13 +107,16 @@ export function reviewItems(fields: Fields, ddi: string): [string, string, strin
   ]
 }
 /** Admin tabs, in display order. */
-export const adminTabs: AdminTab[] = ['pending', 'draft', 'approved', 'rejected', 'others']
-/** The admin's view of the form: stored values (full URLs, E.164 number) shown like the candidate saw them, WhatsApp linked to the chat. */
-export function adminReviewItems(fields: Fields, whatsappUrl: string | null): [string, string, string, string?][] {
+export const adminTabs: AdminTab[] = ['pending', 'draft', 'minors', 'approved', 'rejected', 'others']
+/** The admin's view of the form: stored values (full URLs, E.164 number) shown like the candidate saw them, WhatsApp linked to the chat, and the birth date with age and sign (calculated, never stored). */
+export function adminReviewItems(fields: Fields, whatsappUrl: string | null, today = new Date()): [string, string, string, string?][] {
   const items = reviewItems(editableFields(fields), splitWhatsapp(fields.whatsapp).ddi)
+  const age = ageOn(fields.birth_date, today)
+  const birth = age === null ? '—' : [formatBirthDate(fields.birth_date), years(age), zodiacSign(fields.birth_date)].join(' · ')
   return [
     ['✉️', 'e-mail', fields.email || '—', fields.email ? `mailto:${fields.email}` : undefined],
-    ...items.map((item): [string, string, string, string?] => item[1] === 'whatsapp' ? [item[0], item[1], displayWhatsapp(fields.whatsapp) || '—', whatsappUrl ?? undefined] : item),
+    ...items.map((item): [string, string, string, string?] => item[1] === 'whatsapp' ? [item[0], item[1], displayWhatsapp(fields.whatsapp) || '—', whatsappUrl ?? undefined]
+      : item[1] === 'data de nascimento' ? [item[0], 'nascimento', birth] : item),
   ]
 }
 /** Splits a stored "+55…" number into DDI and local part; other countries keep the whole number with an empty DDI. */
@@ -99,4 +135,4 @@ export function displayWhatsapp(value: string | null | undefined): string {
 export function editableFields(fields: Fields): Fields {
   return {...fields, ...Object.fromEntries(Object.keys(prefixes).map(key=>[key,handleValue(key as keyof typeof prefixes,fields[key as keyof typeof prefixes]??'')])), whatsapp: splitWhatsapp(fields.whatsapp).number || null}
 }
-export const emptyFields: Fields = {email:'', first_name:null, last_name:null, whatsapp:null, linkedin:null, github:null, instagram:null, referral_source:null, collaboration_interest:null, collaboration_community:null, collaboration_platform:null, collaboration_other:null, github_skip_confirmed:false}
+export const emptyFields: Fields = {email:'', first_name:null, last_name:null, birth_date:null, whatsapp:null, linkedin:null, github:null, instagram:null, referral_source:null, collaboration_interest:null, collaboration_community:null, collaboration_platform:null, collaboration_other:null, github_skip_confirmed:false}

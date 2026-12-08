@@ -1,12 +1,14 @@
 import { request, ApiError } from '../auth/api'
 import type { OtpRequest } from '../auth/api'
 
-export type Step = 'identification' | 'whatsapp' | 'profiles' | 'origin' | 'collaboration' | 'terms' | 'ready'
+export type Step = 'identification' | 'birth_date' | 'whatsapp' | 'profiles' | 'origin' | 'collaboration' | 'terms' | 'ready'
 export type Status = 'draft' | 'pending' | 'approved' | 'rejected'
 /** Statuses only the admin sees (tab "outros"): the e-mail was never confirmed. */
 export type OtherStatus = 'unverified' | 'abandoned' | 'rate_limited'
 export interface Fields {
   email: string; first_name: string | null; last_name: string | null; whatsapp: string | null
+  /** YYYY-MM-DD. */
+  birth_date?: string | null
   linkedin: string | null; github: string | null; instagram: string | null; referral_source: string | null
   collaboration_interest: boolean | null; collaboration_community?: boolean | null; collaboration_platform?: boolean | null; collaboration_other?: string | null
   github_skip_confirmed: boolean
@@ -24,13 +26,17 @@ export interface Terms { version: string; proposal: Proposal; rules?: RulesDocum
 /** A statement the candidate checks: label = what the check shows (same label = one check), text = full statement, link_text = end of the label that opens the document. */
 export interface TermsConsent { key: string; version: string; text: string; label?: string; link_text?: string | null; document?: string | null; step?: 'entry' | 'terms' }
 export interface Config { enabled: boolean; sitekey?: string; action?: string; cooldown?: number }
-export interface Session { status: Status; current_step?: Step | 'submitted'; revision?: number; fields?: Fields; whatsapp_url?: string; consents?: Consent[]; terms_version?: string }
+/** minor: under 18 today, by the server's clock; the application stays at the birth date step. */
+export interface Session { status: Status; current_step?: Step | 'submitted'; revision?: number; fields?: Fields; whatsapp_url?: string; consents?: Consent[]; terms_version?: string; minor?: boolean }
 /** Admin tabs: draft is "em andamento" (e-mail confirmed, still filling in the form); others holds every other status. */
-export type AdminTab = 'pending' | 'draft' | 'approved' | 'rejected' | 'others'
+/** `minors`: drafts stopped at the birth date for being under 18, kept out of `draft` ("em andamento"). */
+export type AdminTab = 'pending' | 'draft' | 'minors' | 'approved' | 'rejected' | 'others'
 export interface Summary {
   id: string; first_name: string | null; last_name: string | null; status: Status | OtherStatus; submitted_at: string | null; created_at?: string | null
   email?: string; current_step?: Step | 'submitted' | 'email' | null; email_verified_at?: string | null; updated_at?: string | null
   reviewed_at?: string | null; reviewed_by_name?: string | null; referral_source?: string | null; collaboration_interest?: boolean
+  /** List only: under 18 today (the date itself is on the detail). */
+  minor?: boolean
 }
 export interface Detail extends Summary { revision: number; fields: Fields; consents: Consent[]; admin_notes: string | null; whatsapp_url: string | null; reviewed_at: string | null; reviewed_by: string | null; reviewed_by_name?: string | null; notification_status: string | null; events?: ApplicationEvent[] }
 /** Lifecycle event of an application (created, email_verified, submitted, notes_updated, approved, rejected, abandoned, rate_limited...). */

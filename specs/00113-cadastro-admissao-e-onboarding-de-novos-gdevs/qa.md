@@ -7,17 +7,18 @@ Revisão de implementação, não aprovação humana. Evidência automatizada em
 | 001 | AppApplications, ApplicationPage: CTA, proposta e gate |
 | 002 | ApplicationAuth: OTP, antispam, quotas e unverified |
 | 003 | ApplicationPage, ApplicationWorkflow: progresso, etapas, revisão e retomada; smoke Chromium responsivo com API simulada e posteriormente HTTPS/backend real |
-| 004 | ApplicationProfile, ApplicationWorkflow, ApplicationPage: handles, origem livre e ausência GitHub |
+| 004 | ApplicationProfile, ApplicationWorkflow, ApplicationPage: handles, origem livre e ausência GitHub; ApplicationBirthDate, AdminApplications: data de nascimento e menor de 18 (D1) |
 | 005 | ApplicationProfile: allowlist de hosts e paths, sem consulta de rede; existência dos perfis conferida manualmente (C1, 2026-12-03) |
 | 006 | ApplicationAuth, ApplicationPage: contato após OTP e redes |
 | 007 | ApplicationWorkflow, ApplicationPage, ApplicationOnboarding: aceites versionados, aviso, página pública, cinco checks e consentimento antes do OTP; bloqueio de ativação enquanto minuta |
-| 008 | ApplicationWorkflow: intenção única e falhas SMTP simuladas; ApplicationPage: pending |
-| 009 | ApplicationWorkflow, AdminApplications: ordenação, autorização, notas e decisão |
-| 010 | ApplicantLifecycle, ApplicantConcurrency, ApplicationWorkflow: atomicidade e unicidade |
-| 011 | ApplicationAuth, ApplicantLifecycle: histórico, retomada, reentrada e membro existente |
-| 012 | ApplicationOnboarding, OnboardingPage, AppApplications: preferência e menu |
-| 013 | ApplicantFoundation, ApplicantLifecycle, ApplicationWorkflow: eventos, dados e histórico; sem dashboard/purge |
-| 014 | ApplicationAuth, ApplicationSecurity, ApplicantConcurrency, regressão OTP/polls: isolamento e segurança; cookies Secure/HttpOnly e acesso negado confirmados em HTTPS local |
+| 8 | Data de nascimento: validação, menor de 18 parado com WhatsApp e data travada, desbloqueio aos 18, marca e avisos ao admin (ApplicationBirthDate/Workflow, ApplicationPage, AdminApplications) | Testado (D1, 2026-12-06); inspeção visual pendente |
+| 9 | ApplicationWorkflow: intenção única e falhas SMTP simuladas; ApplicationPage: pending |
+| 10 | ApplicationWorkflow, AdminApplications: ordenação, autorização, notas e decisão |
+| 11 | ApplicantLifecycle, ApplicantConcurrency, ApplicationWorkflow: atomicidade e unicidade |
+| 12 | ApplicationAuth, ApplicantLifecycle: histórico, retomada, reentrada e membro existente |
+| 13 | ApplicationOnboarding, OnboardingPage, AppApplications: preferência e menu |
+| 14 | ApplicantFoundation, ApplicantLifecycle, ApplicationWorkflow: eventos, dados e histórico; sem dashboard/purge |
+| 15 | ApplicationAuth, ApplicationSecurity, ApplicantConcurrency, regressão OTP/polls: isolamento e segurança; cookies Secure/HttpOnly e acesso negado confirmados em HTTPS local |
 
 ## Cenários de aceite na ordem da spec
 
@@ -30,18 +31,19 @@ Revisão de implementação, não aprovação humana. Evidência automatizada em
 | 5 | Sessão, persistência e retomada (ApplicationAuth/Workflow/Page) | Testado por componentes e refresh no navegador |
 | 6 | Confirmação GitHub ausente (ApplicationWorkflow/Page) | Testado |
 | 7 | Origem livre, busca sem acento e obrigatoriedade (ApplicationWorkflow/Page) | Testado |
-| 8 | Formato, SSRF, classificação (ApplicationProfile) | Testado conforme escopo ajustado: GitHub automático, LinkedIn/Instagram manual |
-| 9 | Submissão incompleta/aceites (ApplicationWorkflow/Page) | Testado |
-| 10 | Submissão, intenção única, WhatsApp (ApplicationWorkflow/Page) | HTTPS real, transporte log; dois avisos, nenhum reenvio |
-| 11 | Pending somente leitura e retomada (ApplicationAuth/Workflow/Page) | Testado |
-| 12 | Bloqueio de acesso alheio/admin (ApplicationAuth/Workflow/AdminApplications) | Testado |
-| 13 | Fila, notas e decisões (ApplicationWorkflow/AdminApplications) | Testado; aprovação/recusa também no navegador |
-| 14 | Aprovação e membro único (ApplicantLifecycle/Concurrency/Workflow) | SQLite e MySQL CI aprovados |
-| 15 | Recusa e nova candidatura com histórico (ApplicationAuth/Workflow) | Testado |
-| 16 | E-mail de membro existente (ApplicationAuth) | Testado |
-| 17 | Onboarding e inclusão manual (ApplicationOnboarding/OnboardingPage) | Testado; novo membro autenticado e onboarding automático no navegador |
-| 18 | Login e funcionalidades legadas (suítes OTP/polls) | Regressão automatizada |
-| 19 | Eventos e aceites preservados (ApplicantFoundation/Lifecycle/Workflow) | Testado |
+| 8 | Data de nascimento: validação, menor de 18 parado com WhatsApp e data travada, desbloqueio aos 18, marca e avisos ao admin (ApplicationBirthDate/Workflow, ApplicationPage, AdminApplications) | Testado (D1, 2026-12-06); inspeção visual pendente |
+| 9 | Formato, SSRF, classificação (ApplicationProfile) | Testado conforme escopo ajustado: GitHub automático, LinkedIn/Instagram manual |
+| 10 | Submissão incompleta/aceites (ApplicationWorkflow/Page) | Testado |
+| 11 | Submissão, intenção única, WhatsApp (ApplicationWorkflow/Page) | HTTPS real, transporte log; dois avisos, nenhum reenvio |
+| 12 | Pending somente leitura e retomada (ApplicationAuth/Workflow/Page) | Testado |
+| 13 | Bloqueio de acesso alheio/admin (ApplicationAuth/Workflow/AdminApplications) | Testado |
+| 14 | Fila, notas e decisões (ApplicationWorkflow/AdminApplications) | Testado; aprovação/recusa também no navegador |
+| 15 | Aprovação e membro único (ApplicantLifecycle/Concurrency/Workflow) | SQLite e MySQL CI aprovados |
+| 16 | Recusa e nova candidatura com histórico (ApplicationAuth/Workflow) | Testado |
+| 17 | E-mail de membro existente (ApplicationAuth) | Testado |
+| 18 | Onboarding e inclusão manual (ApplicationOnboarding/OnboardingPage) | Testado; novo membro autenticado e onboarding automático no navegador |
+| 19 | Login e funcionalidades legadas (suítes OTP/polls) | Regressão automatizada |
+| 20 | Eventos e aceites preservados (ApplicantFoundation/Lifecycle/Workflow) | Testado |
 
 Smoke automatizado Chromium 390x844 e 1366x900 com API simulada: seis telas por resolução, sem overflow horizontal ou erros JS. CI do código 42fb0a8: [execução verde](https://github.com/gaydevs/gaydevs-platform/actions/runs/46012469208); upgrades e concorrência aprovados em SQLite e MySQL. Smoke integrado posterior comprovou HTTPS local, deep links, cookies/CSRF, Turnstile de teste, transporte log, aprovação/recusa e login/onboarding. Inspeção visual humana e compatibilidade do host de produção ainda pendentes. Não utilizar dados reais. Ver docs/applications-operations.md.
 

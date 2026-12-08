@@ -9,7 +9,7 @@ import { messageForApiError } from '../auth/api'
 import { elapsedPollTime } from '../pollPresentation'
 import { ApplicationReviewCard } from './ApplicationReviewCard'
 import type { AdminTab, ApplicationEvent, Consent, Decision, Detail, OtherStatus, Status, Summary } from './api'
-import { adminReviewItems, adminTabs } from './presentation'
+import { ADULT_AGE, CHILD_AGE, adminReviewItems, adminTabs, ageOn } from './presentation'
 
 type AnyStatus = Status | OtherStatus
 const statusLabels: Record<AnyStatus, string> = {
@@ -23,17 +23,18 @@ const otherStatusInfo: Record<OtherStatus, string> = {
   rate_limited: 'atingiu o limite de pedidos de código',
 }
 const isOtherStatus = (status: AnyStatus): status is OtherStatus => status in otherStatusInfo
-const tabLabels: Record<AdminTab, string> = { pending: 'pendentes', draft: 'em andamento', approved: 'aprovadas', rejected: 'recusadas', others: 'outros' }
+const tabLabels: Record<AdminTab, string> = { pending: 'pendentes', draft: 'em andamento', minors: 'menores de 18', approved: 'aprovadas', rejected: 'recusadas', others: 'outros' }
 const emptyMessages: Record<AdminTab, string> = {
   pending: 'Nenhuma candidatura aguardando avaliação.',
   draft: 'Ninguém está preenchendo uma candidatura agora.',
+  minors: 'Nenhuma candidatura parada por idade agora.',
   approved: 'Nenhuma candidatura aprovada ainda.',
   rejected: 'Nenhuma candidatura recusada.',
   others: 'Nenhuma candidatura em outra situação.',
 }
 /** Where a draft stopped, in the words of the form. */
 const stepLabels: Record<string, string> = {
-  email: 'confirmação do e-mail', identification: 'nome', whatsapp: 'whatsapp', profiles: 'perfis', origin: 'como conheceu',
+  email: 'confirmação do e-mail', identification: 'nome', birth_date: 'data de nascimento', whatsapp: 'whatsapp', profiles: 'perfis', origin: 'como conheceu',
   collaboration: 'colaboração', terms: 'confirmações finais', ready: 'revisão final', submitted: 'envio',
 }
 /** What happened to the admin e-mail for this application, in the admin's words. */
@@ -87,7 +88,7 @@ export function EmptyTab({ tab }: { tab: AdminTab }) {
 /** List card, built like the poll card: status, name, the latest event and what helps triage. */
 export function ApplicationCard({ item, path, onNavigate }: { item: Summary; path: string; onNavigate: (path: string) => void }) {
   const meta = isOtherStatus(item.status) ? otherStatusInfo[item.status] : item.status === 'draft'
-    ? `parou em ${stepLabels[item.current_step ?? ''] ?? item.current_step ?? '—'}`
+    ? [`parou em ${stepLabels[item.current_step ?? ''] ?? item.current_step ?? '—'}`, item.minor && 'menor de 18'].filter(Boolean).join(' · ')
     : [item.referral_source && `conheceu por ${item.referral_source}`, item.collaboration_interest && 'quer colaborar'].filter(Boolean).join(' · ')
   // A draft may not have a name yet: the confirmed e-mail identifies it.
   return <ListCard path={path} onNavigate={onNavigate} status={<StatusEyebrow status={item.status} />}
@@ -137,6 +138,7 @@ function eventEntry(event: ApplicationEvent, detail: Detail): RecordEntry {
     case 'abandoned': return entry('other', 'recomeço', 'recomeçou com o mesmo e-mail antes de confirmar o código')
     case 'rate_limited': return entry('other', 'limite', 'pedido de código recusado pelo limite de tentativas')
     case 'reapplication': return entry('other', 'nova candidatura', 'começou uma nova candidatura depois da recusa')
+    case 'minor_blocked': return entry('other', 'menor de 18', 'informou data de nascimento de menor de 18 e parou nessa etapa')
     default: return entry('other', event.type, event.type)
   }
 }
@@ -206,8 +208,15 @@ function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSaveNotes, onErr
   const [saved, setSaved] = useState(false)
   const { notes, changed, revision } = notesState(detail, draft)
   const whatsapp = detail.whatsapp_url && <ActionLink link={{ label: 'conversar no WhatsApp', href: detail.whatsapp_url }} secondary />
+  const age = ageOn(detail.fields.birth_date)
+  // Minors cannot send the application, so these notes only show while it is in progress.
+  const ageNotes = age !== null && age < ADULT_AGE && <>
+    <p className="application-decision__info">Menor de 18 anos: a candidatura fica parada na data de nascimento até a pessoa completar 18. Converse pelo WhatsApp.</p>
+    {age < CHILD_AGE && <p className="application-decision__info">Menor de 12 anos: pela LGPD, dado de criança só pode ser mantido com consentimento de um dos pais. Converse com a pessoa e anonimize a candidatura pelo procedimento de atendimento aos titulares.</p>}
+  </>
   if (detail.status === 'draft') return <aside className="application-decision" aria-label="decisão">
     {whatsapp}
+    {ageNotes}
     <p className="application-decision__info">Ainda preenchendo: parou em {stepLabels[detail.current_step ?? ''] ?? detail.current_step ?? '—'}. Aprovar e recusar ficam disponíveis depois do envio.</p>
   </aside>
   if (isOtherStatus(detail.status)) return <aside className="application-decision" aria-label="decisão">
@@ -281,7 +290,8 @@ export function ApplicationDetail({ detail, busy, error, onSaveNotes, onDecide, 
 
 /** Placeholder pills with the size of the real tabs. */
 function TabsSkeleton() {
-  return <div className="application-tabs" aria-hidden="true">{adminTabs.map(tab => <Shine className={`skeleton__tab skeleton__tab--${tab}`} key={tab} />)}</div>
+  // The minors tab is rare, so the loading tabs leave it out.
+  return <div className="application-tabs" aria-hidden="true">{adminTabs.filter(tab => tab !== 'minors').map(tab =><Shine className={`skeleton__tab skeleton__tab--${tab}`} key={tab} />)}</div>
 }
 
 /** List skeleton: the section hero, the tabs and list cards. */
@@ -300,7 +310,7 @@ export function AdminDetailLoading() {
     </div>
     <div className="application-admin-layout" aria-hidden="true">
       <section className="application-review">
-        <dl className="application-review__list">{['e-mail', 'whatsapp', 'linkedin', 'github', 'instagram', 'origem', 'colaborar'].map((key, index) => <div className="application-review__row" key={key}>
+        <dl className="application-review__list">{['e-mail', 'nascimento', 'whatsapp', 'linkedin', 'github', 'instagram', 'origem', 'colaborar'].map((key, index) => <div className="application-review__row" key={key}>
           <dt><SkeletonText width="8em" /></dt>
           <dd><SkeletonText width={valueWidths[index % valueWidths.length]} /></dd>
         </div>)}</dl>

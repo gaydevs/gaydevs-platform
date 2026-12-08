@@ -20,6 +20,8 @@ return new class extends Migration
             )->unique();
             $table->string('first_name', 100)->nullable();
             $table->string('last_name', 100)->nullable();
+            // Minors are kept at this step (age is always calculated from the date, in APP_TIMEZONE).
+            $table->date('birth_date')->nullable();
             $table->string('whatsapp', 16)->nullable();
             $table->string('linkedin', 2048)->nullable();
             $table->string('github', 2048)->nullable();
