@@ -48,13 +48,13 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 ### Infraestrutura e documentação (PLAN-20)
 
 - [x] T028 — Documentar .env.example e requisitos de hospedagem: Turnstile, contato/aviso, TTLs, limites, scheduler/outbox, CSP, validação de disponibilidade, migrations e recuperação; não editar .env real.
-- [ ] T029 — Revisar escopo, segurança e privacidade: minimizar logs/avisos, avaliar política de retenção/direitos com responsável, revisar termos finais antes de ativar CTA; confirmar configuração necessária para release.
+- [x] T029 — Revisar escopo, segurança e privacidade: minimizar logs/avisos, avaliar política de retenção/direitos com responsável, revisar termos finais antes de ativar CTA; confirmar configuração necessária para release. Concluída em 2026-12-08 com o gdev solicitante, em quatro partes: canal de contato (risco aceito, formulário na Issue #136); fornecedores (hospedagem, e-mail e antispam com tratamento fora do Brasil, citados de forma genérica na política; backups citados no E1); servidor (busca do login na URL aceita como risco, verificação em duas etapas confirmada em todos os provedores); enquadramento (pequeno porte sem encarregado, risco aceito, com o caminho do encarregado definido na #136). Decisões em "Riscos aceitos" e no E1 da spec. Fica para o gdev antes do release: providenciar o backup local criptografado.
 
 ## Validação
 
 - [x] T030 — Executar testes backend Pest e lint/Pint, incluindo regressão de autenticação/polls, concorrência em MySQL isolado e upgrade de schema em MySQL e SQLite. Registrar comandos e evidências; não alegar execução de ambiente indisponível.
 - [x] T031 — Executar testes frontend Vitest/Testing Library, lint, typecheck, build e check:content; cobrir fluxos principais, regressões e casos de erro.
-- [ ] T032 — QA manual mobile/desktop isolado, deep links e smoke Turnstile com test keys/e-mail fake; verificar privacidade, sessão e regras de acesso; confrontar todos os 14 REQs e 20 cenários de aceite da spec (20 desde o D1, 2026-12-06).
+- [ ] T032 — QA manual mobile/desktop isolado, deep links e smoke Turnstile com test keys/e-mail fake; verificar privacidade, sessão e regras de acesso; confrontar todos os 14 REQs e 21 cenários de aceite da spec (21 desde o D1, 2026-12-06; a matriz do `qa.md` foi corrigida em 2026-12-08) A validação no host de produção saiu da T032 e virou a T037, a pedido do gdev solicitante em 2026-12-11.
 - [x] T033 — Revisão de diff, migrations, contratos, riscos e evidências; atualizar checklist e documentação; publicar branch e abrir PR para develop com Refs #113 e Spec: 00113. Sincronizar Project conforme workflow; solicitar revisão de outro gdev. Não aprovar/merge/release automaticamente.
 
 ## Pré-release — tarefa manual do responsável
@@ -64,6 +64,8 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 - [x] T035 — Antes do release, revisar e aprovar os textos finais de privacidade e aceites, publicar por migration as versões definitivas (versão distinta, `is_draft = false`) de cada documento e frase em `terms_document_versions`, atualizar testes/documentação, somente após aprovação humana e demais gates. Aceites de minutas não valem como aceites da versão definitiva.
 
 - [ ] T036 — Último passo antes do deploy: conferir e atualizar o `.env` persistente de produção (arquivo fora do repositório no servidor) com as variáveis novas ou alteradas desta feature, em especial `APPLICATION_START_IP_HOUR=20` (limite de `/start` por IP, separado de `APPLICATION_OTP_IP_HOUR=10`); sem a variável vale o padrão 20, então confirmar só o que o responsável quiser fixar.
+
+- [ ] T037 — Depois do deploy, validar no host de produção (DreamHost): HTTPS, cabeçalhos CSP, envio real por SMTP e MySQL, com um fluxo de candidatura de ponta a ponta. Movida da T032 em 2026-12-11, porque só pode ser feita após o deploy. Responsável: gdev solicitante.
 
 ## Data de nascimento (D1, aprovado em 2026-12-06)
 

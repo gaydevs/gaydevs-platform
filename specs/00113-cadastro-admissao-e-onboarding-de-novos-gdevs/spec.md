@@ -173,6 +173,11 @@ Pedido do gdev solicitante Luciano Vettoretti em 2026-12-07, durante o QA da PR 
   - A ficha não muda: continua com a marca "menor de 18", a data, a idade, o signo e os avisos de menor de 18 e de 12.
   - Fora dessa aba não há candidaturas de menor de 18, porque a submissão exige 18 anos e os estados sem e-mail confirmado não chegam à etapa da data.
 
+## Ajuste aprovado em 2026-12-08
+
+- E1. A política de privacidade (versão `2026-11-30`, ainda não implantada, editada na migration dos textos como no C1 e no D1) passa a citar os backups, no fim da seção "Retenção e segurança": "Mantemos cópias de segurança do banco de dados na hospedagem e em armazenamento local da administração, com acesso restrito e criptografia; dados eliminados ou anonimizados a pedido não são restaurados a partir dessas cópias." Frase aprovada pelo gdev solicitante Luciano Vettoretti em 2026-12-08, na revisão da T029 ("aprovo com cripto"). O backup local criptografado é providência do mesmo gdev antes do release; o procedimento está em `docs/privacy-operations.md`.
+- Na mesma revisão, o gdev decidiu manter genérica a menção aos fornecedores na seção "Acesso e compartilhamento" ("Hospedagem, e-mail e proteção antispam… podem envolver tratamento fora do Brasil"), sem nomeá-los, para que a troca de fornecedor não exija nova versão da política. Os fornecedores atuais ficam registrados só no levantamento interno da T029.
+
 ## Riscos aceitos
 
 ### Candidaturas não confirmadas ficam sem exclusão automática (2026-12-02)
@@ -187,6 +192,20 @@ Os registros guardam e-mail, aceites e dados técnicos de acesso. As respostas d
 - **Tentar adivinhar o código recebido:** 5 tentativas por código e 20 verificações por hora por IP.
 - **Recomeços repetidos pela mesma pessoa:** cada recomeço deixa uma candidatura `abandoned`, e a anterior fica preservada.
 - **E-mail digitado errado ou de propósito de terceiros:** fica `unverified`, sem que o titular saiba; a aba "outros" os mostra aos admins.
+
+### Canal de atendimento aos titulares só por redes que exigem conta (2026-12-08)
+
+Decisão do gdev solicitante Luciano Vettoretti em 2026-12-08, na revisão da T029: manter por enquanto o rodapé só com Instagram e GitHub da administração. A política de privacidade aponta esses contatos para a identificação do controlador e o atendimento aos titulares, mas os dois exigem conta na rede, e o guia interno pede um canal sem login. Fica como risco aceito; o formulário de contato e a nova versão da política são a Issue #136.
+
+### Enquadramento como agente de pequeno porte, sem encarregado (2026-12-08)
+
+Decisão do gdev solicitante Luciano Vettoretti em 2026-12-08, na revisão da T029: tratar o GayDevs, por enquanto, como agente de pequeno porte, sem encarregado nomeado, com o canal de contato do rodapé. O tratamento inclui dado sensível (participar revela orientação sexual), por isso o enquadramento é reavaliado se a comunidade crescer de forma relevante, se o tratamento passar a ter fim econômico (patrocínio, cobrança), se houver incidente de segurança ou se a ANPD pedir.
+
+Caminho já decidido pelo mesmo gdev, para a Issue #136: a nova versão da política de privacidade publica o nome do controlador, que atua como encarregado, e o formulário de contato como único canal, sem e-mail nem telefone. Antes de publicar: documento de designação do encarregado, escrito e datado, guardado fora do repositório, e orientação jurídica sobre o formulário como único canal (Resolução CD/ANPD nº 18/2024). Não é parecer jurídico.
+
+### Busca do login na URL do log de acesso do servidor (2026-12-08)
+
+Decisão do gdev solicitante Luciano Vettoretti em 2026-12-08, na revisão da T029: aceitar que a busca do login (`GET users?q=`, anterior a esta feature) leve ao log de acesso do servidor web o nome ou e-mail digitado por quem procura a própria conta. O log fica só no servidor da hospedagem e é rotacionado. A candidatura e o admin enviam os dados no corpo das requisições, fora da URL. Na mesma revisão, o gdev informou que a verificação em duas etapas está ativa no painel da hospedagem, no provedor de e-mail, na Cloudflare e no GitHub da organização.
 
 ### Dados técnicos de acesso ligados à candidatura (2026-12-02)
 
