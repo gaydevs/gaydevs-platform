@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { AuthenticatedUser } from '../features/auth/api'
 import { BrandLogo } from './BrandLogo'
+import { followInternalLink } from './internalLink'
+import { platformRoute } from '../routes'
 
 interface AccountHeaderProps {
   user: AuthenticatedUser | null
@@ -14,16 +16,17 @@ interface AccountHeaderProps {
 export function AccountHeader({ user, restoring, brandVisible, onLogin, onLogout, onNavigate }: AccountHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
-  const pollsMarker = '/polls'
   const currentPathname = typeof window === 'undefined' ? '/' : window.location.pathname
-  const pollsIndex = currentPathname.indexOf(pollsMarker)
-  const pollsPath = pollsIndex >= 0 ? currentPathname.slice(0, pollsIndex) + pollsMarker : `${currentPathname.replace(/\/$/, '')}/polls`
-  const homePath = pollsIndex >= 0 ? `${currentPathname.slice(0, pollsIndex) || '/'}/`.replace(/\/{2,}/g, '/') : '#inicio'
+  const route = platformRoute(currentPathname)
+  const pollsPath = route.path('polls')
+  const homePath = route.relative ? (route.base || '/') + (route.base ? '/' : '') : '#inicio'
   const goHome = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (pollsIndex < 0 || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (!route.relative || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     onNavigate(homePath)
   }
+  // Menu pages are real links: middle click and Ctrl/Cmd + click open a new tab and keep the menu open.
+  const menuLink = (label: string, path: string) => <a href={path} onClick={event => followInternalLink(event, path, target => { setMenuOpen(false); onNavigate(target) })}>{label}</a>
   useEffect(() => {
     if (!menuOpen) return
     const closeOnOutsideClick = (event: PointerEvent) => {
@@ -44,8 +47,10 @@ export function AccountHeader({ user, restoring, brandVisible, onLogin, onLogout
             <div ref={menuRef} className="account-header__menu">
               <button className="account-header__button" type="button" aria-label="abrir menu" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen((open) => !open)}>menu</button>
               {menuOpen && <nav className="account-header__menu-popover" aria-label="menu do gdev">
-                <button type="button" onClick={() => { setMenuOpen(false); onNavigate(homePath) }}>home</button>
-                <button type="button" onClick={() => { setMenuOpen(false); onNavigate(pollsPath) }}>enquetes</button>
+                {menuLink('home', homePath)}
+                {menuLink('enquetes', pollsPath)}
+                {user.member_type === 'admin' && menuLink('candidaturas', route.path('applicants'))}
+                {user.onboarding_eligible && menuLink('onboarding', route.path('onboarding'))}
                 <button type="button" onClick={() => { setMenuOpen(false); void onLogout() }}>sair</button>
               </nav>}
             </div>

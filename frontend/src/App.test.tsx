@@ -34,6 +34,59 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
+describe('applicants area authentication', () => {
+  it.each([
+    ['/gaydevs/platform/applicants', 'Carregando candidaturas…', false],
+    ['/gaydevs/platform/applicants/candidate', 'Carregando candidatura…', true],
+  ])('%s keeps its own skeleton behind automatic login and goes home when canceled', async (path, skeleton, sectionBar) => {
+    window.history.replaceState(null, '', path)
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    vi.mocked(useAuth).mockReturnValue({ user: null, restoring: false, refresh: vi.fn(), logout: vi.fn() })
+    const open = vi.fn()
+    vi.mocked(useLoginHash).mockImplementation(() => {
+      const [step, setStep] = useState<LoginStep | null>(null)
+
+      return { step, open: () => { open(); setStep('search') }, showStep: (nextStep) => setStep(nextStep), close: () => setStep(null) }
+    })
+    const ui = userEvent.setup()
+
+    render(<App />)
+
+    await waitFor(() => expect(open).toHaveBeenCalledOnce())
+    expect(screen.getByText(skeleton)).toBeInTheDocument()
+    // Inner pages always show the section brand in the second header line; the queue shows its hero instead.
+    const bar = document.querySelector('.section-submenu-bar')
+    expect(bar?.classList.contains('section-submenu-bar--visible')).toBe(sectionBar)
+    expect(bar?.querySelector('a')).toHaveAttribute('href', '/gaydevs/platform/applicants')
+    await ui.click(screen.getByRole('button', { name: 'fechar login' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/gaydevs/platform'))
+    expect(screen.queryByText(skeleton)).not.toBeInTheDocument()
+  })
+})
+
+describe('unknown paths', () => {
+  it.each([
+    '/gaydevs/platform/xxxx/polls',
+    '/gaydevs/platform/tete/applicants/01a22142-5d37-7064-a0de-1c8bb152c5c5',
+  ])('%s shows not found instead of the section', async (path) => {
+    window.history.replaceState(null, '', path)
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    vi.mocked(useAuth).mockReturnValue({ user: null, restoring: false, refresh: vi.fn(), logout: vi.fn() })
+    const open = vi.fn()
+    vi.mocked(useLoginHash).mockReturnValue({ step: null, open, showStep: vi.fn(), close: vi.fn() })
+    const ui = userEvent.setup()
+
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'página não encontrada' })).toBeVisible()
+    expect(listPolls).not.toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
+    expect(document.querySelector('.section-submenu-bar')).not.toBeInTheDocument()
+    await ui.click(screen.getByRole('link', { name: 'ir para o início' }))
+    expect(window.location.pathname).toBe('/gaydevs/platform')
+  })
+})
+
 describe('poll landing authentication', () => {
   it('keeps the list skeleton behind automatic login and redirects home when canceled', async () => {
     window.history.replaceState(null, '', '/gaydevs/platform/polls')
@@ -56,11 +109,11 @@ describe('poll landing authentication', () => {
 
     await waitFor(() => expect(open).toHaveBeenCalledOnce())
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(document.querySelector('.poll-loading')).toBeInTheDocument()
+    expect(document.querySelector('.skeleton-list')).toBeInTheDocument()
 
     await ui.click(screen.getByRole('button', { name: 'fechar login' }))
     await waitFor(() => expect(window.location.pathname).toBe('/gaydevs/platform'))
-    expect(document.querySelector('.poll-loading')).not.toBeInTheDocument()
+    expect(document.querySelector('.skeleton-list')).not.toBeInTheDocument()
   })
 
   it('keeps the list skeleton while a successful login loads the polls', async () => {
@@ -95,7 +148,7 @@ describe('poll landing authentication', () => {
     await ui.click(screen.getByRole('button', { name: 'concluir login' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(document.querySelector('.poll-loading')).toBeInTheDocument()
+    expect(document.querySelector('.skeleton-list')).toBeInTheDocument()
   })
 
   it('restores the fixed polls submenu after returning from a poll and scrolling', async () => {
@@ -121,7 +174,7 @@ describe('poll landing authentication', () => {
     resolveList?.({ polls: [], next_cursor: null, has_more: false, synced_at: '2026-10-27T12:00:00.000Z' })
     await waitFor(() => expect(screen.getByRole('heading', { name: '/gdevs/polls' })).toBeInTheDocument())
 
-    const brandImage = document.querySelector('.polls-landing-heading img') as HTMLImageElement
+    const brandImage = document.querySelector('.section-hero img') as HTMLImageElement
     Object.defineProperty(brandImage, 'getBoundingClientRect', { configurable: true, value: () => ({ top: -300, bottom: -250, left: 0, right: 0, width: 0, height: 0 }) })
     window.dispatchEvent(new Event('scroll'))
 

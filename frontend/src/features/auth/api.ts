@@ -1,5 +1,5 @@
 export interface MaskedUser { id: string; name: string; email: string }
-export interface AuthenticatedUser { id: string; name: string; member_type?: 'member' | 'admin' | string }
+export interface AuthenticatedUser { id: string; name: string; member_type?: 'member' | 'admin' | string; onboarding_eligible?: boolean; onboarding_required?: boolean }
 export interface OtpRequest { otp_request_id: string; expires_at: string }
 
 interface SessionResponse { user: AuthenticatedUser }
@@ -44,6 +44,19 @@ async function csrf(): Promise<void> {
   if (!response.ok) throw new ApiError('Não foi possível iniciar uma conexão segura.', response.status)
 }
 
+const SESSION_PATH = 'auth/session'
+const unauthorizedListeners = new Set<() => Promise<void>>()
+
+/**
+ * Avisa quando a API recusa um pedido com 401, para quem guarda a sessão perguntar se ela ainda existe (pode ter
+ * acabado em outra aba, na confirmação de uma candidatura neste navegador ou por expiração). O pedido recusado só
+ * falha depois dessa resposta, então a tela não chega a mostrar o erro. Devolve o cancelamento.
+ */
+export function onUnauthorized(listener: () => Promise<void>): () => void {
+  unauthorizedListeners.add(listener)
+  return () => { unauthorizedListeners.delete(listener) }
+}
+
 /** Centraliza headers, cookies, CSRF e conversão de respostas de erro. */
 export async function request<T>(path: string, init: RequestInit = {}, stateChanging = false): Promise<T> {
   if (stateChanging) await csrf()
@@ -54,6 +67,7 @@ export async function request<T>(path: string, init: RequestInit = {}, stateChan
   if (token) headers.set('X-XSRF-TOKEN', token)
   const response = await fetch(new URL(path, apiBase), { ...init, credentials: 'include', headers })
   if (!response.ok) {
+    if (response.status === 401 && path !== SESSION_PATH) await Promise.allSettled([...unauthorizedListeners].map((listener) => listener()))
     // A API já filtra a mensagem pública; a referência permite correlacionar o log.
     const error = await response.json().catch((): ErrorResponse => ({})) as ErrorResponse
     throw new ApiError(error.message ?? 'Não foi possível concluir a solicitação.', response.status, error.reason, error.reference, error.errors)
@@ -79,7 +93,7 @@ export function verifyOtp(otpRequestId: string, code: string): Promise<void> {
 
 /** Recupera a sessão atual; 401 significa que a pessoa é visitante. */
 export async function currentSession(): Promise<AuthenticatedUser | null> {
-  try { return (await request<SessionResponse>('auth/session')).user } catch (error) {
+  try { return (await request<SessionResponse>(SESSION_PATH)).user } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null
     throw error
   }
