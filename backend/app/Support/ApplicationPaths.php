@@ -14,7 +14,7 @@ final class ApplicationPaths
     public const API = ['applications', 'applications/*'];
 
     /** Frontend pages whose URL may carry candidate data (sent as Referer). */
-    private const PAGE_PATTERN = '#/(?:apply|applicants|onboarding)(?:/|$)#';
+    private const PAGE_PATTERN = '#/(?:apply|applicants)(?:/|$)#';
 
     public static function isApi(Request $request): bool
     {

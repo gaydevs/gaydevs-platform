@@ -43,7 +43,8 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 - [x] T024 — Implementar origem com autocomplete local (qualquer palavra, sem caixa/acentos, seis sugestões aprovadas, texto livre obrigatório), interesse em colaboração e persistência das etapas.
 - [x] T025 — Implementar redes da comunidade, aceites independentes e não pré-marcados, submissão e tela pending com WhatsApp; progresso 0/20/45/60/75/85/95/100 conforme persistência, retorno e retomada; acessibilidade e ausência de dados sensíveis em localStorage.
 - [x] T026 — Implementar fila/detalhe administrativo com origem, dados, aceites, links de perfis/WhatsApp, notas, confirmação de aprovação/recusa e estados de erro/carregamento; menu condicionado ao papel.
-- [x] T027 — Implementar onboarding de membro admitido no primeiro login e revisita pelo menu; registrar visto em preferência, não bloquear plataforma nem forçar membros legados; apresentar orientações e iniciativas atuais, sem automatizar ingresso externo.
+- [x] T027 — Implementar onboarding de membro admitido no primeiro login e revisita pelo menu; registrar visto em preferência, não bloquear plataforma nem forçar membros legados; apresentar orientações e iniciativas atuais, sem automatizar ingresso externo. Desfeita pela T038.
+- [x] T038 — Remover o onboarding inteiro (página /onboarding, redirecionamento no primeiro login, item de menu, campos da sessão, preferência de visto e rota POST /me/onboarding/seen), a pedido do gdev solicitante em 2026-12-14, que não quer mais essa feature. /onboarding passa a ser página não encontrada; testes ajustados (ApplicationOnboardingTest virou ApplicationPlatformTest).
 
 ### Infraestrutura e documentação (PLAN-20)
 

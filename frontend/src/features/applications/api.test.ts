@@ -46,7 +46,6 @@ const changes: [string, () => Promise<unknown>, string, string, object][] = [
   ['exitCandidate', () => api.exitCandidate(), 'POST', 'applications/logout', {}],
   ['saveNotes', () => api.saveNotes('a/b', 3, 'nota'), 'PATCH', 'applications/a%2Fb/notes', { revision: 3, admin_notes: 'nota' }],
   ['decideApplication', () => api.decideApplication('candidate', 'reject'), 'POST', 'applications/candidate/reject', {}],
-  ['markOnboardingSeen', () => api.markOnboardingSeen(), 'POST', 'me/onboarding/seen', {}],
 ]
 test.each(changes)('%s asks for the CSRF cookie and sends the token with its body', async (_name, send, method, path, body) => {
   document.cookie = 'XSRF-TOKEN=token%2Bseguro'

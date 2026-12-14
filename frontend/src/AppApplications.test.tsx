@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
@@ -9,7 +9,7 @@ import { useLoginHash } from './features/auth/useLoginHash'
 import * as api from './features/applications/api'
 vi.mock('./features/auth/useAuth',()=>({useAuth:vi.fn()}))
 vi.mock('./features/auth/useLoginHash',()=>({useLoginHash:vi.fn()}))
-vi.mock('./features/applications/api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),listApplications:vi.fn(),markOnboardingSeen:vi.fn()}))
+vi.mock('./features/applications/api',()=>({getConfig:vi.fn(),getTerms:vi.fn(),getCandidate:vi.fn(),listApplications:vi.fn()}))
 const proposal = {version:'proposal-v1',paragraphs:[]}
 beforeEach(()=>{
   vi.spyOn(window,'scrollTo').mockImplementation(()=>undefined)
@@ -18,7 +18,6 @@ beforeEach(()=>{
   vi.mocked(api.getConfig).mockResolvedValue({enabled:true,sitekey:'test'})
   vi.mocked(api.getTerms).mockResolvedValue({version:'v1',proposal,privacy_notice:'Aviso',consents:[]})
   vi.mocked(api.getCandidate).mockResolvedValue(null)
-  vi.mocked(api.markOnboardingSeen).mockResolvedValue(undefined)
 })
 afterEach(()=>{cleanup();vi.resetAllMocks();window.history.replaceState(null,'','/')})
 test('landing CTA uses platform base and is distinct from member login',async()=>{
@@ -48,18 +47,18 @@ test('admin deep link and menu remain scoped to platform base',async()=>{
   await userEvent.setup().click(screen.getByRole('button',{name:'abrir menu'}))
   expect(screen.getByRole('link',{name:'candidaturas'})).toHaveAttribute('href','/gaydevs/platform/applicants')
 })
-test('first authentication of admitted member opens onboarding',async()=>{
-  window.history.replaceState(null,'','/gaydevs/platform/')
-  vi.mocked(useAuth).mockReturnValue({user:{id:'member',name:'New',member_type:'member',onboarding_eligible:true,onboarding_required:true},restoring:false,refresh:vi.fn(),logout:vi.fn()})
+test('an admitted member logging in for the first time stays on the page they opened',async()=>{
+  window.history.replaceState(null,'','/gaydevs/platform/polls')
+  vi.mocked(useAuth).mockReturnValue({user:{id:'member',name:'New',member_type:'member'},restoring:false,refresh:vi.fn(),logout:vi.fn()})
   render(<App/>)
-  expect(await screen.findByRole('heading',{name:'boas-vindas, gdev!'})).toBeVisible()
-  expect(window.location.pathname).toBe('/gaydevs/platform/onboarding')
-  await waitFor(()=>expect(api.markOnboardingSeen).toHaveBeenCalled())
+  await userEvent.setup().click(await screen.findByRole('button',{name:'abrir menu'}))
+  expect(window.location.pathname).toBe('/gaydevs/platform/polls')
+  expect(screen.queryByRole('link',{name:'onboarding'})).not.toBeInTheDocument()
 })
 
-test('privacy deep link is public even for a member with onboarding pending',async()=>{
+test('privacy deep link is public even for a logged-in member',async()=>{
   window.history.replaceState(null,'','/gaydevs/platform/#privacy')
-  vi.mocked(useAuth).mockReturnValue({user:{id:'member',name:'New',member_type:'member',onboarding_eligible:true,onboarding_required:true},restoring:false,refresh:vi.fn(),logout:vi.fn()})
+  vi.mocked(useAuth).mockReturnValue({user:{id:'member',name:'New',member_type:'member'},restoring:false,refresh:vi.fn(),logout:vi.fn()})
   vi.mocked(api.getTerms).mockResolvedValue({version:'2026-11-28-draft-4',proposal,privacy_notice:'Aviso',privacy_sections:[{id:'direitos',title:'Seus direitos',text:'Contate a administração.'}],consents:[]})
   render(<App/>)
   expect(await screen.findByRole('heading',{name:'Seus direitos'})).toBeVisible()

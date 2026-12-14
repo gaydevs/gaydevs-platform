@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Hero } from './sections/Hero'
 import { About } from './sections/About'
 import { Topics } from './sections/Topics'
@@ -28,7 +28,6 @@ import { ApplicationPage } from './features/applications/ApplicationPage'
 import type { Terms } from './features/applications/api'
 import { AdminApplications } from './features/applications/AdminApplications'
 import { PrivacyPage } from './features/applications/PrivacyPage'
-import { OnboardingPage } from './features/applications/OnboardingPage'
 import { platformRoute } from './routes'
 import { NotFoundPage } from './features/NotFoundPage'
 
@@ -83,26 +82,14 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [])
   // Only known pages directly under BASE_URL match (routes.ts); anything else is "not found".
-  const route = platformRoute(pathname)
+  const route = useMemo(() => platformRoute(pathname), [pathname])
   const page = route.page
   const pollIdentifier = page.name === 'polls' ? page.identifier : null
   const createPoll = pollIdentifier === 'new'
   const isPollsSection = page.name === 'polls'
   const isApply = page.name === 'apply'
   const isAdmin = page.name === 'applicants'
-  const isOnboarding = page.name === 'onboarding'
   const isLandingPage = page.name === 'home'
-  const onboardingShown = useRef<string | null>(null)
-  useEffect(() => {
-    if (!auth.user) { onboardingShown.current = null; return }
-    if (privacyOpen) return
-    if (!auth.user.onboarding_required || onboardingShown.current === auth.user.id) return
-    onboardingShown.current = auth.user.id
-    if (!isOnboarding) {
-      window.history.replaceState(null, '', route.base + '/onboarding')
-      window.dispatchEvent(new PopStateEvent('popstate'))
-    }
-  }, [auth.user, isOnboarding, privacyOpen, route.base])
   const applicationLink = {label: 'quero ser um gdev', href: route.path('apply')}
   const isPollsLanding = isPollsSection && pollIdentifier === null
   const pollsPath = route.path('polls')
@@ -153,7 +140,6 @@ export default function App() {
     <main id="conteudo">
       {isApply ? <ApplicationPage home={route.base || '/'} onLogin={login.open} onMemberRefresh={refreshAuth} onBrandVisibilityChange={setBrandVisible} onPrivacyClick={(terms, onScrollToEnd) => setApplicationPrivacy({terms, onScrollToEnd})} /> :
       isAdmin ? <AdminApplications key={`${pathname}:${auth.user?.id ?? ''}`} id={applicantId} user={auth.user} restoring={auth.restoring} base={route.path('applicants')} onNavigate={navigate} onLogin={openApplicantsLogin} onBrandVisibilityChange={setBrandVisible} /> :
-      isOnboarding ? <OnboardingPage user={auth.user} restoring={auth.restoring} onLogin={login.open} onDone={async () => { await refreshAuth(); navigate(route.path('polls')) }} /> :
       page.name === 'not-found' ? <NotFoundPage home={homePath} onNavigate={navigate} /> :
       isPollsSection ? <PollsPage identifier={createPoll ? null : pollIdentifier} create={createPoll} user={auth.user} sessionRestoring={auth.restoring} onLogin={isPollsLanding ? openPollsLogin : login.open} onNavigate={navigate} onAudit={openAudit} onError={showPollError} onBrandVisibilityChange={setBrandVisible} /> : <>
       <Hero content={hero} mobile={images.heroMobile} desktop={images.heroDesktop} applicationLink={applicationLink} onBrandVisibilityChange={setBrandVisible} />

@@ -65,4 +65,3 @@ export const getApplication = (id: string) => request<Detail>('applications/' + 
 export const saveNotes = (id: string, revision: number, admin_notes: string) => change<Detail>('applications/' + encodeURIComponent(id) + '/notes', {revision, admin_notes}, 'PATCH')
 export type Decision = 'approve' | 'reject'
 export const decideApplication = (id: string, decision: Decision) => change<{status: Status}>('applications/' + encodeURIComponent(id) + '/' + decision, {})
-export const markOnboardingSeen = () => change<void>('me/onboarding/seen', {})

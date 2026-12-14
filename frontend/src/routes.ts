@@ -6,7 +6,6 @@
 export type PlatformPage =
   | { name: 'home' }
   | { name: 'apply' }
-  | { name: 'onboarding' }
   /** `identifier` é o slug da enquete, 'new' para criar, ou null na lista. */
   | { name: 'polls'; identifier: string | null }
   | { name: 'applicants'; id: string | null }
@@ -17,7 +16,6 @@ const platformBase = __PLATFORM_BASE__.replace(/\/+$/, '')
 function matchPage(relative: string): PlatformPage {
   if (relative === '') return { name: 'home' }
   if (relative === 'apply') return { name: 'apply' }
-  if (relative === 'onboarding') return { name: 'onboarding' }
   const polls = relative.match(/^polls(?:\/([^/]+))?$/)
   if (polls) return { name: 'polls', identifier: polls[1] ?? null }
   const applicants = relative.match(/^applicants(?:\/([^/]+))?$/)

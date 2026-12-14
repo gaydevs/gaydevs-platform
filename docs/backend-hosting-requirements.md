@@ -96,7 +96,7 @@ o canal diário `storage/logs/scheduler-*.log`. O host também deve impedir
 execuções simultâneas do cron quando oferecer esse controle; a aplicação usa
 `withoutOverlapping` como proteção adicional.
 
-## Candidaturas e onboarding
+## Candidaturas
 
 Consulte [operação e gates de release](applications-operations.md). A feature vem desativada.
 

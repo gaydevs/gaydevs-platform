@@ -50,7 +50,6 @@ export function AccountHeader({ user, restoring, brandVisible, onLogin, onLogout
                 {menuLink('home', homePath)}
                 {menuLink('enquetes', pollsPath)}
                 {user.member_type === 'admin' && menuLink('candidaturas', route.path('applicants'))}
-                {user.onboarding_eligible && menuLink('onboarding', route.path('onboarding'))}
                 <button type="button" onClick={() => { setMenuOpen(false); void onLogout() }}>sair</button>
               </nav>}
             </div>

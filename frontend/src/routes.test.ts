@@ -6,7 +6,6 @@ describe('platformRoute', () => {
     ['/gaydevs/platform', { name: 'home' }],
     ['/gaydevs/platform/', { name: 'home' }],
     ['/gaydevs/platform/apply', { name: 'apply' }],
-    ['/gaydevs/platform/onboarding/', { name: 'onboarding' }],
     ['/gaydevs/platform/polls', { name: 'polls', identifier: null }],
     ['/gaydevs/platform/polls/new', { name: 'polls', identifier: 'new' }],
     ['/gaydevs/platform/polls/qual-jogo', { name: 'polls', identifier: 'qual-jogo' }],
@@ -17,6 +16,7 @@ describe('platformRoute', () => {
   })
 
   it.each([
+    '/gaydevs/platform/onboarding',
     '/gaydevs/platform/xxxx/polls',
     '/gaydevs/platform/tete/applicants/01a22142-5d37-7064-a0de-1c8bb152c5c5',
     '/gaydevs/platform/xxxx/apply',

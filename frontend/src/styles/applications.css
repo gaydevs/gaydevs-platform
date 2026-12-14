@@ -98,7 +98,6 @@
 .application-panel details { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .application-panel details summary { cursor: pointer; color: var(--cyan); }
 .application-panel textarea, .application-decision textarea { min-height: 120px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text); font: inherit; resize: vertical; }
-.application-space { overflow-wrap: anywhere; }
 .application-suggestions { display: grid; gap: 6px; }
 .application-suggestions button { text-align: left; background: var(--surface-soft); color: var(--text); padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 /* WhatsApp step: a short DDI field (+55 by default) beside the DDD + number field. */

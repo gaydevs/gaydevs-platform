@@ -38,6 +38,8 @@ Oferecer uma porta de entrada pública para a comunidade GayDevs, com candidatur
 
 ### Jornada 3 — onboarding (novo membro)
 
+> Removida em 2026-12-14 a pedido do gdev solicitante, que não quer mais essa feature: a plataforma não tem página de onboarding, redirecionamento no primeiro login nem item de menu. Os itens abaixo ficam como registro do que foi aprovado em 2026-11-27. A inclusão nos grupos continua manual.
+
 - Após admissão, apresentar instruções para ingresso no grupo principal SFW e apresentação: como conheceu a comunidade, stack, experiência, desafios atuais, LinkedIn, Instagram e GitHub.
 - Explicar os demais espaços e iniciativas conforme a landing page vigente: off-topic-nsfw (único NSFW, opcional), talks de internacionalização de carreira, summit e demais iniciativas publicadas.
 - O interesse em colaboração já registrado fica disponível ao admin; o encaminhamento do formulário de ingresso no gdevs-team continua manual.
@@ -77,7 +79,7 @@ Dashboard/indicadores de funil; exclusão automática de candidaturas; edição 
 - REQ-009: Fila administrativa por submissão, consulta (incluindo origem da candidatura), observações e decisões exclusivas de admin.
 - REQ-010: Aprovação atômica com vínculo único applicant/user, recusa sem usuário e histórico preservado.
 - REQ-011: Retomada conforme estado, nova candidatura após recusa e impedimento de candidatura de membros existentes.
-- REQ-012: Onboarding pós-aprovação e operações externas manuais.
+- REQ-012: ~~Onboarding pós-aprovação~~ e operações externas manuais. O onboarding foi removido em 2026-12-14 a pedido do gdev solicitante; resta a parte das operações externas, que continuam manuais.
 - REQ-013: Dados de etapas e histórico consultáveis para futura análise, sem painel nem exclusão automática.
 - REQ-014: Separação de finalidades e sessões OTP, proteção de dados, rate limits, controle de concorrência e regressão do login existente.
 
@@ -101,7 +103,7 @@ Dashboard/indicadores de funil; exclusão automática de candidaturas; edição 
 - Dada candidatura pending, quando admin aprova, então é criado exatamente um user ativo com applicant_id e o estado muda para approved; falha parcial não deixa aprovação incompleta. O novo membro pode entrar pelo login existente.
 - Dada candidatura pending, quando admin recusa, então fica rejected com responsável/data, sem user; novo cadastro pelo mesmo e-mail verificado cria outra candidatura, preservando histórico.
 - Dado e-mail já existente em users, quando tenta candidatar-se, então não é criado applicant novo e, após prova de controle do e-mail, é orientado ao login.
-- Dado membro aprovado, quando acessa onboarding, então encontra orientações de ingresso, apresentação e demais grupos; não há inclusão automática em WhatsApp ou gdevs-team.
+- Dado membro aprovado, quando entra na plataforma, então não há inclusão automática em WhatsApp ou gdevs-team. (A página de onboarding com orientações de ingresso foi removida em 2026-12-14 a pedido do gdev solicitante.)
 - Dado membro preexistente, quando usa login OTP e funcionalidades atuais, então o comportamento continua compatível.
 - Dadas transições de candidatura, quando consultados seus registros, então etapas, datas, aceites e decisões estão presentes, sem dashboard nem exclusão automática.
 

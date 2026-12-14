@@ -3,7 +3,6 @@
 use App\Models\Applicant;
 use App\Models\TermsDocumentVersion;
 use App\Models\User;
-use App\Models\UserPreference;
 use App\Models\VisitorObservation;
 use App\Services\ApplicationAvailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,21 +23,13 @@ test('public config depends only on valid settings and never exposes private con
     ]);
 });
 
-test('only admitted members receive onboarding and seen preference is persistent and idempotent', function () {
-    $old = User::factory()->create();
-    $this->actingAs($old)->getJson('/auth/session')->assertOk()->assertJsonMissingPath('user.onboarding_required');
-    $this->postJson('/me/onboarding/seen')->assertForbidden();
+test('the session carries no onboarding and the old seen route is gone', function () {
     $applicant = Applicant::factory()->draft()->create(['status' => 'approved']);
     $member = User::factory()->create(['applicant_id' => $applicant->id]);
-    UserPreference::create(['user_id' => $member->id, 'settings' => ['polls' => ['suggestions' => ['not_interested_poll_ids' => ['test']]]], 'version' => 1]);
-    $this->actingAs($member)->getJson('/auth/session')->assertOk()->assertJsonPath('user.onboarding_required', true);
-    $this->postJson('/me/onboarding/seen')->assertNoContent();
-    $first = UserPreference::findOrFail($member->id);
-    expect(data_get($first->settings, 'onboarding.seen_at'))->not->toBeNull()
-        ->and(data_get($first->settings, 'polls.suggestions.not_interested_poll_ids'))->toBe(['test']);
-    $this->postJson('/me/onboarding/seen')->assertNoContent();
-    expect($first->fresh()->version)->toBe($first->version);
-    $this->getJson('/auth/session')->assertOk()->assertJsonPath('user.onboarding_required', false)->assertJsonPath('user.onboarding_eligible', true);
+    $this->actingAs($member)->getJson('/auth/session')->assertOk()
+        ->assertJsonMissingPath('user.onboarding_required')
+        ->assertJsonMissingPath('user.onboarding_eligible');
+    $this->postJson('/me/onboarding/seen')->assertNotFound();
 });
 
 test('production refuses activation while a current text is a draft', function () {

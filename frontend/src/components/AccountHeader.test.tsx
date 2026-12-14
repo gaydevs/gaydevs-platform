@@ -83,10 +83,11 @@ describe('AccountHeader', () => {
     const onNavigate = vi.fn()
     const user = userEvent.setup()
     window.history.pushState(null, '', '/gaydevs/platform/polls')
-    render(<AccountHeader user={{ id: 'admin', name: 'Admin', member_type: 'admin', onboarding_eligible: true }} restoring={false} brandVisible onLogin={vi.fn()} onLogout={vi.fn()} onNavigate={onNavigate} />)
+    render(<AccountHeader user={{ id: 'admin', name: 'Admin', member_type: 'admin' }} restoring={false} brandVisible onLogin={vi.fn()} onLogout={vi.fn()} onNavigate={onNavigate} />)
     await user.click(screen.getByRole('button', { name: 'abrir menu' }))
 
-    const pages = { home: '/gaydevs/platform/', enquetes: '/gaydevs/platform/polls', candidaturas: '/gaydevs/platform/applicants', onboarding: '/gaydevs/platform/onboarding' }
+    const pages = { home: '/gaydevs/platform/', enquetes: '/gaydevs/platform/polls', candidaturas: '/gaydevs/platform/applicants' }
+    expect(screen.queryByRole('link', { name: 'onboarding' })).not.toBeInTheDocument()
     for (const [name, href] of Object.entries(pages)) expect(screen.getByRole('link', { name })).toHaveAttribute('href', href)
     for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
       // Not prevented: the browser opens the new tab, and the menu stays for the next one.
