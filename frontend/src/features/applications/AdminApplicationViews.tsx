@@ -2,6 +2,7 @@ import { useState, type ReactNode, type Ref } from 'react'
 import { ActionLink } from '../../components/ActionLink'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { ListCard } from '../../components/ListCard'
+import { LoadingSpinner } from '../../components/LoadingSpinner'
 import { SectionHero } from '../../components/SectionHero'
 import { StatusLabel, type StatusTone } from '../../components/StatusLabel'
 import { SectionDetailSkeleton, SectionListSkeleton, Shine, SkeletonText } from '../../components/SectionSkeletons'
@@ -205,7 +206,7 @@ interface PanelProps extends Pick<DecisionProps, 'detail' | 'busy' | 'onSaveNote
  * While nobody types, the notes follow the live refresh.
  */
 function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSaveNotes, onError }: PanelProps) {
-  const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
   const { notes, changed, revision } = notesState(detail, draft)
   const whatsapp = detail.whatsapp_url && <ActionLink link={{ label: 'conversar no WhatsApp', href: detail.whatsapp_url }} secondary />
   const age = ageOn(detail.fields.birth_date)
@@ -227,14 +228,20 @@ function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSaveNotes, onErr
     <p className={`application-decision__result status-label--${statusTones[detail.status]}`}>{statusLabels[detail.status]}{detail.reviewed_by_name && ` por ${detail.reviewed_by_name}`}{detail.reviewed_at && ` em ${dateTime(detail.reviewed_at)}`}</p>
     {detail.admin_notes && <div className="application-decision__notes"><span>observações internas</span><p>{detail.admin_notes}</p></div>}
   </aside>
-  const save = () => void onSaveNotes(notes, revision).then(() => { setSaved(true); onDraft(null) }, onError)
+  const save = () => {
+    setSaving(true)
+    void onSaveNotes(notes, revision).then(() => onDraft(null), onError).finally(() => setSaving(false))
+  }
   return <aside className="application-decision" aria-label="decisão">
     {whatsapp}
     <label className="application-decision__notes">
       <span>observações internas</span>
-      <textarea className="application-textarea" placeholder="só admins veem" maxLength={10000} disabled={busy} value={notes} onChange={(event) => { onDraft({ text: event.target.value, revision }); setSaved(false) }} />
+      <textarea className="application-textarea" placeholder="só admins veem" maxLength={10000} disabled={busy} value={notes} onChange={(event) => onDraft({ text: event.target.value, revision })} />
     </label>
-    <button className="action-link action-link--secondary" type="button" disabled={busy || !changed} onClick={save}>{saved && !changed ? 'observações salvas' : 'salvar observações'}</button>
+    {/* Muted until the notes change; while saving the label blurs under a spinner, as in the other forms. */}
+    <button className={`action-link application-decision__save${changed || saving ? '' : ' action-link--secondary'}`} type="button" disabled={busy || saving || !changed} aria-busy={saving || undefined} onClick={save}>
+      <span>salvar observações</span>{saving && <LoadingSpinner />}
+    </button>
     <div className="application-decision__verdict">
       <button className="action-link" type="button" disabled={busy} onClick={() => onAsk('approve')}>aprovar</button>
       <button className="action-link action-link--secondary" type="button" disabled={busy} onClick={() => onAsk('reject')}>recusar</button>

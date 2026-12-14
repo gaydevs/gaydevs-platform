@@ -150,6 +150,12 @@
 .application-admin-layout > .application-record { grid-area: record; min-width: 0; margin-top: 16px; }
 .application-decision { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .application-decision .action-link { width: 100%; }
+.application-decision .action-link:disabled { cursor: not-allowed; transform: none; box-shadow: none; }
+.application-decision .action-link--secondary:disabled { border-color: #ffffff1f; background: #ffffff08; color: #ffffff70; }
+.application-decision__save { position: relative; }
+.application-decision__save[aria-busy="true"] { cursor: wait; }
+.application-decision__save[aria-busy="true"] > span:not(.loading-spinner) { filter: blur(4px); opacity: .45; }
+.application-decision__save .loading-spinner { position: absolute; top: 50%; left: 50%; width: 24px; height: 24px; margin: -12px; border-color: color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; }
 .application-decision__notes { display: grid; gap: 8px; }
 .application-decision__notes > span { color: var(--text-muted); font-size: .875rem; }
 .application-decision__notes > p { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
