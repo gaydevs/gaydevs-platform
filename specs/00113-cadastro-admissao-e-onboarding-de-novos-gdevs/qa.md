@@ -15,7 +15,7 @@ Revisão de implementação, não aprovação humana. Evidência automatizada em
 | 009 | ApplicationWorkflow, AdminApplications, ApplicationBirthDate: ordenação, abas (inclusive "menores de 18", D2), autorização, notas e decisão |
 | 010 | ApplicantLifecycle, ApplicantConcurrency, ApplicationWorkflow: atomicidade e unicidade |
 | 011 | ApplicationAuth, ApplicantLifecycle: histórico, retomada, reentrada e membro existente |
-| 012 | Onboarding removido em 2026-12-14 a pedido do gdev solicitante (T038). ApplicationPlatform: sessão sem campos de onboarding e rota de visto inexistente; routes, AppApplications, AccountHeader: /onboarding não encontrada e sem item de menu. Operações externas seguem manuais |
+| 012 | Onboarding removido em 2026-12-14 a pedido do gdev solicitante (T045). ApplicationPlatform: sessão sem campos de onboarding e rota de visto inexistente; routes, AppApplications, AccountHeader: /onboarding não encontrada e sem item de menu. Operações externas seguem manuais |
 | 013 | ApplicantFoundation, ApplicantLifecycle, ApplicationWorkflow: eventos, dados e histórico; sem dashboard/purge |
 | 014 | ApplicationAuth, ApplicationSecurity, ApplicantConcurrency, regressão OTP/polls: isolamento e segurança; cookies Secure/HttpOnly e acesso negado confirmados em HTTPS local |
 
@@ -41,7 +41,7 @@ Revisão de implementação, não aprovação humana. Evidência automatizada em
 | 16 | Aprovação e membro único (ApplicantLifecycle/Concurrency/Workflow) | SQLite e MySQL CI aprovados |
 | 17 | Recusa e nova candidatura com histórico (ApplicationAuth/Workflow) | Testado |
 | 18 | E-mail de membro existente (ApplicationAuth) | Testado |
-| 19 | Onboarding e inclusão manual | Onboarding removido em 2026-12-14 (T038); inclusão nos grupos segue manual, sem automação no código |
+| 19 | Onboarding e inclusão manual | Onboarding removido em 2026-12-14 (T045); inclusão nos grupos segue manual, sem automação no código |
 | 20 | Login e funcionalidades legadas (suítes OTP/polls) | Regressão automatizada |
 | 21 | Eventos e aceites preservados (ApplicantFoundation/Lifecycle/Workflow) | Testado |
 

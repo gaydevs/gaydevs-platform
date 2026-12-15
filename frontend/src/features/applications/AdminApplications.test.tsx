@@ -392,3 +392,18 @@ test('an adult has no age note',async()=>{
   await screen.findByRole('region',{name:'ficha do candidato'})
   expect(screen.queryByText(/^Menor de/)).not.toBeInTheDocument()
 })
+
+test('an application that does not exist says so, without the server message, and leads back to the list',async()=>{
+  const ui=userEvent.setup()
+  const onNavigate=vi.fn()
+  vi.mocked(api.getApplication).mockRejectedValue(new ApiError('No query results for model [App\\Models\\Applicant] 0000.',404))
+  render(<AdminApplications id="0000" user={admin} restoring={false} base="/applicants" onNavigate={onNavigate} onLogin={vi.fn()}/>)
+  expect(await screen.findByRole('heading',{level:1,name:'candidatura não encontrada'})).toBeVisible()
+  expect(screen.getByText('404')).toBeVisible()
+  expect(screen.queryByText(/No query results/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'tentar novamente'})).not.toBeInTheDocument()
+  const back=screen.getByRole('link',{name:'voltar para a lista'})
+  expect(back).toHaveAttribute('href','/applicants')
+  await ui.click(back)
+  expect(onNavigate).toHaveBeenCalledWith('/applicants')
+})

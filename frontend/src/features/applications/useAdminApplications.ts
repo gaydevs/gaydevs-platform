@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { messageForApiError } from '../auth/api'
+import { ApiError, messageForApiError } from '../auth/api'
 import * as api from './api'
 import type { AdminTab, Detail, Page, Summary } from './api'
 import { adminTabs } from './presentation'
@@ -122,12 +122,18 @@ export function useApplicationList({ enabled, tab, onEmptyTab }: { enabled: bool
 export function useApplicationDetail({ enabled, id, paused }: { enabled: boolean; id?: string; paused: boolean }) {
   const [detail, setDetail] = useState<Detail | null>(null)
   const [error, setError] = useState('')
+  /** Id the server answered 404 for (unknown or malformed): the page says so instead of showing the raw message. */
+  const [missing, setMissing] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!enabled || !id) return
     let active = true
     api.getApplication(id).then(value => { if (active) { setError(''); setDetail(value) } })
-      .catch(reason => { if (active) setError(messageForApiError(reason)) })
+      .catch(reason => {
+        if (!active) return
+        if (reason instanceof ApiError && reason.status === 404) setMissing(id)
+        else setError(messageForApiError(reason))
+      })
     return () => { active = false }
   }, [enabled, id, attempt])
   const refresh = useCallback(async () => {
@@ -136,5 +142,5 @@ export function useApplicationDetail({ enabled, id, paused }: { enabled: boolean
     setDetail(previous => previous && JSON.stringify(previous) === JSON.stringify(latest) ? previous : latest)
   }, [id])
   useLiveRefresh(enabled && Boolean(id) && detail?.id === id && !paused, refresh)
-  return { detail: detail?.id === id ? detail : null, setDetail, error, setError, retry: () => { setError(''); setAttempt(value => value + 1) } }
+  return { detail: detail?.id === id ? detail : null, notFound: Boolean(id) && missing === id, setDetail, error, setError, retry: () => { setError(''); setAttempt(value => value + 1) } }
 }

@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { followInternalLink } from '../../components/internalLink'
 import { SectionAuthGate } from '../../components/SectionAuthGate'
 import { SkeletonCards } from '../../components/SectionSkeletons'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
@@ -13,6 +14,17 @@ import { useApplicationDetail, useApplicationList } from './useAdminApplications
 function tabFromAddress(): AdminTab {
   const status = new URLSearchParams(window.location.search).get('status')
   return adminTabs.includes(status as AdminTab) ? status as AdminTab : 'pending'
+}
+
+/** Unknown or malformed id: same shape as the platform 404, with the way back to the list instead of a retry. */
+function ApplicationNotFound({ list, onNavigate }: { list: string; onNavigate: (p: string) => void }) {
+  return <section className="section-page container" aria-labelledby="application-not-found-title">
+    <div className="section-heading">
+      <p className="section-eyebrow">404</p>
+      <h1 id="application-not-found-title">candidatura não encontrada</h1>
+    </div>
+    <a className="action-link" href={list} onClick={event => followInternalLink(event, list, onNavigate)}>voltar para a lista</a>
+  </section>
 }
 
 /** Admin area (/applicants): applications by situation (tabs, lazy loaded) and the review of one application, both kept up to date. */
@@ -56,6 +68,7 @@ export function AdminApplications({ id, user, restoring, base, onNavigate, onLog
           application.setDetail(await api.getApplication(id))
         })}
         onError={reason => setActionError(messageForApiError(reason))} />
+      : application.notFound ? <ApplicationNotFound list={base} onNavigate={onNavigate} />
       : application.error ? <section className="section-page container">{notice(application.error, application.retry)}</section> : <AdminDetailLoading />
   } else if (!list.page && !list.counts) {
     content = list.error ? <section className="section-page section-page--landing container"><ListHero />{notice(list.error, list.retry)}</section> : <AdminLoading />

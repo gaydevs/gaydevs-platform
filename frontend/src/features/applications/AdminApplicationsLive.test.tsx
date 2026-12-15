@@ -200,9 +200,10 @@ test('nothing refreshes while the page is hidden, and a failed refresh keeps the
 })
 
 test('an application that fails to load says why and loads again on request', async () => {
-  vi.mocked(api.getApplication).mockRejectedValueOnce(new ApiError('Candidatura não encontrada.', 404)).mockResolvedValueOnce(detail)
+  // A 404 is not a failure to retry: it has its own page (AdminApplications.test.tsx).
+  vi.mocked(api.getApplication).mockRejectedValueOnce(new ApiError('Servidor ocupado.', 503)).mockResolvedValueOnce(detail)
   render(<AdminApplications id="candidate" user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
-  expect(await screen.findByRole('alert')).toHaveTextContent('Candidatura não encontrada.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Servidor ocupado.')
   fireEvent.click(screen.getByRole('button', { name: 'tentar novamente' }))
   expect(await screen.findByRole('button', { name: 'aprovar' })).toBeVisible()
 })
