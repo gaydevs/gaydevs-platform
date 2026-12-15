@@ -15,6 +15,8 @@ use App\Services\OtpVerifier;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -50,13 +52,61 @@ test('otp purpose constrains identity and hides recipient snapshots', function (
         ->and($login->email)->toBe($user->email)
         ->and($login->toArray())->not->toHaveKey('email');
 
-    expect(fn () => DB::table('otp_requests')->where('id', $registration->id)->update(['user_id' => $user->id]))
-        ->toThrow(QueryException::class);
-    expect(fn () => DB::table('otp_requests')->where('id', $registration->id)->update(['purpose' => 'login']))
-        ->toThrow(QueryException::class);
-    expect(fn () => DB::table('otp_requests')->where('id', $registration->id)->update(['applicant_id' => null]))
-        ->toThrow(QueryException::class);
+    // A saved code keeps its purpose, recipient and member; a registration keeps exactly one link.
+    expect(fn () => $registration->fresh()->update(['user_id' => $user->id]))->toThrow(LogicException::class, 'Invalid OTP subject');
+    expect(fn () => $registration->fresh()->update(['purpose' => OtpPurpose::Login]))->toThrow(LogicException::class, 'Invalid OTP subject');
+    expect(fn () => $registration->fresh()->update(['applicant_id' => null]))->toThrow(LogicException::class, 'Invalid OTP subject');
+    expect(fn () => $login->fresh()->update(['email' => 'other@example.com']))->toThrow(LogicException::class, 'Invalid OTP subject');
+    expect($registration->fresh()->user_id)->toBeNull()
+        ->and($registration->fresh()->purpose)->toBe(OtpPurpose::Registration);
+    $registration->fresh()->update(['status' => OtpRequestStatus::Used]);
+    expect($registration->fresh()->status)->toBe(OtpRequestStatus::Used);
     expect(fn () => $applicant->delete())->toThrow(QueryException::class);
+});
+
+test('a new code needs a subject that matches its purpose', function () {
+    $user = User::factory()->create();
+    $applicant = Applicant::factory()->create();
+    $invalid = [
+        'login without member' => fn () => OtpRequest::factory()->create(['user_id' => null, 'email' => 'someone@example.com']),
+        'login with application' => fn () => OtpRequest::factory()->for($user)->create(['applicant_id' => $applicant->id]),
+        'login without recipient' => fn () => OtpRequest::factory()->for($user)->create(['email' => null]),
+        'registration without recipient' => fn () => OtpRequest::factory()->forApplicant($applicant)->create(['email' => null]),
+        'registration with both links' => fn () => OtpRequest::factory()->forApplicant($applicant)->create(['user_id' => $user->id]),
+        'registration without link' => fn () => OtpRequest::factory()->forApplicant($applicant)->create(['applicant_id' => null]),
+        'blank recipient' => fn () => OtpRequest::factory()->for($user)->create(['email' => '  ']),
+    ];
+    foreach ($invalid as $case => $create) {
+        expect($create)->toThrow(LogicException::class, 'Invalid OTP subject');
+    }
+    expect(OtpRequest::count())->toBe(0);
+
+    // Member proof of possession: registration for an e-mail already in users.
+    expect(OtpRequest::factory()->for($user)->create(['purpose' => OtpPurpose::Registration])->exists)->toBeTrue();
+});
+
+test('the database accepts the login codes the previous release writes during the deploy', function () {
+    // The deploy migrates before swapping the release; until then (or after a failed migration) the previous
+    // OtpIssuer inserts login codes without `purpose` or `email`. The rules live in the model, not in the database.
+    $user = User::factory()->create();
+    DB::table('otp_requests')->insert([
+        'id' => (string) Str::uuid7(),
+        'user_id' => $user->id,
+        'visitor_observation_id' => VisitorObservation::factory()->create()->id,
+        'code_hash' => Hash::make('123456'),
+        'status' => 'pending',
+        'failed_attempts' => 0,
+        'expires_at' => now()->addMinutes(10),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $legacy = OtpRequest::sole();
+    expect($legacy->purpose)->toBe(OtpPurpose::Login)
+        ->and($legacy->email)->toBeNull();
+    // Rows like this are still usable: changing their status does not require a recipient.
+    $legacy->update(['status' => OtpRequestStatus::Superseded]);
+    expect($legacy->fresh()->status)->toBe(OtpRequestStatus::Superseded);
 });
 
 test('member proof of possession cannot authenticate or supersede member login', function () {
@@ -66,8 +116,7 @@ test('member proof of possession cannot authenticate or supersede member login',
     $login = app(OtpIssuer::class)->issue($user, $observation);
 
     expect($registration->refresh()->status)->toBe(OtpRequestStatus::Pending);
-    expect(fn () => DB::table('otp_requests')->where('id', $registration->id)->update(['purpose' => 'login']))
-        ->toThrow(QueryException::class);
+    expect(fn () => $registration->fresh()->update(['purpose' => OtpPurpose::Login]))->toThrow(LogicException::class, 'Invalid OTP subject');
     $verification = app(OtpVerifier::class)->verify($registration->id, '123456', '127.0.0.1', $observation);
 
     expect($verification->accepted())->toBeFalse()

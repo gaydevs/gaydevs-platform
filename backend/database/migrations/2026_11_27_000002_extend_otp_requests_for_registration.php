@@ -34,8 +34,9 @@ return new class extends Migration
                         ]);
                     }
                 }, 'otp_requests.id', 'id');
-
-            $this->addGuards();
+            // The rules for each purpose live in the OtpRequest model, not in database triggers: triggers need
+            // privileges the host may refuse, and would reject the login codes of the release still live while
+            // the deploy migrates.
         });
     }
 
@@ -60,6 +61,7 @@ return new class extends Migration
             }, 'otp_requests.id', 'id');
 
         $this->alter(function (): void {
+            // Earlier local versions of this migration created these triggers; nothing deployed has them.
             foreach (['insert', 'update'] as $operation) {
                 DB::unprepared('DROP TRIGGER IF EXISTS otp_requests_subject_'.$operation);
             }
@@ -91,37 +93,5 @@ return new class extends Migration
         }
 
         $callback();
-    }
-
-    private function addGuards(): void
-    {
-        foreach (['insert', 'update'] as $operation) {
-            $predicate = <<<'SQL'
-                (NEW.purpose NOT IN ('login', 'registration')
-                OR (NEW.purpose = 'login' AND (NEW.user_id IS NULL OR NEW.applicant_id IS NOT NULL))
-                OR (NEW.purpose = 'registration' AND (
-                    (NEW.user_id IS NULL AND NEW.applicant_id IS NULL)
-                    OR (NEW.user_id IS NOT NULL AND NEW.applicant_id IS NOT NULL)
-                    OR NEW.email IS NULL
-                ))
-                OR (NEW.email IS NOT NULL AND LENGTH(TRIM(NEW.email)) = 0))
-                SQL;
-            if ($operation === 'insert') {
-                $predicate .= ' OR NEW.email IS NULL';
-            } else {
-                $predicate .= ' OR NEW.purpose <> OLD.purpose';
-                $predicate .= DB::getDriverName() === 'sqlite'
-                    ? ' OR NEW.email IS NOT OLD.email OR NEW.user_id IS NOT OLD.user_id'
-                    : ' OR NOT (NEW.email <=> OLD.email) OR NOT (NEW.user_id <=> OLD.user_id)';
-            }
-            $name = 'otp_requests_subject_'.$operation;
-            $event = strtoupper($operation);
-
-            if (DB::getDriverName() === 'sqlite') {
-                DB::unprepared("CREATE TRIGGER {$name} BEFORE {$event} ON otp_requests FOR EACH ROW WHEN {$predicate} BEGIN SELECT RAISE(ABORT, 'Invalid OTP subject'); END");
-            } else {
-                DB::unprepared("CREATE TRIGGER {$name} BEFORE {$event} ON otp_requests FOR EACH ROW BEGIN IF {$predicate} THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid OTP subject'; END IF; END");
-            }
-        }
     }
 };
