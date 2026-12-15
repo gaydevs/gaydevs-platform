@@ -11,7 +11,16 @@ export type PlatformPage =
   | { name: 'applicants'; id: string | null }
   | { name: 'not-found' }
 
-const platformBase = __PLATFORM_BASE__.replace(/\/+$/, '')
+/** Tira as barras do fim (e do começo, com `start`) sem regex, que retrocederia em sequências longas de barras. */
+function trimSlashes(value: string, { start = false } = {}) {
+  let from = 0
+  let to = value.length
+  while (start && from < to && value[from] === '/') from++
+  while (to > from && value[to - 1] === '/') to--
+  return value.slice(from, to)
+}
+
+const platformBase = trimSlashes(__PLATFORM_BASE__)
 
 function matchPage(relative: string): PlatformPage {
   if (relative === '') return { name: 'home' }
@@ -28,6 +37,6 @@ export function platformRoute(pathname: string) {
   const inside = platformBase === '' || pathname === platformBase || pathname.startsWith(`${platformBase}/`)
   // Fora do BASE_URL (só acontece em testes) a raiz do site vale como base.
   const base = inside ? platformBase : ''
-  const relative = pathname.slice(base.length).replace(/^\/+|\/+$/g, '')
+  const relative = trimSlashes(pathname.slice(base.length), { start: true })
   return { base, relative, page: matchPage(relative), path: (segment: string) => `${base}/${segment}` }
 }

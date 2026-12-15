@@ -28,6 +28,19 @@ describe('platformRoute', () => {
     expect(platformRoute(path).page).toEqual({ name: 'not-found' })
   })
 
+  it('ignores repeated slashes around the page', () => {
+    expect(platformRoute('/gaydevs/platform///polls///').page).toEqual({ name: 'polls', identifier: null })
+    expect(platformRoute('/gaydevs/platform//').relative).toBe('')
+  })
+
+  it('reads a path full of slashes in linear time', () => {
+    // A regex trim (/\/+$/) backtracks on every slash that is not at the end: ~1.7s for 50 000 slashes.
+    const path = `/gaydevs/platform/x${'/'.repeat(50_000)}x`
+    const started = performance.now()
+    expect(platformRoute(path).page).toEqual({ name: 'not-found' })
+    expect(performance.now() - started).toBeLessThan(200)
+  })
+
   it('builds paths from the platform base, whatever page is open', () => {
     const route = platformRoute('/gaydevs/platform/xxxx/applicants/uuid')
     expect(route.base).toBe('/gaydevs/platform')
