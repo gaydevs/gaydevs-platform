@@ -244,6 +244,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   const save = () => run(async () => {
     if(!session || !terms)return
     const revision=session.revision!
+    const shown=session.id!
     let payload:object = {revision}
     if(step==='identification')payload={revision,first_name:fields.first_name,last_name:fields.last_name}
     if(step==='birth_date')payload={revision,birth_date:fields.birth_date}
@@ -254,8 +255,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     // Optional areas: unchecked means false; none checked means no interest.
     if(step==='collaboration')payload={revision,collaboration_community:Boolean(fields.collaboration_community),collaboration_platform:Boolean(fields.collaboration_platform),collaboration_other:fields.collaboration_other?.trim()||null}
     if(step==='terms')payload={revision,consents:accepts,...finalSignals(finalReading.current, finalKeys)}
-    if(step==='ready') {const result=await api.submitApplication(revision);setSession(s=>({...s,...result}));setFields(emptyFields);setAccepts({});return}
-    const result=await api.saveStep(step,payload)
+    if(step==='ready') {const result=await api.submitApplication(shown,revision);setSession(s=>({...s,...result}));setFields(emptyFields);setAccepts({});return}
+    const result=await api.saveStep(shown,step,payload)
     setSession(s=>({...s,...result}));if(result.fields){setFields(editableFields(result.fields));setDdi(splitWhatsapp(result.fields.whatsapp).ddi)}
     // A minor stays at the birth date step, which now shows the block.
     if(step==='birth_date'&&result.minor)return

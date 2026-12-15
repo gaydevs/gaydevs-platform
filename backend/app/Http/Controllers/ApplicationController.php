@@ -19,6 +19,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ApplicationController extends Controller
 {
+    private const STALE = 'Etapa ou revisão incompatível. Atualize a candidatura.';
+
     public function __construct(private ApplicationData $data, private ApplicationTerms $terms,
         private ApplicantLifecycle $lifecycle, private ApplicantSessions $sessions,
         private ApplicationAvailability $availability) {}
@@ -50,6 +52,7 @@ class ApplicationController extends Controller
         $applicant = $request->attributes->get('applicant');
         $index = array_search($step, ApplicationData::STEPS, true);
         abort_if(! in_array($step, ApplicationData::EDITABLE_STEPS, true), 404);
+        $this->ensureShown($request, $applicant);
         $revision = (int) $request->validate(['revision' => ['required', 'integer', 'min:0']])['revision'];
         $acceptances = $request->input('consents', []);
         if (! is_array($acceptances)) {
@@ -132,6 +135,7 @@ class ApplicationController extends Controller
     {
         $this->availability->ensure();
         $applicant = $request->attributes->get('applicant');
+        $this->ensureShown($request, $applicant);
         $revision = (int) $request->validate(['revision' => ['required', 'integer', 'min:0']])['revision'];
         $current = $this->lifecycle->submit($applicant, $revision,
             fn (Applicant $a) => $this->data->validateSubmission($a),
@@ -146,11 +150,22 @@ class ApplicationController extends Controller
         ]);
     }
 
+    /**
+     * The session cookie is shared by every tab, so it may already belong to an application signed in elsewhere.
+     * The tab names the application it shows; acting on another one would save or submit what the tab never showed.
+     */
+    private function ensureShown(Request $request, Applicant $applicant): void
+    {
+        if ($request->input('application_id') !== $applicant->id) {
+            throw new ConflictHttpException(self::STALE);
+        }
+    }
+
     private function ensureStep(Applicant $applicant, int $index, int $revision): void
     {
         $current = array_search($applicant->current_step, ApplicationData::STEPS, true);
         if ($applicant->status !== ApplicantStatus::Draft || $applicant->revision !== $revision || $current === false || $index > $current) {
-            throw new ConflictHttpException('Etapa ou revisão incompatível. Atualize a candidatura.');
+            throw new ConflictHttpException(self::STALE);
         }
     }
 }

@@ -40,17 +40,17 @@ function birthCandidate($test, array $state = []): Applicant
 
 function saveBirthDate($test, Applicant $a, ?string $date)
 {
-    return $test->patchJson('/applications/steps/birth_date', ['revision' => $a->refresh()->revision, 'birth_date' => $date]);
+    return $test->patchJson('/applications/steps/birth_date', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'birth_date' => $date]);
 }
 
 test('the birth date has its own step, right after the name', function () {
     expect(ApplicationData::STEPS)->toBe(['identification', 'birth_date', 'whatsapp', 'profiles', 'origin', 'collaboration', 'terms', 'ready', 'submitted'])
         ->and(ApplicationData::EDITABLE_STEPS)->toContain('birth_date');
     $a = birthCandidate($this, ['current_step' => 'identification']);
-    $this->patchJson('/applications/steps/identification', ['revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate'])
+    $this->patchJson('/applications/steps/identification', ['application_id' => $a->id, 'revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate'])
         ->assertOk()->assertJsonPath('current_step', 'birth_date');
     // The next step waits for the birth date.
-    $this->patchJson('/applications/steps/whatsapp', ['revision' => $a->refresh()->revision, 'whatsapp' => '(11) 99999-9999'])->assertConflict();
+    $this->patchJson('/applications/steps/whatsapp', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'whatsapp' => '(11) 99999-9999'])->assertConflict();
 });
 
 test('an adult saves the birth date and moves on', function () {
@@ -105,10 +105,10 @@ test('a minor is stopped at the step, the date is kept and locked, and the admin
     // Changing the year to get past the block is refused, and so is any later step or the submission.
     saveBirthDate($this, $a, '1990-03-14')->assertUnprocessable()->assertJsonValidationErrors('birth_date');
     expect($a->refresh()->birth_date->toDateString())->toBe('2010-03-14');
-    $this->patchJson('/applications/steps/whatsapp', ['revision' => $a->revision, 'whatsapp' => '(11) 99999-9999'])->assertConflict();
-    $this->postJson('/applications/submit', ['revision' => $a->revision])->assertUnprocessable();
+    $this->patchJson('/applications/steps/whatsapp', ['application_id' => $a->id, 'revision' => $a->revision, 'whatsapp' => '(11) 99999-9999'])->assertConflict();
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $a->revision])->assertUnprocessable();
     // The name can still be corrected without unlocking anything.
-    $this->patchJson('/applications/steps/identification', ['revision' => $a->revision, 'first_name' => 'Outro', 'last_name' => 'Nome'])
+    $this->patchJson('/applications/steps/identification', ['application_id' => $a->id, 'revision' => $a->revision, 'first_name' => 'Outro', 'last_name' => 'Nome'])
         ->assertOk()->assertJsonPath('current_step', 'birth_date');
     $this->getJson('/applications/session')->assertOk()->assertJsonPath('minor', true)->assertJsonPath('current_step', 'birth_date');
 
@@ -122,7 +122,7 @@ test('a minor is stopped at the step, the date is kept and locked, and the admin
 test('an adult who goes back and saves a minor date is stopped there again', function () {
     $a = birthCandidate($this, ['current_step' => 'profiles', 'birth_date' => '1990-05-20', 'whatsapp' => '+5511999999999']);
     saveBirthDate($this, $a, '2012-01-01')->assertOk()->assertJsonPath('minor', true)->assertJsonPath('current_step', 'birth_date');
-    $this->patchJson('/applications/steps/profiles', ['revision' => $a->refresh()->revision, 'linkedin' => 'test', 'github_skip_confirmed' => true])->assertConflict();
+    $this->patchJson('/applications/steps/profiles', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'linkedin' => 'test', 'github_skip_confirmed' => true])->assertConflict();
 });
 
 test('on turning 18 the candidate continues from the saved step without changing the date', function () {
@@ -242,13 +242,13 @@ test('submission requires the birth date of an adult', function () {
     ]);
     $terms = app(ApplicationTerms::class);
     $terms->record($a, ApplicationTerms::TERMS_STEP_CONSENTS);
-    $this->postJson('/applications/submit', ['revision' => $a->revision])->assertUnprocessable()->assertJsonValidationErrors('birth_date');
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $a->revision])->assertUnprocessable()->assertJsonValidationErrors('birth_date');
 
     // A minor date written straight to the database is still refused on submission.
     $a->forceFill(['birth_date' => '2010-01-01'])->save();
-    $this->postJson('/applications/submit', ['revision' => $a->revision])->assertUnprocessable()->assertJsonValidationErrors('birth_date');
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $a->revision])->assertUnprocessable()->assertJsonValidationErrors('birth_date');
 
     $a->forceFill(['birth_date' => '1990-01-01'])->save();
-    $this->postJson('/applications/submit', ['revision' => $a->revision])->assertOk()->assertJsonPath('status', 'pending');
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $a->revision])->assertOk()->assertJsonPath('status', 'pending');
     expect(DB::table('application_notifications')->count())->toBe(1);
 });

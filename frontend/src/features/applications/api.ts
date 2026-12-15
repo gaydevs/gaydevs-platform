@@ -27,7 +27,7 @@ export interface Terms { version: string; proposal: Proposal; rules?: RulesDocum
 export interface TermsConsent { key: string; version: string; text: string; label?: string; link_text?: string | null; document?: string | null; step?: 'entry' | 'terms' }
 export interface Config { enabled: boolean; sitekey?: string; action?: string; cooldown?: number }
 /** minor: under 18 today, by the server's clock; the application stays at the birth date step. */
-export interface Session { status: Status; current_step?: Step | 'submitted'; revision?: number; fields?: Fields; whatsapp_url?: string; consents?: Consent[]; terms_version?: string; minor?: boolean }
+export interface Session { id?: string; status: Status; current_step?: Step | 'submitted'; revision?: number; fields?: Fields; whatsapp_url?: string; consents?: Consent[]; terms_version?: string; minor?: boolean }
 /** Admin tabs: draft is "em andamento" (e-mail confirmed, still filling in the form); others holds every other status. */
 /** `minors`: drafts stopped at the birth date for being under 18, kept out of `draft` ("em andamento"). */
 export type AdminTab = 'pending' | 'draft' | 'minors' | 'approved' | 'rejected' | 'others'
@@ -57,8 +57,10 @@ export const startApplication = (email: string, consents: EntryConsents, openedD
 export const verifyCode = (id: string, code: string, consents: EntryConsents, openedDocuments: Partial<EntryConsents>, scrolledDocuments: Partial<Record<keyof EntryConsents, number>>) => change<{status: Status | 'member'}>('applications/verify', {
   otp_request_id: id, code, consents, opened_documents: openedDocuments, scrolled_documents: scrolledDocuments,
 })
-export const saveStep = (step: Step, data: object) => change<Session>('applications/steps/' + step, data, 'PATCH')
-export const submitApplication = (revision: number) => change<Session>('applications/submit', {revision})
+// The session cookie is shared by every tab: each change names the application the tab shows, and the server refuses
+// it (409) when another tab has since signed in with another e-mail.
+export const saveStep = (applicationId: string, step: Step, data: object) => change<Session>('applications/steps/' + step, {application_id: applicationId, ...data}, 'PATCH')
+export const submitApplication = (applicationId: string, revision: number) => change<Session>('applications/submit', {application_id: applicationId, revision})
 export const exitCandidate = () => change<void>('applications/logout', {})
 export const listApplications = (status: AdminTab, page: number, perPage?: number) => request<Page>(`applications?status=${status}&page=${page}${perPage ? `&per_page=${perPage}` : ''}`)
 export const getApplication = (id: string) => request<Detail>('applications/' + encodeURIComponent(id))

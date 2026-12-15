@@ -36,7 +36,7 @@ test('candidate write requires valid CSRF token when framework protection is act
     $candidate = Applicant::factory()->draft()->create();
     app(ApplicationTerms::class)->record($candidate, ['personal_data']);
     $this->withCookie(ApplicantSessions::COOKIE, app(ApplicantSessions::class)->issue($candidate));
-    $payload = ['revision' => $candidate->revision, 'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123'];
+    $payload = ['application_id' => $candidate->id, 'revision' => $candidate->revision, 'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123'];
     $this->patchJson('/applications/steps/identification', $payload)->assertStatus(419);
     expect($candidate->refresh()->first_name)->toBeNull();
 
@@ -67,7 +67,7 @@ test('private application failure is reported without exception payload or field
     $logger = Log::channel('operational')->getLogger();
     $logger->pushHandler($handler);
     try {
-        $response = $this->postJson('/applications/submit', ['revision' => $candidate->revision])->assertServerError();
+        $response = $this->postJson('/applications/submit', ['application_id' => $candidate->id, 'revision' => $candidate->revision])->assertServerError();
     } finally {
         $logger->popHandler();
     }

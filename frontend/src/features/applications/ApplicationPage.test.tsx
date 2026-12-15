@@ -15,7 +15,7 @@ const checkLabels:Record<string,string>={gay:'sou gay',developer:'estudo ou trab
 const linkTexts:Record<string,string>={community:'proposta',values:'proposta progressista e de esquerda',personal_data:'política de privacidade',sfw:'regras dos grupos SFW e NSFW',nsfw:'regras dos grupos SFW e NSFW'}
 const documents:Record<string,string>={community:'proposal',values:'progressive',personal_data:'privacy',sfw:'rules',nsfw:'rules'}
 const terms={version:'v1',proposal:{version:'proposal-v2',paragraphs:['A proposta do gaydevs.']},progressive:{version:'progressive-v1',title:'Proposta progressista e de esquerda',paragraphs:['Somos progressistas e de esquerda.']},rules:{version:'rules-v1',title:'Regras dos grupos',paragraphs:['Regra do grupo principal.','Regra do grupo NSFW.']},privacy_notice:'Aviso de teste',consents:['gay','developer','values','community','sfw','nsfw','personal_data'].map(key=>({key,version:key==='community'?'proposal-v2':'v1',text:key,label:checkLabels[key],link_text:linkTexts[key]??null,document:documents[key]??null,step:key==='community'||key==='personal_data'?'entry' as const:'terms' as const}))}
-const draft:Session={status:'draft',current_step:'identification',revision:1,fields:{...emptyFields,email:'test@example.test'},whatsapp_url:'https://wa.me/5511999999999',consents:[{consent_key:'personal_data',version:'v1',accepted_at:'2026-11-27T00:00:00Z'}]}
+const draft:Session={id:'shown-application',status:'draft',current_step:'identification',revision:1,fields:{...emptyFields,email:'test@example.test'},whatsapp_url:'https://wa.me/5511999999999',consents:[{consent_key:'personal_data',version:'v1',accepted_at:'2026-11-27T00:00:00Z'}]}
 beforeEach(()=>{
   vi.mocked(api.getConfig).mockResolvedValue({enabled:true,sitekey:'test',cooldown:60})
   vi.mocked(api.getTerms).mockResolvedValue(terms)
@@ -95,7 +95,7 @@ test('each journey screen swipes inside the card, from the left when going back'
   await ui.type(phone,'9999')
   expect(phone).toHaveValue('(11) 99999-9999')
   await ui.click(screen.getByRole('button',{name:'continuar'}))
-  expect(api.saveStep).toHaveBeenCalledWith('whatsapp',{revision:1,whatsapp:'+5511999999999'})
+  expect(api.saveStep).toHaveBeenCalledWith('shown-application','whatsapp',{revision:1,whatsapp:'+5511999999999'})
   expect(await screen.findByRole('heading',{name:'seus perfis'})).toHaveClass('application-screen','application-screen--forward')
   // Previous screens must leave the card instead of piling up.
   expect(screen.getAllByRole('heading',{level:1})).toHaveLength(1)
@@ -190,7 +190,7 @@ test('wizard fields use placeholders, and Enter with a missing field shakes it i
   expect(surname).toHaveFocus()
   vi.mocked(api.saveStep).mockResolvedValue({...draft,current_step:'whatsapp',revision:2})
   await ui.type(surname,'Gdev{Enter}')
-  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('identification',{revision:1,first_name:'Teste',last_name:'Gdev'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','identification',{revision:1,first_name:'Teste',last_name:'Gdev'}))
 })
 // Only the clock is fake, so typing and clicking still run on real timers.
 const today=()=>vi.useFakeTimers({toFake:['Date'],now:new Date('2026-12-06T12:00:00')})
@@ -208,7 +208,7 @@ test('an adult birth date is saved without confirmation and the wizard moves on'
     expect(date).toHaveAttribute('min','1905-12-07')
     fireEvent.change(date,{target:{value:'1990-05-20'}})
     await ui.click(screen.getByRole('button',{name:'continuar'}))
-    await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('birth_date',{revision:1,birth_date:'1990-05-20'}))
+    await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','birth_date',{revision:1,birth_date:'1990-05-20'}))
     expect(await screen.findByRole('heading',{name:'qual seu zap?'})).toBeVisible()
     expect(screen.queryByText(/está certo\?/i)).not.toBeInTheDocument()
   } finally { vi.useRealTimers() }
@@ -238,7 +238,7 @@ test('a minor confirms the date and age before saving, then is stopped with the 
     let saved!:(value:Session)=>void
     vi.mocked(api.saveStep).mockReturnValue(new Promise<Session>(resolve=>{saved=resolve}))
     await ui.click(screen.getByRole('button',{name:'confirmar'}))
-    await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('birth_date',{revision:1,birth_date:'2012-01-01'}))
+    await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','birth_date',{revision:1,birth_date:'2012-01-01'}))
     // While saving, the button says "aguarde…" (as in the wizard) and both buttons are disabled.
     const waiting=within(screen.getByRole('dialog')).getByRole('button',{name:'aguarde…'})
     expect(waiting).toBeDisabled()
@@ -268,7 +268,7 @@ test('a minor coming back sees the block; on turning 18 the saved date continues
   page()
   expect(await screen.findByLabelText('Data de nascimento')).toHaveValue('2008-03-14')
   await ui.click(screen.getByRole('button',{name:'continuar'}))
-  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('birth_date',{revision:1,birth_date:'2008-03-14'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','birth_date',{revision:1,birth_date:'2008-03-14'}))
   expect(screen.queryByText(/Está certo\?/)).not.toBeInTheDocument()
 })
 test('a missing birth date shakes the field instead of saving',async()=>{
@@ -491,8 +491,8 @@ test('restores profiles and stores pasted handle with independent authorization 
   expect(skip.closest('.application-check')).toHaveClass('application-invalid')
   await ui.click(skip)
   await ui.click(screen.getByRole('button',{name:'continuar'}))
-  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('profiles',expect.not.objectContaining({consents:expect.anything()})))
-  expect(api.saveStep).toHaveBeenCalledWith('profiles',expect.objectContaining({linkedin:'example',github_skip_confirmed:true}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','profiles',expect.not.objectContaining({consents:expect.anything()})))
+  expect(api.saveStep).toHaveBeenCalledWith('shown-application','profiles',expect.objectContaining({linkedin:'example',github_skip_confirmed:true}))
   expect(await screen.findByText('70%')).toBeVisible()
 })
 test('origin allows custom text and matches any word in suggestions',async()=>{
@@ -522,7 +522,7 @@ test('origin allows custom text and matches any word in suggestions',async()=>{
   // Collaboration is no longer part of this step.
   expect(screen.queryByLabelText('Não')).not.toBeInTheDocument()
   await ui.click(screen.getByRole('button',{name:'continuar'}))
-  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('origin',{revision:1,referral_source:'conversa na faculdade'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','origin',{revision:1,referral_source:'conversa na faculdade'}))
   // Its own step, titled with the question, follows.
   expect(await screen.findByRole('heading',{name:'quer colaborar?'})).toHaveClass('application-screen--forward')
   expect(screen.getByText('78%')).toBeVisible()
@@ -534,7 +534,7 @@ test('origin allows custom text and matches any word in suggestions',async()=>{
   // Optional free text for other ways to help.
   await ui.type(screen.getByRole('textbox',{name:'Outras formas de ajudar (opcional)'}),'posso ajudar com design')
   await ui.click(screen.getByRole('button',{name:'continuar'}))
-  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('collaboration',{revision:2,collaboration_community:true,collaboration_platform:false,collaboration_other:'posso ajudar com design'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','collaboration',{revision:2,collaboration_community:true,collaboration_platform:false,collaboration_other:'posso ajudar com design'}))
   expect(await screen.findByRole('heading',{name:'só pra confirmar'})).toBeVisible()
 })
 test('pending restores final state without resubmitting',async()=>{
@@ -569,10 +569,10 @@ test('requires each consent independently and submits from the saved ready step'
   await ui.click(screen.getByRole('button',{name:'finalizar'}))
   await screen.findByRole('heading',{name:'tudo pronto?'})
   // The final step sends its own five acceptances (entry ones were recorded on the e-mail screen).
-  expect(api.saveStep).toHaveBeenCalledWith('terms',{revision:4,consents:expect.objectContaining({gay:'v1',developer:'v1',values:'v1',sfw:'v1',nsfw:'v1'})})
+  expect(api.saveStep).toHaveBeenCalledWith('shown-application','terms',{revision:4,consents:expect.objectContaining({gay:'v1',developer:'v1',values:'v1',sfw:'v1',nsfw:'v1'})})
   await ui.click(screen.getByRole('button',{name:'enviar candidatura 🌈'}))
   expect(await screen.findByText('100%')).toBeVisible()
-  expect(api.submitApplication).toHaveBeenCalledWith(5)
+  expect(api.submitApplication).toHaveBeenCalledWith('shown-application',5)
 })
 
 test('the group rules open from their check without marking it, and what was read goes with the step',async()=>{
@@ -599,7 +599,7 @@ test('the group rules open from their check without marking it, and what was rea
   await ui.click(screen.getByRole('button',{name:'finalizar'}))
   await screen.findByRole('heading',{name:'tudo pronto?'})
   // A text that fits the dialog counts as fully read.
-  expect(api.saveStep).toHaveBeenCalledWith('terms',expect.objectContaining({opened_documents:{sfw:'rules-v1',nsfw:'rules-v1'},scrolled_documents:{sfw:100,nsfw:100}}))
+  expect(api.saveStep).toHaveBeenCalledWith('shown-application','terms',expect.objectContaining({opened_documents:{sfw:'rules-v1',nsfw:'rules-v1'},scrolled_documents:{sfw:100,nsfw:100}}))
 })
 
 test('the progressive proposal opens from its own check like the rules, and each text is reported on its own',async()=>{
@@ -620,7 +620,7 @@ test('the progressive proposal opens from its own check like the rules, and each
   await ui.click(screen.getByRole('button',{name:'finalizar'}))
   await screen.findByRole('heading',{name:'tudo pronto?'})
   // Only the opened text is reported: the rules were not opened.
-  const payload=vi.mocked(api.saveStep).mock.calls[0][1] as {opened_documents:object;scrolled_documents:object}
+  const payload=vi.mocked(api.saveStep).mock.calls[0][2] as {opened_documents:object;scrolled_documents:object}
   expect(payload.opened_documents).toEqual({values:'progressive-v1'})
   expect(payload.scrolled_documents).toEqual({values:100})
 })
@@ -792,7 +792,7 @@ test('an unknown DDI shakes instead of saving, and a foreign number is sent in i
   await ui.type(ddi,'351')
   expect(phone).toHaveValue('912 345 678')
   await ui.click(screen.getByRole('button',{name:'continuar'}))
-  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('whatsapp',{revision:1,whatsapp:'+351912345678'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','whatsapp',{revision:1,whatsapp:'+351912345678'}))
 })
 
 test('a saved final step restores only the acceptances of the current versions',async()=>{
@@ -837,7 +837,7 @@ test('typing a GitHub after confirming to go without it hides and undoes that co
   expect(screen.getByRole('textbox',{name:'GitHub'})).toHaveValue('octocat')
   expect(skip.closest('.application-reveal')).not.toHaveClass('application-reveal--open')
   await ui.click(screen.getByRole('button',{name:'continuar'}))
-  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('profiles',expect.objectContaining({github:'octocat',github_skip_confirmed:false})))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','profiles',expect.objectContaining({github:'octocat',github_skip_confirmed:false})))
 })
 
 test('server errors also show under the name and profile fields',async()=>{
@@ -930,7 +930,7 @@ test('finishing without opening the rules sends no reading',async()=>{
   for(const check of screen.getAllByRole('checkbox')) await ui.click(check)
   await ui.click(screen.getByRole('button',{name:'finalizar'}))
   await screen.findByRole('heading',{name:'tudo pronto?'})
-  const payload=vi.mocked(api.saveStep).mock.calls[0][1]
+  const payload=vi.mocked(api.saveStep).mock.calls[0][2]
   expect(payload).not.toHaveProperty('opened_documents')
   expect(payload).not.toHaveProperty('scrolled_documents')
 })

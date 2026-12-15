@@ -42,21 +42,21 @@ function workflowCandidate($test): Applicant
 function workflowReady($test): Applicant
 {
     $a = workflowCandidate($test);
-    $test->patchJson('/applications/steps/identification', ['revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate'])->assertOk();
-    $test->patchJson('/applications/steps/birth_date', ['revision' => $a->refresh()->revision, 'birth_date' => '1990-05-20'])->assertOk();
+    $test->patchJson('/applications/steps/identification', ['application_id' => $a->id, 'revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate'])->assertOk();
+    $test->patchJson('/applications/steps/birth_date', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'birth_date' => '1990-05-20'])->assertOk();
     // The WhatsApp number has its own step and is validated there.
-    $test->patchJson('/applications/steps/whatsapp', ['revision' => $a->refresh()->revision, 'whatsapp' => 'abc'])->assertUnprocessable();
-    $test->patchJson('/applications/steps/whatsapp', ['revision' => $a->refresh()->revision, 'whatsapp' => '(11) 99999-9999'])->assertOk();
+    $test->patchJson('/applications/steps/whatsapp', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'whatsapp' => 'abc'])->assertUnprocessable();
+    $test->patchJson('/applications/steps/whatsapp', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'whatsapp' => '(11) 99999-9999'])->assertOk();
     $test->patchJson('/applications/steps/profiles', [
-        'revision' => $a->refresh()->revision, 'linkedin' => 'test-candidate', 'github' => null, 'github_skip_confirmed' => true,
+        'application_id' => $a->id, 'revision' => $a->refresh()->revision, 'linkedin' => 'test-candidate', 'github' => null, 'github_skip_confirmed' => true,
         'instagram' => '@test.candidate', 'consents' => ['external_profiles' => app(ApplicationTerms::class)->versionFor('gay')],
     ])->assertOk();
-    $test->patchJson('/applications/steps/origin', ['revision' => $a->refresh()->revision, 'referral_source' => 'Um evento específico'])->assertOk();
+    $test->patchJson('/applications/steps/origin', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'referral_source' => 'Um evento específico'])->assertOk();
     // Collaboration interest has its own step and is required there.
-    $test->patchJson('/applications/steps/collaboration', ['revision' => $a->refresh()->revision])->assertUnprocessable();
-    $test->patchJson('/applications/steps/collaboration', ['revision' => $a->refresh()->revision, 'collaboration_community' => false, 'collaboration_platform' => true, 'collaboration_other' => '  posso ajudar com design  '])->assertOk();
+    $test->patchJson('/applications/steps/collaboration', ['application_id' => $a->id, 'revision' => $a->refresh()->revision])->assertUnprocessable();
+    $test->patchJson('/applications/steps/collaboration', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'collaboration_community' => false, 'collaboration_platform' => true, 'collaboration_other' => '  posso ajudar com design  '])->assertOk();
     $acceptances = workflowAcceptances();
-    $test->patchJson('/applications/steps/terms', ['revision' => $a->refresh()->revision, 'consents' => $acceptances])->assertOk();
+    $test->patchJson('/applications/steps/terms', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'consents' => $acceptances])->assertOk();
 
     return $a->refresh();
 }
@@ -96,32 +96,53 @@ test('wizard saves canonical fields and submits exactly one notification intent'
         ->assertJsonPath('fields.collaboration_platform', true)->assertJsonPath('fields.collaboration_other', 'posso ajudar com design')
         ->assertJsonPath('current_step', 'ready');
     $revision = $a->revision;
-    $this->postJson('/applications/submit', ['revision' => $revision])->assertOk()->assertJsonPath('status', 'pending');
-    $this->postJson('/applications/submit', ['revision' => $revision])->assertOk()->assertJsonPath('status', 'pending');
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $revision])->assertOk()->assertJsonPath('status', 'pending');
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $revision])->assertOk()->assertJsonPath('status', 'pending');
     expect(DB::table('application_notifications')->count())->toBe(1)
         ->and($a->refresh()->status)->toBe(ApplicantStatus::Pending)
         ->and($a->events()->where('event_type', 'submitted')->count())->toBe(1);
-    $this->patchJson('/applications/steps/origin', ['revision' => $a->revision, 'referral_source' => 'Other', 'collaboration_interest' => true])->assertConflict();
+    $this->patchJson('/applications/steps/origin', ['application_id' => $a->id, 'revision' => $a->revision, 'referral_source' => 'Other', 'collaboration_interest' => true])->assertConflict();
     Mail::assertNothingSent();
 });
 
 test('candidate cannot skip steps or submit incomplete data and stale revision is refused', function () {
     $a = workflowCandidate($this);
-    $this->patchJson('/applications/steps/origin', ['revision' => $a->revision])->assertConflict();
-    $this->postJson('/applications/submit', ['revision' => $a->revision])->assertUnprocessable();
-    $this->patchJson('/applications/steps/identification', ['revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123', 'status' => 'approved', 'email' => 'attacker@example.test'])->assertOk();
-    $this->patchJson('/applications/steps/identification', ['revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123'])->assertConflict();
+    $this->patchJson('/applications/steps/origin', ['application_id' => $a->id, 'revision' => $a->revision])->assertConflict();
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $a->revision])->assertUnprocessable();
+    $this->patchJson('/applications/steps/identification', ['application_id' => $a->id, 'revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123', 'status' => 'approved', 'email' => 'attacker@example.test'])->assertOk();
+    $this->patchJson('/applications/steps/identification', ['application_id' => $a->id, 'revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123'])->assertConflict();
     expect($a->refresh()->status)->toBe(ApplicantStatus::Draft)
         ->and($a->email)->not->toBe('attacker@example.test')
         ->and(DB::table('application_notifications')->count())->toBe(0);
 });
 
+test('a tab still showing another application cannot change the one in the session', function () {
+    $shown = workflowCandidate($this); // the first tab loaded this application
+    $current = workflowCandidate($this); // another tab signed in with another e-mail; the cookie is shared
+    $this->getJson('/applications/session')->assertOk()->assertJsonPath('id', $current->id);
+    // Same step and revision on both: only the application id tells them apart.
+    expect($shown->revision)->toBe($current->revision)->and($shown->current_step)->toBe($current->current_step);
+
+    $identification = ['revision' => $current->revision, 'first_name' => 'Aba', 'last_name' => 'Antiga'];
+    $this->patchJson('/applications/steps/identification', ['application_id' => $shown->id, ...$identification])
+        ->assertConflict()->assertJsonPath('message', 'Etapa ou revisão incompatível. Atualize a candidatura.');
+    $this->patchJson('/applications/steps/identification', $identification)->assertConflict();
+    $this->postJson('/applications/submit', ['application_id' => $shown->id, 'revision' => $current->revision])->assertConflict();
+    $this->postJson('/applications/submit', ['revision' => $current->revision])->assertConflict();
+    expect($current->refresh()->first_name)->not->toBe('Aba')
+        ->and($current->revision)->toBe($shown->revision)
+        ->and($current->status)->toBe(ApplicantStatus::Draft);
+
+    $this->patchJson('/applications/steps/identification', ['application_id' => $current->id, ...$identification])->assertOk();
+    expect($current->refresh()->first_name)->toBe('Aba');
+});
+
 test('profile step needs no separate consent and still requires confirming the github absence', function () {
     $a = workflowCandidate($this);
     $a->forceFill(['current_step' => 'profiles'])->save();
-    $this->patchJson('/applications/steps/profiles', ['revision' => $a->revision, 'linkedin' => 'test'])->assertUnprocessable();
+    $this->patchJson('/applications/steps/profiles', ['application_id' => $a->id, 'revision' => $a->revision, 'linkedin' => 'test'])->assertUnprocessable();
     expect($a->refresh()->linkedin)->toBeNull();
-    $this->patchJson('/applications/steps/profiles', ['revision' => $a->revision, 'linkedin' => 'test', 'github_skip_confirmed' => true])->assertOk();
+    $this->patchJson('/applications/steps/profiles', ['application_id' => $a->id, 'revision' => $a->revision, 'linkedin' => 'test', 'github_skip_confirmed' => true])->assertOk();
     expect($a->refresh()->linkedin)->toBe('https://linkedin.com/in/test')
         ->and($a->consents()->where('consent_key', 'external_profiles')->exists())->toBeFalse();
 });
@@ -131,8 +152,8 @@ test('the final step needs the acceptance of the progressive proposal too', func
     $a->forceFill(['current_step' => 'terms'])->save();
     $without = collect(workflowAcceptances())->except('values')->all();
 
-    $this->patchJson('/applications/steps/terms', ['revision' => $a->revision, 'consents' => $without])->assertUnprocessable();
-    $this->patchJson('/applications/steps/terms', ['revision' => $a->refresh()->revision, 'consents' => workflowAcceptances()])->assertOk();
+    $this->patchJson('/applications/steps/terms', ['application_id' => $a->id, 'revision' => $a->revision, 'consents' => $without])->assertUnprocessable();
+    $this->patchJson('/applications/steps/terms', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'consents' => workflowAcceptances()])->assertOk();
     expect($a->consents()->where('consent_key', 'values')->count())->toBe(1);
 });
 
@@ -140,7 +161,7 @@ test('the final step records whether the group rules were opened and how far the
     $a = workflowCandidate($this);
     $a->forceFill(['current_step' => 'terms'])->save();
     $rules = app(ApplicationTerms::class)->current('rules');
-    $save = fn (array $signals = []) => $this->patchJson('/applications/steps/terms', ['revision' => $a->refresh()->revision, 'consents' => workflowAcceptances(), ...$signals]);
+    $save = fn (array $signals = []) => $this->patchJson('/applications/steps/terms', ['application_id' => $a->id, 'revision' => $a->refresh()->revision, 'consents' => workflowAcceptances(), ...$signals]);
     $recorded = fn (string $column) => $a->consents()->whereIn('consent_key', ['sfw', 'nsfw'])->orderBy('consent_key')->get()->pluck($column)->all();
 
     // The entry documents are not accepted through this step.
@@ -164,7 +185,7 @@ test('the final step records the reading of the progressive proposal on its own'
     $progressive = app(ApplicationTerms::class)->current('progressive');
 
     $this->patchJson('/applications/steps/terms', [
-        'revision' => $a->revision, 'consents' => workflowAcceptances(),
+        'application_id' => $a->id, 'revision' => $a->revision, 'consents' => workflowAcceptances(),
         'opened_documents' => ['values' => $progressive->version], 'scrolled_documents' => ['values' => 60],
     ])->assertOk();
 
@@ -180,13 +201,13 @@ test('submission rechecks current consents and rolls back if notification insert
     $a = workflowReady($this);
     // A final-step acceptance missing at submission blocks it until the step is confirmed again.
     $a->consents()->where('consent_key', 'sfw')->delete();
-    $this->postJson('/applications/submit', ['revision' => $a->revision])->assertUnprocessable();
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $a->revision])->assertUnprocessable();
     expect($a->refresh()->status)->toBe(ApplicantStatus::Draft)->and(DB::table('application_notifications')->count())->toBe(0);
-    $this->patchJson('/applications/steps/terms', ['revision' => $a->revision, 'consents' => workflowAcceptances()])->assertOk();
+    $this->patchJson('/applications/steps/terms', ['application_id' => $a->id, 'revision' => $a->revision, 'consents' => workflowAcceptances()])->assertOk();
     $notifications = Mockery::mock(ApplicationNotifications::class);
     $notifications->shouldReceive('enqueue')->once()->andThrow(new RuntimeException('simulated failure'));
     app()->instance(ApplicationNotifications::class, $notifications);
-    $this->postJson('/applications/submit', ['revision' => $a->refresh()->revision])->assertServerError();
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $a->refresh()->revision])->assertServerError();
     expect($a->refresh()->status)->toBe(ApplicantStatus::Draft)->and($a->events()->where('event_type', 'submitted')->count())->toBe(0);
 });
 
@@ -256,7 +277,7 @@ test('admin tabs list each status with counts, others included, and non-pending 
 
 test('the admin detail shows each acceptance with the text the candidate agreed to', function () {
     $a = workflowReady($this);
-    $this->postJson('/applications/submit', ['revision' => $a->revision])->assertOk();
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $a->revision])->assertOk();
     $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
     $consents = collect($this->actingAs($admin)->getJson('/applications/'.$a->id)->assertOk()->json('consents'))->keyBy('consent_key');
     // The record has the lifecycle events, without one entry per form step.
@@ -290,7 +311,7 @@ test('admin notes use revision and approval and rejection remain atomic', functi
 
 test('outbox sends the summary only once and reserves shared budget', function () {
     $a = workflowReady($this);
-    $this->postJson('/applications/submit', ['revision' => $a->revision])->assertOk();
+    $this->postJson('/applications/submit', ['application_id' => $a->id, 'revision' => $a->revision])->assertOk();
     $worker = app(ApplicationNotifications::class);
     expect($worker->process())->toBe(1)->and($worker->process())->toBe(0);
     Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->count === 1 && $mail->queueUrl === 'https://example.test/platform/applicants' && $mail->hasTo('admin@example.test'));
@@ -366,7 +387,7 @@ test('outbox defers pre-send failure and never repeats ambiguous delivery', func
 test('draft without current privacy acceptance cannot write personal data', function () {
     $a = Applicant::factory()->draft()->create();
     $this->withCookie(ApplicantSessions::COOKIE, app(ApplicantSessions::class)->issue($a));
-    $this->patchJson('/applications/steps/identification', ['revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123'])->assertUnprocessable();
+    $this->patchJson('/applications/steps/identification', ['application_id' => $a->id, 'revision' => $a->revision, 'first_name' => 'Test', 'last_name' => 'Candidate', 'whatsapp' => '+12025550123'])->assertUnprocessable();
     expect($a->refresh()->first_name)->toBeNull();
 });
 

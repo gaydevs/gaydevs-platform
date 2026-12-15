@@ -148,6 +148,8 @@ class ApplicationAuthController extends Controller
         $availability->ensure();
 
         return response()->json([
+            // Sent back on every change: the cookie is shared by all tabs, so it shows which application each tab holds.
+            'id' => $applicant->id,
             'status' => $applicant->status->value,
             'current_step' => $applicant->current_step,
             'revision' => $applicant->revision,
