@@ -25,7 +25,10 @@ afterEach(()=>{cleanup();vi.resetAllMocks()})
 const page=()=>render(<ApplicationPage home="/gaydevs/platform/" onLogin={vi.fn()} onMemberRefresh={vi.fn().mockResolvedValue(null)}/>)
 test('route base, fixed prefixes, accent insensitive search and persistent progress',()=>{
   expect(splitWhatsapp('+5511999999999')).toEqual({ddi:'55',number:'11999999999'})
-  expect(splitWhatsapp('+12025550123')).toEqual({ddi:'',number:'12025550123'})
+  expect(splitWhatsapp('+12025550123')).toEqual({ddi:'1',number:'2025550123'})
+  expect(splitWhatsapp('+351912345678')).toEqual({ddi:'351',number:'912345678'})
+  // Not a valid E.164 number: the whole number, no DDI.
+  expect(splitWhatsapp('+999')).toEqual({ddi:'',number:'999'})
   expect(splitWhatsapp(null)).toEqual({ddi:'55',number:''})
   // Per-country format and validity come from libphonenumber-js.
   expect(formatPhone('55','11999887766')).toBe('(11) 99988-7766')
@@ -810,6 +813,20 @@ test('an unknown DDI shakes instead of saving, and a foreign number is sent in i
   expect(phone).toHaveValue('912 345 678')
   await ui.click(screen.getByRole('button',{name:'continuar'}))
   await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','whatsapp',{revision:1,whatsapp:'+351912345678'}))
+})
+
+test.each([
+  ['+12025550123', '1', '(202) 555-0123'],
+  ['+351912345678', '351', '912 345 678'],
+])('a saved foreign number %s comes back split into DDI and number, and continues unchanged',async(saved,ddi,national)=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:'whatsapp',fields:{...complete.fields!,whatsapp:saved}})
+  vi.mocked(api.saveStep).mockResolvedValue({...complete,current_step:'profiles',revision:2,fields:{...complete.fields!,whatsapp:saved}})
+  page()
+  expect(await screen.findByRole('textbox',{name:'DDI'})).toHaveValue(ddi)
+  expect(screen.getByRole('textbox',{name:'WhatsApp com DDD'})).toHaveValue(national)
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  await waitFor(()=>expect(api.saveStep).toHaveBeenCalledWith('shown-application','whatsapp',{revision:1,whatsapp:saved}))
 })
 
 test('a saved final step restores only the acceptances of the current versions',async()=>{

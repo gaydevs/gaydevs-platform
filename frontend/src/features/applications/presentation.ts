@@ -128,17 +128,19 @@ export function adminReviewItems(fields: Fields, whatsappUrl: string | null, tod
       : item[1] === 'data de nascimento' ? [item[0], 'nascimento', birth] : item),
   ]
 }
-/** Splits a stored "+55…" number into DDI and local part; other countries keep the whole number with an empty DDI. */
+/** Splits a stored E.164 number into DDI (country calling code) and national number, as the WhatsApp step edits it;
+ * a number that does not parse keeps its digits with an empty DDI. */
 export function splitWhatsapp(value: string | null): {ddi: string; number: string} {
   if (!value) return {ddi: DEFAULT_DDI, number: ''}
-  if (value.startsWith('+55')) return {ddi: '55', number: value.slice(3)}
+  const parsed = parsePhoneNumberFromString(value)
+  if (parsed) return {ddi: parsed.countryCallingCode, number: parsed.nationalNumber}
   return {ddi: '', number: value.replace(/^\+/, '')}
 }
 /** A stored E.164 number for display: Brazil as "+55 (11) 99988-7766", other countries in international format. */
 export function displayWhatsapp(value: string | null | undefined): string {
   if (!value) return ''
   const {ddi, number} = splitWhatsapp(value)
-  return ddi ? `+${ddi} ${formatPhone(ddi, number)}` : parsePhoneNumberFromString(value)?.formatInternational() ?? value
+  return ddi === '55' ? `+55 ${formatPhone(ddi, number)}` : parsePhoneNumberFromString(value)?.formatInternational() ?? value
 }
 /** Fields as edited in the wizard: profile handles without prefixes and the WhatsApp number without the DDI. */
 export function editableFields(fields: Fields): Fields {

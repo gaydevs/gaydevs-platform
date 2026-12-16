@@ -60,6 +60,7 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 - [x] T058 — Login de membro pelo cabeçalho no `/apply`: a ida para a página inicial acontece depois que o diálogo de login fecha (antes o fechamento restaurava o endereço `/apply` com a página inicial na tela, e recarregar voltava ao `/apply`). Achado do CodeRabbit no PR #121, corrigido em 2026-12-16; teste Vitest.
 - [x] T059 — Perfis: o backend aceita o esquema `https` em qualquer caixa (`HTTPS://linkedin.com/in/...` era recusado); `http` continua recusado em qualquer caixa, e as demais conferências (host, caminho, credenciais, porta, query) não mudaram. Achado do CodeRabbit no PR #121, corrigido em 2026-12-16; testes Pest.
 - [x] T060 — Data de nascimento em 29 de fevereiro: o limite de 120 anos usa subtração de anos sem transbordo (backend `subYearsNoOverflow`, e o mesmo corte no mínimo do campo de data); em 2028-02-29, quem nasceu em 1907-03-01 (120 anos) era recusado e passa a ser aceito, e 1907-02-28 (121 anos) continua recusado. Achado do CodeRabbit no PR #121, corrigido em 2026-12-16; testes Pest e Vitest.
+- [x] T061 — WhatsApp de fora do Brasil: ao salvar ou retomar o rascunho, o número volta separado em DDI e número nacional (antes o DDI vinha vazio e o número com o código do país, e "continuar" ficava bloqueado até a pessoa separar de novo); a exibição internacional e o número gravado não mudam. Achado do CodeRabbit no PR #121 (e relato do gdev solicitante no QA), corrigido em 2026-12-16; testes Vitest.
 
 ### Infraestrutura e documentação (PLAN-20)
 
