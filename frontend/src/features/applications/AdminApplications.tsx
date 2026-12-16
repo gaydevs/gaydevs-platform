@@ -6,7 +6,7 @@ import { useSectionBrandVisibility } from '../../components/useSectionBrandVisib
 import { messageForApiError, type AuthenticatedUser } from '../auth/api'
 import * as api from './api'
 import type { AdminTab } from './api'
-import { adminTabs } from './presentation'
+import { adminTabs, isConflict } from './presentation'
 import { AdminDetailLoading, AdminLoading, ApplicationCard, ApplicationDetail, ApplicationTabs, EmptyTab, ListHero } from './AdminApplicationViews'
 import { useApplicationDetail, useApplicationList } from './useAdminApplications'
 
@@ -62,7 +62,13 @@ export function AdminApplications({ id, user, restoring, base, onNavigate, onLog
   } else if (id) {
     content = current
       ? <ApplicationDetail key={current.id} detail={current} busy={busy} error={notice(actionError, () => { setActionError(''); application.retry() })}
-        onSaveNotes={(notes, revision) => run(async () => application.setDetail(await api.saveNotes(id, revision, notes)))}
+        onSaveNotes={(notes, revision) => run(async () => {
+          try { application.setDetail(await api.saveNotes(id, revision, notes)) } catch (reason) {
+            // Another admin saved first: reload now, so the panel shows both notes; a failed reload offers "tentar novamente".
+            if (isConflict(reason)) await api.getApplication(id).then(application.setDetail, (failure: unknown) => setActionError(messageForApiError(failure)))
+            throw reason
+          }
+        })}
         onDecide={decision => run(async () => {
           await api.decideApplication(id, decision)
           application.setDetail(await api.getApplication(id))

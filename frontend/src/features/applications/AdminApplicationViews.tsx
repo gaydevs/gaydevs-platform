@@ -10,7 +10,7 @@ import { messageForApiError } from '../auth/api'
 import { elapsedPollTime } from '../pollPresentation'
 import { ApplicationReviewCard } from './ApplicationReviewCard'
 import type { AdminTab, ApplicationEvent, Consent, Decision, Detail, OtherStatus, Status, Summary } from './api'
-import { ADULT_AGE, CHILD_AGE, adminReviewItems, adminTabs, ageOn } from './presentation'
+import { ADULT_AGE, CHILD_AGE, adminReviewItems, adminTabs, ageOn, isConflict } from './presentation'
 
 type AnyStatus = Status | OtherStatus
 const statusLabels: Record<AnyStatus, string> = {
@@ -180,14 +180,24 @@ interface DecisionProps {
   onError: (reason: unknown) => void
 }
 
-/** Notes being typed: kept until saved, against the revision the typing started from. */
-type NotesDraft = { text: string; revision: number } | null
+/**
+ * Notes being typed: kept until saved, against the revision the typing started from.
+ * `conflict`: saving them was refused because another admin changed the application in between.
+ */
+type NotesDraft = { text: string; revision: number; conflict?: boolean } | null
 
-/** What the textarea shows and whether it differs from what is saved. */
+/**
+ * What the textarea shows and whether it differs from what is saved. After a conflict, once the application is
+ * reloaded, the other admin's notes (`theirs`) show next to the draft, which then saves on the new revision.
+ * A refresh without a conflict never moves the draft: saving it is refused and shows the conflict first.
+ */
 function notesState(detail: Detail, draft: NotesDraft) {
-  const notes = draft?.text ?? detail.admin_notes ?? ''
-  const changed = notes !== (detail.admin_notes ?? '')
-  return { notes, changed, revision: changed && draft ? draft.revision : detail.revision }
+  const saved = detail.admin_notes ?? ''
+  const notes = draft?.text ?? saved
+  const changed = notes !== saved
+  const typedOn = changed && draft ? draft.revision : detail.revision
+  const rebased = changed && draft?.conflict === true && draft.revision < detail.revision
+  return { notes, changed, typedOn, revision: rebased ? detail.revision : typedOn, theirs: rebased ? saved : null }
 }
 
 const decisionCopy: Record<Decision, { eyebrow: string; title: string; effect: string; confirm: string; tone: 'danger' | 'positive' }> = {
@@ -195,19 +205,21 @@ const decisionCopy: Record<Decision, { eyebrow: string; title: string; effect: s
   reject: { eyebrow: 'RECUSAR', title: 'Recusar esta candidatura?', effect: 'A candidatura fica como recusada. A pessoa pode enviar uma nova depois.', confirm: 'recusar', tone: 'danger' },
 }
 
-interface PanelProps extends Pick<DecisionProps, 'detail' | 'busy' | 'onSaveNotes' | 'onError'> {
+interface PanelProps extends Pick<DecisionProps, 'detail' | 'busy'> {
   draft: NotesDraft
   onDraft: (draft: NotesDraft) => void
   onAsk: (decision: Decision) => void
+  /** Saves the notes typed (or, after a conflict, opens the choice between the two texts). */
+  onSave: () => Promise<void>
 }
 
 /**
  * Side panel: talk to the candidate, keep internal notes and ask for a decision.
  * While nobody types, the notes follow the live refresh.
  */
-function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSaveNotes, onError }: PanelProps) {
+function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSave }: PanelProps) {
   const [saving, setSaving] = useState(false)
-  const { notes, changed, revision } = notesState(detail, draft)
+  const { notes, changed, typedOn } = notesState(detail, draft)
   const whatsapp = detail.whatsapp_url && <ActionLink link={{ label: 'conversar no WhatsApp', href: detail.whatsapp_url }} secondary />
   const age = ageOn(detail.fields.birth_date)
   // Minors cannot send the application, so these notes only show while it is in progress.
@@ -230,13 +242,13 @@ function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSaveNotes, onErr
   </aside>
   const save = () => {
     setSaving(true)
-    void onSaveNotes(notes, revision).then(() => onDraft(null), onError).finally(() => setSaving(false))
+    void onSave().finally(() => setSaving(false))
   }
   return <aside className="application-decision" aria-label="decisão">
     {whatsapp}
     <label className="application-decision__notes">
       <span>observações internas</span>
-      <textarea className="application-textarea" placeholder="só admins veem" maxLength={10000} disabled={busy} value={notes} onChange={(event) => onDraft({ text: event.target.value, revision })} />
+      <textarea className="application-textarea" placeholder="só admins veem" maxLength={10000} disabled={busy} value={notes} onChange={(event) => onDraft({ text: event.target.value, revision: typedOn, conflict: draft?.conflict })} />
     </label>
     {/* Muted until the notes change; while saving the label blurs under a spinner, as in the other forms. */}
     <button className={`action-link application-decision__save${changed || saving ? '' : ' action-link--secondary'}`} type="button" disabled={busy || saving || !changed} aria-busy={saving || undefined} onClick={save}>
@@ -255,16 +267,54 @@ export function ApplicationDetail({ detail, busy, error, onSaveNotes, onDecide, 
   const [asking, setAsking] = useState<Decision | null>(null)
   // Our own confirmation keeps the dialog while it closes, after the status has already changed.
   const [confirming, setConfirming] = useState(false)
+  // Notes in conflict: the choice between the two texts, and the decision asked for meanwhile, which comes after it.
+  const [comparing, setComparing] = useState(false)
+  const [decisionAfter, setDecisionAfter] = useState<Decision | null>(null)
   const name = fullName(detail.fields.first_name, detail.fields.last_name) || detail.fields.email || '—'
-  const { notes, changed, revision } = notesState(detail, draft)
+  const { notes, changed, revision, theirs } = notesState(detail, draft)
   const copy = asking && decisionCopy[asking]
+  // A refused save (another admin saved first): the application reloads and the choice opens over it.
+  const conflictFound = () => { if (draft) setDraft({ ...draft, conflict: true }); setComparing(true) }
+  const saveNotes = async () => {
+    if (theirs !== null) { setComparing(true); return }
+    try { await onSaveNotes(notes, revision); setDraft(null) } catch (reason) {
+      if (isConflict(reason)) conflictFound()
+      else onError(reason)
+    }
+  }
+  // One dialog at a time: notes in conflict are chosen first, then the decision is asked.
+  const ask = (decision: Decision) => {
+    if (theirs === null) { setAsking(decision); return }
+    setDecisionAfter(decision); setComparing(true)
+  }
+  const afterChoice = () => {
+    setComparing(false)
+    if (decisionAfter) { setAsking(decisionAfter); setDecisionAfter(null) }
+  }
+  const keepMine = async () => {
+    await onSaveNotes(notes, revision).catch((reason: unknown) => {
+      // Someone else saved again: the dialog stays, showing their newest notes.
+      if (isConflict(reason)) conflictFound()
+      throw reason
+    })
+    setDraft(null); afterChoice()
+  }
+  const keepSaved = () => { setDraft(null); afterChoice() }
+  const lastNotes = detail.events?.filter(event => event.type === 'notes_updated').reduce<ApplicationEvent | null>((last, event) => !last || event.occurred_at > last.occurred_at ? event : last, null)
+  const savedBy = lastNotes ? `${lastNotes.actor_name ? ` por ${lastNotes.actor_name}` : ''} em ${dateTime(lastNotes.occurred_at)}` : ''
   // Changed notes go first, so nothing typed is lost; once saved, trying again only decides.
+  // If the notes are refused for a conflict, nothing is decided: the choice between the texts takes this dialog's place.
   const confirm = async (decision: Decision) => {
     setConfirming(true)
-    try {
-      if (changed) { await onSaveNotes(notes, revision); setDraft(null) }
-      await onDecide(decision)
-    } catch (reason) {
+    if (changed) {
+      try { await onSaveNotes(notes, revision); setDraft(null) } catch (reason) {
+        setConfirming(false)
+        if (!isConflict(reason)) throw reason
+        conflictFound(); setDecisionAfter(decision)
+        return
+      }
+    }
+    try { await onDecide(decision) } catch (reason) {
       setConfirming(false)
       throw reason
     }
@@ -282,7 +332,7 @@ export function ApplicationDetail({ detail, busy, error, onSaveNotes, onDecide, 
     <div className="application-admin-layout">
       <ApplicationReviewCard label="ficha do candidato" listLabel="dados do candidato" items={adminReviewItems(detail.fields, detail.whatsapp_url)} />
       {/* Restarts only when the application or its status changes; saving notes keeps the "salvas" feedback. */}
-      <DecisionPanel key={`${detail.id}:${detail.status}`} detail={detail} busy={busy} draft={draft} onDraft={setDraft} onAsk={setAsking} onSaveNotes={onSaveNotes} onError={onError} />
+      <DecisionPanel key={`${detail.id}:${detail.status}`} detail={detail} busy={busy} draft={draft} onDraft={setDraft} onAsk={ask} onSave={saveNotes} />
       <ApplicationRecord detail={detail} />
     </div>
     {asking && copy && dialogOpen && <ConfirmDialog section="applicants" wordmark={`/gdevs/applicants/${asking}`} eyebrow={copy.eyebrow} title={copy.title} subject={name}
@@ -291,6 +341,14 @@ export function ApplicationDetail({ detail, busy, error, onSaveNotes, onDecide, 
       {changed && (notes.trim()
         ? <div className="confirm-dialog__note"><p>As observações foram alteradas e serão salvas junto:</p><blockquote>{notes}</blockquote></div>
         : <p className="confirm-dialog__note">As observações foram apagadas, e isso será salvo junto.</p>)}
+    </ConfirmDialog>}
+    {/* Closing (× or Esc) chooses nothing: the text stays typed, and saving or deciding asks again. */}
+    {comparing && theirs !== null && !asking && <ConfirmDialog section="applicants" wordmark="/gdevs/applicants/notes" eyebrow="OBSERVAÇÕES" title="Qual texto fica?" subject={name}
+      confirmLabel="manter o meu texto" cancelLabel="manter o texto salvo" tone="positive" onConfirm={keepMine} onCancel={keepSaved}
+      errorMessage={reason => isConflict(reason) ? '' : messageForApiError(reason)} onClose={() => { setComparing(false); setDecisionAfter(null) }}>
+      <p>Enquanto você editava, outras observações foram salvas.</p>
+      <div className="confirm-dialog__note confirm-dialog__note--saved"><p>salvas agora{savedBy}:</p><blockquote>{theirs || '(vazias)'}</blockquote></div>
+      <div className="confirm-dialog__note"><p>seu texto:</p><blockquote>{notes || '(vazio)'}</blockquote></div>
     </ConfirmDialog>}
   </section>
 }

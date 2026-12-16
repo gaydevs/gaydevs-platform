@@ -1,6 +1,7 @@
 import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber, isValidPhoneNumber, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
 import mobileExamples from 'libphonenumber-js/examples.mobile.json'
 import metadata from 'libphonenumber-js/metadata.min.json'
+import { ApiError } from '../auth/api'
 import type { AdminTab, Fields, Session, Step } from './api'
 
 /**
@@ -100,6 +101,8 @@ export function phonePlaceholder(ddi: string): string {
   return (country && getExampleNumber(country as CountryCode, mobileExamples)?.formatNational()) || 'número com DDD'
 }
 export const isValidWhatsapp =(ddi: string, digits: string) => isKnownDdi(ddi) && isValidPhoneNumber(`+${ddi}${digits}`)
+/** A refusal because the application changed in between (another admin saved first). */
+export const isConflict = (reason: unknown) => reason instanceof ApiError && reason.status === 409
 export const DEFAULT_DDI = '55'
 /** Rows of the "tudo pronto?" summary below the badge (name and e-mail are its header): emoji, label, value and, for profiles, its link. */
 export function reviewItems(fields: Fields, ddi: string): [string, string, string, string?][] {

@@ -270,6 +270,8 @@ section, article, div, li { min-width: 0; }
 .confirm-dialog__subject { margin-top: 16px; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .confirm-dialog__description { display: grid; gap: 12px; margin-top: 12px; color: var(--text-muted); }
 .confirm-dialog__note blockquote { max-height: 30vh; overflow-y: auto; margin: 8px 0 0; padding: 10px 14px; border-left: 3px solid var(--cyan); background: var(--surface); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Notes in conflict: what is saved now keeps a neutral border; the admin's own text keeps the cyan one. */
+.confirm-dialog__note--saved blockquote { border-left-color: var(--border); }
 .confirm-dialog__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
 .confirm-dialog__confirm { position: relative; }
 .confirm-dialog__confirm--danger { border-color: #ff687580; background: #ff4f6420; color: #ffb0ba; }
