@@ -51,7 +51,7 @@ Smoke automatizado Chromium 390x844 e 1366x900 com API simulada: seis telas por 
 
 Concluída em 2026-12-08; decisões no E1 e em "Riscos aceitos" da spec.
 
-- Testar acesso direto a /privacy e link no rodapé (inclusive membro logado), aceite antes do OTP, recusa de versão obsoleta, ausência de gravação de dados sem aceite vigente, cinco checks que enviam sete chaves e links para as seções.
+- Testar acesso direto a `#privacy` e link no rodapé (inclusive membro logado), aceite antes do OTP, recusa de versão obsoleta, ausência de gravação de dados sem aceite vigente, cinco checks que enviam sete chaves e links para as seções.
 - Verificar manualmente canal efetivo, identificação do controlador via atendimento, fornecedores/transferência internacional, configuração e textos finais antes de release. A inspeção visual humana foi feita na T032 (fechada em 2026-12-15); a verificação do host está na T037.
 
 

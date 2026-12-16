@@ -56,6 +56,7 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 - [x] T054 — Lista do admin: a atualização automática pede páginas inteiras; com a última página incompleta na tela, uma candidatura nova no fim dela aparecia como carregada sem ter sido buscada e ficava inacessível até recarregar. Achado do CodeRabbit no PR #121, corrigido em 2026-12-15; teste Vitest.
 - [x] T055 — Aviso ao admin: o link da fila de candidaturas põe `/applicants` no caminho da `APP_FRONTEND_URL`, antes de uma query ou fragmento que ela tenha (antes ia parar dentro do fragmento e o link abria a página inicial). Achado do CodeRabbit no PR #121, corrigido em 2026-12-16; teste Pest.
 - [x] T056 — Rascunho com aceite de entrada desatualizado: a tela que pede confirmar o e-mail de novo vale para a proposta e para a política de privacidade (antes só para a política; com só a proposta nova, a pessoa preenchia tudo e o envio era recusado sem saída na tela). A mensagem cita o documento desatualizado; o backend continua recusando versões antigas. Achado do CodeRabbit no PR #121, corrigido em 2026-12-16; testes Vitest.
+- [x] T057 — A política de privacidade fica só no diálogo `#privacy`, que abre sobre qualquer página; não há rota `/privacy`. Spec, plano, `qa.md` e `docs/privacy-operations.md` citavam uma rota `/privacy` que nunca existiu e passam a citar `#privacy`. Decisão do gdev solicitante em 2026-12-16, a partir de achado do CodeRabbit no PR #121.
 
 ### Infraestrutura e documentação (PLAN-20)
 

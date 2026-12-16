@@ -1,6 +1,6 @@
 # Privacidade — procedimentos internos do GayDevs
 
-Issue #113 / T029. Política pública: /privacy; textos versionados no banco (`terms_document_versions`). Não registrar nomes civis, contatos particulares de candidatos, documentos ou solicitações de titulares neste repositório. Esta orientação operacional não é certificação de conformidade.
+Issue #113 / T029. Política pública: diálogo `#privacy`, que abre sobre qualquer página (link no rodapé); textos versionados no banco (`terms_document_versions`). Não registrar nomes civis, contatos particulares de candidatos, documentos ou solicitações de titulares neste repositório. Esta orientação operacional não é certificação de conformidade.
 
 ## Responsabilidade e contato
 
