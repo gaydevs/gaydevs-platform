@@ -258,6 +258,29 @@ test('a minor confirms the date and age before saving, then is stopped with the 
     expect(screen.getByRole('button',{name:'voltar'})).toBeEnabled()
   } finally { vi.useRealTimers() }
 })
+test('a failed save keeps the minor confirmation open with the error, and confirming again retries',async()=>{
+  today()
+  try {
+    const ui=userEvent.setup()
+    vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'birth_date'})
+    page()
+    const date=await screen.findByLabelText('Data de nascimento')
+    fireEvent.change(date,{target:{value:'2012-01-01'}})
+    await ui.click(screen.getByRole('button',{name:'continuar'}))
+    vi.mocked(api.saveStep).mockRejectedValueOnce(new ApiError('Serviço indisponível.',503))
+    await ui.click(screen.getByRole('button',{name:'confirmar'}))
+    const question=screen.getByRole('dialog',{name:'Está certo?'})
+    expect(await within(question).findByRole('alert')).toHaveTextContent('Serviço indisponível.')
+    // One message, in the dialog: the page behind does not repeat it.
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(within(question).getByRole('button',{name:'confirmar'})).toBeEnabled()
+    vi.mocked(api.saveStep).mockResolvedValueOnce({...draft,current_step:'birth_date',revision:2,minor:true,fields:{...draft.fields!,birth_date:'2012-01-01'}})
+    await ui.click(within(question).getByRole('button',{name:'confirmar'}))
+    expect(await screen.findByText(/menos de 18 anos/)).toBeVisible()
+    expect(api.saveStep).toHaveBeenCalledTimes(2)
+    await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  } finally { vi.useRealTimers() }
+})
 test('a minor coming back sees the block; on turning 18 the saved date continues',async()=>{
   vi.mocked(api.getCandidate).mockResolvedValue({...draft,current_step:'birth_date',minor:true,fields:{...draft.fields!,birth_date:'2010-03-14'}})
   page()

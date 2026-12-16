@@ -179,16 +179,18 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   }, [])
   const update = (key: keyof Fields, value: string | boolean) => setFields(f => ({...f,[key]:value}))
   const captchaError = useCallback(() => {setError('Não foi possível carregar a proteção antispam. Tente novamente.');setCaptchaRetry(true)},[setError,setCaptchaRetry])
-  const run = async (task: () => Promise<void>) => {
+  // rethrow: a confirmation dialog shows the failure and stays open; the page keeps the message only when it changes state (401, 409).
+  const run = async (task: () => Promise<void>, {rethrow = false} = {}) => {
     setBusy(true);setError('');setFieldErrors({})
     try {await task()}
     catch(e) {
-      setError(messageForApiError(e))
+      if(!rethrow || (e instanceof ApiError && (e.status===401 || e.status===409))) setError(messageForApiError(e))
       if(e instanceof ApiError) {
         setFieldErrors(e.errors ?? {})
         if(e.status===401) {restore(null);setChallenge(null);setToken('');setWidgetKey(k=>k+1)}
         if(e.status===409) {try {await reload()} catch { /* preserve original error */ }}
       }
+      if(rethrow) throw e
     } finally {setBusy(false)}
   }
   const sendRef = useRef(false)
@@ -244,7 +246,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   const staleEntry = ([['community', 'da proposta'], ['personal_data', 'da política de privacidade']] as const)
     .filter(([key]) => !session?.consents?.some(c => c.consent_key === key && c.version === versionFor(key))).map(([, name]) => name)
   const homeHref = home.endsWith('/') ? home : `${home}/`
-  const save = () => run(async () => {
+  const save = (options?: {rethrow?: boolean}) => run(async () => {
     if(!session || !terms)return
     const revision=session.revision!
     const shown=session.id!
@@ -264,7 +266,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     // A minor stays at the birth date step, which now shows the block.
     if(step==='birth_date'&&result.minor)return
     setStep(steps[steps.indexOf(step)+1])
-  })
+  }, options)
   // Wizard fields show a placeholder instead of a visible label; the name stays accessible.
   const input = (key: keyof Fields, label:string, type='text', required=true, placeholder=label.toLowerCase()) => <div className="application-field"><FieldControl name={key} type={type} required={required} aria-label={label} placeholder={placeholder} value={String(fields[key]??'')} onChange={e=>update(key,e.target.value)} aria-invalid={Boolean(fieldErrors[key])}/>{fieldErrors[key]?.map(m=><small className="application-error" key={m}>{m}</small>)}</div>
   const social = (network:keyof typeof prefixes,label:string,required=false) => <div className="application-field"><span className="application-prefix"><span>{prefixes[network]}</span><FieldControl name={network} required={required} aria-label={label} placeholder={required ? 'seu usuário' : 'seu usuário (opcional)'} value={fields[network]??''} onChange={e=>{update(network,sanitizeHandle(network,e.target.value));if(network==='github')setConfirmSkip(false)}} onBlur={e=>update(network,handleValue(network,e.target.value))} onPaste={e=>{e.preventDefault();update(network,handleValue(network,e.clipboardData.getData('text')));if(network==='github')setConfirmSkip(false)}} aria-invalid={Boolean(fieldErrors[network])}/></span>{fieldErrors[network]?.map(m=><small className="application-error" key={m}>{m}</small>)}</div>
@@ -412,7 +414,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   {session?.whatsapp_url && <WhatsAppButton href={session.whatsapp_url} label="dúvidas?" description="falar com o scrum master no WhatsApp" />}
   {/* The browser only asks; the server recalculates the age and decides the block. After saving, the date field is gone, so only "corrigir data" (or a failed save) focuses it again. */}
   {step==='birth_date' && askMinor && askMinor===fields.birth_date && <ConfirmDialog section="apply" wordmark="/gdevs/apply/birth-date" eyebrow="DATA DE NASCIMENTO" title="Está certo?" subject={`Você nasceu em ${formatBirthDate(askMinor)}, então tem ${ageOn(askMinor)} anos.`}
-    confirmLabel="confirmar" cancelLabel="corrigir data" busyLabel="aguarde…" tone="positive" onConfirm={save} errorMessage={messageForApiError} onClose={()=>{setAskMinor(null);birthInput.current?.focus()}}>
+    confirmLabel="confirmar" cancelLabel="corrigir data" busyLabel="aguarde…" tone="positive" onConfirm={()=>save({rethrow:true})} errorMessage={messageForApiError} onClose={()=>{setAskMinor(null);birthInput.current?.focus()}}>
     <p>Confira a data antes de continuar.</p>
   </ConfirmDialog>}
   {openDocument==='proposal' && terms && <TermsDocumentDialog key="proposal" title="nossa proposta" closeLabel="fechar proposta" version={terms.proposal.version} paragraphs={terms.proposal.paragraphs} onClose={closeDocument} onScrollToEnd={recordProposalScroll}>
