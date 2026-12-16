@@ -69,6 +69,19 @@ class ApplicationTerms
             ->every(fn (string $key) => ! $this->current($key)->is_draft);
     }
 
+    /**
+     * Each statement about a document is at least as recent as that document. A new document comes with a new version
+     * of its statements (TermsPublication::document), which is what makes earlier acceptances stop counting as current;
+     * a document published alone would let them pass for the new text, so registration stays closed until they follow.
+     */
+    public function synchronized(): bool
+    {
+        $this->documents ??= DB::table('terms_documents')->pluck('document_key', 'key')->all();
+
+        return collect($this->documents)->filter()->every(
+            fn (string $document, string $statement) => $this->current($statement)->published_at->greaterThanOrEqualTo($this->current($document)->published_at));
+    }
+
     public function publicData(): array
     {
         $privacy = $this->current('privacy');
@@ -110,7 +123,8 @@ class ApplicationTerms
     /**
      * Records the acceptance of the current version of each statement, pointing to the exact version accepted and,
      * for statements about a document, to the document version opened. Repeated acceptances keep the first moment, the
-     * "opened" mark and the highest reading percentage.
+     * "opened" mark and the highest reading percentage, and only for the same document version: a receipt is never moved
+     * to another document.
      */
     public function record(Applicant $applicant, array $keys, ?array $openedDocuments = null, ?array $scrolledDocuments = null): void
     {
@@ -135,7 +149,7 @@ class ApplicationTerms
                     'document_max_scroll_percent' => $maxScrollPercent,
                 ],
             );
-            if ($isDocument) {
+            if ($isDocument && ($record->document_version_id === null || $record->document_version_id === $document->id)) {
                 $record->document_version = $document->version;
                 $record->document_version_id = $document->id;
                 $record->document_opened = $opened === true ? true : ($record->document_opened ?? $opened);
@@ -151,8 +165,11 @@ class ApplicationTerms
 
     public function ensureCurrent(Applicant $applicant): void
     {
-        $current = $applicant->consents()->get(['consent_key', 'version'])
-            ->filter(fn ($consent) => $consent->version === $this->versionFor($consent->consent_key));
+        // An acceptance counts when it is of the current statement and, for a statement about a document, of the current
+        // document (history without the document version is taken by the statement).
+        $current = $applicant->consents()->get(['consent_key', 'version', 'document_version_id'])
+            ->filter(fn ($consent) => $consent->version === $this->versionFor($consent->consent_key)
+                && ($consent->document_version_id === null || $consent->document_version_id === $this->documentFor($consent->consent_key)?->id));
         $this->validateAcceptance($current->pluck('version', 'consent_key')->all(), [...self::ENTRY_CONSENTS, ...self::TERMS_STEP_CONSENTS]);
     }
 }

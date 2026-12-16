@@ -16,6 +16,7 @@ class ApplicationAvailability
             || blank(config('app.key'))
             || ! ApplicationTurnstile::credentialsAllowed()
             || ! self::frontendUrlConfigured((string) config('app.frontend_url'))
+            || ! app(ApplicationTerms::class)->synchronized()
             || (app()->environment('production') && (
                 in_array(config('mail.default'), ['log', 'array'], true)
                 || ! app(ApplicationTerms::class)->finalized()

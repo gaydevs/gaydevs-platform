@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Application texts in the database, versioned (privacy notice, proposal, group rules, progressive proposal and the
  * statements the candidate checks), published as the final texts approved by the requesting gdev (2026-11-30 and
- * 2026-12-01).
+ * 2026-12-01). Every text shares one version, the date of the last change before the first deploy (2026-12-15).
  *
  * - terms_documents: one row per document or statement; a statement may point to the document it refers to.
  * - terms_document_versions: immutable once published. The current version of a key is the latest one with
@@ -18,16 +18,12 @@ use Illuminate\Support\Facades\Schema;
  *
  * This file is edited in place until the first deploy. From then on, new texts arrive as new migrations inserting
  * versions (reviewed in the pull request, applied by the deploy's `migrate --force`); published versions are never
- * edited.
+ * edited. A new document goes through App\Support\TermsPublication::document(), which publishes a new version of each
+ * statement about it at the same moment; a document newer than its statements keeps registration closed.
  */
 return new class extends Migration
 {
-    private const VERSION = '2026-11-30';
-
-    /** The proposal gained the progressive paragraph and the final check came with its own text (A3, 2026-12-01). */
-    private const PROGRESSIVE_VERSION = '2026-12-01';
-
-    private const PROGRESSIVE_KEYS = ['proposal', 'progressive', 'values'];
+    private const VERSION = '2026-12-15';
 
     public function up(): void
     {
@@ -127,7 +123,7 @@ return new class extends Migration
         ];
         DB::table('terms_document_versions')->insert(array_map(fn (array $row): array => [
             'document_key' => $row[0], 'body' => json_encode($row[1], JSON_UNESCAPED_UNICODE),
-            'version' => in_array($row[0], self::PROGRESSIVE_KEYS, true) ? self::PROGRESSIVE_VERSION : self::VERSION,
+            'version' => self::VERSION,
             'is_draft' => false, 'published_at' => $now, 'created_at' => $now, 'updated_at' => $now,
         ], $versions));
     }

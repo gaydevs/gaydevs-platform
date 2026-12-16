@@ -5,7 +5,9 @@ use App\Models\Applicant;
 use App\Models\TermsDocumentVersion;
 use App\Models\User;
 use App\Services\ApplicationTerms;
+use App\Support\TermsPublication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -40,19 +42,15 @@ test('the current version is the latest published one; drafts in waiting and fut
     publishTermsVersion('gay', 'scheduled', ['label' => 'y', 'text' => 'y'], now()->addDay());
     expect($terms()->versionFor('gay'))->toBe($original);
 
-    publishTermsVersion('gay', '2026-12-01', ['label' => 'sou gay', 'text' => 'sou gay']);
-    expect($terms()->versionFor('gay'))->toBe('2026-12-01');
-    $this->getJson('/applications/terms')->assertJsonFragment(['key' => 'gay', 'version' => '2026-12-01']);
+    publishTermsVersion('gay', '2027-01-01', ['label' => 'sou gay', 'text' => 'sou gay']);
+    expect($terms()->versionFor('gay'))->toBe('2027-01-01');
+    $this->getJson('/applications/terms')->assertJsonFragment(['key' => 'gay', 'version' => '2027-01-01']);
 });
 
-test('the current texts are the final ones approved on 2026-11-30', function () {
+test('the current texts are the final ones approved, all under one version', function () {
     $terms = app(ApplicationTerms::class);
-    foreach (['privacy', 'rules', 'personal_data', 'community', 'gay', 'developer', 'sfw', 'nsfw'] as $key) {
-        expect($terms->current($key)->version)->toBe('2026-11-30')->and($terms->current($key)->is_draft)->toBeFalse();
-    }
-    // The proposal gained the progressive paragraph and the final check came with its own text (A3, 2026-12-01).
-    foreach (['proposal', 'progressive', 'values'] as $key) {
-        expect($terms->current($key)->version)->toBe('2026-12-01')->and($terms->current($key)->is_draft)->toBeFalse();
+    foreach (['privacy', 'proposal', 'rules', 'progressive', 'personal_data', 'community', 'gay', 'developer', 'sfw', 'nsfw', 'values'] as $key) {
+        expect($terms->current($key)->version)->toBe('2026-12-15')->and($terms->current($key)->is_draft)->toBeFalse();
     }
     expect($terms->current('values')->body)->toMatchArray([
         'label' => 'entendi a proposta progressista e de esquerda da comunidade',
@@ -94,17 +92,17 @@ test('the current texts are the final ones approved on 2026-11-30', function () 
 test('production only takes applications when no current text is a draft (T035)', function () {
     expect(app(ApplicationTerms::class)->finalized())->toBeTrue();
 
-    publishTermsVersion('gay', '2026-12-01-draft', ['label' => 'sou gay', 'text' => 'sou gay'], draft: true);
+    publishTermsVersion('gay', '2027-01-01-draft', ['label' => 'sou gay', 'text' => 'sou gay'], draft: true);
     expect(app(ApplicationTerms::class)->finalized())->toBeFalse();
 
-    publishTermsVersion('gay', '2026-12-02', ['label' => 'sou gay', 'text' => 'sou gay']);
+    publishTermsVersion('gay', '2027-01-02', ['label' => 'sou gay', 'text' => 'sou gay']);
     expect(app(ApplicationTerms::class)->finalized())->toBeTrue();
 
     // Documents count too, the group rules and the progressive proposal included.
-    publishTermsVersion('rules', '2026-12-03-draft', ['paragraphs' => ['x']], draft: true);
+    publishTermsVersion('rules', '2027-01-03-draft', ['paragraphs' => ['x']], draft: true);
     expect(app(ApplicationTerms::class)->finalized())->toBeFalse();
-    publishTermsVersion('rules', '2026-12-04', ['paragraphs' => ['x']]);
-    publishTermsVersion('progressive', '2026-12-05-draft', ['paragraphs' => ['x']], draft: true);
+    publishTermsVersion('rules', '2027-01-04', ['paragraphs' => ['x']]);
+    publishTermsVersion('progressive', '2027-01-05-draft', ['paragraphs' => ['x']], draft: true);
     expect(app(ApplicationTerms::class)->finalized())->toBeFalse();
 });
 
@@ -117,7 +115,7 @@ test('an acceptance points to the exact version accepted, and the admin keeps se
         ->and($consent->document_version_id)->toBe($terms->current('privacy')->id)
         ->and($consent->document_max_scroll_percent)->toBe(80);
 
-    publishTermsVersion('gay', '2026-12-01', ['label' => 'sou gay, texto novo', 'text' => 'sou gay, texto novo']);
+    publishTermsVersion('gay', '2027-01-01', ['label' => 'sou gay, texto novo', 'text' => 'sou gay, texto novo']);
     $applicant->forceFill(['status' => 'pending', 'submitted_at' => now()])->save();
     $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
     $consents = collect($this->actingAs($admin)->getJson('/applications/'.$applicant->id)->assertOk()->json('consents'))->keyBy('consent_key');
@@ -138,4 +136,81 @@ test('reading never goes down: a second start with less reading keeps the highes
     $consent = $applicant->consents()->sole();
     expect($consent->document_max_scroll_percent)->toBe(100)->and($consent->document_opened)->toBeTrue()
         ->and($consent->accepted_at->equalTo($first))->toBeTrue();
+});
+
+test('every text migration publishes each document together with its statements', function () {
+    // The database here comes from running every migration: a future one that publishes a document without the new
+    // version of its statements (TermsPublication::document) fails this test before the deploy.
+    expect(app(ApplicationTerms::class)->synchronized())->toBeTrue();
+});
+
+test('a document newer than its statements takes the registration offline until they follow', function () {
+    config([
+        'mail.from.address' => 'admin@example.test',
+        'app.frontend_url' => 'http://localhost:5173/gaydevs/platform',
+        'applications.support_whatsapp' => '5511999999999',
+        'applications.turnstile' => ['sitekey' => 'public-test', 'secret' => 'private-test', 'hostname' => 'localhost', 'action' => 'application_otp'],
+    ]);
+    $this->getJson('/applications/config')->assertOk()->assertJsonPath('enabled', true);
+    expect(app(ApplicationTerms::class)->synchronized())->toBeTrue();
+
+    // A new privacy notice without a new statement version: an earlier acceptance would still pass as current.
+    $this->travel(1)->minute();
+    publishTermsVersion('privacy', '2027-01-01', app(ApplicationTerms::class)->current('privacy')->body);
+    expect(app(ApplicationTerms::class)->synchronized())->toBeFalse();
+    $this->getJson('/applications/config')->assertOk()->assertExactJson(['enabled' => false]);
+
+    publishTermsVersion('personal_data', '2027-01-01', app(ApplicationTerms::class)->current('personal_data')->body);
+    expect(app(ApplicationTerms::class)->synchronized())->toBeTrue();
+    $this->getJson('/applications/config')->assertOk()->assertJsonPath('enabled', true);
+});
+
+test('publishing a document republishes its statements with the same text, so earlier acceptances are not current', function () {
+    $applicant = Applicant::factory()->draft()->create();
+    $terms = app(ApplicationTerms::class);
+    $terms->record($applicant, [...ApplicationTerms::ENTRY_CONSENTS, ...ApplicationTerms::TERMS_STEP_CONSENTS]);
+    $terms->ensureCurrent($applicant);
+    $sfw = $terms->current('sfw');
+    $developer = $terms->current('developer');
+
+    $this->travel(1)->minute();
+    TermsPublication::document('rules', '2027-01-01', ['paragraphs' => ['Regras novas.']]);
+
+    $terms = app(ApplicationTerms::class);
+    expect($terms->synchronized())->toBeTrue()
+        ->and($terms->current('rules')->body)->toBe(['paragraphs' => ['Regras novas.']])
+        ->and($terms->current('sfw')->version)->toBe('2027-01-01')
+        ->and($terms->current('nsfw')->version)->toBe('2027-01-01')
+        ->and($terms->current('sfw')->body)->toBe($sfw->body)
+        ->and($terms->current('sfw')->is_draft)->toBeFalse()
+        // Statements about other documents, or about none, keep their version.
+        ->and($terms->current('developer')->id)->toBe($developer->id)
+        ->and($terms->current('personal_data')->version)->toBe('2026-12-15');
+    expect(fn () => $terms->ensureCurrent($applicant))->toThrow(ValidationException::class);
+
+    // A draft document publishes draft statements; running the same publication again changes nothing.
+    TermsPublication::document('progressive', '2027-02-01-draft', ['paragraphs' => ['x']], draft: true);
+    TermsPublication::document('progressive', '2027-02-01-draft', ['paragraphs' => ['x']], draft: true);
+    expect(app(ApplicationTerms::class)->current('values')->is_draft)->toBeTrue()
+        ->and(TermsDocumentVersion::query()->where('document_key', 'values')->where('version', '2027-02-01-draft')->count())->toBe(1);
+});
+
+test('an acceptance keeps the document version it was recorded with', function () {
+    $applicant = Applicant::factory()->draft()->create();
+    $terms = app(ApplicationTerms::class);
+    $privacy = $terms->current('privacy');
+    $terms->record($applicant, [...ApplicationTerms::ENTRY_CONSENTS, ...ApplicationTerms::TERMS_STEP_CONSENTS], ['personal_data' => $privacy->version], ['personal_data' => 100]);
+
+    // A document published on its own (outside the procedure): the receipt is not moved to it.
+    $this->travel(1)->minute();
+    publishTermsVersion('privacy', '2027-01-01', $privacy->body);
+    $terms = app(ApplicationTerms::class);
+    $terms->record($applicant, ['personal_data'], [], []);
+    $consent = $applicant->consents()->where('consent_key', 'personal_data')->sole();
+    expect($consent->document_version_id)->toBe($privacy->id)
+        ->and($consent->document_version)->toBe($privacy->version)
+        ->and($consent->document_opened)->toBeTrue()
+        ->and($consent->document_max_scroll_percent)->toBe(100);
+    // And the acceptance of the previous notice does not count as current.
+    expect(fn () => $terms->ensureCurrent($applicant))->toThrow(ValidationException::class);
 });
