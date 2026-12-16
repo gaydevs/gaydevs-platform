@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as api from './api'
 import type { AdminTab, Detail, Page, Summary } from './api'
 import { emptyFields } from './presentation'
-import { ADMIN_REFRESH_INTERVAL_MS, useApplicationDetail, useApplicationList } from './useAdminApplications'
+import { ADMIN_PAGE_SIZE, ADMIN_REFRESH_INTERVAL_MS, useApplicationDetail, useApplicationList } from './useAdminApplications'
 
 vi.mock('./api', () => ({ listApplications: vi.fn(), getApplication: vi.fn() }))
 
@@ -216,6 +216,41 @@ test('after a refresh, the next page continues after what is on screen', async (
   await settle()
   expect(result.current.items).toHaveLength(20)
   expect(api.listApplications).toHaveBeenLastCalledWith('pending', 2, 10)
+})
+
+test('a new application after a partial last page shows up on the next refresh', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  // Eleven pending on screen (a full page and one more); a twelfth arrives, last because the oldest come first.
+  let pending = cards(1, 11)
+  vi.mocked(api.listApplications).mockImplementation(async (_tab, number = 1, size = ADMIN_PAGE_SIZE) => {
+    const slice = pending.slice((number - 1) * size, number * size)
+    return page(slice, number, Math.max(1, Math.ceil(pending.length / size)), pending.length)
+  })
+  const { result } = renderList()
+  await settle()
+  act(() => intersect())
+  await settle()
+  expect(result.current.items).toHaveLength(11)
+  expect(result.current.hasMore).toBe(false)
+  pending = cards(1, 12)
+  await tick()
+  await settle()
+  // The refresh covers whole pages, so the twelfth is on screen and nothing is left to load.
+  expect(result.current.items.map(item => item.id)).toEqual(cards(1, 12).map(item => item.id))
+  expect(api.listApplications).toHaveBeenLastCalledWith('pending', 1, 20)
+  expect(result.current.page).toMatchObject({ total: 12, last_page: 2, current_page: 2 })
+  expect(result.current.hasMore).toBe(false)
+  // Two more pages' worth arrive: the refresh brings the second page whole and the next one stays to load.
+  pending = cards(1, 25)
+  await tick()
+  await settle()
+  expect(result.current.items).toHaveLength(20)
+  expect(result.current.hasMore).toBe(true)
+  await settle()
+  act(() => intersect())
+  await settle()
+  expect(result.current.items.map(item => item.id)).toEqual(cards(1, 25).map(item => item.id))
+  expect(api.listApplications).toHaveBeenLastCalledWith('pending', 3, ADMIN_PAGE_SIZE)
 })
 
 test('after a refresh with fewer applications, there is no next page to load', async () => {

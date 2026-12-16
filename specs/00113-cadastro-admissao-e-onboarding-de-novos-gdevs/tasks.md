@@ -53,6 +53,7 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 - [x] T051 — Versões dos textos unificadas: todos os documentos e frases da migration `2026_11_26_000000_create_terms_documents_tables.php` passam da `2026-11-30` (e `2026-12-01` para proposta, proposta progressista e `values`) para a `2026-12-15`, ainda antes do primeiro deploy. As versões citadas na spec e no plan são o histórico de aprovação dos textos. A pedido do gdev solicitante em 2026-12-15.
 - [x] T052 — Endereço de perfil colado (LinkedIn, GitHub, Instagram) dá só o nome de usuário: depois do prefixo da rede vale só o primeiro trecho do caminho, sem barra final, outras páginas, `?trk=`/`?igsh=`/`?tab=` ou `#`; aceita `http://` e os subdomínios `www.`, `m.` e de país. Achado do CodeRabbit no PR #121, corrigido em 2026-12-15; testes Vitest.
 - [x] T053 — Lista do admin: trocar de aba enquanto a próxima página da aba anterior carrega não deixa a nova aba presa em "carregando" (sem carregar mais nem atualizar sozinha); a primeira página da nova aba, com sucesso ou erro, libera o estado, e a resposta antiga continua ignorada. Achado do CodeRabbit no PR #121, corrigido em 2026-12-15; testes Vitest.
+- [x] T054 — Lista do admin: a atualização automática pede páginas inteiras; com a última página incompleta na tela, uma candidatura nova no fim dela aparecia como carregada sem ter sido buscada e ficava inacessível até recarregar. Achado do CodeRabbit no PR #121, corrigido em 2026-12-15; teste Vitest.
 
 ### Infraestrutura e documentação (PLAN-20)
 

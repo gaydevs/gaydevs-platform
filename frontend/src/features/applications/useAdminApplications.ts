@@ -107,7 +107,9 @@ export function useApplicationList({ enabled, tab, onEmptyTab }: { enabled: bool
   // Live refresh: one request for everything already on screen, so additions, removals and counts stay current.
   const refresh = useCallback(async () => {
     const current = version.current
-    const onScreen = Math.min(100, Math.max(ADMIN_PAGE_SIZE, itemsRef.current.length))
+    // Whole pages: with a partial last page on screen, a new application at its end would be counted as loaded
+    // (the next page would start after it) without ever being fetched.
+    const onScreen = Math.min(100, Math.max(1, Math.ceil(itemsRef.current.length / ADMIN_PAGE_SIZE)) * ADMIN_PAGE_SIZE)
     const latest = await api.listApplications(tab, 1, onScreen)
     if (current !== version.current) return
     setItems(latest.data); setCounts(latest.counts)
