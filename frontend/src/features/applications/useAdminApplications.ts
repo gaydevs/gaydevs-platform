@@ -38,6 +38,8 @@ export interface ApplicationList {
   error: string
   sentinel: RefObject<HTMLDivElement | null>
   retry: () => void
+  /** Loads again the next page that failed (the end of the list stops being watched after a failure). */
+  retryMore: () => void
 }
 
 /**
@@ -119,7 +121,7 @@ export function useApplicationList({ enabled, tab, onEmptyTab }: { enabled: bool
   }, [tab])
   useLiveRefresh(enabled && ready && !loadingMore, refresh)
 
-  return { page: ready ? page : null, items: ready ? items : [], counts, hasMore, loadingMore, loadMoreError, error, sentinel, retry: () => { setError(''); setAttempt(value => value + 1) } }
+  return { page: ready ? page : null, items: ready ? items : [], counts, hasMore, loadingMore, loadMoreError, error, sentinel, retry: () => { setError(''); setAttempt(value => value + 1) }, retryMore: () => { setLoadMoreError(''); void loadMore() } }
 }
 
 /** One application, refreshed every 15s (decisions and notes by another admin show up without reloading). */

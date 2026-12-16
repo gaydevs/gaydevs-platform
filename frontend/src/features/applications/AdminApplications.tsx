@@ -99,7 +99,7 @@ export function AdminApplications({ id, user, restoring, base, onNavigate, onLog
         {/* Lazy loading, like the polls: the next page loads as this point comes into view. */}
         {list.hasMore && <div className="card-list-loader" ref={sentinel} aria-busy={list.loadingMore}>
           {list.loadingMore && <SkeletonCards className="card-list card-list--batch-loading" />}
-          {list.loadMoreError && <p className="poll-error card-list-loader__error" role="alert">{list.loadMoreError}</p>}
+          {list.loadMoreError && <div className="card-list-loader__error">{notice(list.loadMoreError, list.retryMore)}</div>}
         </div>}
       </div>
     </section>

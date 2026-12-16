@@ -180,6 +180,22 @@ test('a next page that fails to load says so under the list, keeping what is the
   expect(intersect).toBeNull()
 })
 
+test('"tentar novamente" under the list loads the page that failed', async () => {
+  const first = Array.from({ length: 10 }, (_, index) => card(`a${index}`, `Pessoa${index}`))
+  vi.mocked(api.listApplications).mockResolvedValueOnce(page(first, 1, 2, 11)).mockRejectedValueOnce(new ApiError('Falha ao carregar mais.', 503))
+    .mockResolvedValueOnce(page([card('a10', 'Ultima')], 2, 2, 11))
+  render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  expect(await screen.findByRole('link', { name: /Pessoa0 Teste/ })).toBeVisible()
+  await waitFor(() => expect(intersect).not.toBeNull())
+  await act(async () => { intersect?.() })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Falha ao carregar mais.')
+  fireEvent.click(screen.getByRole('button', { name: 'tentar novamente' }))
+  expect(await screen.findByRole('link', { name: /Ultima Teste/ })).toBeVisible()
+  expect(api.listApplications).toHaveBeenLastCalledWith('pending', 2, 10)
+  expect(screen.getAllByRole('link', { name: /Teste/ })).toHaveLength(11)
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
 test('nothing refreshes while the page is hidden, and a failed refresh keeps the list', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
