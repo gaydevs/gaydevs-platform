@@ -32,7 +32,15 @@ Receber via contatos do rodapé; confirmar recebimento, verificar identidade pro
 
 - **Menor de 18 anos.** A candidatura para na etapa da data de nascimento, em `draft`, e não pode ser enviada; a pessoa é orientada a falar com a administração pelo WhatsApp. A data gravada não pode ser alterada pelo candidato. Ao completar 18 anos, a pessoa retoma pelo código do e-mail e continua do ponto salvo.
 - **Correção da data (erro de digitação).** Confirmar a identidade pelo controle do e-mail ou pelo WhatsApp da candidatura, registrar o pedido no armazenamento restrito e corrigir `applicants.birth_date` diretamente no banco, com backup e sem alterar os demais campos. Se a idade corrigida for de maior de 18, a candidatura continua da etapa da data na próxima entrada.
-- **Menor de 12 anos.** A ficha do admin mostra o aviso. Dado de criança só pode ser mantido com consentimento específico de um dos pais (art. 14 da LGPD), que a plataforma não coleta. Conversar com a pessoa, se fizer sentido, e anonimizar a candidatura: apagar nome, e-mail (substituir por um endereço inválido único), WhatsApp, perfis, origem, texto de colaboração e data de nascimento, e encerrar as sessões de candidato. Manter estado, datas e eventos, que não identificam a pessoa. Registrar a execução no armazenamento restrito, não no GitHub.
+- **Menor de 12 anos.** A ficha do admin mostra o aviso. Dado de criança só pode ser mantido com consentimento específico de um dos pais (art. 14 da LGPD), que a plataforma não coleta. Conversar com a pessoa, se fizer sentido, e anonimizar a candidatura direto no banco, com backup antes, numa única transação e nesta ordem (as chaves estrangeiras impedem outra):
+  1. Reunir as candidaturas do mesmo e-mail normalizado: a atual e as anteriores `abandoned` ou `rate_limited`, que guardam o mesmo endereço.
+  2. Apagar os códigos de cadastro: primeiro as linhas de `otp_attempts` cujo `otp_request_id` ou `matched_otp_request_id` aponte para um `otp_requests` com `purpose = registration` e com esse `email` ou com o `applicant_id` de uma dessas candidaturas; depois esses `otp_requests`. Eles guardam o e-mail original e, por `visitor_observation_id` (obrigatório), o IP, a localização e o aparelho de cada pedido e tentativa; por isso são apagados, e não só desligados. A substituição de código é feita por e-mail e pode ligar códigos de candidaturas diferentes por `superseded_by_id`: apagar o conjunto inteiro.
+  3. Encerrar as sessões em `applicant_sessions` (`ended_at`, `end_reason`) e esvaziar `visitor_observations.applicant_session_id` das sessões dessas candidaturas.
+  4. Esvaziar `applicant_events.visitor_observation_id` dessas candidaturas.
+  5. Em cada candidatura, apagar nome, WhatsApp, perfis, origem, texto de colaboração, data de nascimento e notas internas, e substituir o e-mail por um endereço inválido único.
+  6. Conferir com consultas que nenhuma linha restante contém o e-mail original nem liga essas candidaturas a uma observação.
+
+  Ficam estado, datas, eventos, aceites e a notificação ao admin, que não identificam a pessoa. As observações apagadas da ligação continuam como tráfego do site, sem vínculo com a candidatura. Registrar a execução no armazenamento restrito, não no GitHub.
 
 ## Segurança, incidentes e fornecedores
 
