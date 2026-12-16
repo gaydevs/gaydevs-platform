@@ -7,6 +7,8 @@ import { adminTabs } from './presentation'
 /** Cards per lazy-loaded page and the live refresh interval (same 15s as the polls). */
 export const ADMIN_PAGE_SIZE = 10
 export const ADMIN_REFRESH_INTERVAL_MS = 15_000
+/** Largest page the server answers (per_page max:100): a refresh of more cards asks in batches of this size. */
+const REFRESH_BATCH = 100
 
 /** Runs `refresh` every 15s while the page is visible; skipped while `paused`. */
 function useLiveRefresh(enabled: boolean, refresh: () => Promise<void>) {
@@ -58,6 +60,8 @@ export function useApplicationList({ enabled, tab, onEmptyTab }: { enabled: bool
   const sentinel = useRef<HTMLDivElement | null>(null)
   const version = useRef(0)
   const loadedPage = useRef(1)
+  /** Counts the next pages shown: a refresh that started before one of them arrived is discarded. */
+  const pagesShown = useRef(0)
   const itemsRef = useRef<Summary[]>([])
   const onEmptyTabRef = useRef(onEmptyTab)
   useEffect(() => { onEmptyTabRef.current = onEmptyTab }, [onEmptyTab])
@@ -89,6 +93,7 @@ export function useApplicationList({ enabled, tab, onEmptyTab }: { enabled: bool
       const next = await api.listApplications(tab, loadedPage.current + 1, ADMIN_PAGE_SIZE)
       if (current !== version.current) return
       loadedPage.current = next.current_page
+      pagesShown.current++
       setPage(next); setItems(previous => mergeById(previous, next.data)); setCounts(next.counts); setLoadMoreError('')
     } catch (reason) {
       if (current === version.current) setLoadMoreError(messageForApiError(reason))
@@ -109,15 +114,20 @@ export function useApplicationList({ enabled, tab, onEmptyTab }: { enabled: bool
   // Live refresh: one request for everything already on screen, so additions, removals and counts stay current.
   const refresh = useCallback(async () => {
     const current = version.current
+    const shown = pagesShown.current
     // Whole pages: with a partial last page on screen, a new application at its end would be counted as loaded
     // (the next page would start after it) without ever being fetched.
-    const onScreen = Math.min(100, Math.max(1, Math.ceil(itemsRef.current.length / ADMIN_PAGE_SIZE)) * ADMIN_PAGE_SIZE)
-    const latest = await api.listApplications(tab, 1, onScreen)
-    if (current !== version.current) return
-    setItems(latest.data); setCounts(latest.counts)
+    const onScreen = Math.max(1, Math.ceil(itemsRef.current.length / ADMIN_PAGE_SIZE)) * ADMIN_PAGE_SIZE
+    // The server answers at most 100 per request: more cards on screen are asked in batches, none left out.
+    const size = Math.min(onScreen, REFRESH_BATCH)
+    const batches = await Promise.all(Array.from({ length: Math.ceil(onScreen / size) }, (_, index) => api.listApplications(tab, index + 1, size)))
+    if (current !== version.current || shown !== pagesShown.current) return
+    const latest = batches[batches.length - 1]
+    const data = batches.reduce<Summary[]>((all, batch) => mergeById(all, batch.data), []).slice(0, onScreen)
+    setItems(data); setCounts(latest.counts)
     // Keep paging consistent with what is on screen: the next page continues after the loaded items.
-    loadedPage.current = Math.ceil(latest.data.length / ADMIN_PAGE_SIZE) || 1
-    setPage(previous => previous && { ...previous, total: latest.total, last_page: Math.max(1, Math.ceil((latest.total ?? latest.data.length) / ADMIN_PAGE_SIZE)), current_page: loadedPage.current })
+    loadedPage.current = Math.ceil(data.length / ADMIN_PAGE_SIZE) || 1
+    setPage(previous => previous && { ...previous, total: latest.total, last_page: Math.max(1, Math.ceil((latest.total ?? data.length) / ADMIN_PAGE_SIZE)), current_page: loadedPage.current })
   }, [tab])
   useLiveRefresh(enabled && ready && !loadingMore, refresh)
 
@@ -131,6 +141,9 @@ export function useApplicationDetail({ enabled, id, paused }: { enabled: boolean
   /** Id the server answered 404 for (unknown or malformed): the page says so instead of showing the raw message. */
   const [missing, setMissing] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  /** Counts the details installed by a save or decision: a refresh that started before one of them is discarded. */
+  const installed = useRef(0)
+  const install = useCallback((value: Detail) => { installed.current++; setDetail(value) }, [])
   useEffect(() => {
     if (!enabled || !id) return
     let active = true
@@ -144,9 +157,11 @@ export function useApplicationDetail({ enabled, id, paused }: { enabled: boolean
   }, [enabled, id, attempt])
   const refresh = useCallback(async () => {
     if (!id) return
+    const before = installed.current
     const latest = await api.getApplication(id)
+    if (before !== installed.current) return
     setDetail(previous => previous && JSON.stringify(previous) === JSON.stringify(latest) ? previous : latest)
   }, [id])
   useLiveRefresh(enabled && Boolean(id) && detail?.id === id && !paused, refresh)
-  return { detail: detail?.id === id ? detail : null, notFound: Boolean(id) && missing === id, setDetail, error, setError, retry: () => { setError(''); setAttempt(value => value + 1) } }
+  return { detail: detail?.id === id ? detail : null, notFound: Boolean(id) && missing === id, setDetail: install, error, setError, retry: () => { setError(''); setAttempt(value => value + 1) } }
 }

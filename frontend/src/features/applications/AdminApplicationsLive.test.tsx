@@ -196,6 +196,70 @@ test('"tentar novamente" under the list loads the page that failed', async () =>
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+/** A server with `total` pending applications, answering any page and page size. */
+const server = (total: number) => {
+  const all = Array.from({ length: total }, (_, index) => card(`a${index}`, `Pessoa${index}`))
+  return (_status: string, current: number, perPage = 10) => Promise.resolve(page(all.slice((current - 1) * perPage, current * perPage), current, Math.ceil(total / perPage), total))
+}
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>(done => { resolve = done })
+  return { promise, resolve }
+}
+
+test('with more than 100 applications on screen, the refresh asks for all of them in batches of 100', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  vi.mocked(api.listApplications).mockImplementation(server(115))
+  render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  expect(await screen.findByRole('link', { name: /Pessoa0 Teste/ })).toBeVisible()
+  for (let loaded = 20; loaded <= 110; loaded += 10) {
+    await waitFor(() => expect(intersect).not.toBeNull())
+    await act(async () => { intersect?.() })
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /Teste/ })).toHaveLength(loaded))
+  }
+  vi.mocked(api.listApplications).mockClear()
+  await nextRefresh()
+  await waitFor(() => expect(api.listApplications).toHaveBeenCalledTimes(2))
+  expect(api.listApplications).toHaveBeenCalledWith('pending', 1, 100)
+  expect(api.listApplications).toHaveBeenCalledWith('pending', 2, 100)
+  await act(async () => {})
+  expect(screen.getAllByRole('link', { name: /Teste/ })).toHaveLength(110)
+  expect(screen.getByRole('link', { name: /Pessoa109 Teste/ })).toBeVisible()
+})
+
+test('a refresh that started before the next page arrived does not take that page away', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  const answer = server(30)
+  const refresh = deferred<Page>()
+  vi.mocked(api.listApplications).mockImplementationOnce(answer).mockReturnValueOnce(refresh.promise).mockImplementation(answer)
+  render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  expect(await screen.findByRole('link', { name: /Pessoa0 Teste/ })).toBeVisible()
+  await nextRefresh()
+  await waitFor(() => expect(api.listApplications).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(intersect).not.toBeNull())
+  await act(async () => { intersect?.() })
+  expect(await screen.findByRole('link', { name: /Pessoa19 Teste/ })).toBeVisible()
+  await act(async () => { refresh.resolve(await answer('pending', 1, 10)) })
+  expect(screen.getAllByRole('link', { name: /Teste/ })).toHaveLength(20)
+})
+
+test('a refresh that started before the notes were saved does not bring back the old notes', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  const refresh = deferred<Detail>()
+  vi.mocked(api.getApplication).mockResolvedValueOnce(detail).mockReturnValueOnce(refresh.promise)
+  vi.mocked(api.saveNotes).mockResolvedValue({ ...detail, revision: 4, admin_notes: 'minha nota' })
+  render(<AdminApplications id="candidate" user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
+  const notes = await screen.findByRole('textbox', { name: 'observações internas' })
+  fireEvent.change(notes, { target: { value: 'minha nota' } })
+  await nextRefresh()
+  await waitFor(() => expect(api.getApplication).toHaveBeenCalledTimes(2))
+  fireEvent.click(screen.getByRole('button', { name: 'salvar observações' }))
+  await waitFor(() => expect(api.saveNotes).toHaveBeenCalledWith('candidate', 3, 'minha nota'))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'salvar observações' })).toBeDisabled())
+  await act(async () => { refresh.resolve(detail) })
+  expect(screen.getByRole('textbox', { name: 'observações internas' })).toHaveValue('minha nota')
+})
+
 test('nothing refreshes while the page is hidden, and a failed refresh keeps the list', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
