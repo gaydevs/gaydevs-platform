@@ -241,7 +241,13 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   }, {}))
   const proposalCheck = entryCheck('community', 'conheço a proposta', 'proposta')
   const privacyCheck = entryCheck('personal_data', 'autorizo o tratamento dos meus dados, conforme política de privacidade', 'política de privacidade')
-  const openFinal = (document: FinalDocument) => { finalReading.current[document] = {...finalReading.current[document], version: terms?.[document]?.version}; setOpenDocument(document) }
+  // The reading belongs to a version: a new version of the text (reloaded after a conflict) starts from zero.
+  const openFinal = (document: FinalDocument) => {
+    const version = terms?.[document]?.version
+    const previous = finalReading.current[document]
+    finalReading.current[document] = previous?.version === version ? {...previous, version} : {version}
+    setOpenDocument(document)
+  }
   const finalDocument = (document?: string | null): FinalDocument | null => document === 'rules' || document === 'progressive' ? document : null
   const finalKeys: Record<FinalDocument, string[]> = {
     rules: termsChecks.filter(check => check.document === 'rules').flatMap(check => check.keys),

@@ -797,6 +797,45 @@ test('an expired session returns to the e-mail screen with the message',async()=
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 })
 
+test('reading progress of the rules does not carry over to a new version loaded after a conflict',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValueOnce({...draft,current_step:'terms',revision:4}).mockResolvedValueOnce({...draft,current_step:'terms',revision:5})
+  vi.mocked(api.getTerms).mockResolvedValueOnce(terms).mockResolvedValueOnce({...terms,rules:{...terms.rules,version:'rules-v2'}})
+  vi.mocked(api.saveStep).mockRejectedValueOnce(new ApiError('A candidatura foi alterada em outra aba.',409)).mockResolvedValueOnce({...draft,current_step:'ready',revision:6})
+  page()
+  await screen.findByRole('checkbox',{name:'entendi as regras dos grupos SFW e NSFW'})
+  // rules-v1 fits the dialog: read to the end.
+  await ui.click(screen.getByRole('button',{name:'regras dos grupos SFW e NSFW'}))
+  await ui.keyboard('{Escape}')
+  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  for(const check of screen.getAllByRole('checkbox')) await ui.click(check)
+  await ui.click(screen.getByRole('button',{name:'finalizar'}))
+  expect(await screen.findByRole('alert')).toHaveTextContent('A candidatura foi alterada em outra aba.')
+  // rules-v2, loaded with the conflict, does not fit and is not scrolled.
+  const spies = [
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100),
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(220),
+    vi.spyOn(HTMLParagraphElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, 80, 189 - ((this.closest('.poll-audit-dialog__body') as HTMLElement | null)?.scrollTop ?? 0))
+    }),
+  ]
+  try {
+    await ui.click(screen.getByRole('button',{name:'regras dos grupos SFW e NSFW'}))
+    expect(within(screen.getByRole('dialog',{name:'Regras dos grupos'})).getByText('rules-v2')).toBeVisible()
+  } finally {
+    spies.forEach(spy => spy.mockRestore())
+  }
+  await ui.keyboard('{Escape}')
+  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  for(const check of screen.getAllByRole('checkbox')) if(!(check as HTMLInputElement).checked) await ui.click(check)
+  await ui.click(screen.getByRole('button',{name:'finalizar'}))
+  await screen.findByRole('heading',{name:'tudo pronto?'})
+  const payload=vi.mocked(api.saveStep).mock.calls[1][2] as {opened_documents:Record<string,string>;scrolled_documents?:Record<string,number>}
+  expect(payload.opened_documents).toMatchObject({sfw:'rules-v2',nsfw:'rules-v2'})
+  expect(payload.scrolled_documents?.sfw).not.toBe(100)
+  expect(payload.scrolled_documents?.nsfw).not.toBe(100)
+})
+
 test('a conflict reloads the application where it really is and keeps the message',async()=>{
   const ui=userEvent.setup()
   vi.mocked(api.getCandidate).mockResolvedValueOnce({...complete,current_step:'identification'}).mockResolvedValueOnce({...complete,current_step:'origin',revision:3})
