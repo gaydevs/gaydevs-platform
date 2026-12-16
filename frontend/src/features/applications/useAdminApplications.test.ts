@@ -142,6 +142,47 @@ test('a next page for the previous tab, arriving late, is ignored', async () => 
   expect(result.current.items.map(item => item.id)).toEqual(['d1'])
 })
 
+test('switching tabs while a next page is on its way does not leave the new tab stuck loading', async () => {
+  const next = deferred<Page>()
+  const draft = cards(1, 10).map(item => ({ ...item, id: `d${item.id}`, status: 'draft' as const }))
+  vi.mocked(api.listApplications).mockResolvedValueOnce(page(cards(1, 10), 1, 2, 11)).mockReturnValueOnce(next.promise)
+    .mockResolvedValueOnce(page(draft, 1, 2, 11, 'draft')).mockResolvedValueOnce(page([{ ...card('d11'), status: 'draft' }], 2, 2, 11, 'draft'))
+  const { result, rerender, onEmptyTab } = renderList()
+  await waitFor(() => expect(watching()).toBe(true))
+  act(() => intersect())
+  await waitFor(() => expect(result.current.loadingMore).toBe(true))
+  rerender({ enabled: true, tab: 'draft', onEmptyTab })
+  await waitFor(() => expect(result.current.items).toHaveLength(10))
+  // The previous tab's page never arrives, and even so the new tab is not loading and watches its end again.
+  expect(result.current.loadingMore).toBe(false)
+  expect(result.current.hasMore).toBe(true)
+  await waitFor(() => expect(watching()).toBe(true))
+  act(() => intersect())
+  await waitFor(() => expect(result.current.items).toHaveLength(11))
+  expect(vi.mocked(api.listApplications).mock.calls.at(-1)).toEqual(['draft', 2, expect.any(Number)])
+  // When the old page arrives at last, it changes nothing.
+  await act(async () => { next.resolve(page([card('a11')], 2, 2, 11)) })
+  expect(result.current.items.map(item => item.id)).toEqual([...draft.map(item => item.id), 'd11'])
+  expect(result.current.loadingMore).toBe(false)
+})
+
+test('switching tabs while a next page is on its way and failing to open the new tab also releases the loading', async () => {
+  const next = deferred<Page>()
+  vi.mocked(api.listApplications).mockResolvedValueOnce(page(cards(1, 10), 1, 2, 11)).mockReturnValueOnce(next.promise)
+    .mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(page(cards(1, 10), 1, 2, 11, 'draft'))
+  const { result, rerender, onEmptyTab } = renderList()
+  await waitFor(() => expect(watching()).toBe(true))
+  act(() => intersect())
+  await waitFor(() => expect(result.current.loadingMore).toBe(true))
+  rerender({ enabled: true, tab: 'draft', onEmptyTab })
+  await waitFor(() => expect(result.current.error).not.toBe(''))
+  expect(result.current.loadingMore).toBe(false)
+  act(() => result.current.retry())
+  await waitFor(() => expect(result.current.items).toHaveLength(10))
+  expect(result.current.loadingMore).toBe(false)
+  await waitFor(() => expect(watching()).toBe(true))
+})
+
 test('without IntersectionObserver the first page still works', async () => {
   vi.unstubAllGlobals()
   const original = window.IntersectionObserver

@@ -72,9 +72,11 @@ export function useApplicationList({ enabled, tab, onEmptyTab }: { enabled: bool
       const firstWithItems = adminTabs.find(t => (first.counts?.[t] ?? 0) > 0)
       if (first.counts && (first.counts[tab] ?? 0) === 0 && firstWithItems && firstWithItems !== tab) { onEmptyTabRef.current(firstWithItems); return }
       loadedPage.current = 1
-      setError(''); setLoadMoreError('')
+      // A next page of the previous tab may still be on its way: its answer is ignored (older generation), so the
+      // loading state it set is released here, or the new tab would neither load more nor refresh.
+      setError(''); setLoadMoreError(''); setLoadingMore(false)
       setPage(first); setItems(first.data); setCounts(first.counts)
-    }).catch(reason => { if (current === version.current) setError(messageForApiError(reason)) })
+    }).catch(reason => { if (current === version.current) { setError(messageForApiError(reason)); setLoadingMore(false) } })
   }, [enabled, tab, attempt])
 
   const loadMore = useCallback(async () => {
