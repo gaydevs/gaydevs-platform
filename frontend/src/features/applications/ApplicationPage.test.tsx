@@ -15,7 +15,7 @@ const checkLabels:Record<string,string>={gay:'sou gay',developer:'estudo ou trab
 const linkTexts:Record<string,string>={community:'proposta',values:'proposta progressista e de esquerda',personal_data:'política de privacidade',sfw:'regras dos grupos SFW e NSFW',nsfw:'regras dos grupos SFW e NSFW'}
 const documents:Record<string,string>={community:'proposal',values:'progressive',personal_data:'privacy',sfw:'rules',nsfw:'rules'}
 const terms={version:'v1',proposal:{version:'proposal-v2',paragraphs:['A proposta do gaydevs.']},progressive:{version:'progressive-v1',title:'Proposta progressista e de esquerda',paragraphs:['Somos progressistas e de esquerda.']},rules:{version:'rules-v1',title:'Regras dos grupos',paragraphs:['Regra do grupo principal.','Regra do grupo NSFW.']},privacy_notice:'Aviso de teste',consents:['gay','developer','values','community','sfw','nsfw','personal_data'].map(key=>({key,version:key==='community'?'proposal-v2':'v1',text:key,label:checkLabels[key],link_text:linkTexts[key]??null,document:documents[key]??null,step:key==='community'||key==='personal_data'?'entry' as const:'terms' as const}))}
-const draft:Session={id:'shown-application',status:'draft',current_step:'identification',revision:1,fields:{...emptyFields,email:'test@example.test'},whatsapp_url:'https://wa.me/5511999999999',consents:[{consent_key:'personal_data',version:'v1',accepted_at:'2026-11-27T00:00:00Z'}]}
+const draft:Session={id:'shown-application',status:'draft',current_step:'identification',revision:1,fields:{...emptyFields,email:'test@example.test'},whatsapp_url:'https://wa.me/5511999999999',consents:[{consent_key:'personal_data',version:'v1',accepted_at:'2026-11-27T00:00:00Z'},{consent_key:'community',version:'proposal-v2',accepted_at:'2026-11-27T00:00:00Z'}]}
 beforeEach(()=>{
   vi.mocked(api.getConfig).mockResolvedValue({enabled:true,sitekey:'test',cooldown:60})
   vi.mocked(api.getTerms).mockResolvedValue(terms)
@@ -691,11 +691,28 @@ test('a failure loading the page shows the error and a way to retry',async()=>{
 
 test('a draft accepted under an old privacy policy asks to confirm the e-mail again',async()=>{
   const ui=userEvent.setup()
-  vi.mocked(api.getCandidate).mockResolvedValue({...draft,consents:[{consent_key:'personal_data',version:'v0',accepted_at:'2026-11-27T00:00:00Z'}]})
+  vi.mocked(api.getCandidate).mockResolvedValue({...draft,consents:draft.consents!.map(c=>c.consent_key==='personal_data'?{...c,version:'v0'}:c)})
   vi.mocked(api.exitCandidate).mockResolvedValue()
   page()
   expect(await screen.findByText('Confirme novamente seu e-mail para aceitar a versão atual da política de privacidade.')).toBeVisible()
   expect(screen.queryByRole('textbox',{name:'Nome'})).not.toBeInTheDocument()
+  await ui.click(screen.getByRole('button',{name:'confirmar e-mail novamente'}))
+  expect(await screen.findByRole('heading',{name:'quero ser um gdev'})).toBeVisible()
+  expect(api.exitCandidate).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ['the proposal', {community:'proposal-v1'}, 'Confirme novamente seu e-mail para aceitar a versão atual da proposta.'],
+  ['both entry documents', {community:'proposal-v1',personal_data:'v0'}, 'Confirme novamente seu e-mail para aceitar a versão atual da proposta e da política de privacidade.'],
+  ['the proposal (never accepted)', {community:null}, 'Confirme novamente seu e-mail para aceitar a versão atual da proposta.'],
+] as const)('a draft accepted under an old version of %s asks to confirm the e-mail again',async(_,versions,message)=>{
+  const ui=userEvent.setup()
+  const consents=draft.consents!.flatMap(c=>{const v=(versions as Record<string,string|null>)[c.consent_key];return v===null?[]:[v===undefined?c:{...c,version:v}]})
+  vi.mocked(api.getCandidate).mockResolvedValue({...complete,current_step:'ready',consents:[...consents,...complete.consents!.filter(c=>c.consent_key!=='community'&&c.consent_key!=='personal_data')]})
+  vi.mocked(api.exitCandidate).mockResolvedValue()
+  page()
+  expect(await screen.findByText(message)).toBeVisible()
+  expect(screen.queryByRole('button',{name:/enviar candidatura/})).not.toBeInTheDocument()
   await ui.click(screen.getByRole('button',{name:'confirmar e-mail novamente'}))
   expect(await screen.findByRole('heading',{name:'quero ser um gdev'})).toBeVisible()
   expect(api.exitCandidate).toHaveBeenCalledOnce()

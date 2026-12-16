@@ -240,6 +240,9 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   }
   const accepted = (key: string) => Boolean(versionFor(key)) && accepts[key] === versionFor(key)
   const entryAccepted = accepted('personal_data') && accepted('community')
+  // Entry acceptances are only given with the e-mail: an outdated one (either document) needs the e-mail confirmed again.
+  const staleEntry = ([['community', 'da proposta'], ['personal_data', 'da política de privacidade']] as const)
+    .filter(([key]) => !session?.consents?.some(c => c.consent_key === key && c.version === versionFor(key))).map(([, name]) => name)
   const homeHref = home.endsWith('/') ? home : `${home}/`
   const save = () => run(async () => {
     if(!session || !terms)return
@@ -347,7 +350,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     // The community links close the process, after the application is sent.
     session?.status==='pending' ? <><div className="application-notes"><p>🌈 {session.fields?.first_name?.trim() ? `obrigado, ${session.fields.first_name.trim()}!` : 'obrigado!'}</p><p>📲 entraremos em contato pelo zap{session.fields?.whatsapp ? ` ${displayWhatsapp(session.fields.whatsapp)}` : ''}</p><p>💬 dúvidas? clica no balão do zap abaixo</p><p>📸 <strong>siga o gaydevs no instagram</strong></p></div><ActionLink link={publicLinks.find(l=>l.href.includes('instagram.com'))!} accent/></> :
     !config?.enabled || !terms ? <><p>Cadastro temporariamente indisponível.</p><button className="action-link action-link--secondary" disabled={busy} onClick={()=>act('reload', reload)}>{actionLabel('reload','tentar novamente')}</button></> :
-    session?.status==='draft' && !session.consents?.some(c=>c.consent_key==='personal_data' && c.version===versionFor('personal_data')) ? <><p>Confirme novamente seu e-mail para aceitar a versão atual da política de privacidade.</p><button className="action-link" disabled={busy} onClick={()=>act('reconfirm', async()=>{await api.exitCandidate();restore(null);setChallenge(null);setToken('')})}>{actionLabel('reconfirm','confirmar e-mail novamente')}</button></> :
+    session?.status==='draft' && staleEntry.length > 0 ? <><p>Confirme novamente seu e-mail para aceitar a versão atual {staleEntry.join(' e ')}.</p><button className="action-link" disabled={busy} onClick={()=>act('reconfirm', async()=>{await api.exitCandidate();restore(null);setChallenge(null);setToken('')})}>{actionLabel('reconfirm','confirmar e-mail novamente')}</button></> :
     <form noValidate className="application-form" onSubmit={form}>
       {/* On the e-mail screen only the field and arrow wait; the document links stay usable. */}
       <fieldset disabled={busy && screen !== 'email'} className="application-fieldset">
