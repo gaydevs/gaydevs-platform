@@ -24,6 +24,50 @@ test('a pasted profile address with spaces around it still gives the handle', ()
   expect(handleValue('github', '  https://github.com/octocat  ')).toBe('octocat')
 })
 
+test('a pasted profile address gives only the handle, without what the network adds after it', () => {
+  expect(handleValue('linkedin', 'https://www.linkedin.com/in/alice/?trk=copy')).toBe('alice')
+  expect(handleValue('linkedin', 'https://br.linkedin.com/in/alice-souza-123/')).toBe('alice-souza-123')
+  expect(handleValue('linkedin', 'http://linkedin.com/in/alice#about')).toBe('alice')
+  expect(handleValue('instagram', 'https://www.instagram.com/alice.souza/?igsh=abc123')).toBe('alice.souza')
+  expect(handleValue('instagram', 'https://m.instagram.com/alice_souza')).toBe('alice_souza')
+  expect(handleValue('github', 'https://github.com/octocat?tab=repositories')).toBe('octocat')
+  expect(handleValue('github', 'HTTPS://GitHub.com/octocat/hello-world')).toBe('octocat')
+  // A bare handle, with or without @, keeps working.
+  expect(handleValue('instagram', '@alice.souza')).toBe('alice.souza')
+  expect(handleValue('linkedin', 'alice')).toBe('alice')
+})
+
+test.each([
+  // Without scheme, with another subdomain or mobile address of the same profile.
+  ['linkedin', 'www.linkedin.com/in/alice', 'alice'],
+  ['linkedin', 'linkedin.com/in/alice', 'alice'],
+  ['linkedin', 'https://m.linkedin.com/in/alice', 'alice'],
+  ['linkedin', 'https://pt.linkedin.com/in/alice', 'alice'],
+  ['instagram', 'instagram.com/alice', 'alice'],
+  ['github', 'www.github.com/octocat', 'octocat'],
+  // What the network or the browser appends after the profile.
+  ['linkedin', 'https://www.linkedin.com/in/alice/details/experience/', 'alice'],
+  ['linkedin', 'https://www.linkedin.com/in/alice?originalSubdomain=br', 'alice'],
+  ['instagram', 'https://www.instagram.com/alice/?utm_source=ig_web_copy_link', 'alice'],
+  ['instagram', 'https://www.instagram.com/alice?hl=pt-br', 'alice'],
+  ['github', 'https://github.com/octocat/', 'octocat'],
+  ['github', 'https://github.com/octocat/?tab=repositories', 'octocat'],
+  ['github', 'https://github.com/octocat#readme', 'octocat'],
+  // Case and accents follow the same rules as a typed handle.
+  ['linkedin', 'https://www.linkedin.com/in/Alice-Souza', 'alice-souza'],
+  ['linkedin', 'https://www.linkedin.com/in/joão-conceição-123/', 'joao-conceicao-123'],
+  ['instagram', '@Alice.Souza', 'alice.souza'],
+  // An address without a handle, or nothing typed, gives nothing.
+  ['linkedin', 'https://www.linkedin.com/in/', ''],
+  ['github', 'https://github.com/?tab=repositories', ''],
+  ['instagram', '@', ''],
+  ['github', '   ', ''],
+  // The network's maximum length still applies to a handle taken from an address.
+  ['github', `https://github.com/${'a'.repeat(50)}?tab=stars`, 'a'.repeat(39)],
+] as const)('%s: %s gives %j', (network, pasted, handle) => {
+  expect(handleValue(network, pasted)).toBe(handle)
+})
+
 test('phone digits: at most 15, and only deleting a formatting character removes the digit before it', () => {
   expect(nextPhoneDigits('1234567890123456789', '', '')).toBe('123456789012345')
   // Deleting a digit is just that digit.

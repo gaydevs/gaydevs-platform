@@ -67,11 +67,15 @@ const handleRules: Record<keyof typeof prefixes, {invalid: RegExp; max: number}>
 }
 /** Removes accents, lowercases and keeps only characters valid in a handle of the network, within its maximum length. */
 export const sanitizeHandle = (network: keyof typeof prefixes, value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(handleRules[network].invalid, '').slice(0, handleRules[network].max)
-/** Extracts the handle from a pasted URL or @handle and sanitizes it. */
+/**
+ * Extracts the handle from a pasted URL or @handle and sanitizes it. From a URL only the first path segment after the
+ * profile prefix counts: what the network appends (trailing slash, other pages, ?trk=, #section) is dropped.
+ */
 export function handleValue(network: keyof typeof prefixes, value: string): string {
   const clean = value.trim()
-  const stripped = clean.replace(/^https:\/\//i, '').replace(/^www\./i, '')
-  if (stripped.toLowerCase().startsWith(prefixes[network])) return sanitizeHandle(network, stripped.slice(prefixes[network].length).replace(/\/$/, ''))
+  // Scheme and the subdomains the networks use for the same profile (www., m., country like br.).
+  const stripped = clean.replace(/^https?:\/\//i, '').replace(/^(?:www|m|[a-z]{2})\./i, '')
+  if (stripped.toLowerCase().startsWith(prefixes[network])) return sanitizeHandle(network, stripped.slice(prefixes[network].length).split(/[/?#]/)[0])
   return sanitizeHandle(network, clean.replace(/^@/, ''))
 }
 // Phone formatting and validation use libphonenumber-js (Google's numbering metadata, updated with the package).
