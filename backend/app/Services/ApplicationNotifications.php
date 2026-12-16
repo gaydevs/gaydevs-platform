@@ -67,7 +67,7 @@ class ApplicationNotifications
                 return 0;
             }
             try {
-                $this->sender->sendReserved($recipient, new ApplicationSubmittedMail($claimed->count(), $base.'/applicants'));
+                $this->sender->sendReserved($recipient, new ApplicationSubmittedMail($claimed->count(), self::queueUrl($base)));
             } catch (Throwable) {
                 DB::table('application_notifications')->whereIn('applicant_id', $claimed)->where('status', 'sending')
                     ->update(['status' => 'unknown', 'updated_at' => now()]);
@@ -80,5 +80,13 @@ class ApplicationNotifications
 
             return $claimed->count();
         }) ?? 0;
+    }
+
+    /** The review queue under the platform path; a query or fragment in the base stays after it, not around it. */
+    private static function queueUrl(string $base): string
+    {
+        $cut = strcspn($base, '?#');
+
+        return rtrim(substr($base, 0, $cut), '/').'/applicants'.substr($base, $cut);
     }
 }

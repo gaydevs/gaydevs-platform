@@ -391,6 +391,22 @@ test('draft without current privacy acceptance cannot write personal data', func
     expect($a->refresh()->first_name)->toBeNull();
 });
 
+test('outbox puts the review queue in the link path when the frontend URL has a query or fragment', function (string $base, string $expected) {
+    config(['app.frontend_url' => $base, 'mail.from.address' => 'notifications@example.test']);
+    $a = workflowPending();
+    $worker = app(ApplicationNotifications::class);
+    $worker->enqueue($a);
+    expect($worker->process())->toBe(1);
+    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->queueUrl === $expected
+        && parse_url($mail->queueUrl, PHP_URL_PATH) === parse_url($expected, PHP_URL_PATH));
+})->with([
+    'query and fragment' => ['http://example.test/platform?x=1#anchor', 'http://example.test/platform/applicants?x=1#anchor'],
+    'trailing slash before the query' => ['https://example.test/platform/?x=1', 'https://example.test/platform/applicants?x=1'],
+    'fragment only' => ['https://example.test/platform#top', 'https://example.test/platform/applicants#top'],
+    'no path' => ['https://example.test', 'https://example.test/applicants'],
+    'port and no path, with query' => ['http://localhost:5173?x=1', 'http://localhost:5173/applicants?x=1'],
+]);
+
 test('outbox builds development notification links from the shared frontend URL', function () {
     config(['app.frontend_url' => 'http://localhost:5173/gaydevs/platform/', 'mail.from.address' => 'notifications@example.test']);
     $a = workflowPending();
@@ -398,15 +414,6 @@ test('outbox builds development notification links from the shared frontend URL'
     $worker->enqueue($a);
     expect($worker->process())->toBe(1);
     Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->queueUrl === 'http://localhost:5173/gaydevs/platform/applicants' && $mail->hasTo('notifications@example.test'));
-});
-
-test('outbox consumes the configured frontend URL without environment validation', function () {
-    config(['app.frontend_url' => 'http://example.test/platform?x=1#anchor']);
-    $a = workflowPending();
-    $worker = app(ApplicationNotifications::class);
-    $worker->enqueue($a);
-    expect($worker->process())->toBe(1);
-    Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->queueUrl === 'http://example.test/platform?x=1#anchor/applicants');
 });
 
 test('outbox rejects a missing frontend URL', function () {

@@ -54,6 +54,7 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 - [x] T052 — Endereço de perfil colado (LinkedIn, GitHub, Instagram) dá só o nome de usuário: depois do prefixo da rede vale só o primeiro trecho do caminho, sem barra final, outras páginas, `?trk=`/`?igsh=`/`?tab=` ou `#`; aceita `http://` e os subdomínios `www.`, `m.` e de país. Achado do CodeRabbit no PR #121, corrigido em 2026-12-15; testes Vitest.
 - [x] T053 — Lista do admin: trocar de aba enquanto a próxima página da aba anterior carrega não deixa a nova aba presa em "carregando" (sem carregar mais nem atualizar sozinha); a primeira página da nova aba, com sucesso ou erro, libera o estado, e a resposta antiga continua ignorada. Achado do CodeRabbit no PR #121, corrigido em 2026-12-15; testes Vitest.
 - [x] T054 — Lista do admin: a atualização automática pede páginas inteiras; com a última página incompleta na tela, uma candidatura nova no fim dela aparecia como carregada sem ter sido buscada e ficava inacessível até recarregar. Achado do CodeRabbit no PR #121, corrigido em 2026-12-15; teste Vitest.
+- [x] T055 — Aviso ao admin: o link da fila de candidaturas põe `/applicants` no caminho da `APP_FRONTEND_URL`, antes de uma query ou fragmento que ela tenha (antes ia parar dentro do fragmento e o link abria a página inicial). Achado do CodeRabbit no PR #121, corrigido em 2026-12-16; teste Pest.
 
 ### Infraestrutura e documentação (PLAN-20)
 
