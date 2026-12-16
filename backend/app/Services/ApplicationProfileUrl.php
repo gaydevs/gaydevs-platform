@@ -21,7 +21,7 @@ class ApplicationProfileUrl
                 $value = 'https://'.$value;
             }
             $parts = parse_url($value);
-            if ($parts === false || ($parts['scheme'] ?? '') !== 'https'
+            if ($parts === false || strtolower($parts['scheme'] ?? '') !== 'https'
                 || ! in_array(strtolower($parts['host'] ?? ''), [$host, 'www.'.$host], true)
                 || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
                 || isset($parts['query']) || isset($parts['fragment'])) {
