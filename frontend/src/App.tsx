@@ -45,6 +45,8 @@ export default function App() {
   // Where to go when a required-login dialog (polls, applicants) is closed without signing in.
   const requiredLoginExit = useRef<string | null>(null)
   const loginCompleted = useRef(false)
+  // Where to go after a successful login closes its dialog; the dialog restores the address it opened on, so navigating earlier is undone.
+  const loginSuccessExit = useRef<string | null>(null)
   const [pathname, setPathname] = useState(() => typeof window === 'undefined' ? '/' : window.location.pathname)
   useEffect(() => {
     const synchronizePathname = () => setPathname(window.location.pathname)
@@ -120,8 +122,9 @@ export default function App() {
     openLogin()
   }, [openLogin, route.base])
   const closeLogin = useCallback(() => {
-    const exit = loginCompleted.current ? null : requiredLoginExit.current
+    const exit = loginCompleted.current ? loginSuccessExit.current : requiredLoginExit.current
     requiredLoginExit.current = null
+    loginSuccessExit.current = null
     loginCompleted.current = false
     closeLoginHash()
     if (exit) navigate(exit)
@@ -129,9 +132,9 @@ export default function App() {
   const handleLoginAuthenticated = useCallback(async () => {
     const sessionUser = await refreshAuth()
     loginCompleted.current = true
-    if (sessionUser && isApply) navigate(route.base || '/')
+    if (sessionUser && isApply) loginSuccessExit.current = route.base || '/'
     return sessionUser
-  }, [refreshAuth, isApply, navigate, route.base])
+  }, [refreshAuth, isApply, route.base])
 
   return <>
     <a className="skip-link" href="#conteudo">{accessibility.skip}</a>

@@ -21,6 +21,11 @@ vi.mock('./features/pollsApi', () => ({
   pollErrorMessage: vi.fn(() => 'erro'),
   submitPoll: vi.fn(),
 }))
+vi.mock('./features/applications/api', () => ({
+  getConfig: vi.fn(() => Promise.resolve({ enabled: true, sitekey: 'test' })),
+  getTerms: vi.fn(() => Promise.resolve({ version: 'v1', proposal: { version: 'proposal-v1', paragraphs: [] }, privacy_notice: 'Aviso', consents: [] })),
+  getCandidate: vi.fn(() => Promise.resolve(null)),
+}))
 vi.mock('./features/auth/LoginDialog', () => ({
   LoginDialog: ({ onClose, onAuthenticated }: { onClose: () => void; onAuthenticated: () => Promise<unknown> }) => <div role="dialog">
     <button type="button" onClick={onClose}>fechar login</button>
@@ -61,6 +66,33 @@ describe('applicants area authentication', () => {
     await ui.click(screen.getByRole('button', { name: 'fechar login' }))
     await waitFor(() => expect(window.location.pathname).toBe('/gaydevs/platform'))
     expect(screen.queryByText(skeleton)).not.toBeInTheDocument()
+  })
+})
+
+describe('member login on the application page', () => {
+  it('ends on the home page, address included, after the dialog closes', async () => {
+    window.history.replaceState(null, '', '/gaydevs/platform/apply')
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    const member = { id: 'user-1', name: 'Membro', member_type: 'member' as const }
+    vi.mocked(useAuth).mockImplementation(() => {
+      const [user, setUser] = useState<typeof member | null>(null)
+
+      return { user, restoring: false, refresh: async () => { setUser(member); return member }, logout: async () => { setUser(null) } }
+    })
+    // The real hook: closing the dialog restores the address saved when it opened (/apply).
+    const actual = await vi.importActual<typeof import('./features/auth/useLoginHash')>('./features/auth/useLoginHash')
+    vi.mocked(useLoginHash).mockImplementation(actual.useLoginHash)
+    const ui = userEvent.setup()
+
+    render(<App />)
+
+    await ui.click(await screen.findByRole('button', { name: 'entrar' }))
+    await ui.click(screen.getByRole('button', { name: 'concluir login' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(window.location.pathname).toBe('/gaydevs/platform')
+    expect(window.location.hash).toBe('')
+    expect(screen.getAllByRole('link', { name: 'quero ser um gdev' })[0].closest('#inicio')).not.toBeNull()
   })
 })
 
