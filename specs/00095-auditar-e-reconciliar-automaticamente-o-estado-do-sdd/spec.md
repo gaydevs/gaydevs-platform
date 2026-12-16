@@ -1,70 +1,42 @@
-# 00095 — Auditar e reconciliar automaticamente o estado do SDD
+# 00095 — Integridade do SDD: prevenção e auditoria somente leitura
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/95
-Estado: spec, risco High e plano aprovados.
-Risco aprovado: High (automações com escrita no Project, fechamento de issues e impacto sobre gates humanos).
-Prioridade: Medium, conforme GitHub; sem blockers na consulta inicial.
+Estado: revisão de escopo de 2026-12-16, aguardando aprovação humana.
+Risco: High mantido até nova decisão explícita do gdev. Priority: Medium.
+A revisão substitui a proposta de reconciliação com escrita automática após aprovação; os artefatos anteriores permanecem no histórico Git. O plano e as tasks anteriores não autorizam implementar o novo escopo.
 
-## Problema e objetivo
+## Contexto
 
-O estado do Project pode divergir da etapa efetiva do SDD, inclusive após scripts informarem sucesso. A auditoria de 27/11/2026 identificou 13 inconsistências em 44 cards e nas issues ausentes. Prevenir regressões na origem e reconciliar automaticamente somente o que for comprovável, sem substituir aprovações humanas.
+Em 27/11/2026 foram observadas 11 regressões In Progress → Backlog em quatro issues (#113, #114, #115, #117) pelo ator github-project-automation. O gatilho específico não foi reproduzido na fixture #123. Na reauditoria de 16/12/2026, a API GraphQL retornou 60 cards atuais, 79 eventos de Status desde 27/11, sem paginação pendente; nenhuma regressão nativa para Backlog foi observada entre 28/11 e 16/12 nesses cards, mesmo sem o PR #126 integrado. Os 30 cards Done e cinco Canceled correspondem a issues fechadas. A sincronização dos novos Issue Statuses é uma hipótese relevante, não causa comprovada. Sua configuração efetiva não foi confirmada pela API pública.
 
-## Escopo e comportamento
+A regularização inicial de oito issues entregues foi registrada na #95 em 27/11. A #142 já corrigiu em develop um dos testes do PR #126.
 
-### P1 — Transições confiáveis
-- Investigar causa raiz com evidência reproduzível, incluindo automações nativas e scripts. A chamada de adição repetida é uma hipótese, não causa comprovada.
-- Operações sobre cards existentes reutilizam o item; inclusão ocorre somente se ausente.
-- Toda alteração é verificada por leitura remota. Falha, conflito ou resultado inconclusivo são informados; nunca declarar sucesso sem confirmação.
-- Operações repetidas não duplicam cards nem revertem estados válidos. Em concorrência, mudanças humanas mais recentes são preservadas; se não for possível demonstrar segurança, não escrever.
-- Fluxos from-issue, status, fast-track, pr-create, pr-sync e release-sync mantêm seus contratos e gates. from-issue --start recusa issue sem Priority.
+## Objetivo
 
-### P1 — Reconciliação segura
-- Auditar issues, Project, tipo/Priority, dependências, branches, specs, planos, tasks, evidências de aprovações, PRs vinculados, releases e deploys quando aplicável.
-- Adicionar cards elegíveis ausentes. Restaurar status ausente ou incorreto somente com evidência determinística; caso contrário, emitir pendência humana.
-- Uma issue com trabalho de especificação comprovado pode retornar a Specifying. A existência de branch, spec ou PR por si só não comprova aprovação nem autoriza promoção.
-- PR aberto durante revisão de spec ou escalonamento de risco não autoriza Review. PR mergeado em develop pode justificar Ready for Release se não houver trabalho posterior ou conflito de gates.
-- Done exige entrega rastreável em main e deploy bem-sucedido quando aplicável, sem trabalho pendente. Encerrar como completed após verificar esses requisitos; reparar fechamento pendente mesmo quando o card já está em Done. Em falha parcial, retomar sem repetir alterações concluídas.
-- Respeitar exclusões, blockers, reaberturas, cancelamentos e rejeições. Não inferir aprovação, reabrir, cancelar, definir tipo ou prioridade arbitrariamente.
-- Sinalizar issues abertas sem tipo e elegíveis sem Priority. Ignorar Team Access, Task e tipos fora do SDD. Verificar disponibilidade do campo Priority nos quatro tipos elegíveis.
+Prevenir inconsistências nas transições que já integram o SDD e oferecer diagnóstico útil, barato e independente do fluxo de PR. O Project continua sendo a fonte de verdade do Status SDD; os scripts existentes e os gates humanos continuam governando o ciclo de trabalho. Não criar uma segunda autoridade que reconstrua ou promova estados históricos automaticamente.
 
-### P2 — Operação
-- Execução agendada e manual, com modo dry-run sem mutações. Reportar evidências, alterações propostas/executadas, conflitos, erros e pendências humanas; paginar todos os recursos relevantes.
-- Falhas transitórias têm tratamento limitado e verificável. Falta de evidência ou permissão resulta em relatório, não promoção.
-- Auditoria global independente dos required checks; preservar revisão humana e proteções existentes. A rotina não faz merge/deploy.
-- Usar apenas permissões autorizadas; nenhuma credencial criada ou proteção contornada.
-- Revalidar e documentar os 13 casos iniciais antes de corrigir. Casos ambíguos não são alterados.
+## Requisitos
 
-## Requisitos verificáveis
-
-- REQ-001: transições persistidas e relidas, idempotentes, sem adição redundante e com tratamento de conflitos.
-- REQ-002: reconciliação determinística de card ausente, status ausente/incorreto, PR e release, conforme evidências e gates.
-- REQ-003: consistência entre Done e fechamento completed; nenhuma decisão terminal automática sem evidência.
-- REQ-004: sinalização de tipo/Priority faltantes e bloqueio local de início sem Priority.
-- REQ-005: execução agendada/manual, dry-run, relatório e recuperação de falha parcial.
-- REQ-006: testes unitários, regressão e E2E em sandbox, sem mutações reais por testes automatizados.
-- REQ-007: reconciliação inicial controlada com evidência de cada ação ou pendência humana.
+- REQ-001: Reutilizar o card existente; adicionar somente quando ausente. Verificar alterações de Status e fechamento, tratar no-op e falhas parciais sem repetir mutações cegamente. Não sobrescrever estado concorrente detectado nem declarar sucesso sem confirmação. Explicitar o limite de concorrência da API.
+- REQ-002: Manter os contratos e gates humanos dos scripts SDD, inclusive fechamento somente no fluxo de release ou decisão terminal autorizada. Bloquear from-issue --start sem Priority válida. Tratar falhas transitórias de leitura com tentativas limitadas; não ampliar privilégios nem contornar proteções.
+- REQ-003: Auditoria exclusivamente de leitura, incluindo execução manual, escopo por issue e execução periódica. Detectar card ausente, Status ausente/desconhecido, card duplicado, divergência entre estado da issue e status terminal, Priority ausente e issue aberta sem tipo (exceto Team Access identificado). Ignorar tipos fora do SDD. Pode apontar sinais objetivos de atividade incompatível e regressões nativas observadas, sem deduzir gate aprovado ou etapa correta. Um caso inconsistente não impede o relatório dos outros; falha de coleta fica explícita.
+- REQ-004: O relatório detalhado fica restrito à execução autenticada. Em CI público, divulgar somente resultado agregado não sensível (ou manter relatório em destino privado autorizado). Falta de acesso ou coleta incompleta não equivale a auditoria limpa. Não bloquear PRs por inconsistências globais do Project. Preservar a minutagem 24.
+- REQ-005: Manter suíte de testes SDD no CI e testes de regressão em sandbox sem rede. Revalidar as transições existentes, idempotência, Priority, fechamento parcial e auditoria somente leitura, incluindo conflitos e falhas. A validação não exige reconstruir toda a história de branches, specs, PRs, releases e deploys.
+- REQ-006: Conferir a opção Sync with issue status na interface do Project e, caso habilitada, solicitar autorização antes de alterar; manter as automações nativas atuais até evidência de conflito. Registrar a limitação de acesso à configuração, se necessário. Acompanhar recorrências na #125 sem atribuir causa raiz não comprovada.
 
 ## Critérios de aceite
 
-- Dado #113 e #115 com evidência de especificação vigente, quando reconciliadas, então Specifying é restaurado sem inferir aprovação; um PR aberto da #115 não altera essa decisão.
-- Dado #114 e #117 com release #119 e deploys comprovados, quando a evidência atual confirmar ausência de pendências, então cards Done e issues completed.
-- Dadas #29, #60, #66, #68, #98 e #102 em Done mas abertas, quando entrega e ausência de trabalho pendente forem comprovadas, então fechamento completed; caso contrário relatório de pendência.
-- Dadas #55, #56 e #57 sem tipo, então sinalização, sem atribuir tipo automaticamente.
-- Dado card existente ou atualização repetida, então nenhum item duplicado e nenhuma regressão indevida; causa raiz identificada, corrigida e coberta por regressão.
-- Dado PR fechado sem merge, release/deploy pendente ou falho, blocker, exclusão, reabertura ou aprovação ausente, então não promover indevidamente.
-- Dada falha parcial, rate limit, paginação ou concorrência, então execução limitada, verificável e retomável, sem falso sucesso.
-- Dado dry-run, então nenhuma mutação; dado workflow periódico/manual, então relatório claro e nenhum bloqueio global de PR.
-- Todos os cenários acima e as regressões dos scripts SDD passam na sandbox; reconciliação real inicial documentada separadamente.
+- Scripts reutilizam cards, verificam persistência e não avançam diante de conflito observado; repetição segura e ausência de Priority cobertas por testes.
+- A auditoria reporta os problemas objetivos listados em REQ-003 e não executa mutações em nenhum modo. Não oferece fechamento, promoção ou correção automática; flags de escrita antigas são recusadas.
+- Execuções manual/agendada têm resultado útil e seguro, respeitando permissões. Token adicional somente se necessário e autorizado; nenhum secret em repositório/log.
+- Suite SDD completa passa no CI atualizado com develop, sem reduzir os gates existentes.
+- Diagnóstico de novembro, reauditoria de dezembro, regularização inicial e limitações registrados. Nova validação controlada de persistência sem interferir em issues de produto; causa raiz pode permanecer inconclusiva, explicitamente acompanhada na #125.
+- CodeRabbit reavaliado contra o escopo reduzido; achados procedentes nas operações mantidas tratados antes da revisão humana. PR/release continuam sujeitos às aprovações normais.
 
-## Dependências e questões abertas
+## Fora do escopo
 
-- Sem blockers nativos na consulta inicial.
-- Confirmar a causa raiz da regressão de status: ainda não comprovada.
-- Definir no plano como obter evidências confiáveis de gates e entrega, lidar com ausência de evidências e validar permissões para Project e workflow sem ampliar privilégios.
-- Definir frequência, relatório, estratégia de concorrência e reconciliação inicial no plano. Qualquer mudança de configuração nativa exige evidência e autorização compatível.
+Reconciliação com escrita automática, reconstrução de gates históricos, inferência de status correto por branches/PRs/releases/deploys, fechamento automático pela auditoria, criação de uma nova máquina de estados, mudança de configurações do Project sem autorização e automação de aprovações/merge/deploy.
 
-## Aprovação humana
+## Aprovações
 
-Spec e risco High aprovados explicitamente pelo gdev solicitante em 27/11/2026, resposta "aprova" à spec publicada em fb7b8c2. Plano requer aprovação separada antes de tasks e implementação.
-
-Aprovação do plano: gdev solicitante, 27/11/2026, resposta explícita "aprovo" ao plano publicado em 124647d.
+Escopo original e risco High: aprovados em 27/11/2026 (spec fb7b8c2); plano original aprovado separadamente (124647d). A reavaliação de 16/12 propôs reduzir o escopo; o gdev autorizou prosseguir com essa revisão. Esta spec revisada aguarda aprovação explícita conforme item 6 da constitution. O plano anterior permanece histórico até a nova aprovação e revisão técnica.
