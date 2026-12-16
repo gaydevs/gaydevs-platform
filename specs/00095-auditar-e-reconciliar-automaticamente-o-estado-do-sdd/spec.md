@@ -1,9 +1,9 @@
 # 00095 — Integridade do SDD: prevenção e auditoria somente leitura
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/95
-Estado: revisão de escopo de 2026-12-16, aguardando aprovação humana.
+Estado: revisão de escopo de 2026-12-16, continuidade autorizada pelo gdev; plano revisado pendente de aprovação.
 Risco: High mantido até nova decisão explícita do gdev. Priority: Medium.
-A revisão substitui a proposta de reconciliação com escrita automática após aprovação; os artefatos anteriores permanecem no histórico Git. O plano e as tasks anteriores não autorizam implementar o novo escopo.
+A revisão substitui a proposta de reconciliação com escrita automática; os artefatos anteriores permanecem no histórico Git. O plano e as tasks anteriores não autorizam implementar o novo escopo.
 
 ## Contexto
 
@@ -39,4 +39,4 @@ Reconciliação com escrita automática, reconstrução de gates históricos, in
 
 ## Aprovações
 
-Escopo original e risco High: aprovados em 27/11/2026 (spec fb7b8c2); plano original aprovado separadamente (124647d). A reavaliação de 16/12 propôs reduzir o escopo; o gdev autorizou prosseguir com essa revisão. Esta spec revisada aguarda aprovação explícita conforme item 6 da constitution. O plano anterior permanece histórico até a nova aprovação e revisão técnica.
+Escopo original e risco High: aprovados em 27/11/2026 (spec fb7b8c2); plano original aprovado separadamente (124647d). A reavaliação de 16/12 propôs reduzir o escopo; o gdev autorizou prosseguir com essa revisão. Após a apresentação da spec revisada (c8a17a9), o gdev autorizou avançar em 16/12/2026: “acesse vc a interface e tudo mais o que precisar” e “continue”. Registra-se a autorização para a revisão técnica, sem presumir aprovação do novo plano ou dos gates posteriores. O plano anterior permanece histórico.

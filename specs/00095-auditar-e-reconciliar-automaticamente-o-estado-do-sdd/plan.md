@@ -1,72 +1,34 @@
-# Plano técnico — 00095
+# Plano técnico — 00095 (escopo reduzido)
 
-Issue: https://github.com/gaydevs/gaydevs-platform/issues/95 · Spec: [spec.md](spec.md)
-Aprovação da spec e risco High: gdev solicitante, 27/11/2026, resposta explícita "aprova" à spec publicada em fb7b8c2.
-Estado: plano aprovado; implementação autorizada.
+Issue: https://github.com/gaydevs/gaydevs-platform/issues/95
+Spec: [spec.md](spec.md), revisão de 16/12/2026.
+Risco High preservado. Estado: plano revisado, aguardando aprovação humana antes de tasks e implementação. O plano original permanece no histórico Git.
 
-## Abordagem
+## Decisão arquitetural
 
-### 1. Diagnóstico e correção das transições
+GitHub Project Status é a fonte de verdade da etapa SDD. Auto-add e inicialização Backlog continuam nativos; scripts SDD existentes executam as transições autorizadas pelos gdevs. A auditoria observa e informa, nunca corrige, promove ou fecha issues. Não adicionar serviço, banco, orquestrador, agente ou dependência externa para esse fim.
 
-- Inventariar configuração atual do Project #1, workflows nativos, histórico disponível e scripts. Comparar o comportamento observado com o registro histórico em docs/sdd-implementation.md: auto-add assíncrono e Item added to project define Backlog. A regressão por adição redundante é hipótese; confirmar em ambiente isolado/fixture autorizada ou com evidência de eventos antes de alterar configuração remota.
-- Centralizar no core.mjs a consulta paginada de projectItems, campos e opções. Identificar card pela issue node_id e projectId, não pelo título. Não chamar addProjectV2ItemById para item existente. Detectar duplicações e estados desconhecidos sem remover registros.
-- Implementar operação idempotente de status com estado esperado, precondições, leitura imediatamente antes da escrita e verificação posterior. Após adicionar item, considerar a inicialização assíncrona nativa antes de avançar; reler e distinguir conflito, falha e sucesso. Repetir apenas falhas transitórias classificadas, com limite (até 3 tentativas e backoff respeitando Retry-After), sem repetir cegamente mutações de resultado incerto. Fechamentos também devem ser relidos e verificados.
-- A API de Projects não oferece compare-and-swap atômico para o Status; serialização das execuções próprias e revalidações reduzem, mas não eliminam, corrida com alterações externas. Em divergência ou falta de evidência, não escrever; se detectada alteração concorrente depois da escrita, reportar sem sobrescrever novamente. Validar essa limitação antes de habilitar escrita automática.
-- Manter contratos de from-issue, status, fast-track, pr-create, pr-sync e release-sync. Validar Priority nativa na própria issue antes de qualquer mutação de from-issue --start. Centralizar regras compartilhadas em módulo puro, sem duplicar lógica de transição entre scripts e reconciliador.
-- Registrar evidência de transições autorizadas por gdev em registro durável na issue (comentário estruturado com versão, status anterior/alvo, referências da branch/spec/PR/release, identificador da operação e resultado verificado), aproveitando os comandos existentes. Validar identidade/origem de quem registra com os mecanismos disponíveis; texto livre e comentários não confiáveis nunca equivalem a aprovação. Não gerar retroativamente aprovações ou registrar como confirmada uma mutação falha. Preservar evidências históricas; conflitos e ausência de rastreabilidade vão para análise humana.
+## Implementação mínima
 
-### 2. Auditoria e reconciliador
-
-- Criar scripts/sdd/reconcile.mjs (CLI) e módulos de coleta de evidências, decisão pura e execução. Reutilizar config/core e contratos já existentes, sem dependências externas de runtime. Coletar issue state/state_reason, tipo, Priority, blockers, cards, refs e specs publicados, PRs e histórico de entrega com paginação; consultar detalhes sob demanda. Tratar resultados truncados/erros como incompletos, não como inexistência.
-- Separar snapshot, propostas e aplicação. Default CLI dry-run; --apply explícito habilita somente ações determinísticas. --issue N permite escopo reduzido. Saída Markdown/JSON com evidência (IDs, refs e URLs), decisão, estado anterior, resultado verificado e motivo de pendência. Não incluir credenciais ou conteúdo sensível desnecessário.
-- Evidências históricas serão aceitas apenas quando provenientes de registros existentes verificáveis e coerentes com o estado remoto; não inferir autorização a partir de texto gerado por agente, mera presença de spec/branch ou existência de PR. Gates ausentes, dados contraditórios ou aprovação posterior ao artefato incorreto exigem decisão humana. Distinguir etapa de trabalho de entrega comprovada.
-
-| Evidência | Decisão |
-|---|---|
-| Issue aberta de tipo SDD sem card | Adicionar card; Backlog apenas se não houver evidência de etapa posterior nem conflito. |
-| Status ausente ou Backlog + registro verificável de início/especificação vigente | Specifying; não promover pela existência de branch isoladamente. |
-| Ready / In Progress | Restaurar apenas com evidência explícita do gate humano correspondente e blockers resolvidos; não inventar aprovação. |
-| PR de trabalho aberto, contrato válido, implementação autorizada e etapa compatível | Review; se spec/risco estiver em revisão, preservar Specifying. Draft, reabertura ou conflito exigem validação. |
-| PR fechado sem merge | Aplicar transição existente Review -> In Progress somente com evidência e sem estado mais recente/terminal. |
-| PR de trabalho mergeado em develop, contrato e gate verificáveis, sem trabalho posterior ou conflito | Ready for Release. |
-| Entrega comprovada em main e deploy bem-sucedido quando aplicável, sem pendência | Done e fechar como completed, confirmando as duas operações. |
-| Done + issue aberta | Fechar apenas com a mesma evidência de entrega; caso contrário reportar. |
-| Rejected, Canceled, fechamento incompatível, reabertura, exclusão explícita ou conflito | Preservar decisão humana; reportar se incoerente. |
-| Issue aberta sem tipo ou elegível sem Priority | Reportar; não atribuir valor. Ignorar Team Access comprovado, Task e tipos não SDD. |
-
-- Usar contratos Refs #N / Spec: NNNNN, identidade do PR e histórico Git/merge_commit_sha para vincular trabalho a releases; verificar que commits de entrega alcançam main, não depender de títulos, datas ou listas de release isoladamente. Respeitar exclusões e PRs/commits posteriores, rollback/revert e reabertura; se não for possível estabelecer o estado efetivo, não fechar. Validar deploys pelo SHA da release e workflows aplicáveis segundo os paths/regras de deploy existentes; não confundir CI com deploy nem considerar workflow ausente como sucesso quando obrigatório.
-- Nenhuma escrita em snapshot incompleto relevante. Reconsultar a issue/card, evidências e blockers antes de aplicar cada proposta; não avançar se houve alteração incompatível. Em caso de falha parcial, registrar o que foi confirmado e continuar na próxima execução apenas após revalidar. Um caso inconsistente não deve impedir relatório dos demais.
-- Reconciliador não executa release-sync completo (que também sincroniza branches), não cria merge, não faz push em branches protegidas nem deploy. Extrair somente regras de status/fechamento necessárias; manter sincronização de histórico no fluxo autorizado existente.
-
-### 3. Workflow e operação
-
-- Criar workflow independente dos required checks, acionado por schedule diário (06:17 UTC = 03:17 São Paulo na data do plano) e workflow_dispatch com dry-run por padrão. Adotar grupo de concorrência único para reconciliações do workflow, sem cancelamento de execução em andamento. Avaliar trigger seguro para PR/release concluído; usar somente código confiável da branch protegida, sem checkout/execução de código ou comandos oriundos de PRs ou comentários.
-- Schedule e workflow_dispatch dependem da disponibilidade do workflow na branch padrão. Entregar via fluxo normal de PR/develop/release. Inicialmente agendamento somente de auditoria; habilitar auto-heal agendado após validar a causa raiz, permissões e execução controlada com gdev. A automação periódica de escrita deve ser efetivamente validada após essa ativação; não declarar o requisito entregue apenas com dry-run.
-- Verificar permissões reais para organization Project, leitura de PRs/actions/contents e escrita de status/fechamento. Não presumir que GITHUB_TOKEN tem acesso de escrita ao Project da organização. Usar mecanismo de autenticação existente e autorizado, com menor privilégio; se indisponível, reportar bloqueio de ativação, manter auditoria/CLI assistida quando autorizada e não criar/solicitar exposição de credenciais. Não modificar proteções.
-- Relatório no summary/artifact da execução com acesso e retenção restritos ao projeto, sem duplicar comentários ou registrar segredos. Falhas explícitas na execução da auditoria, não nos checks obrigatórios de PR.
-- Reconciliação inicial: revalidar todos os 13 casos e evidências atuais. Executar dry-run, revisar propostas, aplicar somente as determinísticas com autorização do plano e precondições válidas, reler imediatamente e em nova rodada para confirmar que não retornaram a Backlog. As #55/#56/#57 sem tipo devem permanecer como pendência humana, não virar cards por inferência. Se causa raiz ou concorrência não estiverem resolvidas, manter escrita suspensa e reportar.
-- Documentar configuração, operação, falhas, evidências, recuperação e ativação em docs/sdd-implementation.md e docs/development-workflow.md; atualizar AGENTS/CONTRIBUTING se os comandos ou regras operacionais mudarem.
-
-## Impactos e dependências
-
-- Arquivos previstos: scripts/sdd/core.mjs, status.mjs, from-issue.mjs, fast-track.mjs, pr-create.mjs, pr-sync.mjs, release-sync.mjs, novo reconcile.mjs/módulos de apoio e testes; .github/workflows/sdd-reconcile.yml; configuração/documentação estritamente necessárias. Sem mudanças de produto, migrations ou novas bibliotecas.
-- Estado de Project e GitHub real continua fonte de verdade, com evidências complementares em commits e registros do fluxo. Sem blockers nativos na consulta inicial.
-- Limitações conhecidas: causa raiz não comprovada; disponibilidade da API/histórico de workflows nativos e escopos da credencial do Actions ainda a validar. Não alterar configuração do Project em produção sem diagnóstico, autorização e verificação.
-- Risco residual de corrida externa sem escrita condicional atômica: operar de modo conservador, restringir auto-heal a casos seguros comprovados; reportar o restante. Nenhuma promessa de eliminar toda inconsistência futura.
+1. Atualizar a branch do PR #126 com origin/develop via merge, preservando alterações publicadas e os workflows do gdev. Resolver conflitos pontualmente: #142 já corrigiu o teste de versão da API; #132 ajustou buffers do CLI. Preservar o comportamento validado das duas correções, sem restaurar código obsoleto. Não reescrever histórico nem fazer push forçado.
+2. Manter core.mjs, verificações de Priority, paginação de cards, idempotência, leitura antes/depois da escrita e retries limitados de leitura. Tratar card arquivado/duplicado e divergências observadas como erro; evitar escrita cega ou repetição de mutação incerta. Revalidar status terminal antes de fechar a Issue, inclusive no retry. Não prometer atomicidade: não há CAS para o Status. Para início parcial, orientar a retomada da mesma branch/spec com validação de identidade e comandos existentes; automatizar recuperação apenas se indispensável para preservar o contrato, sem recriar artefatos nem conceder aprovação.
+3. Reduzir reconcile.mjs a uma consulta paginada de issues e cards, com Priority lida da fonte nativa. Identificar conflitos por issue, não interromper outras por card duplicado. Produzir JSON com identificadores, códigos de achado, estado observado e recomendação de revisão humana; nenhuma proposta de Status alvo ou ação de escrita. Detectar:
+   - issue aberta SDD sem card, card sem Status ou com opção desconhecida, card duplicado ou arquivado com issue aberta;
+   - issue aberta SDD sem Priority válida; issue aberta sem tipo (exceto Team Access identificado); ignorar Task e demais tipos não SDD;
+   - Done sem fechamento completed, Rejected/Canceled sem fechamento not_planned, issue fechada com Status não terminal;
+   - opcionalmente, em escopo limitado, sinais objetivos de regressão nativa e atividade incompatível; nunca deduzir etapa por branch/PR.
+   Não confundir pendência normal de release com divergência. Falhas de coleta entram no relatório e resultam em código de saída não zero. Escopo por --issue N (repetível), default read-only e --dry-run compatível; recusar --apply, --advanced e --close-delivered antes de qualquer acesso. Eliminar os módulos de reconstrução histórica de gates/releases e respectivos testes exclusivos de escrita. Aproveitar testes de prevenção e fixtures realmente usados; não manter código morto.
+4. Manter sdd-tests.yml. Em sdd-reconcile.yml, preservar cron 24 5 * * * e execução manual na branch padrão, permissões mínimas, sem required check global. Produzir resultado agregado não sensível e distinguir auditoria limpa, com achados e coleta falha. Não disponibilizar detalhes do Project em logs/artefatos públicos; relatório detalhado só via CLI autenticada. Testar acesso com token padrão se viável; se insuficiente, solicitar credencial com leitura do Project, sem conceder escrita. O bot atual não tem escopo workflow: se alterações YAML forem rejeitadas, entregar arquivos exatos ao gdev para publicação autorizada, sem contornar proteção.
+5. Atualizar documentação operacional e descrição do PR, substituindo instruções de apply. Preservar cron :24 e horários definidos pelo gdev. Registrar limites e vínculo #125. Confirmar Sync with issue status na interface autenticada, sem alteração até autorização específica se estiver habilitado. Se indisponível, registrar evidência e limite; não inferir a configuração da divergência de valores.
 
 ## Validação
 
-- Usar node scripts/sdd/test.mjs e sandbox oficial com Git/PowerShell reais, GitHub simulado obrigatório, bloqueio de rede e fixtures descartáveis. Não desativar guards. Cobrir unitariamente regras de decisão e contratos de evidência, e E2E para os comandos existentes e novo reconciliador.
-- Casos obrigatórios: regressão a Backlog, card ausente/existente/duplicado, status ausente, Priority e tipo faltantes, quatro tipos elegíveis, paginação e respostas incompletas, reabertura, blockers, exclusões, PR aberto durante Specifying, PR fechado sem merge, merge em develop, release/deploy pendente/falho, entrega confirmada, Done aberto, alteração concorrente, falha parcial, retry, idempotência e dry-run sem mutação.
-- Cobrir cada um dos 13 casos da auditoria como fixture e registrar reconciliação real separadamente. Validar duas execuções consecutivas sem mutações adicionais e ausência de regressão na leitura posterior. Teste controlado real não faz parte da suíte automatizada; exige fixture/escopo autorizados e não toca issues não relacionadas.
-- Verificar YAML/workflow, diff, suite completa SDD e contrato do PR. Não usar required check global, nem relaxar gates. Registrar bloqueios da infraestrutura ou validações indisponíveis.
+- Executar a sandbox obrigatória node scripts/sdd/test.mjs, sem rede real ou credenciais; usar fixtures para card ausente/duplicado/arquivado, status terminal incoerente, Priority ausente, tipo ausente, falha de coleta e flags de escrita recusadas. Confirmar nenhuma mutação para todos os cenários de auditoria.
+- Revalidar testes de core/status/from-issue/fast-track/pr-sync/release-sync, incluindo no-op, falha parcial, divergência concorrente observada e leitura posterior. Manter testes #132/#142. Rodar git diff --check e suite completa no GitHub Actions. Verificar relatório agregado sem conteúdo privado.
+- Em fixture controlada autorizada, verificar persistência da transição e ausência de regressão após janela de observação; não executar mutações contra issues de produto. Registrar resultado e limitações. Auditoria real somente leitura, comparar com as 60 issues/cards consultadas em 16/12 e reportar casos novos sem corrigir.
+- Reavaliar achados CodeRabbit conforme o novo escopo: correções de auditoria/duplicidade e prevenção de fechamento concorrente continuam aplicáveis; regras de escrita histórica excluídas não se aplicam após remoção. Verificar cada comentário antes de resolver. Não aprovar PR pelo agente.
+- Validação da agenda/credencial na branch padrão depende de integração e release autorizadas. Não ativar escrita periódica nem declarar execução em produção concluída antes da validação real.
 
-## Constitution check
+## Aprovações e entrega
 
-High Risk aprovado; spec aprovada em fb7b8c2; plano exige aprovação separada. Uma issue #95, branch e spec. Não inferir aprovação de artefatos, não criar issues de tasks e não efetuar merge/deploy nem modificar proteções. Consultar GitHub e dependências novamente antes de iniciar tasks. A reconciliação não substitui gates humanos. Status Specifying até os gates exigidos.
-
-## Aprovação humana
-
-Plano aprovado explicitamente antes de tasks/implementação.
-
-Aprovação do plano: gdev solicitante, 27/11/2026, resposta explícita "aprovo" ao plano publicado em 124647d.
+A revisão da spec foi apresentada no commit c8a17a9; o gdev solicitou acesso à interface e continuidade em 16/12 (mensagens “acesse vc a interface e tudo mais o que precisar” e “continue”). A autorização cobre avançar com a revisão técnica, não aprovação antecipada de plano ainda não apresentado, PR ou release. Plano aguarda aprovação humana conforme constitution. Nenhum merge em develop/main, deploy ou alteração de configuração remota nesta fase.
