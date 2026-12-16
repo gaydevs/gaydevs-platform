@@ -15,7 +15,8 @@ class AuthenticatedSessionManager
 {
     public function establish(Request $request, User $user, AuthenticatedSession $authenticatedSession): void
     {
-        app(ApplicantSessions::class)->clear($request, 'member_login');
+        // The candidate session was already ended with the accepted code (VerifyLoginOtp); only its cookie goes here.
+        app(ApplicantSessions::class)->forgetCookie();
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
         $request->session()->put(AuthenticatedSession::SESSION_KEY, $authenticatedSession->id);

@@ -128,6 +128,11 @@ class ApplicantSessions
     public function clear(Request $request, string $reason): void
     {
         $this->revoke($request, $reason);
+        $this->forgetCookie();
+    }
+
+    public function forgetCookie(): void
+    {
         Cookies::queue($this->cookie('', true));
     }
 

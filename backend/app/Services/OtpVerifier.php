@@ -9,6 +9,7 @@ use App\Enums\OtpRequestStatus;
 use App\Models\AuthenticatedSession;
 use App\Models\OtpRequest;
 use App\Models\VisitorObservation;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -23,6 +24,7 @@ class OtpVerifier
         string $code,
         ?string $ip,
         VisitorObservation $observation,
+        ?Closure $whenAccepted = null,
     ): OtpVerification {
         $rateLimitKey = 'otp-verify:ip:'.($ip ?? 'unknown');
         $rateLimit = (int) config('passwordless.rate_limits.verify_per_ip.max_attempts');
@@ -40,6 +42,7 @@ class OtpVerifier
             $code,
             $observation,
             $rateLimited,
+            $whenAccepted,
         ): OtpVerification {
             $otpRequest = OtpRequest::query()
                 ->with('user')
@@ -105,6 +108,10 @@ class OtpVerifier
                     'last_seen_at' => $acceptedAt,
                 ]);
                 $this->otp->accept($otpRequest, $acceptedAt);
+                // Work the login depends on runs here: if it fails, the code is not spent and can be tried again.
+                if ($whenAccepted !== null) {
+                    $whenAccepted();
+                }
 
                 return $this->record(
                     $otpRequest,

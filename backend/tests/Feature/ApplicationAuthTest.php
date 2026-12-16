@@ -17,6 +17,7 @@ use App\Services\ApplicationTerms;
 use App\Services\EmailRateLimiter;
 use App\Services\EmailSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -295,6 +296,33 @@ test('member login revokes a candidate cookie without granting candidate access'
         ->and(DB::table('applicant_sessions')->where('applicant_id', $candidate->id)->value('end_reason'))->toBe('member_login');
     $this->assertAuthenticatedAs($member);
     $this->getJson('/applications/session')->assertUnauthorized();
+});
+
+test('if the candidate session cannot be ended, member login fails and the same code works afterwards', function () {
+    $candidate = Applicant::factory()->draft()->create();
+    $token = app(ApplicantSessions::class)->issue($candidate);
+    $member = User::factory()->create();
+    $login = OtpRequest::factory()->for($member)->create();
+    app()->instance(ApplicantSessions::class, new class extends ApplicantSessions
+    {
+        public function revoke(Request $request, string $reason): void
+        {
+            throw new RuntimeException('applicant sessions unavailable');
+        }
+    });
+    $this->withoutExceptionHandling();
+    expect(fn () => $this->withCookie(ApplicantSessions::COOKIE, $token)->postJson('/auth/verify', ['otp_request_id' => $login->id, 'code' => '123456']))
+        ->toThrow(RuntimeException::class);
+    expect($login->fresh()->status)->not->toBe(OtpRequestStatus::Used)
+        ->and(AuthenticatedSession::query()->exists())->toBeFalse()
+        ->and(DB::table('applicant_sessions')->where('applicant_id', $candidate->id)->whereNull('ended_at')->exists())->toBeTrue();
+    $this->assertGuest('web');
+
+    app()->forgetInstance(ApplicantSessions::class);
+    $this->withExceptionHandling();
+    $this->withCookie(ApplicantSessions::COOKIE, $token)->postJson('/auth/verify', ['otp_request_id' => $login->id, 'code' => '123456'])->assertNoContent();
+    $this->assertAuthenticatedAs($member);
+    expect(DB::table('applicant_sessions')->where('applicant_id', $candidate->id)->value('end_reason'))->toBe('member_login');
 });
 
 test('expired registration code leaves application unverified', function () {
