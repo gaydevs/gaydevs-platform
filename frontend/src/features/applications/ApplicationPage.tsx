@@ -208,16 +208,23 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   // The token triggers exactly one request; the email and consent are fixed during verification.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[checking,token])
+  // The code request already verified: it is used up and the candidate cookie is set, so a failed load retries without it.
+  const [verifiedRequest, setVerifiedRequest] = useState<string | null>(null)
+  const verified = challenge !== null && verifiedRequest === challenge.otp_request_id
+  // Load the application before leaving the code screen, so no intermediate screen flashes.
+  const loadVerified = async () => {
+    const candidate = await api.getCandidate()
+    setChallenge(null);setEmail('');setToken('')
+    restore(candidate, terms ?? undefined);await onMemberRefresh()
+  }
   const verify = (code: string) => run(async () => {
     if(!challenge)return
     let result
     try {result=await api.verifyCode(challenge.otp_request_id, code, entryConsents, openedDocuments.current, scrolledDocuments.current)}
     catch (e) {setOtpAttempt(a=>a+1);setOtpShake(true);throw e}
-    // Load the application before leaving the code screen, so no intermediate screen flashes.
-    const candidate = result.status==='member' ? null : await api.getCandidate()
-    setChallenge(null);setEmail('');setToken('')
-    if(result.status==='member'){setMember(true);return}
-    restore(candidate, terms ?? undefined);await onMemberRefresh()
+    if(result.status==='member'){setChallenge(null);setEmail('');setToken('');setMember(true);return}
+    setVerifiedRequest(challenge.otp_request_id)
+    await loadVerified()
   })
   const versionFor = (key: string) => terms?.consents.find(consent => consent.key === key)?.version ?? ''
   // Check labels come from the database (the exact words accepted). Entry checks: the label minus the link part.
@@ -379,6 +386,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
         <div className={`application-reveal${error ? ' application-reveal--open' : ''}`} aria-hidden={!error}>
           <div><p role={error ? 'alert' : undefined} className="login-error">{error || entryErrorText}</p></div>
         </div></> :
+        verified ? <button type="button" className="action-link" disabled={busy} onClick={()=>act('load', loadVerified)}>{actionLabel('load','tentar novamente')}</button> :
         <><ul className="application-notes"><li>📩 enviamos um código</li><li>⏳ expira em 10 minutos</li></ul><OtpCodeInput hideLegend clearSignal={otpAttempt} disabled={busy} shake={otpShake} onComplete={code=>void verify(code)} onInput={()=>{setError('');setOtpShake(false)}} /></>}
         {/* No resend: "voltar" returns to the initial e-mail screen to restart. */}{!checking && challenge && <>{<button type="button" className="action-link" onClick={()=>{setChallenge(null);setToken('');setError('');setOtpShake(false);setWidgetKey(k=>k+1)}}>voltar</button>}</>}
       </> : <>

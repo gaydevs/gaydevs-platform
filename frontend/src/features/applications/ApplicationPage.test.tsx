@@ -676,6 +676,26 @@ test('a member confirming the code is sent to the member login, without loading 
   expect(onLogin).toHaveBeenCalledOnce()
 })
 
+test('if the application fails to load after a correct code, "tentar novamente" loads it without the code again',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.issueCode).mockResolvedValue({otp_request_id:'otp',expires_at:new Date(Date.now()+600000).toISOString()})
+  vi.mocked(api.verifyCode).mockResolvedValue({status:'draft'})
+  page()
+  await toSecurityCheck(ui)
+  await ui.click(screen.getByRole('button',{name:'validar antispam'}))
+  await screen.findByLabelText('dígito 1 do código')
+  vi.mocked(api.getCandidate).mockRejectedValueOnce(new ApiError('Serviço indisponível.',503))
+  await ui.keyboard('123456')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Serviço indisponível.')
+  // The code was used up: no code field to type it again, only the way to load the application.
+  expect(screen.queryByLabelText('dígito 1 do código')).not.toBeInTheDocument()
+  vi.mocked(api.getCandidate).mockResolvedValueOnce(draft)
+  await ui.click(screen.getByRole('button',{name:'tentar novamente'}))
+  expect(await screen.findByRole('heading',{name:'quem é você?'})).toBeVisible()
+  expect(api.verifyCode).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
 test('an approved application shows the member login instead of the journey',async()=>{
   vi.mocked(api.getCandidate).mockResolvedValue({status:'approved'})
   page()
