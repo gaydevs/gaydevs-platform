@@ -59,6 +59,7 @@ Fluxo: SDD normal, High Risk. Executar em ambiente isolado; manter tasks neste a
 - [x] T057 — A política de privacidade fica só no diálogo `#privacy`, que abre sobre qualquer página; não há rota `/privacy`. Spec, plano, `qa.md` e `docs/privacy-operations.md` citavam uma rota `/privacy` que nunca existiu e passam a citar `#privacy`. Decisão do gdev solicitante em 2026-12-16, a partir de achado do CodeRabbit no PR #121.
 - [x] T058 — Login de membro pelo cabeçalho no `/apply`: a ida para a página inicial acontece depois que o diálogo de login fecha (antes o fechamento restaurava o endereço `/apply` com a página inicial na tela, e recarregar voltava ao `/apply`). Achado do CodeRabbit no PR #121, corrigido em 2026-12-16; teste Vitest.
 - [x] T059 — Perfis: o backend aceita o esquema `https` em qualquer caixa (`HTTPS://linkedin.com/in/...` era recusado); `http` continua recusado em qualquer caixa, e as demais conferências (host, caminho, credenciais, porta, query) não mudaram. Achado do CodeRabbit no PR #121, corrigido em 2026-12-16; testes Pest.
+- [x] T060 — Data de nascimento em 29 de fevereiro: o limite de 120 anos usa subtração de anos sem transbordo (backend `subYearsNoOverflow`, e o mesmo corte no mínimo do campo de data); em 2028-02-29, quem nasceu em 1907-03-01 (120 anos) era recusado e passa a ser aceito, e 1907-02-28 (121 anos) continua recusado. Achado do CodeRabbit no PR #121, corrigido em 2026-12-16; testes Pest e Vitest.
 
 ### Infraestrutura e documentação (PLAN-20)
 

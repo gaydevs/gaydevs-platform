@@ -39,7 +39,7 @@ class ApplicationData
 
         return Validator::make($data, [
             'birth_date' => ['required', 'string', 'date_format:Y-m-d', 'before_or_equal:'.$today->toDateString(),
-                'after:'.$today->subYears(self::MAX_AGE + 1)->toDateString()],
+                'after:'.$today->subYearsNoOverflow(self::MAX_AGE + 1)->toDateString()],
         ], [
             'birth_date.required' => 'Informe sua data de nascimento.',
             'birth_date.*' => 'Informe uma data de nascimento válida.',

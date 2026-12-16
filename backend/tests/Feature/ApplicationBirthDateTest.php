@@ -84,6 +84,16 @@ test('born today and up to 120 years of age are accepted as dates', function (st
     '120 years' => ['1905-12-07', false],
 ]);
 
+test('on February 29 the oldest accepted birth date is March 1, 121 years before', function (string $date, bool $accepted) {
+    $this->travelTo(CarbonImmutable::parse('2028-02-29 12:00:00', 'America/Sao_Paulo'));
+    $a = birthCandidate($this);
+    $response = saveBirthDate($this, $a, $date);
+    $accepted ? $response->assertOk() : $response->assertUnprocessable()->assertJsonValidationErrors('birth_date');
+})->with([
+    '120 years old (birthday tomorrow)' => ['1907-03-01', true],
+    '121 years old' => ['1907-02-28', false],
+]);
+
 test('the 18th birthday counts from the day itself', function (string $date, bool $minor) {
     $a = birthCandidate($this);
     saveBirthDate($this, $a, $date)->assertOk()->assertJsonPath('minor', $minor)

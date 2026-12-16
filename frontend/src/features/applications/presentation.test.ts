@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Session } from './api'
-import { adminReviewItems, ageOn, displayWhatsapp, documentScrollPercent, emptyFields, formatBirthDate, handleValue, matchingSuggestions, nextPhoneDigits, originOptions, progress, reviewItems, steps, titles, zodiacSign } from './presentation'
+import { adminReviewItems, ageOn, birthDateLimits, displayWhatsapp, documentScrollPercent, emptyFields, formatBirthDate, handleValue, matchingSuggestions, nextPhoneDigits, originOptions, progress, reviewItems, steps, titles, zodiacSign } from './presentation'
 
 test('the reading ends when the last paragraph is fully visible, counting the border of the viewport', () => {
   const viewport = { scrollHeight: 1000, clientHeight: 200, scrollTop: 100, clientTop: 10, getBoundingClientRect: () => ({ top: 50 }) } as unknown as HTMLElement
@@ -156,4 +156,17 @@ test('the admin sees the e-mail linked and a dash for what is missing', () => {
 test('a stored number that is missing or cannot be parsed is shown as is', () => {
   expect(displayWhatsapp(null)).toBe('')
   expect(displayWhatsapp('+999')).toBe('+999')
+})
+
+test.each([
+  ['2026-12-06', '1905-12-07'],
+  ['2028-02-29', '1907-03-01'],
+  ['2028-03-01', '1907-03-02'],
+  ['2027-01-31', '1906-02-01'],
+  ['2026-12-31', '1906-01-01'],
+])('on %s the oldest birth date in the input is %s (120 years old)', (today, min) => {
+  const [y, m, d] = today.split('-').map(Number)
+  const limits = birthDateLimits(new Date(y, m - 1, d))
+  expect(limits).toEqual({ max: today, min })
+  expect(ageOn(min, new Date(y, m - 1, d))).toBe(120)
 })

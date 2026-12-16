@@ -38,8 +38,13 @@ export function ageOn(birthDate: string | null | undefined, today = new Date()):
   const beforeBirthday = month < born.month || (month === born.month && today.getDate() < born.day)
   return today.getFullYear() - born.year - (beforeBirthday ? 1 : 0)
 }
-/** Limits of the date input: today and the oldest day of someone 120 years old. */
-export const birthDateLimits = (today = new Date()) => ({max: isoDay(today), min: isoDay(new Date(today.getFullYear() - 121, today.getMonth(), today.getDate() + 1))})
+/** Limits of the date input: today and the oldest day of someone 120 years old, the day after the 121st birthday
+ * (on February 29 that birthday is February 28, like the server's subYearsNoOverflow). */
+export function birthDateLimits(today = new Date()) {
+  const year = today.getFullYear() - 121
+  const day = Math.min(today.getDate(), new Date(year, today.getMonth() + 1, 0).getDate())
+  return {max: isoDay(today), min: isoDay(new Date(year, today.getMonth(), day + 1))}
+}
 export const formatBirthDate = (value: string | null | undefined) => {
   const born = birthParts(value)
   return born ? `${pad(born.day)}/${pad(born.month)}/${born.year}` : ''
