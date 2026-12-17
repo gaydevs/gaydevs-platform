@@ -91,7 +91,8 @@ function pollSuggestion(overrides: Partial<PollSuggestion> = {}): PollSuggestion
     id: 'poll-2',
     slug: 'outra-enquete',
     question: 'Qual filme assistir?',
-    started_at: '2026-10-20T12:00:00.000Z',
+    created_at: '2026-10-20T12:00:00.000Z',
+    started_at: null,
     started_on: null,
     options_count: 4,
     total_votes: 8,
@@ -350,6 +351,20 @@ describe('poll presentation', () => {
     expect(screen.getByRole('alert').parentElement).toHaveClass('poll-form__submit-area')
     await ui.click(screen.getByRole('textbox', { name: 'Pergunta' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('uses creation time on cards, details and suggestions even without legacy dates', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-10-27T12:00:00Z'))
+    const item = poll({ started_at: null, started_on: null })
+    const { rerender } = render(<PollCard item={item} path="/polls/qual-jogo" onNavigate={vi.fn()} />)
+    expect(screen.getByText('iniciada há 2 horas')).toBeInTheDocument()
+
+    rerender(<PollDetail poll={item} user={user} onLogin={vi.fn()} onUpdated={vi.fn()} />)
+    expect(screen.getByText('iniciada há 2 horas')).toBeInTheDocument()
+
+    rerender(<PollCard item={{ ...pollSuggestion(), closed: false, closed_at: null }} compact path="/polls/outra-enquete" onNavigate={vi.fn()} />)
+    expect(screen.getByText('iniciada há 1 semana')).toBeInTheDocument()
   })
 
   it('does not expose the audit action from the poll list card', () => {
