@@ -3,6 +3,9 @@
 inheritance: true
 reviews:
   auto_review:
+    # Only the default branch (main) is reviewed automatically; work PRs target develop.
+    base_branches:
+      - "develop"
     # Release PRs (develop -> main) only promote code already reviewed in the work PRs to develop.
     # Ask for a review by hand with "@coderabbitai review" if one is needed.
     ignore_title_keywords:
