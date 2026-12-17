@@ -15,6 +15,8 @@ class AuthenticatedSessionManager
 {
     public function establish(Request $request, User $user, AuthenticatedSession $authenticatedSession): void
     {
+        // The candidate session was already ended with the accepted code (VerifyLoginOtp); only its cookie goes here.
+        app(ApplicantSessions::class)->forgetCookie();
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
         $request->session()->put(AuthenticatedSession::SESSION_KEY, $authenticatedSession->id);
@@ -47,7 +49,7 @@ class AuthenticatedSessionManager
             'end_reason' => 'logout',
         ]);
 
-        $this->invalidateWebSession($request);
+        $this->clearApplicantThenInvalidate($request, 'member_logout');
     }
 
     public function logoutAll(Request $request): void
@@ -63,7 +65,7 @@ class AuthenticatedSessionManager
         $this->attributeObservation($request, authenticatedSession: $authenticatedSession);
         $this->endAllWebSessions($user, 'logout_all');
 
-        $this->invalidateWebSession($request);
+        $this->clearApplicantThenInvalidate($request, 'member_logout_all');
     }
 
     public function terminateForInactiveUser(Request $request, User $user): void
@@ -115,6 +117,16 @@ class AuthenticatedSessionManager
             ->where('user_id', $request->user()?->getAuthIdentifier())
             ->whereNull('ended_at')
             ->first();
+    }
+
+    // The member is signed out even if ending the candidate session fails; that failure still fails the request.
+    private function clearApplicantThenInvalidate(Request $request, string $reason): void
+    {
+        try {
+            app(ApplicantSessions::class)->clear($request, $reason);
+        } finally {
+            $this->invalidateWebSession($request);
+        }
     }
 
     private function invalidateWebSession(Request $request): void

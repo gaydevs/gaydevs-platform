@@ -1,7 +1,8 @@
 import type { AuthenticatedUser } from './auth/api'
 import type { Poll, PollOption } from './pollsApi'
 
-export function elapsedPollTime(timestamp: string | null, dateOnly: string | null, prefix: 'iniciada' | 'encerrada'): string {
+/** Relative time with a leading verb ("iniciada há 3 dias", "enviada agora"); also used by the applicants area. */
+export function elapsedPollTime(timestamp: string | null, dateOnly: string | null, prefix: string): string {
   const moment = dateOnly ? new Date(`${dateOnly}T00:00:00Z`) : timestamp ? new Date(timestamp) : null
   if (!moment || Number.isNaN(moment.getTime())) return `${prefix} recentemente`
   const elapsedMs = Math.max(0, Date.now() - moment.getTime())

@@ -1,9 +1,34 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
+// Platform base: Vite's BASE_URL and, through __PLATFORM_BASE__, the route matching (src/routes.ts).
+// Vitest always runs with BASE_URL '/', so routes read this constant instead.
+const base = '/gaydevs/platform/'
+
+/**
+ * Vite only serves the base with its trailing slash ("did you mean to visit /gaydevs/platform/?").
+ * Redirect /gaydevs/platform to /gaydevs/platform/ in dev and preview, as Apache already does in production.
+ */
+function redirectBaseWithoutSlash(): Plugin {
+  const bare = base.replace(/\/$/, '')
+  const redirect: Connect.NextHandleFunction = (request, response, next) => {
+    const [path, query] = (request.url ?? '').split(/\?(.*)/s)
+    if (path !== bare) return next()
+    response.statusCode = 302
+    response.setHeader('Location', query ? `${base}?${query}` : base)
+    response.end()
+  }
+  return {
+    name: 'redirect-base-without-slash',
+    configureServer: (server) => { server.middlewares.use(redirect) },
+    configurePreviewServer: (server) => { server.middlewares.use(redirect) },
+  }
+}
+
 export default defineConfig({
-  plugins: [react()],
-  base: '/gaydevs/platform/',
+  plugins: [react(), redirectBaseWithoutSlash()],
+  base,
+  define: { __PLATFORM_BASE__: JSON.stringify(base) },
   server: {
     // Permite testar o frontend em celulares e outros dispositivos da LAN.
     // O backend continua sendo acessado pelo proxy local abaixo.

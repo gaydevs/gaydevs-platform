@@ -9,12 +9,13 @@
     ],
     "license": "MIT",
     "require": {
+        "php": "^8.3",
         "geoip2/geoip2": "^3.2",
+        "giggsey/libphonenumber-for-php": "^9.0",
         "laravel/framework": "^13.0",
         "laravel/sanctum": "^4.3",
         "laravel/tinker": "^3.0",
-        "luvittor/geoip-updater": "^0.1.0",
-        "php": "^8.3"
+        "luvittor/geoip-updater": "^0.1.0"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
