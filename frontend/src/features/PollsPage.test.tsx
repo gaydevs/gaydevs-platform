@@ -499,12 +499,12 @@ describe('poll presentation', () => {
     vi.mocked(getPollAudit).mockResolvedValue({
       poll: { id: 'poll-1', slug: 'qual-jogo', question: 'Qual jogo?', creator: { id: 'creator', name: 'Criador' }, created_at: '2026-10-19T12:00:00.000Z', closed_at: '2026-10-23T12:00:00.000Z' },
       events: [
-        { id: 'poll-created', type: 'poll_created', actor: { id: 'creator', name: 'Criador' }, at: '2026-10-19T12:00:00.000Z' },
-        { id: 'option-created', type: 'option_added', option_id: '1', option_label: 'Primeiro', actor: { id: 'creator', name: 'Criador' }, at: '2026-10-19T12:01:00.000Z' },
-        { id: 'vote-created', type: 'vote_recorded', vote_id: 1, option_id: '1', option_label: 'Primeiro', actor: { id: 'user-1', name: 'Luciano Vettoretti' }, at: '2026-10-20T12:00:00.000Z' },
-        { id: 'vote-canceled', type: 'vote_canceled', vote_id: 1, option_id: '1', option_label: 'Primeiro', actor: { id: 'user-1', name: 'Luciano Vettoretti' }, at: '2026-10-21T12:00:00.000Z', cancellation_reason: 'replaced' },
-        { id: 'anonymous-vote', type: 'vote_recorded', vote_id: 2, option_id: '2', option_label: 'Segundo', actor: null, at: '2026-10-22T12:00:00.000Z' },
         { id: 'poll-closed', type: 'poll_closed', actor: null, at: '2026-10-23T12:00:00.000Z' },
+        { id: 'anonymous-vote', type: 'vote_recorded', vote_id: 2, option_id: '2', option_label: 'Segundo', actor: null, at: '2026-10-22T12:00:00.000Z' },
+        { id: 'vote-canceled', type: 'vote_canceled', vote_id: 1, option_id: '1', option_label: 'Primeiro', actor: { id: 'user-1', name: 'Luciano Vettoretti' }, at: '2026-10-21T12:00:00.000Z', cancellation_reason: 'replaced' },
+        { id: 'vote-created', type: 'vote_recorded', vote_id: 1, option_id: '1', option_label: 'Primeiro', actor: { id: 'user-1', name: 'Luciano Vettoretti' }, at: '2026-10-20T12:00:00.000Z' },
+        { id: 'option-created', type: 'option_added', option_id: '1', option_label: 'Primeiro', actor: { id: 'creator', name: 'Criador' }, at: '2026-10-19T12:01:00.000Z' },
+        { id: 'poll-created', type: 'poll_created', actor: { id: 'creator', name: 'Criador' }, at: '2026-10-19T12:00:00.000Z' },
       ],
     })
     render(<PollAuditDialog poll={poll()} onClose={vi.fn()} />)
@@ -520,19 +520,26 @@ describe('poll presentation', () => {
     expect(screen.getByText('voto sem identificação')).toBeInTheDocument()
     expect(screen.getByText(/substituído por outro voto/)).toBeInTheDocument()
 
+    const firstEvent = () => document.querySelector('.poll-audit-entry')
+    expect(firstEvent()).toHaveTextContent('Enquete encerrada')
     const filter = screen.getByRole('combobox', { name: 'filtrar auditoria' })
     expect(screen.queryByText('Filtrar auditoria')).not.toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Primeiro' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Luciano Vettoretti' })).toBeInTheDocument()
     fireEvent.change(filter, { target: { value: 'option:1' } })
+    expect(firstEvent()).toHaveTextContent('Voto cancelado: Primeiro')
     expect(screen.getByText('Voto registrado: Primeiro')).toBeInTheDocument()
     expect(screen.queryByText('Voto registrado: Segundo')).not.toBeInTheDocument()
     expect(screen.queryByText('Enquete adicionada')).not.toBeInTheDocument()
 
     fireEvent.change(filter, { target: { value: 'user:user-1' } })
+    expect(firstEvent()).toHaveTextContent('Voto cancelado: Primeiro')
     expect(screen.getByText('Voto registrado: Primeiro')).toBeInTheDocument()
     expect(screen.getByText('Voto cancelado: Primeiro')).toBeInTheDocument()
     expect(screen.queryByText('Opção adicionada: Primeiro')).not.toBeInTheDocument()
+
+    fireEvent.change(filter, { target: { value: 'all' } })
+    expect(firstEvent()).toHaveTextContent('Enquete encerrada')
   })
 
   it('shows audit skeletons while the audit is loading', () => {
