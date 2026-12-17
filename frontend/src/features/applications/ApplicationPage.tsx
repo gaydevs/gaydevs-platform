@@ -188,7 +188,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
       if(e instanceof ApiError) {
         setFieldErrors(e.errors ?? {})
         if(e.status===401) {restore(null);setChallenge(null);setToken('');setWidgetKey(k=>k+1)}
-        if(e.status===409) {try {await reload()} catch { /* preserve original error */ }}
+        // The conflict message says the screen now shows the current application; if it could not be loaded, say that instead.
+        if(e.status===409) {try {await reload()} catch(failure) {setError(messageForApiError(failure))}}
       }
       if(rethrow) throw e
     } finally {setBusy(false)}

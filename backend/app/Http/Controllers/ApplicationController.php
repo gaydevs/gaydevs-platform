@@ -19,7 +19,10 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ApplicationController extends Controller
 {
-    private const STALE = 'Etapa ou revisão incompatível. Atualize a candidatura.';
+    // The wizard reloads the application on a 409, so the messages say what the screen shows now.
+    private const STALE = 'A candidatura mudou em outra aba ou dispositivo. Esta tela agora mostra a versão atual.';
+
+    private const OTHER_APPLICATION = 'Esta aba mostrava outra candidatura. Agora ela mostra a do último e-mail confirmado neste navegador.';
 
     public function __construct(private ApplicationData $data, private ApplicationTerms $terms,
         private ApplicantLifecycle $lifecycle, private ApplicantSessions $sessions,
@@ -157,7 +160,7 @@ class ApplicationController extends Controller
     private function ensureShown(Request $request, Applicant $applicant): void
     {
         if ($request->input('application_id') !== $applicant->id) {
-            throw new ConflictHttpException(self::STALE);
+            throw new ConflictHttpException(self::OTHER_APPLICATION);
         }
     }
 

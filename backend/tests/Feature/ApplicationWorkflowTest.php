@@ -125,8 +125,11 @@ test('a tab still showing another application cannot change the one in the sessi
 
     $identification = ['revision' => $current->revision, 'first_name' => 'Aba', 'last_name' => 'Antiga'];
     $this->patchJson('/applications/steps/identification', ['application_id' => $shown->id, ...$identification])
-        ->assertConflict()->assertJsonPath('message', 'Etapa ou revisão incompatível. Atualize a candidatura.');
+        ->assertConflict()->assertJsonPath('message', 'Esta aba mostrava outra candidatura. Agora ela mostra a do último e-mail confirmado neste navegador.');
     $this->patchJson('/applications/steps/identification', $identification)->assertConflict();
+    // A revision that is not the current one, on the application the tab shows, is the ordinary conflict: the tab reloads it on its own.
+    $this->patchJson('/applications/steps/identification', ['application_id' => $current->id, ...$identification, 'revision' => $current->revision + 1])
+        ->assertConflict()->assertJsonPath('message', 'A candidatura mudou em outra aba ou dispositivo. Esta tela agora mostra a versão atual.');
     $this->postJson('/applications/submit', ['application_id' => $shown->id, 'revision' => $current->revision])->assertConflict();
     $this->postJson('/applications/submit', ['revision' => $current->revision])->assertConflict();
     expect($current->refresh()->first_name)->not->toBe('Aba')

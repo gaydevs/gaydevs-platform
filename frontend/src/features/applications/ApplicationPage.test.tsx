@@ -848,6 +848,17 @@ test('a conflict reloads the application where it really is and keeps the messag
   expect(api.getCandidate).toHaveBeenCalledTimes(2)
 })
 
+test('if the reload after a conflict fails, the page says so instead of the conflict message',async()=>{
+  const ui=userEvent.setup()
+  vi.mocked(api.getCandidate).mockResolvedValueOnce({...complete,current_step:'identification'}).mockRejectedValueOnce(new ApiError('Servidor indisponível.',503))
+  vi.mocked(api.saveStep).mockRejectedValue(new ApiError('Esta tela agora mostra a versão atual.',409))
+  page()
+  await screen.findByRole('heading',{name:'quem é você?'})
+  await ui.click(screen.getByRole('button',{name:'continuar'}))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Servidor indisponível.')
+  expect(screen.getByRole('alert')).not.toHaveTextContent('Esta tela agora mostra a versão atual.')
+})
+
 test('a failed security check offers "voltar", which keeps the e-mail to try again',async()=>{
   const ui=userEvent.setup()
   page()
