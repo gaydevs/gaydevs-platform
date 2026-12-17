@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import * as api from './api'
 import type { AdminTab, Detail, Page, Summary } from './api'
@@ -40,7 +40,9 @@ beforeEach(() => {
     disconnect() { this.record.disconnected = true }
   })
 })
-afterEach(() => { vi.resetAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals() })
+// Without Vitest globals RTL does not unmount by itself: a hook left mounted keeps its refresh interval running and
+// would answer with the next test's queued responses.
+afterEach(() => { cleanup(); vi.resetAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals() })
 
 /** Renders the list with an element at its end, as the page does. */
 const renderList = (tab: AdminTab = 'pending', onEmptyTab = vi.fn()) => {
