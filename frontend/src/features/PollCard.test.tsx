@@ -25,11 +25,13 @@ describe('PollCard', () => {
   it('shows the question as the card title, then when it started and its options and votes', () => {
     render(<PollCard item={item} path="/polls/qual-jogo" onNavigate={vi.fn()} />)
 
-    const card = screen.getByRole('link', { name: /Qual jogo\?/ })
-    expect(card.tagName).toBe('ARTICLE')
-    expect(card).toHaveAttribute('tabindex', '0')
+    // A native link named by the title covers the card, so the context menu can copy or open it.
+    const link = screen.getByRole('link', { name: 'Qual jogo? https://example.com/jogo' })
+    expect(link).toHaveAttribute('href', '/polls/qual-jogo')
+    const card = link.closest('article')
+    expect(card).not.toHaveAttribute('role')
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Qual jogo? https://example.com/jogo')
-    expect(card.textContent).toMatch(/iniciada (há|agora)/)
+    expect(card?.textContent).toMatch(/iniciada (há|agora)/)
     expect(screen.getByText('2 opções · 3 votos')).toBeVisible()
   })
 
@@ -39,16 +41,15 @@ describe('PollCard', () => {
     expect(screen.getByText('encerrada há 2 dias')).toBeVisible()
   })
 
-  it('navigates on a plain click on the card body; a modifier click opens a new tab instead', () => {
+  it('navigates in the app on a plain click; modifier and middle clicks are left to the browser', () => {
     const onNavigate = vi.fn()
     render(<PollCard item={item} path="/polls/qual-jogo" onNavigate={onNavigate} />)
+    const link = screen.getByRole('link', { name: 'Qual jogo? https://example.com/jogo' })
 
-    const open = vi.spyOn(window, 'open').mockReturnValue(null)
-    fireEvent.click(screen.getByText('2 opções · 3 votos'), { ctrlKey: true })
+    // Not prevented: the browser opens the link in a new tab or window.
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) expect(fireEvent.click(link, modifier)).toBe(true)
     expect(onNavigate).not.toHaveBeenCalled()
-    // Ctrl/⌘ click opens the poll in a new tab instead.
-    expect(open).toHaveBeenCalledWith('/polls/qual-jogo', '_blank', 'noopener')
-    fireEvent.click(screen.getByText('2 opções · 3 votos'))
+    expect(fireEvent.click(link)).toBe(false)
     expect(onNavigate).toHaveBeenCalledWith('/polls/qual-jogo')
   })
 
@@ -56,7 +57,7 @@ describe('PollCard', () => {
     const cardRef = vi.fn()
     render(<PollCard item={item} path="/polls/qual-jogo" onNavigate={vi.fn()} cardRef={cardRef} />)
 
-    expect(cardRef).toHaveBeenCalledWith(screen.getByRole('link', { name: /Qual jogo\?/ }))
+    expect(cardRef).toHaveBeenCalledWith(document.querySelector('article.list-card'))
   })
 
   it('keeps links in the question external without navigating the card', async () => {
@@ -91,12 +92,14 @@ describe('PollCard', () => {
     expect(screen.queryByText('aberta e sem seu voto')).not.toBeInTheDocument()
   })
 
-  it.each(['Enter', ' '])('supports keyboard navigation with %s', (key) => {
+  it('opens with the keyboard like any link: Tab reaches it and Enter follows it', async () => {
     const onNavigate = vi.fn()
+    const user = userEvent.setup()
     render(<PollCard item={item} path="/polls/qual-jogo" onNavigate={onNavigate} />)
 
-    const card = document.querySelector('article.list-card') as HTMLElement
-    fireEvent.keyDown(card, { key })
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Qual jogo? https://example.com/jogo' })).toHaveFocus()
+    await user.keyboard('{Enter}')
 
     expect(onNavigate).toHaveBeenCalledWith('/polls/qual-jogo')
   })

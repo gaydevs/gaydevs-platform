@@ -28,6 +28,9 @@ const renderDetail=(value:Detail=detail)=>{
   return render(<AdminApplications id="candidate" user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()}/>)
 }
 
+/** The list card around its link. */
+const cardOf=(link:HTMLElement)=>link.closest('article') as HTMLElement
+
 test('without a session the login dialog opens over the queue skeleton, like the polls',()=>{
   const onLogin=vi.fn()
   render(<AdminApplications user={null} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={onLogin}/>)
@@ -70,20 +73,21 @@ test('the pending tab shows cards like the poll cards, linking to each applicati
   // Tabs without applications are hidden (recusadas 0, outros 0).
   expect(within(tabs).getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['pendentes 2','em andamento 1','aprovadas 3'])
   expect(within(tabs).getByRole('tab',{name:'pendentes 2'})).toHaveAttribute('aria-selected','true')
-  const ana=screen.getByRole('link',{name:/Ana Souza/})
+  // Each card is covered by a native link named by the title.
+  const anaLink=screen.getByRole('link',{name:'Ana Souza'})
+  expect(anaLink).toHaveAttribute('href','/applicants/a1')
+  const ana=cardOf(anaLink)
   expect(within(ana).getByRole('heading',{level:2})).toHaveTextContent('Ana Souza')
   expect(within(ana).getByText('enviada há 3 dias')).toBeVisible()
   expect(within(ana).getByText('conheceu por amigo · quer colaborar')).toBeVisible()
   // Without origin or interest the card has no meta line.
-  const bruno=screen.getByRole('link',{name:/Bruno Lima/})
+  const bruno=cardOf(screen.getByRole('link',{name:/Bruno Lima/}))
   expect(within(bruno).getByText('enviada há 2 horas')).toBeVisible()
   expect(bruno.querySelector('p')).toBeNull()
-  await ui.click(ana)
+  await ui.click(anaLink)
   expect(onNavigate).toHaveBeenCalledWith('/applicants/a1')
-  // Same list card as the polls: Ctrl/⌘ click opens the application in a new tab.
-  const open=vi.spyOn(window,'open').mockReturnValue(null)
-  fireEvent.click(within(ana).getByRole('heading',{level:2}),{ctrlKey:true})
-  expect(open).toHaveBeenCalledWith('/applicants/a1','_blank','noopener')
+  // Same list card as the polls: a Ctrl/⌘ click is left to the browser, which opens a new tab.
+  expect(fireEvent.click(anaLink,{ctrlKey:true})).toBe(true)
   expect(onNavigate).toHaveBeenCalledTimes(1)
 })
 test('without any application there are no tabs, only a message',async()=>{
@@ -100,7 +104,7 @@ test('an empty pending tab opens the first tab with applications',async()=>{
   ]})
   render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()}/>)
   // Others: each card says its own status and what it means.
-  const card=await screen.findByRole('link',{name:/codigo@example\.test/})
+  const card=cardOf(await screen.findByRole('link',{name:/codigo@example\.test/}))
   expect(api.listApplications).toHaveBeenLastCalledWith('others',1,10)
   expect(window.location.search).toBe('?status=others')
   expect(screen.getByRole('tab',{name:'outros 1'})).toHaveAttribute('aria-selected','true')
@@ -137,13 +141,13 @@ test('tabs switch the list, keep the hero and remember the tab in the address',a
   expect(document.querySelectorAll('.skeleton-card')).toHaveLength(3)
   resolveDrafts(drafts)
   // A draft without a name shows the confirmed e-mail and where it stopped.
-  const unnamed=await screen.findByRole('link',{name:/nova@example\.test/})
+  const unnamed=cardOf(await screen.findByRole('link',{name:/nova@example\.test/}))
   expect(within(unnamed).getByText('em andamento')).toBeVisible()
   expect(within(unnamed).getByText('atualizada agora')).toBeVisible()
   expect(within(unnamed).getByText('parou em nome')).toBeVisible()
-  expect(within(screen.getByRole('link',{name:/Pedro Saraiva/})).getByText('parou em perfis')).toBeVisible()
+  expect(within(cardOf(screen.getByRole('link',{name:/Pedro Saraiva/}))).getByText('parou em perfis')).toBeVisible()
   // A minor stopped at the birth date is marked on the card.
-  expect(within(screen.getByRole('link',{name:/Caio Novo/})).getByText('parou em data de nascimento · menor de 18')).toBeVisible()
+  expect(within(cardOf(screen.getByRole('link',{name:/Caio Novo/}))).getByText('parou em data de nascimento · menor de 18')).toBeVisible()
   await ui.click(screen.getByRole('tab',{name:'pendentes 2'}))
   expect(window.location.search).toBe('')
 })
@@ -163,7 +167,7 @@ test('minors stopped by age have their own tab, after em andamento, only while t
   expect(api.listApplications).toHaveBeenLastCalledWith('minors',1,10)
   expect(window.location.search).toBe('?status=minors')
   // The card is the same as in "em andamento": where it stopped and the mark.
-  const caio=await screen.findByRole('link',{name:/Caio Novo/})
+  const caio=cardOf(await screen.findByRole('link',{name:/Caio Novo/}))
   expect(within(caio).getByText('em andamento')).toBeVisible()
   expect(within(caio).getByText('parou em data de nascimento · menor de 18')).toBeVisible()
   expect(screen.getByRole('link',{name:/Davi Jovem/})).toBeVisible()
@@ -187,7 +191,7 @@ test('decided tabs say when and by whom',async()=>{
     {id:'a1',first_name:'Lucas',last_name:'Bastos',status:'approved',submitted_at:new Date(Date.now()-3*86_400_000).toISOString(),reviewed_at:new Date(Date.now()-86_400_000).toISOString(),reviewed_by_name:'Luciano',referral_source:'linkedin',collaboration_interest:true},
   ]})
   render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()}/>)
-  const card=await screen.findByRole('link',{name:/Lucas Bastos/})
+  const card=cardOf(await screen.findByRole('link',{name:/Lucas Bastos/}))
   expect(api.listApplications).toHaveBeenCalledWith('approved',1,10)
   expect(within(card).getByText('aprovada há 1 dia por Luciano')).toBeVisible()
   window.history.replaceState(null,'','/')

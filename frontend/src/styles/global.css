@@ -69,7 +69,10 @@ section, article, div, li { min-width: 0; }
 .card-list-loader__error { margin-top: 16px; }
 .list-card { position: relative; display: block; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; transition: transform 180ms, border-color 180ms; }
 .list-card:hover { transform: translateY(-2px); border-color: var(--cyan); }
-.list-card:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.list-card:has(> .list-card__link:focus-visible) { outline: 2px solid var(--cyan); outline-offset: 3px; }
+/* The card's link covers it; links in the title are positioned to stay above it. */
+.list-card__link { position: absolute; inset: 0; border-radius: inherit; outline: none; }
+.list-card h2 a { position: relative; }
 .skeleton-list { padding-top: 88px; }
 .skeleton-list .section-heading { margin-bottom: 40px; }
 .skeleton__shine { display: block; background: linear-gradient(100deg, #ffffff0d 20%, #ffffff26 42%, #ffffff0d 64%); background-size: 220% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; }

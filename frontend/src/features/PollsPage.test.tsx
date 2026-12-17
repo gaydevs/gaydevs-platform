@@ -993,7 +993,7 @@ describe('poll presentation', () => {
     expect(globalStylesheet).toMatch(/\.login-dialog--scrollable\s*\{[^}]*overflow-y:\s*auto;/)
     expect(within(dialog).getAllByText('aberta')).toHaveLength(3)
     expect(within(dialog).getAllByText(/4 opções · 8 votos/)).toHaveLength(3)
-    const cards = within(dialog).getAllByRole('link')
+    const cards = within(dialog).getAllByRole('link').map((link) => link.closest('article') as HTMLElement)
     expect(cards).toHaveLength(3)
     expect(cards.every((card) => card.classList.contains('list-card--compact') && card.classList.contains('list-card--with-actions'))).toBe(true)
     expect(dialog.querySelectorAll('.overflow-menu')).toHaveLength(3)

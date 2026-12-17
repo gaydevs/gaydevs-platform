@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import { useId, type MouseEvent, type ReactNode } from 'react'
 
 interface ListCardProps {
   path: string
@@ -17,31 +17,23 @@ interface ListCardProps {
 }
 
 /**
- * Card of a list (polls, applications): status, title, time and meta, opening `path` on click or Enter/Space.
- * Links inside the title keep working. Ctrl/⌘ or middle click open the item in a new tab.
+ * Card of a list (polls, applications): status, title, time and meta. A native link to `path`, named by the title,
+ * covers the card: the browser handles the context menu (copy, open in a new tab), Ctrl/⌘/Shift and middle clicks
+ * and the keyboard; a plain click navigates inside the app. Links in the title and the actions stay above it.
  */
 export function ListCard({ path, onNavigate, status, title, time, meta, actions, compact = false, cardRef }: ListCardProps) {
-  const openInNewTab = () => window.open(path, '_blank', 'noopener')
-  const handleClick = (event: MouseEvent<HTMLElement>) => {
-    if ((event.target as HTMLElement).closest('a, button')) return
-    if (event.metaKey || event.ctrlKey) { openInNewTab(); return }
-    if (event.button !== 0 || event.shiftKey || event.altKey) return
-    onNavigate(path)
-  }
-  const handleAuxClick = (event: MouseEvent<HTMLElement>) => {
-    if (event.button === 1 && !(event.target as HTMLElement).closest('a, button')) openInNewTab()
-  }
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.target !== event.currentTarget) return
-    if (event.key !== 'Enter' && event.key !== ' ') return
+  const titleId = useId()
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     onNavigate(path)
   }
   const classes = ['list-card', compact && 'list-card--compact', actions && 'list-card--with-actions'].filter(Boolean).join(' ')
 
-  return <article ref={cardRef} className={classes} role="link" tabIndex={0} onClick={handleClick} onAuxClick={handleAuxClick} onKeyDown={handleKeyDown}>
+  return <article ref={cardRef} className={classes}>
+    <a className="list-card__link" href={path} aria-labelledby={titleId} onClick={handleClick} />
     {status}
-    <h2>{title}</h2>
+    <h2 id={titleId}>{title}</h2>
     {time && <span className="list-card__time">{time}</span>}
     {meta && <p>{meta}</p>}
     {actions}
