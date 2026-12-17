@@ -469,6 +469,20 @@ test('application events and candidate session requests keep the request origin,
     expect(VisitorObservation::query()->where('applicant_session_id', $session->id)->count())->toBe($before + 1);
 });
 
+test('verifying another application in a browser with a candidate session records the verification on the new session', function () {
+    $previous = Applicant::factory()->draft()->create();
+    $previousToken = app(ApplicantSessions::class)->issue($previous);
+    $challenge = requestApplicationCode($this, 'second@example.test');
+    $this->withCookie(ApplicantSessions::COOKIE, $previousToken);
+    verifyApplicationCode($this, $challenge)->assertOk();
+
+    $applicant = Applicant::query()->where('email', 'second@example.test')->sole();
+    $session = DB::table('applicant_sessions')->where('applicant_id', $applicant->id)->sole();
+    $verified = $applicant->events()->where('event_type', 'email_verified')->sole();
+    expect(VisitorObservation::query()->find($verified->visitor_observation_id)->applicant_session_id)->toBe($session->id)
+        ->and(DB::table('applicant_sessions')->where('applicant_id', $previous->id)->value('end_reason'))->toBe('replaced');
+});
+
 // Each device is [how far the privacy policy was read (null = never opened), whether the e-mail code was confirmed].
 test('several devices for the same e-mail keep the highest confirmed reading and the first acceptance', function (array $devices, bool $opened, ?int $read) {
     $email = 'device@example.test';

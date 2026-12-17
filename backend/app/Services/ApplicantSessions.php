@@ -117,8 +117,9 @@ class ApplicantSessions
     {
         if ($hash = $this->requestHash($request)) {
             $active = DB::table('applicant_sessions')->where('token_hash', $hash)->whereNull('ended_at')->value('id');
-            if ($active !== null) {
-                // The request that ends the session is also part of its history.
+            // The request that ends the session is also part of its history, unless it already issued a new
+            // session (another application verified in this browser): the request belongs to the new one.
+            if ($active !== null && ! $request->attributes->has(self::ATTRIBUTE)) {
                 $request->attributes->set(self::ATTRIBUTE, $active);
             }
             $this->end(DB::table('applicant_sessions')->where('token_hash', $hash), $reason);
