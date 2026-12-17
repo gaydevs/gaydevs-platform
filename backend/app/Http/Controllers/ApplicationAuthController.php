@@ -19,7 +19,6 @@ use App\Services\AuthenticatedSessionManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -39,15 +38,9 @@ class ApplicationAuthController extends Controller
         // new one; its entry acceptances and document signals are stored right away. A confirmed
         // (draft) application is resumed untouched: without the code, anyone who knows the e-mail
         // could write to it. verify() records what the owner accepted and read.
-        $subject = $lifecycle->restart($data['email']);
-        if ($subject instanceof Applicant) {
-            $lifecycle->withEmailLock($subject->email, fn () => DB::transaction(function () use ($subject, $terms, $data): void {
-                $current = Applicant::query()->lockForUpdate()->find($subject->id);
-                if ($current?->status === ApplicantStatus::Unverified) {
-                    $terms->record($current, ApplicationTerms::ENTRY_CONSENTS, $data['opened_documents'] ?? [], $data['scrolled_documents'] ?? null);
-                }
-            }, 3));
-        }
+        $lifecycle->restart($data['email'], fn (Applicant $attempt) => $terms->record(
+            $attempt, ApplicationTerms::ENTRY_CONSENTS, $data['opened_documents'] ?? [], $data['scrolled_documents'] ?? null,
+        ));
 
         return response()->noContent();
     }

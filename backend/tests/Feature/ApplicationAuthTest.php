@@ -108,6 +108,24 @@ test('restarting without OTP proof abandons the previous applicant and creates a
         ->and($second->refresh()->status)->toBe(ApplicantStatus::Draft);
 });
 
+test('if the acceptances of a restart cannot be recorded, the previous attempt stays and no new one is created', function () {
+    $email = 'restart-fails@example.test';
+    $this->postJson('/applications/start', ['email' => $email, 'consents' => applicationEntryConsents()])->assertNoContent();
+    $first = Applicant::sole();
+    app()->instance(ApplicationTerms::class, new class extends ApplicationTerms
+    {
+        public function record(Applicant $applicant, array $keys, ?array $openedDocuments = null, ?array $scrolledDocuments = null): void
+        {
+            throw new RuntimeException('consents unavailable');
+        }
+    });
+    $this->withoutExceptionHandling();
+    expect(fn () => $this->postJson('/applications/start', ['email' => $email, 'consents' => applicationEntryConsents()]))->toThrow(RuntimeException::class);
+    expect(Applicant::sole()->id)->toBe($first->id)
+        ->and($first->refresh()->status)->toBe(ApplicantStatus::Unverified)
+        ->and($first->events()->where('event_type', 'abandoned')->exists())->toBeFalse();
+});
+
 test('misconfigured registration fails closed and never sends mail', function () {
     config(['applications.turnstile.secret' => null]);
     $this->postJson('/applications/otp', ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertServiceUnavailable();

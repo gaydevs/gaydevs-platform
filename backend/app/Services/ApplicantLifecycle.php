@@ -36,22 +36,29 @@ class ApplicantLifecycle
     // Entry point of a new process (the e-mail sent by the visitor). An application that never
     // proved its e-mail is abandoned, with its history, and a fresh unverified one is created.
     // Confirmed (draft/pending) applications are resumed as in start().
-    public function restart(string $email): Applicant|User
+    // $whenUnverified receives the unverified attempt in the same lock and transaction, so what is
+    // recorded for it (the entry acceptances) commits with it, or neither does.
+    public function restart(string $email, ?Closure $whenUnverified = null): Applicant|User
     {
         $email = Applicant::normalizeEmail($email);
 
-        return $this->withEmailLock($email, function () use ($email): Applicant|User {
+        return $this->withEmailLock($email, function () use ($email, $whenUnverified): Applicant|User {
             try {
-                return DB::transaction(function () use ($email): Applicant|User {
+                return DB::transaction(function () use ($email, $whenUnverified): Applicant|User {
                     $open = $this->member($email) === null ? $this->open($email) : null;
                     if ($open?->status !== ApplicantStatus::Unverified) {
-                        return $this->startLocked($email);
+                        $subject = $this->startLocked($email);
+                    } else {
+                        $previous = Applicant::query()->lockForUpdate()->findOrFail($open->id);
+                        $previous->forceFill(['status' => ApplicantStatus::Abandoned])->save();
+                        $this->event($previous, 'status:abandoned', 'abandoned', 'email');
+                        $subject = $this->createUnverified($email);
                     }
-                    $previous = Applicant::query()->lockForUpdate()->findOrFail($open->id);
-                    $previous->forceFill(['status' => ApplicantStatus::Abandoned])->save();
-                    $this->event($previous, 'status:abandoned', 'abandoned', 'email');
+                    if ($whenUnverified !== null && $subject instanceof Applicant && $subject->status === ApplicantStatus::Unverified) {
+                        $whenUnverified($subject);
+                    }
 
-                    return $this->createUnverified($email);
+                    return $subject;
                 }, 3);
             } catch (UniqueConstraintViolationException $exception) {
                 return $this->member($email) ?? $this->open($email) ?? throw $exception;
