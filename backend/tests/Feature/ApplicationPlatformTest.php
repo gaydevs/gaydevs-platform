@@ -62,8 +62,54 @@ test('shared authentication observations redact private page referer', function 
     expect($observation->referer)->toBeNull()->and($observation->path)->toBe('auth/session');
 });
 
-test('frontend URL is consumed as configured and only cannot be empty', function () {
+test('frontend URL is consumed as configured and only cannot be empty, counting a bare slash as empty', function () {
     expect(ApplicationAvailability::frontendUrlConfigured('http://localhost:5173/gaydevs/platform'))->toBeTrue()
         ->and(ApplicationAvailability::frontendUrlConfigured('http://example.test/platform?x=1#anchor'))->toBeTrue()
-        ->and(ApplicationAvailability::frontendUrlConfigured(''))->toBeFalse();
+        ->and(ApplicationAvailability::frontendUrlConfigured(''))->toBeFalse()
+        ->and(ApplicationAvailability::frontendUrlConfigured('/'))->toBeFalse()
+        ->and(ApplicationAvailability::frontendUrlConfigured(' // '))->toBeFalse();
+});
+
+test('a bare slash as frontend URL disables registration', function () {
+    config([
+        'mail.from.address' => 'admin@example.test',
+        'app.frontend_url' => '/',
+        'applications.support_whatsapp' => '5511999999999',
+        'applications.turnstile' => ['sitekey' => 'public-test', 'secret' => 'private-test', 'hostname' => 'localhost', 'action' => 'application_otp'],
+    ]);
+    $this->getJson('/applications/config')->assertOk()->assertExactJson(['enabled' => false]);
+});
+
+test('production takes applications only when every mailer that may send them really delivers', function (array $mail, bool $enabled) {
+    config([
+        'mail.from.address' => 'admin@example.test',
+        'app.frontend_url' => 'https://example.test/platform',
+        'applications.support_whatsapp' => '5511999999999',
+        'applications.turnstile' => ['sitekey' => 'public-test', 'secret' => 'private-test', 'hostname' => 'example.test', 'action' => 'application_otp'],
+        'mail.mailers.quiet' => ['transport' => 'log'],
+        'mail.mailers.smtp_then_ses' => ['transport' => 'failover', 'mailers' => ['smtp', 'ses']],
+        'mail.mailers.nested' => ['transport' => 'roundrobin', 'mailers' => ['smtp', 'failover']],
+        ...$mail,
+    ]);
+    $original = app()->environment();
+    app()->instance('env', 'production');
+    try {
+        $this->getJson('/applications/config')->assertOk()->assertJsonPath('enabled', $enabled);
+        expect(ApplicationAvailability::mailDelivers())->toBe($enabled);
+    } finally {
+        app()->instance('env', $original);
+    }
+})->with([
+    'direct smtp' => [['mail.default' => 'smtp'], true],
+    'failover between real transports' => [['mail.default' => 'smtp_then_ses'], true],
+    'failover that falls back to log' => [['mail.default' => 'failover'], false],
+    'a log mailer under another name' => [['mail.default' => 'quiet'], false],
+    'a nested fallback to log' => [['mail.default' => 'nested'], false],
+    'an unknown mailer' => [['mail.default' => 'missing'], false],
+]);
+
+test('outside production a log mailer still takes applications for isolated QA', function () {
+    config(['mail.default' => 'log', 'mail.mailers.log' => ['transport' => 'log']]);
+
+    expect(ApplicationAvailability::mailDelivers())->toBeTrue();
 });

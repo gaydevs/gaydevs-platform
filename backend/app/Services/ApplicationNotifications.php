@@ -34,7 +34,7 @@ class ApplicationNotifications
         $base = rtrim((string) config('app.frontend_url'), '/');
         if (! filter_var($recipient, FILTER_VALIDATE_EMAIL)
             || ! ApplicationAvailability::frontendUrlConfigured($base)
-            || (app()->environment('production') && in_array(config('mail.default'), ['log', 'array'], true))) {
+            || ! ApplicationAvailability::mailDelivers()) {
             Log::channel('operational')->error('applications.notification_configuration_invalid');
 
             return 0;

@@ -17,9 +17,9 @@ class ApplicationAvailability
             || ! ApplicationTurnstile::credentialsAllowed()
             || ! self::frontendUrlConfigured((string) config('app.frontend_url'))
             || ! app(ApplicationTerms::class)->synchronized()
+            || ! self::mailDelivers()
             || (app()->environment('production') && (
-                in_array(config('mail.default'), ['log', 'array'], true)
-                || ! app(ApplicationTerms::class)->finalized()
+                ! app(ApplicationTerms::class)->finalized()
                 || config('applications.turnstile.test_mode')
             ))) {
             Log::channel('operational')->error('applications.configuration_invalid');
@@ -27,9 +27,36 @@ class ApplicationAvailability
         }
     }
 
+    // A bare slash leaves no base for the review link, so it counts as empty.
     public static function frontendUrlConfigured(string $url): bool
     {
-        return trim($url) !== '';
+        return rtrim(trim($url), '/') !== '';
+    }
+
+    /**
+     * In production, every mailer that may send an e-mail must deliver it: the default and, for failover and
+     * round-robin mailers, each mailer they may fall back to. A log or array transport there would report a code as
+     * sent while nobody receives it. Outside production the log mailer stays available for isolated QA.
+     */
+    public static function mailDelivers(): bool
+    {
+        return ! app()->environment('production') || self::delivers((string) config('mail.default'), []);
+    }
+
+    private static function delivers(string $mailer, array $seen): bool
+    {
+        $config = config("mail.mailers.{$mailer}");
+        if (! is_array($config) || in_array($mailer, $seen, true)) {
+            return false;
+        }
+        $transport = $config['transport'] ?? null;
+        if (in_array($transport, ['failover', 'roundrobin'], true)) {
+            $mailers = $config['mailers'] ?? [];
+
+            return $mailers !== [] && collect($mailers)->every(fn ($inner): bool => self::delivers((string) $inner, [...$seen, $mailer]));
+        }
+
+        return is_string($transport) && ! in_array($transport, ['log', 'array'], true);
     }
 
     public function whatsapp(): string

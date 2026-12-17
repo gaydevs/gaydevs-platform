@@ -419,12 +419,28 @@ test('outbox builds development notification links from the shared frontend URL'
     Mail::assertSent(ApplicationSubmittedMail::class, fn ($mail) => $mail->queueUrl === 'http://localhost:5173/gaydevs/platform/applicants' && $mail->hasTo('notifications@example.test'));
 });
 
-test('outbox rejects a missing frontend URL', function () {
-    config(['app.frontend_url' => '']);
+test('outbox rejects a missing frontend URL', function (string $base) {
+    config(['app.frontend_url' => $base]);
     $a = workflowPending();
     $worker = app(ApplicationNotifications::class);
     $worker->enqueue($a);
     expect($worker->process())->toBe(0);
+    expect(DB::table('application_notifications')->where('applicant_id', $a->id)->value('status'))->toBe('pending');
+    Mail::assertNothingSent();
+})->with(['empty' => [''], 'bare slash' => ['/']]);
+
+test('outbox in production waits while the mailer may fall back to the log', function () {
+    config(['app.frontend_url' => 'https://example.test/platform', 'mail.from.address' => 'notifications@example.test', 'mail.default' => 'failover']);
+    $a = workflowPending();
+    $worker = app(ApplicationNotifications::class);
+    $worker->enqueue($a);
+    $original = app()->environment();
+    app()->instance('env', 'production');
+    try {
+        expect($worker->process())->toBe(0);
+    } finally {
+        app()->instance('env', $original);
+    }
     expect(DB::table('application_notifications')->where('applicant_id', $a->id)->value('status'))->toBe('pending');
     Mail::assertNothingSent();
 });
