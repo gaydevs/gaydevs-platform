@@ -20,7 +20,7 @@ class OtpRequest extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['code_hash', 'email'];
+    protected $hidden = ['code_hash', 'code_fingerprint', 'email'];
 
     /**
      * Each purpose has its own subject, checked on every save through the model:

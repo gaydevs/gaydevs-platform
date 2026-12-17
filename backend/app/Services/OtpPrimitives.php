@@ -14,14 +14,20 @@ use RuntimeException;
 
 class OtpPrimitives
 {
+    /**
+     * A new code never repeats one issued before to the same subject. Codes are compared by their keyed fingerprint,
+     * one indexed lookup each, so the cost does not grow with the history. Codes stored before fingerprints existed
+     * are still compared against their hash.
+     */
     public function generate(Builder $subject): string
     {
-        $hashes = (clone $subject)->pluck('code_hash');
+        $legacy = (clone $subject)->whereNull('code_fingerprint')->pluck('code_hash');
         $digits = (int) config('passwordless.otp.digits');
         $largest = (10 ** $digits) - 1;
         for ($attempt = 0; $attempt < (int) config('passwordless.otp.max_generation_attempts'); $attempt++) {
             $code = str_pad((string) random_int(0, $largest), $digits, '0', STR_PAD_LEFT);
-            if ($hashes->doesntContain(fn (string $hash): bool => Hash::check($code, $hash))) {
+            if ((clone $subject)->where('code_fingerprint', $this->fingerprint($code))->doesntExist()
+                && $legacy->doesntContain(fn (string $hash): bool => Hash::check($code, $hash))) {
                 return $code;
             }
         }
@@ -35,10 +41,17 @@ class OtpPrimitives
             ...$identity,
             'visitor_observation_id' => $observation->id,
             'code_hash' => Hash::make($code),
+            'code_fingerprint' => $this->fingerprint($code),
             'status' => OtpRequestStatus::Pending,
             'failed_attempts' => 0,
             'expires_at' => now()->addMinutes((int) config('passwordless.otp.expires_in_minutes')),
         ]);
+    }
+
+    // Keyed with the application key: without it, the fingerprint does not reveal the code.
+    private function fingerprint(string $code): string
+    {
+        return hash_hmac('sha256', $code, (string) config('app.key'));
     }
 
     public function expire(OtpRequest $otp): bool
