@@ -118,3 +118,44 @@ test('independent workers serialize start proof submission and approval for the 
         File::deleteDirectory($directory);
     }
 });
+
+test('a worker refuses to run on a cached configuration that points somewhere else', function () {
+    if (! function_exists('proc_open')) {
+        $this->markTestSkipped('Independent processes require proc_open.');
+    }
+
+    // Laravel reads APP_CONFIG_CACHE relative to the base path unless it starts with a slash, as Windows paths do not.
+    $relative = 'storage/framework/testing/gdev-applications-'.bin2hex(random_bytes(8));
+    $directory = base_path($relative);
+    File::ensureDirectoryExists($directory, 0700);
+    $database = $directory.'/test.sqlite';
+    $decoy = $directory.'/decoy.sqlite';
+    touch($database);
+    touch($decoy);
+    $cached = config()->all();
+    $cached['database']['default'] = 'sqlite';
+    $cached['database']['connections']['sqlite']['database'] = $decoy;
+    file_put_contents($directory.'/config.php', '<?php return '.var_export($cached, true).';');
+    touch($directory.'/go');
+
+    try {
+        $worker = new Process([
+            PHP_BINARY, base_path('tests/Fixtures/application-lifecycle-worker.php'),
+            'start', 'cached@example.com', '', $directory.'/ready', $directory.'/go',
+        ], base_path(), [
+            'APP_ENV' => 'testing',
+            'APP_CONFIG_CACHE' => $relative.'/config.php',
+            'DB_CONNECTION' => 'sqlite',
+            'DB_DATABASE' => $database,
+            'DB_URL' => '',
+            'DB_SOCKET' => '',
+        ], timeout: 30);
+        $worker->run();
+
+        expect($worker->getOutput().$worker->getErrorOutput())->toContain('Worker requires a disposable test database.')
+            ->and(is_file($directory.'/ready'))->toBeFalse()
+            ->and(filesize($decoy))->toBe(0);
+    } finally {
+        File::deleteDirectory($directory);
+    }
+});

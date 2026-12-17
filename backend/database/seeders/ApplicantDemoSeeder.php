@@ -122,8 +122,24 @@ class ApplicantDemoSeeder extends Seeder
     {
         $ids = Applicant::query()->where('email', 'like', self::EMAIL_PATTERN)->pluck('id');
         DB::transaction(function () use ($ids): void {
-            // Approving a demo application during QA creates a demo member, which goes with it.
-            User::query()->whereIn('applicant_id', $ids)->where('email', 'like', self::EMAIL_PATTERN)->delete();
+            // Approving a demo application during QA creates a demo member, which goes with it. QA also leaves codes,
+            // attempts and sessions on demo records; they go first, in foreign-key order. Request history
+            // (visitor_observations) stays, detached from the sessions that go away.
+            $members = User::query()->whereIn('applicant_id', $ids)->where('email', 'like', self::EMAIL_PATTERN)->pluck('id');
+            $codes = DB::table('otp_requests')->whereIn('applicant_id', $ids)->orWhereIn('user_id', $members)->pluck('id');
+            DB::table('otp_attempts')->whereIn('otp_request_id', $codes)->orWhereIn('matched_otp_request_id', $codes)
+                ->orWhereIn('authenticated_user_id', $members)->delete();
+            DB::table('otp_requests')->whereIn('id', $codes)->update(['superseded_by_id' => null]);
+            DB::table('otp_requests')->whereIn('id', $codes)->delete();
+            $applicantSessions = DB::table('applicant_sessions')->whereIn('applicant_id', $ids)->pluck('id');
+            DB::table('visitor_observations')->whereIn('applicant_session_id', $applicantSessions)->update(['applicant_session_id' => null]);
+            $memberSessions = DB::table('authenticated_sessions')->whereIn('user_id', $members)->pluck('id');
+            DB::table('visitor_observations')->whereIn('authenticated_session_id', $memberSessions)->update(['authenticated_session_id' => null]);
+            DB::table('authenticated_sessions')->whereIn('id', $memberSessions)->delete();
+            foreach (['sessions', 'user_preferences'] as $table) {
+                DB::table($table)->whereIn('user_id', $members)->delete();
+            }
+            User::query()->whereIn('id', $members)->delete();
             foreach (['application_notifications', 'applicant_consents', 'applicant_events', 'applicant_sessions'] as $table) {
                 DB::table($table)->whereIn('applicant_id', $ids)->delete();
             }

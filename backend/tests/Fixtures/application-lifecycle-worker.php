@@ -23,7 +23,19 @@ if (getenv('APP_ENV') !== 'testing' || (! $safeSqlite && ! $safeMysql)) {
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
+// A cached configuration ignores the environment checked above, so the worker refuses it, and checks after booting
+// that the database and the cache it resolved are the disposable ones.
+if ($app->configurationIsCached()) {
+    throw new RuntimeException('Worker requires a disposable test database.');
+}
 $app->make(Kernel::class)->bootstrap();
+$resolved = config('database.connections.'.config('database.default'));
+if (config('database.default') !== $driver || ($resolved['database'] ?? null) !== $testDatabase
+    || ! empty($resolved['url']) || ($driver === 'mysql' && ! empty($resolved['unix_socket']))
+    || ! in_array(config('cache.stores.database.connection'), [null, $driver], true)
+    || ! in_array(config('cache.stores.database.lock_connection'), [null, $driver], true)) {
+    throw new RuntimeException('Worker requires a disposable test database.');
+}
 
 [, $operation, $subject, $actor, $ready, $go] = $argv;
 touch($ready);
