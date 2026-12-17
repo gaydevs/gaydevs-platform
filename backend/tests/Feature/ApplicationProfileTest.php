@@ -18,9 +18,9 @@ test('the https scheme is accepted in any letter case', function (string $networ
     ['instagram', 'hTtPs://www.instagram.com/test.person/', 'https://instagram.com/test.person'],
 ]);
 
-test('an http scheme stays refused in any letter case', function (string $url) {
-    expect(fn () => app(ApplicationProfileUrl::class)->normalize('github', $url))->toThrow(ValidationException::class);
-})->with(['HTTP://github.com/test', 'Http://github.com/test']);
+test('an http scheme stays refused in any letter case', function (string $scheme) {
+    expect(fn () => app(ApplicationProfileUrl::class)->normalize('github', $scheme.'://github.com/test'))->toThrow(ValidationException::class);
+})->with(['HTTP', 'Http']);
 
 test('profile validation rejects invalid schemes hosts credentials ports and paths', function (string $url) {
     expect(fn () => app(ApplicationProfileUrl::class)->normalize('github', $url))->toThrow(ValidationException::class);
