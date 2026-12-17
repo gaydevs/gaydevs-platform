@@ -103,6 +103,27 @@ describe('authenticated state', () => {
     expect(currentSession).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps a login refreshed while an older session check was still waiting', async () => {
+    let answerCheck: (value: null) => void = () => undefined
+    vi.mocked(currentSession)
+      .mockResolvedValueOnce({ id: 'user-id', name: 'Gdev Exemplo' })
+      .mockReturnValueOnce(new Promise((resolve) => { answerCheck = resolve }))
+      .mockResolvedValueOnce({ id: 'user-id', name: 'Gdev Exemplo' })
+    refuseRequests()
+    const user = userEvent.setup()
+    render(<AuthHarness />)
+    await screen.findByText('Gdev Exemplo')
+
+    // The refusal asks the server, which is slow to answer; meanwhile the person signs in again.
+    const pending = refused('polls')
+    await waitFor(() => expect(currentSession).toHaveBeenCalledTimes(2))
+    await user.click(screen.getByRole('button', { name: 'atualizar' }))
+    await waitFor(() => expect(currentSession).toHaveBeenCalledTimes(3))
+    await act(async () => { answerCheck(null); await pending })
+
+    expect(screen.getByText('Gdev Exemplo')).toBeInTheDocument()
+  })
+
   it('keeps the user when the server cannot be asked', async () => {
     vi.mocked(currentSession).mockResolvedValueOnce({ id: 'user-id', name: 'Gdev Exemplo' }).mockRejectedValue(new Error('sem rede'))
     refuseRequests()
