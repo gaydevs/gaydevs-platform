@@ -383,6 +383,20 @@ test('failed application email consumes both budgets and leaves capacity for mem
     expect(RateLimiter::attempts(EmailRateLimiter::HOURLY_KEY))->toBe(3);
 });
 
+test('a resend that fails to send keeps the previous code valid', function () {
+    $email = 'resend-fails@example.test';
+    $first = requestApplicationCode($this, $email);
+    $this->travel(61)->seconds();
+    $sender = Mockery::mock(EmailSender::class);
+    $sender->shouldReceive('sendReserved')->once()->andThrow(new RuntimeException('simulated transport failure'));
+    app()->instance(EmailSender::class, $sender);
+    $this->postJson('/applications/otp', ['email' => $email, 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()])->assertServiceUnavailable();
+
+    // The replacement that was never sent is not kept; the first code is still the one to use.
+    expect(OtpRequest::query()->where('purpose', OtpPurpose::Registration)->where('email', $email)->pluck('status')->all())->toEqual([OtpRequestStatus::Pending]);
+    verifyApplicationCode($this, $first)->assertOk();
+});
+
 test('turnstile rejects action mismatch and limits repeated invalid challenges', function () {
     config(['applications.turnstile.action' => 'wrong_action', 'applications.limits.ip_hour' => 2]);
     $payload = ['email' => 'a@example.test', 'turnstile_token' => 'token', 'consents' => applicationEntryConsents()];

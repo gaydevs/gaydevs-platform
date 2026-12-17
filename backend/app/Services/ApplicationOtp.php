@@ -35,6 +35,9 @@ class ApplicationOtp
         $this->limits->sendOtp($email);
         $this->limits->mail();
 
+        // The e-mail goes out before the transaction commits: if it fails, the new code is rolled back and the
+        // previous one stays valid, instead of a code nobody received replacing the one the candidate has.
+        // The send quotas reserved above stay charged.
         $issued = $this->lifecycle->withEmailLock($email, fn () => DB::transaction(function () use ($email, $observation): IssuedOtp {
             $subject = $this->lifecycle->startLocked($email);
             $requests = OtpRequest::query()->where('purpose', OtpPurpose::Registration)->where('email', $email);
@@ -46,15 +49,14 @@ class ApplicationOtp
                 'user_id' => $subject instanceof User ? $subject->id : null,
             ], $observation, $code);
             $this->otp->supersede($requests, $request);
+            try {
+                $this->emails->sendReserved($email, new ApplicationOtpMail($code));
+            } catch (Throwable) {
+                throw new HttpException(503, 'Não foi possível enviar o código.');
+            }
 
             return new IssuedOtp($request, $code, $email);
         }, 3));
-
-        try {
-            $this->emails->sendReserved($email, new ApplicationOtpMail($issued->code));
-        } catch (Throwable) {
-            throw new HttpException(503, 'Não foi possível enviar o código.');
-        }
 
         return $issued->request;
     }
