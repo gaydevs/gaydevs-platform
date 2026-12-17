@@ -7,8 +7,10 @@ export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const config = JSON.parse(readFileSync(path.join(root, '.github/sdd.json'), 'utf8'));
 const windowsGh = 'C:/Program Files/GitHub CLI/gh.exe';
 export const ghBinary = process.env.GH_BIN || (process.platform === 'win32' && existsSync(windowsGh) ? windowsGh : 'gh');
+// Node's default 1 MiB would fail with ENOBUFS on large answers, such as a PR's files with every patch.
+const maxBuffer = 256 * 1024 * 1024;
 export function run(command, args, input) {
-  const result = spawnSync(command, args, { cwd: root, input, encoding: 'utf8', shell: false });
+  const result = spawnSync(command, args, { cwd: root, input, encoding: 'utf8', shell: false, maxBuffer });
   if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr || `${command} failed (${result.status})`);
   return result.stdout.trim();
 }

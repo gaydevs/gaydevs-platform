@@ -56,6 +56,7 @@ class UserPreferenceService
         $snoozeUntil = now()->addHours($hours)->utc()->toISOString();
 
         $this->database->transaction(function () use ($user, $snoozeUntil): void {
+            User::query()->lockForUpdate()->findOrFail($user->id);
             $preference = UserPreference::query()->lockForUpdate()->firstOrNew(['user_id' => $user->id]);
             $settings = $preference->settings ?? [];
             data_set($settings, self::POLL_SUGGESTIONS_SNOOZE_UNTIL, $snoozeUntil);
@@ -77,6 +78,7 @@ class UserPreferenceService
     public function dismissPollSuggestion(User $user, string $pollId): array
     {
         $this->database->transaction(function () use ($user, $pollId): void {
+            User::query()->lockForUpdate()->findOrFail($user->id);
             $preference = UserPreference::query()->lockForUpdate()->firstOrNew(['user_id' => $user->id]);
             $settings = $preference->settings ?? [];
             $pollIds = $this->notInterestedPollIdsFrom($settings);

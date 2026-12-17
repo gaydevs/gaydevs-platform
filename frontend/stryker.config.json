@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": { "configFile": "vite.config.ts", "dir": "src/features/applications" },
+  "mutate": ["src/features/applications/**/*.{ts,tsx}", "!src/features/applications/**/*.test.{ts,tsx}"],
+  "coverageAnalysis": "perTest",
+  "concurrency": 4,
+  "timeoutMS": 15000,
+  "ignoreStatic": true,
+  "reporters": ["clear-text", "progress", "html", "json"],
+  "htmlReporter": { "fileName": "reports/mutation/mutation.html" },
+  "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
+  "tempDirName": ".stryker-tmp"
+}

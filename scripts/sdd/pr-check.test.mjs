@@ -27,6 +27,20 @@ test('pr-check: valid manual PR to develop is read-only', t => {
   noWrites(s);
 });
 
+test('pr-check: a PR whose file list passes 1 MB is still validated', t => {
+  // Node's default spawnSync maxBuffer is 1 MiB; the files endpoint returns every patch.
+  const s = sandbox(t);
+  s.change(v => {
+    v.pulls[101] = pullRequest(101, 27);
+    v.pullFiles[101] = [
+      { filename: 'specs/00027-technical-fixture-27/spec.md', patch: '+'.repeat(1_500_000) },
+      { filename: 'frontend/src/large.ts', patch: '-'.repeat(1_500_000) },
+    ];
+  });
+  assert.match(ok(s.cli('pr-check', [101])), /contrato SDD válido/);
+  noWrites(s);
+});
+
 test('pr-check: existing local spec requires Spec even when PR does not change spec.md', t => {
   const s = sandbox(t, { specs: ['00028-existing-bug-spec'] });
   s.change(v => {

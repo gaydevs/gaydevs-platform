@@ -89,6 +89,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Refused candidate sessions (reason + route + request id; no personal data), kept for a limited time.
+        'applications' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/applications.log'),
+            'level' => 'info',
+            'days' => (int) env('LOG_APPLICATIONS_DAYS', 30),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
