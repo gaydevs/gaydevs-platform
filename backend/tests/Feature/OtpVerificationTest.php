@@ -9,8 +9,10 @@ use App\Models\OtpAttempt;
 use App\Models\OtpRequest;
 use App\Models\User;
 use App\Models\VisitorObservation;
+use App\Services\ApplicantSessions;
 use App\Services\OtpVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -333,6 +335,25 @@ test('logout ends only the current durable session and invalidates its web sessi
         ->and(VisitorObservation::query()->where('path', 'auth/logout')->sole()->authenticated_session_id)
         ->toBe($authenticatedSession->id);
 });
+
+test('logout signs the member out even if the candidate session cannot be ended, and still fails', function (string $route) {
+    $user = User::factory()->create();
+    [$requestId, $code] = issueLoginOtp($this, $user);
+    verifyLoginOtp($this, $requestId, $code)->assertNoContent();
+    app()->instance(ApplicantSessions::class, new class extends ApplicantSessions
+    {
+        public function revoke(Request $request, string $reason): void
+        {
+            throw new RuntimeException('applicant sessions unavailable');
+        }
+    });
+
+    // The candidate cleanup error is not hidden: the request fails, but the member is signed out.
+    $this->withHeaders(statefulHeaders())->postJson($route)->assertServerError();
+    app()->forgetInstance(ApplicantSessions::class);
+    $this->assertGuest('web');
+    $this->withHeaders(statefulHeaders())->getJson('/auth/session')->assertUnauthorized();
+})->with(['/auth/logout', '/auth/logout-all']);
 
 test('logout all ends every durable session and removes every web session for the user', function () {
     $user = User::factory()->create();
