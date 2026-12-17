@@ -451,6 +451,7 @@ test('a successful vote suggests only open polls without an active vote for the 
 
     $suggestedCandidate = collect($response->json('suggested_polls'))->firstWhere('id', $candidate->id);
     expect($suggestedCandidate)->toMatchArray([
+        'created_at' => $candidate->fresh()->created_at->toISOString(),
         'started_at' => null,
         'started_on' => null,
         'options_count' => 2,
