@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Combines with the repository settings on CodeRabbit instead of replacing them.
+inheritance: true
+reviews:
+  auto_review:
+    # Release PRs (develop -> main) only promote code already reviewed in the work PRs to develop.
+    # Ask for a review by hand with "@coderabbitai review" if one is needed.
+    ignore_title_keywords:
+      - "release:"
