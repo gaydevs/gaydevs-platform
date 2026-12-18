@@ -3,6 +3,10 @@
 inheritance: true
 reviews:
   auto_review:
+    # No automatic reviews: CodeRabbit is being retired and /queer-review (#31) reviews the PRs.
+    # Ask CodeRabbit for a review by hand with "@coderabbitai review" on the PR.
+    # The settings below only apply if automatic reviews are enabled again.
+    enabled: false
     # Only the default branch (main) is reviewed automatically; work PRs target develop.
     base_branches:
       - "develop"

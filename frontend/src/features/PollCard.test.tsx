@@ -11,8 +11,7 @@ afterEach(cleanup)
 const item: PollCardItem = {
   slug: 'qual-jogo',
   question: 'Qual jogo? https://example.com/jogo',
-  started_at: '2026-10-27T10:00:00.000Z',
-  started_on: null,
+  created_at: '2026-10-27T10:00:00.000Z',
   closed: false,
   closed_at: null,
   total_votes: 3,

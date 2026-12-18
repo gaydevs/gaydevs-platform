@@ -90,7 +90,7 @@ class PollAuditPayloadBuilder
             $leftAt = $left['at'] === null ? PHP_INT_MIN : strtotime($left['at']);
             $rightAt = $right['at'] === null ? PHP_INT_MIN : strtotime($right['at']);
             if ($leftAt !== $rightAt) {
-                return $leftAt <=> $rightAt;
+                return $rightAt <=> $leftAt;
             }
 
             return ($eventTypeOrder[$left['type']] ?? PHP_INT_MAX) <=> ($eventTypeOrder[$right['type']] ?? PHP_INT_MAX);
