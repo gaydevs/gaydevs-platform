@@ -85,7 +85,8 @@ e-mails, nomes ou telefones reais no repositório.
 
 O que o seed cria, nesta ordem (todas as tabelas ficam com dados):
 
-- **Admins** fictícios fixos: `marcelo.admin@admin.test`, `ricardo.admin@gestao.test` e
+- **Admins** fictícios fixos: `admin@local.test` ("Admin Dev", o mais fácil de achar: digite
+  "admin" na tela de login), `marcelo.admin@admin.test`, `ricardo.admin@gestao.test` e
   `sergio.admin@comunidade.test` (este inativo).
 - **Membros de teste** em domínios `.test` distintos (ativos e inativos), todos com nomes
   masculinos fictícios, e os membros que nascem das candidaturas aprovadas.

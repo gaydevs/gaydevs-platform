@@ -42,7 +42,7 @@ Tudo em `backend/`, sem mudar migrations nem código de produção; só seeders,
    - `ApplicantDemoSeeder`: 22 candidaturas em todos os estados; decisões (aprovar/rejeitar)
      feitas por `ApplicantLifecycle`, que cria os membros; sessões de candidato por
      `ApplicantSessions`.
-   - `DevelopmentUserSeeder`: 19 usuários masculinos e fictícios (admin e member, ativos e
+   - `DevelopmentUserSeeder`: 20 usuários fictícios (admin e member, ativos e
      inativos).
    Desvios conscientes: o login do seed baixa o custo do bcrypt (restaurado depois) para o seed
    caber em cerca de 1 minuto; as candidaturas continuam gravadas por linha nos passos de

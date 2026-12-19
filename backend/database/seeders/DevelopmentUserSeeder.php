@@ -29,6 +29,8 @@ class DevelopmentUserSeeder extends Seeder
         ['Nicolas Prado', 'nicolas.infra@redes.test', User::STATUS_ACTIVE, MemberType::MEMBER],
         ['Otávio Freitas', 'otavio.inativo@legado.test', User::STATUS_INACTIVE, MemberType::MEMBER],
         ['Pedro Lopes', 'pedro.sec@appsec.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        // Começa com "admin" no nome e no e-mail: a busca do login casa pelo começo, então digitar "admin" o encontra.
+        ['Admin Dev', 'admin@local.test', User::STATUS_ACTIVE, MemberType::ADMIN],
         ['Marcelo Duarte', 'marcelo.admin@admin.test', User::STATUS_ACTIVE, MemberType::ADMIN],
         ['Ricardo Almeida', 'ricardo.admin@gestao.test', User::STATUS_ACTIVE, MemberType::ADMIN],
         ['Sérgio Tavares', 'sergio.admin@comunidade.test', User::STATUS_INACTIVE, MemberType::ADMIN],

@@ -183,7 +183,7 @@ test('the fixed fictitious administrators carry the base, with one of them inact
         $this->seed(DevelopmentUserSeeder::class);
 
         expect(User::query()->where('member_type', MemberType::ADMIN)->where('status', User::STATUS_ACTIVE)->pluck('email')->sort()->values()->all())
-            ->toBe(['marcelo.admin@admin.test', 'ricardo.admin@gestao.test'])
+            ->toBe(['admin@local.test', 'marcelo.admin@admin.test', 'ricardo.admin@gestao.test'])
             ->and(User::query()->where('email', 'sergio.admin@comunidade.test')->sole()->status)->toBe(User::STATUS_INACTIVE);
     });
 });
