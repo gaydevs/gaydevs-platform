@@ -307,7 +307,8 @@ o proxy do Vite já aponta para `localhost:8000`.
 - **Interface do banco (Adminer):** `http://localhost:8080` (`ADMINER_PORT`). SQLite:
   abra `http://localhost:8080/?sqlite=&username=&db=/app/database/database.sqlite` e clique
   em Login, sem senha. MySQL (profile `mysql`): `http://localhost:8080/?server=mysql&username=gaydevs&db=gaydevs`,
-  senha `gaydevs` (as credenciais descartáveis do compose). Aceita edição direta dos dados.
+  senha `gaydevs` (as credenciais descartáveis do compose). Aceita edição direta dos dados. Fica em todas as interfaces, como o resto do grupo, e o SQLite abre
+  sem senha: use só em rede de confiança (decisão registrada na spec).
 - **Grupos paralelos (várias issues ao mesmo tempo):** cada pasta é um projeto Compose
   isolado (o nome do projeto é o da pasta), então use um worktree por issue
   (`git worktree add`) e portas diferentes: `API_PORT`, `FRONTEND_PORT`,

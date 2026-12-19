@@ -32,6 +32,8 @@ Ambiente de desenvolvimento em contêineres, opcional, sem alterar código da ap
 
 **Administrador e interface do banco**: `DevelopmentUserSeeder` ganha `admin.gdev@admin.test` com `member_type=admin` (o teste do seeder passa a esperar 11 usuários); o serviço `adminer` (imagem `adminer:5`, mesma UID do host para gravar no SQLite, plugin local `docker/adminer/sqlite-sem-senha.php` que só dispensa a senha no driver SQLite) fica na porta `ADMINER_PORT`. Alternativas descartadas: `sqlite-web` (só SQLite, imagem antiga) e phpMyAdmin (só MySQL).
 
+**Adminer na rede (decisão de luvittor, 2026-12-19)**: o Adminer publica em todas as interfaces e abre o SQLite sem senha, para acesso pelo IP da máquina de desenvolvimento. A revisão automática sugeriu `127.0.0.1` por padrão; luvittor decidiu manter na rede ("o adminer pode ficar na rede sem problemas"), ciente de que qualquer pessoa na mesma rede pode ler e editar os dados de desenvolvimento. O README avisa para usar só em rede de confiança.
+
 **Frontend (`frontend/Dockerfile`, `frontend/compose.yaml`, `frontend/docker/entrypoint.sh`, `frontend/vite.config.ts`)**
 
 - Imagem `node:24.15.0-bookworm-slim`, igual ao `.nvmrc`. O usuário `node` assume o UID/GID do host. `node_modules` fica em volume nomeado, isolado do host, e o entrypoint roda `npm ci` quando o hash do `package-lock.json` muda.
