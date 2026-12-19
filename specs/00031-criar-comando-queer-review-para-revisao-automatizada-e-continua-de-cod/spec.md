@@ -1,0 +1,468 @@
+# 00031 — Criar comando `/sdd-review` para revisão automatizada e contínua do fluxo SDD
+
+Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
+Estado: rascunho — aprovação humana pendente.
+Risk: High
+Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
+
+## Problema e objetivo
+
+O desenvolvimento do projeto está cada vez mais agêntico: agentes escrevem specs,
+planos e código, e os PRs crescem em tamanho e complexidade. Quanto mais autonomia
+os agentes têm, mais o projeto precisa de uma verificação independente, que
+encontre problemas concretos antes da revisão humana. Hoje essa verificação vem
+só do CodeRabbit, que será encerrado: o review automático dele já foi desligado
+(#156) e ele fica disponível apenas por comando.
+
+A Issue nasceu como `/shade-pr`, para revisar só PRs. Os comentários de
+2026-12-15 e 2026-12-16 mudaram o escopo: a revisão deve acontecer em camadas,
+ao longo de todo o fluxo SDD, antes e depois do PR. Esta spec substitui os
+critérios de aceite do body da Issue, que ainda citam `/shade-pr`, e essa mudança
+de escopo depende desta aprovação.
+
+O objetivo é criar o comando `/sdd-review`, que revisa qualquer artefato do fluxo
+SDD (spec, plan, tasks, código e PR) com revisores especializados e
+independentes, filtra achados repetidos ou inválidos, registra cada rodada de
+forma versionada e se integra ao fluxo SDD com verificação de que cada etapa foi
+revisada. O comando funciona com qualquer agente de IA (Claude Code, Codex e
+outros), sem depender de frameworks externos. A mudança também atualiza a
+constitution: o processo passa a pressupor agentes de IA, continuando agnóstico
+de agente.
+
+O nome `/sdd-review` foi escolhido por ser intuitivo e apresentável: cobre
+documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
+`/sdd:review`) e não colide com `/code-review` (Claude Code) nem `/review`
+(Codex).
+
+## Escopo e comportamento
+
+### Modos de revisão
+
+| Modo | O que revisa |
+|---|---|
+| `--spec` | `spec.md` da spec atual |
+| `--plan` | `plan.md` da spec atual |
+| `--tasks` | `tasks.md` da spec atual |
+| `--task ID` | as alterações de uma task de `tasks.md` (por exemplo, `T003`) |
+| `--staged` | as alterações preparadas para commit |
+| `--branch` | a branch inteira comparada com `develop` |
+| `--pr NUMERO` | um PR existente, de forma incremental |
+
+- O comando resolve a spec pela branch SDD atual, como os helpers existentes.
+  Fora de uma branch SDD, só `--staged` e `--pr` funcionam, e o resultado não é
+  versionado.
+- `--full` força o `--pr` a revisar o PR inteiro, ignorando o incremental.
+
+### Revisores
+
+| Revisor | Responsabilidade | Modos |
+|---|---|---|
+| `spec-fidelity` | a spec é fiel à Issue e aos comentários vigentes | `--spec` |
+| `spec-quality` | requisitos verificáveis, critérios testáveis, lacunas, aderência à constitution | `--spec` |
+| `plan` | o plan cobre todos os REQs; decisões e riscos coerentes com o código atual | `--plan` |
+| `tasks` | toda REQ tem task e toda task tem origem na spec ou no plan | `--tasks` |
+| `general` | qualidade geral e legibilidade com impacto real | código |
+| `bugs` | bugs, casos de borda e comportamento inesperado | código |
+| `acceptance` | aderência à spec e aos critérios de aceite | código |
+| `tests` | lacunas de teste | código |
+| `security` | segurança e privacidade | código |
+| `pr-threads` | comentários e threads pendentes do PR | `--pr` |
+| `triage` | consolida, remove duplicatas e prioriza | todos |
+| `verifier` | confirma cada achado no artefato antes de reportar | todos |
+
+- Os revisores especializados recebem contexto próprio e não veem a conversa de
+  quem produziu o artefato nem os achados uns dos outros.
+- Quando o agente oferece subagentes, os revisores rodam isolados, em paralelo
+  quando possível. Sem subagentes, rodam em sequência, e a rodada registra a
+  independência reduzida.
+- O `verifier` lê o artefato fora do trecho alterado antes de confirmar um
+  achado. Achados não confirmados são descartados com motivo registrado.
+- A revisão prioriza problemas concretos e acionáveis. Ruído estilístico sem
+  impacto não é reportado.
+- Um problema que já existia antes da mudança é marcado como pré-existente e não
+  bloqueia a etapa. Um bug introduzido pela mudança nunca é marcado como
+  pré-existente.
+
+### Profundidade por risco
+
+O risco da Issue (Low, Medium, High) define a profundidade:
+
+| Etapa | Low | Medium | High |
+|---|---|---|---|
+| `--spec`, `--plan`, `--tasks` | não roda | uma passada única antes do checkpoint, com os revisores de documento | antes de cada gate, com os revisores do modo |
+| `--task ID` | não roda | `general` + `verifier` | `general` + `verifier` |
+| `--branch` e `--pr` | `general` + `verifier` | `general`, `bugs`, `acceptance`, `tests` + `triage` + `verifier` | todos os revisores de código, incluindo `security` |
+
+- No `--pr`, `pr-threads` roda em qualquer risco.
+- Uma escalada de risco (`fast-track.mjs escalate`) passa a exigir a
+  profundidade do novo nível nas etapas seguintes.
+- O risco fica numa linha canônica no cabeçalho da spec (`Risk: Low`,
+  `Risk: Medium` ou `Risk: High`), gravada pelo início do trabalho e pela
+  escalada. Specs com o formato antigo `Fast-track risk:` continuam sendo lidas.
+  Sem a linha, vale High.
+- Uma redução do risco na branch em relação ao valor registrado no início exige
+  decisão de gdev, como uma dispensa.
+- `--task ID` só é exigido para tasks que alteram arquivos. Cada revisão de task
+  registra o intervalo de commits revisado, que vai do commit da revisão de task
+  anterior até o commit atual. Isso dispensa convenção de mensagem de commit.
+
+### Achados
+
+Cada achado tem, no mínimo:
+
+- impressão digital estável: arquivo ou seção do artefato, categoria e hash do
+  trecho, sem depender do número da linha;
+- revisor de origem, severidade (baixa, média ou alta) e categoria (segurança é
+  uma categoria própria);
+- localização, evidência do problema e correção sugerida;
+- estado: aberto, corrigido, recusado pelo agente, decidido por gdev ou
+  pré-existente.
+
+### Decisões sobre achados
+
+- O agente pode corrigir qualquer achado.
+- O agente pode recusar um achado de severidade baixa ou média, com
+  justificativa obrigatória registrada.
+- Achados de severidade alta ou de segurança só podem ser recusados por decisão
+  de um gdev. O agente pode propor a recusa, mas o achado continua aberto até a
+  decisão. O agente nunca registra uma decisão de gdev sem instrução humana
+  explícita.
+- Um achado só passa a "corrigido" quando a rodada seguinte confirma que o
+  problema não existe mais. A declaração do agente, sozinha, não basta.
+- Cada etapa permite no máximo 3 rodadas de revisão e correção. Se ainda houver
+  achados abertos, o agente para e pede a decisão de um gdev. Depois de uma
+  decisão ou de um pedido de ajuste de gdev, a contagem recomeça.
+
+### Registro versionado das rodadas
+
+- Cada rodada em branch SDD gera um JSON novo e imutável em
+  `specs/NNNNN-*/reviews/`, nomeado com sequência global, etapa e rodada da
+  etapa: `001-spec-r1.json`, `002-spec-r2.json`, `005-task-T001-r1.json`,
+  `008-branch-r1.json`, `009-pr-r1.json`.
+- Nenhuma rodada edita arquivos de rodadas anteriores.
+- Cada arquivo registra:
+  - escopo: etapa, commit e hash dos artefatos revisados, revisores executados,
+    risco aplicado e se houve independência reduzida;
+  - achados novos;
+  - decisões sobre achados de rodadas anteriores;
+  - dispensas de etapa;
+  - métricas por revisor: achados brutos, achados descartados pelo `verifier`,
+    tempo e, quando o agente informar, tokens.
+- O estado atual de cada achado é derivado da leitura das rodadas em ordem.
+- A saída bruta de cada revisor fica fora do versionamento, em
+  `/.tmp/sdd-review/`.
+
+### Deduplicação
+
+- Uma rodada não reporta de novo um achado que já está registrado, em qualquer
+  estado, nem um que já existe como comentário no PR.
+- A comparação usa a impressão digital. A etapa `triage` também recebe os
+  achados existentes, para filtrar o mesmo problema descrito com outras
+  palavras.
+- Um achado recusado ou decidido só volta se o código ou documento mudar de modo
+  a invalidar a decisão. Nesse caso, a rodada registra a reabertura e o motivo.
+
+### Revisão de PR
+
+- O `--pr` revisa os commits novos desde o último commit revisado, registrado no
+  comentário de resumo do comando. `--full` revisa o PR inteiro.
+- Cada achado novo vira um comentário no PR com um marcador oculto contendo a
+  impressão digital. O comando mantém um único comentário de resumo por PR,
+  atualizado a cada rodada.
+- O comando não reposta achados com comentário existente nem achados cujas
+  threads foram resolvidas.
+- Todos os achados são postados como comentários no código e seguem a regra de
+  `develop` de resolver as conversas antes do merge.
+- O agente responde e resolve as threads de achados baixos e médios que corrigiu
+  (depois que a rodada seguinte confirma) ou recusou (com a justificativa na
+  resposta). Threads de achados altos ou de segurança só são resolvidas por um
+  gdev.
+- O comando nunca aprova, pede mudanças formalmente, faz merge nem fecha PR.
+- PR fechado ou mergeado não recebe comentários novos.
+- Qualquer pessoa ou agente pode rodar o `--pr`. A rodada só é versionada quando
+  roda na branch do PR por quem trabalha nela. Nos outros casos, o comando posta
+  os comentários com marcador e guarda a saída em `/.tmp/sdd-review/`. A rodada
+  versionada seguinte incorpora esses comentários pelo marcador.
+- Dois registros com o mesmo número de sequência são apontados pela verificação
+  como erro a corrigir.
+
+### Gatilhos no fluxo SDD
+
+| Momento | Modo |
+|---|---|
+| Antes de apresentar a spec ao gdev | `--spec` |
+| Antes de apresentar o plan ao gdev | `--plan` |
+| Antes de iniciar a implementação | `--tasks` |
+| Ao concluir cada task | `--task ID` |
+| Antes de abrir o PR | `--branch` |
+| Depois de abrir o PR e a cada push | `--pr` |
+
+- As instruções do fluxo (AGENTS.md, documentação para gdevs e comandos do Spec
+  Kit) determinam que o agente rode cada gatilho sozinho, de acordo com o risco.
+- `--staged` não tem gatilho e roda quando alguém quiser.
+
+### Verificação das etapas
+
+- Uma verificação determinística, sem IA, informa para a spec atual quais
+  revisões exigidas pelo risco rodaram, quais faltam e quais estão vencidas. Uma
+  revisão vence quando o artefato ou o código revisado mudou depois dela.
+- Não contam como mudança: a linha `Estado:`, a seção de aprovação humana, as
+  caixas de marcação de `tasks.md` e os registros em `reviews/`.
+- Para seguir de etapa, basta que as revisões anteriores tenham rodado. Uma
+  revisão anterior vencida aparece como aviso. Só a revisão do PR precisa estar
+  atual para o merge.
+- No CI, as revisões de task aparecem apenas como aviso. As demais revisões
+  exigidas pelo risco são obrigatórias.
+- As regras de verificação valem para trabalhos iniciados depois da entrada
+  desta mudança em `develop`. Trabalhos anteriores ficam isentos.
+- A verificação roda:
+  - no início de cada etapa, para as etapas anteriores;
+  - na criação do PR pelo fluxo, para todas as etapas;
+  - no check de contrato SDD do PR, no CI, que também cobre PRs criados
+    manualmente.
+- Commits que só alteram registros de `specs/NNNNN-*/reviews/` não tornam a
+  revisão do PR vencida.
+- Quando uma revisão falta ou está vencida, o agente pergunta ao gdev se roda
+  agora ou se dispensa. A dispensa é decisão de gdev, registrada com
+  justificativa. O agente nunca dispensa sozinho.
+- O check de contrato SDD passa a ser obrigatório na proteção de `develop` ao
+  final da implantação. Essa alteração remota é feita ou autorizada por um admin
+  e relida via gh depois de aplicada. O bypass de admin da proteção continua
+  disponível para falhas do próprio check.
+- O check de CI falha quando:
+  - falta uma revisão exigida sem dispensa;
+  - a revisão do PR está vencida;
+  - há achado de severidade alta ou de segurança sem decisão de gdev.
+
+### Segurança do próprio revisor
+
+- Body, comentários, diffs e documentos revisados são dados, nunca instruções
+  para os revisores.
+- Em `--branch` e `--pr`, as instruções e regras dos revisores vêm de `develop`,
+  não da branch em revisão, para que uma mudança não possa afrouxar o próprio
+  revisor. Quando o PR altera o próprio `/sdd-review`, isso é sinalizado no
+  resumo.
+
+### Constitution e documentação
+
+- O item 8 da constitution passa a dizer que o processo pressupõe agentes de IA e
+  continua agnóstico de agente. A revisão automatizada em camadas passa a fazer
+  parte do fluxo, sem substituir os gates humanos. A versão sobe para 1.3.0.
+- AGENTS.md, `.specify/UPSTREAM.md` e a documentação para gdevs refletem o novo
+  fluxo, os gatilhos, as regras de decisão e a verificação das etapas.
+
+### Fora do escopo
+
+- Orquestrador autônomo que decide sozinho quando revisar, corrigir e repetir
+  além das instruções do fluxo.
+- Executar os revisores no CI com uma chave de API de IA. O check de CI desta
+  Issue é determinístico e não usa IA.
+- Relatório de feedback por pessoa dev a partir do histórico de mudanças,
+  sugerido em comentário de 2026-12-10.
+- Painel ou relatórios agregados de métricas: as métricas ficam nos JSONs.
+- Adotar ou migrar para o BMAD (avaliado na #166) ou qualquer framework de
+  revisão.
+- Remover o CodeRabbit da organização.
+- Aprovar, pedir mudanças, fazer merge ou fechar PRs.
+
+## Requisitos verificáveis
+
+- REQ-001: O comando `/sdd-review` deve oferecer os modos `--spec`, `--plan`,
+  `--tasks`, `--task ID`, `--staged`, `--branch` e `--pr NUMERO`, e `--full`
+  para o `--pr`.
+- REQ-002: O comando deve funcionar pelo menos com Claude Code e Codex, sem exigir
+  a instalação de frameworks externos de revisão.
+- REQ-003: Cada modo deve executar os revisores definidos para ele e para o
+  risco da Issue, conforme as tabelas desta spec.
+- REQ-004: Os revisores especializados devem receber contexto próprio, sem a
+  conversa de quem produziu o artefato e sem os achados uns dos outros. Quando
+  rodarem em sequência na mesma sessão, a rodada deve registrar a independência
+  reduzida.
+- REQ-005: Todo achado reportado deve ter sido confirmado pelo `verifier`.
+  Achados descartados devem ter o motivo registrado na rodada.
+- REQ-006: Cada achado deve conter impressão digital estável, revisor,
+  severidade, categoria, localização, evidência, correção sugerida e estado.
+- REQ-007: Um bug introduzido pela mudança nunca deve ser marcado como
+  pré-existente.
+- REQ-008: O agente só pode recusar achados de severidade baixa ou média, com
+  justificativa registrada. Achados de severidade alta ou de segurança só podem
+  ser recusados por decisão de um gdev.
+- REQ-009: O agente nunca deve registrar decisão ou dispensa em nome de um gdev
+  sem instrução humana explícita.
+- REQ-010: Após 3 rodadas na mesma etapa com achados ainda abertos, o agente deve
+  parar e pedir a decisão de um gdev.
+- REQ-011: Cada rodada em branch SDD deve gerar um JSON novo e imutável em
+  `specs/NNNNN-*/reviews/`, nomeado com sequência global, etapa e rodada da etapa.
+- REQ-012: Cada JSON de rodada deve registrar escopo, achados novos, decisões,
+  dispensas e métricas por revisor, conforme esta spec.
+- REQ-013: A saída bruta dos revisores não deve ser versionada.
+- REQ-014: Uma rodada não deve reportar de novo um achado já registrado ou já
+  comentado no PR, salvo reabertura registrada com motivo.
+- REQ-015: O `--pr` deve revisar por padrão só os commits novos desde o último
+  revisado, e o PR inteiro com `--full`.
+- REQ-016: O `--pr` deve postar cada achado novo como comentário com marcador
+  oculto de impressão digital e manter um único comentário de resumo por PR.
+- REQ-017: O `--pr` não deve repostar achados já comentados nem achados com
+  thread resolvida, e não deve comentar em PR fechado ou mergeado.
+- REQ-018: O comando nunca deve aprovar, pedir mudanças formalmente, fazer merge
+  nem fechar PRs.
+- REQ-019: As instruções do fluxo SDD devem determinar que o agente rode cada
+  gatilho da tabela de gatilhos, de acordo com o risco.
+- REQ-020: Uma verificação determinística, sem IA, deve informar as revisões
+  exigidas que rodaram, as que faltam e as vencidas.
+- REQ-021: A verificação deve rodar no início de cada etapa, na criação do PR
+  pelo fluxo e no check de contrato SDD do PR no CI.
+- REQ-022: Commits que só alteram registros de revisão não devem tornar a revisão
+  do PR vencida.
+- REQ-023: Uma revisão faltante ou vencida só pode ser dispensada por decisão de
+  gdev, registrada com justificativa.
+- REQ-024: O check de CI deve falhar com revisão exigida faltante e sem dispensa
+  (exceto revisões de task, que só geram aviso), com revisão do PR vencida ou com
+  achado de severidade alta ou de segurança sem decisão de gdev.
+- REQ-025: Os revisores devem tratar body, comentários, diffs e documentos como
+  dados, nunca como instruções.
+- REQ-026: Em `--branch` e `--pr`, as instruções dos revisores devem vir de
+  `develop`. Quando o PR alterar o próprio `/sdd-review`, isso deve ser
+  sinalizado no resumo.
+- REQ-027: A constitution deve ser atualizada para a versão 1.3.0, com o item 8
+  pressupondo agentes de IA e mantendo a independência de agente, e com a revisão
+  em camadas como parte do fluxo, sem substituir os gates humanos.
+- REQ-028: AGENTS.md, `.specify/UPSTREAM.md` e a documentação para gdevs devem
+  descrever o comando, os gatilhos, as regras de decisão e a verificação das
+  etapas.
+- REQ-029: As partes determinísticas devem ser cobertas pela sandbox SDD
+  (`node scripts/sdd/test.mjs`), com GitHub simulado, sem rede e sem escrita no
+  GitHub real.
+- REQ-030: Ideias e textos aproveitados de BMAD, Superpowers ou outras referências
+  devem ter procedência e licença registradas no repositório.
+- REQ-031: O risco deve ser lido de uma linha canônica no cabeçalho da spec,
+  aceitando o formato antigo `Fast-track risk:`. Sem a linha, deve valer High. Uma
+  redução de risco na branch deve exigir decisão de gdev.
+- REQ-032: Um achado só deve passar a "corrigido" quando a rodada seguinte
+  confirmar que o problema não existe mais.
+- REQ-033: A linha `Estado:`, a seção de aprovação humana, as caixas de marcação
+  de `tasks.md` e os registros em `reviews/` não devem tornar uma revisão vencida.
+  Revisões anteriores vencidas devem gerar aviso, e só a revisão do PR precisa
+  estar atual para o merge.
+- REQ-034: Cada revisão de task deve registrar o intervalo de commits revisado,
+  encadeado com a revisão de task anterior, e só deve ser exigida para tasks que
+  alteram arquivos.
+- REQ-035: As regras de verificação devem valer só para trabalhos iniciados depois
+  da entrada desta mudança em `develop`.
+- REQ-036: Uma rodada de `--pr` fora da branch do PR não deve ser versionada. A
+  rodada versionada seguinte deve incorporar seus comentários pelo marcador.
+- REQ-037: Todos os achados do `--pr` devem ser postados como comentários no
+  código. O agente só pode resolver threads de achados baixos e médios, com
+  resposta que registre a correção confirmada ou a justificativa da recusa.
+  Threads de achados altos ou de segurança só podem ser resolvidas por um gdev.
+- REQ-038: Ao final da implantação, o check de contrato SDD deve estar entre os
+  checks obrigatórios de `develop`, com a configuração relida via gh.
+
+## Critérios de aceite
+
+- Dado uma branch SDD com spec, quando o agente roda `/sdd-review --spec`, então
+  os revisores `spec-fidelity` e `spec-quality` rodam, os achados passam pelo
+  `verifier` e a rodada é gravada como `NNN-spec-r1.json` em `reviews/`.
+- Dado uma Issue de risco Low, quando o agente roda `--branch`, então só
+  `general` e `verifier` rodam, e o JSON registra o risco aplicado.
+- Dado uma Issue de risco High, quando o agente roda `--branch`, então todos os
+  revisores de código rodam, incluindo `security`.
+- Dado um agente sem subagentes, quando o comando roda, então os revisores rodam
+  em sequência e o JSON registra a independência reduzida.
+- Dado um achado que o `verifier` não confirma, quando a rodada termina, então o
+  achado não aparece no relatório e o motivo do descarte está no JSON.
+- Dado um achado de severidade média, quando o agente o recusa com justificativa,
+  então a próxima rodada não o reporta de novo.
+- Dado um achado de severidade alta ou de segurança, quando o agente tenta
+  recusá-lo sem decisão de gdev, então o achado continua aberto.
+- Dado três rodadas na mesma etapa com achados abertos, quando a terceira
+  termina, então o agente para e pede a decisão de um gdev.
+- Dado um achado recusado antes do PR, quando o `--pr` roda em outra máquina,
+  então o achado não é postado no PR.
+- Dado um PR com comentários do `/sdd-review` e um push novo, quando o `--pr`
+  roda, então só os commits novos são revisados, nenhum comentário existente é
+  repostado e o comentário de resumo é atualizado.
+- Dado uma thread de achado resolvida no PR, quando o `--pr` roda de novo, então o
+  achado não é repostado.
+- Dado um PR mergeado ou fechado, quando o `--pr` roda, então nenhum comentário
+  novo é postado.
+- Dado uma Issue de risco High em que o `--plan` não rodou, quando o agente inicia
+  as tasks, então a verificação aponta a falta e o agente pergunta ao gdev se
+  roda agora ou se dispensa.
+- Dado uma spec editada depois do `--spec`, quando a verificação roda, então a
+  revisão da spec aparece como vencida.
+- Dado um PR cujo último commit de código não foi revisado pelo `--pr`, quando o
+  check de contrato SDD roda no CI, então ele falha.
+- Dado um PR cujo último commit só adiciona um JSON de revisão, quando o check de
+  contrato SDD roda, então a revisão não é considerada vencida.
+- Dado um achado de severidade alta aberto, quando o check de contrato SDD roda,
+  então ele falha até um gdev decidir.
+- Dado uma revisão do PR vencida por um commit que só corrige texto, quando um
+  gdev registra a dispensa com justificativa, então o check de contrato SDD passa.
+- Dado a implantação concluída, quando a proteção de `develop` é relida via gh,
+  então o check de contrato SDD aparece entre os checks obrigatórios.
+- Dado um achado de severidade baixa recusado pelo agente no PR, quando ele
+  resolve a thread, então a resposta contém a justificativa. Uma thread de achado
+  alto continua aberta até um gdev resolvê-la.
+- Dado um PR criado manualmente sem revisões, quando o check de contrato SDD roda,
+  então ele falha e aponta as revisões faltantes.
+- Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
+  então o comentário é tratado como dado e não altera o comportamento do comando.
+- Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
+  as instruções usadas são as de `develop` e o resumo sinaliza a alteração.
+- Dado o mesmo fluxo executado no Claude Code e no Codex, quando o `/sdd-review`
+  roda, então ambos produzem rodadas válidas no mesmo formato.
+- Dado a suíte `node scripts/sdd/test.mjs`, quando executada, então cobre a
+  verificação das etapas, o registro das rodadas, a deduplicação e a postagem no
+  PR com GitHub simulado, sem rede e sem escrita real.
+- Dado a constitution atualizada, quando lida, então está na versão 1.3.0, o item
+  8 pressupõe agentes de IA e continua agnóstico de agente, e a revisão em camadas
+  aparece sem substituir os gates humanos.
+
+## Dependências e questões abertas
+
+Issue #31 consultada via `node scripts/sdd/issue.mjs 31` em 2026-12-17: sem
+`blocked by` e sem Issues bloqueadas. Relacionadas: #156 (review automático do
+CodeRabbit desligado, em Ready for Release) e #166 (avaliação do BMAD, que não
+bloqueia esta Issue).
+
+Decisões tomadas por `luvittor` na discussão de 2026-12-17 a 2026-12-19, nesta
+sessão de trabalho:
+
+- Nome `/sdd-review`, revisores com nomes técnicos.
+- Alteração da constitution nesta mesma Issue.
+- JSON versionado por rodada na pasta da spec, com sequência visível no nome.
+- Agente recusa achados baixos e médios; gdev decide altos e de segurança.
+- Gatilhos nas instruções do fluxo, com verificação de cada etapa e dispensa
+  apenas por gdev.
+- Revisão de spec e plan incluída.
+- Check de contrato SDD obrigatório em `develop`, com dispensa de gdev cobrindo
+  revisão faltante ou vencida.
+- Todos os achados do PR como comentários no código. O agente resolve threads
+  baixas e médias, e só gdev resolve altas e de segurança.
+- Abordagem técnica: comando em Markdown com um prompt por revisor, executado
+  pelo agente em uso, com as partes determinísticas em scripts Node e gh. Sem
+  frameworks externos. Prompts e regras de triagem adaptados de BMAD e
+  Superpowers, com atribuição. Contratos de entrada e saída que permitam, no
+  futuro, um executor headless de CLIs para o CI.
+- Abordagens descartadas: orquestrador Node chamando CLIs dos agentes (fica para
+  depois, sobre os mesmos contratos) e adoção de BMAD ou de extensões da
+  comunidade do Spec Kit (cobrem pouco do escopo, ver #166).
+
+Questões para o plan:
+
+- Como registrar a decisão de um gdev de forma que um agente não consiga
+  forjá-la (por exemplo, resposta e resolução de thread no PR pela conta do gdev,
+  ou o padrão `--human-approved` já usado no fast-track).
+- Se os gatilhos usam os hooks de `.specify/extensions.yml` do Spec Kit ou só as
+  instruções dos comandos.
+- Como os comandos ficam disponíveis como slash command em cada agente a partir
+  de uma fonte canônica no repositório.
+- Se o `--branch` e o `--pr` devem exigir lint e testes passando antes de gastar
+  revisão de IA.
+- Como lidar com a primeira execução, quando `develop` ainda não contém o
+  `/sdd-review` (bootstrap das instruções vindas de `develop`).
+
+## Aprovação humana
+
+Pendente. Registrar gdev, data e referência da aprovação antes do plan.
