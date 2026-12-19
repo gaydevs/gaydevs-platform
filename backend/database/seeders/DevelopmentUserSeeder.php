@@ -12,7 +12,7 @@ class DevelopmentUserSeeder extends Seeder
     use RefusesOutsideLocal;
 
     /** @var array<int, array{0: string, 1: string, 2: string, 3: MemberType}> name, e-mail, status and type of each person */
-    private const USERS = [
+    public const USERS = [
         ['Alex Monteiro', 'alex.dev@frontend.test', User::STATUS_ACTIVE, MemberType::MEMBER],
         ['Bruno Santos', 'bruno.backend@backend.test', User::STATUS_ACTIVE, MemberType::MEMBER],
         ['Caio Oliveira', 'caio.inativo@qa.test', User::STATUS_INACTIVE, MemberType::MEMBER],

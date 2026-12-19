@@ -201,6 +201,20 @@ test('seeding polls again replaces only the seed polls and keeps any other', fun
     });
 });
 
+test('the legacy poll gets another slug when a poll made by hand already holds its own', function () {
+    asLocalEnvironment(function () {
+        $this->seed(DevelopmentUserSeeder::class);
+        $admin = User::query()->where('email', 'marcelo.admin@admin.test')->sole();
+        $manual = Poll::query()->create(['created_by_user_id' => $admin->id, 'question' => 'outra enquete', 'slug' => 'qual-linguagem-de-programacao-voce-mais-usa']);
+
+        $this->seed(DevelopmentPollSeeder::class);
+
+        $legacy = Poll::query()->where('question', 'like', 'qual linguagem de programação você mais usa%')->sole();
+        expect($legacy->slug)->not->toBe($manual->slug)->and(Poll::query()->find($manual->id))->not->toBeNull()
+            ->and($legacy->options()->get()->every(fn ($option) => $option->created_at->lt(now()->subDays(80))))->toBeTrue();
+    });
+});
+
 test('the polls seeder needs an administrator and members', function () {
     asLocalEnvironment(function () {
         expect(fn () => $this->seed(DevelopmentPollSeeder::class))->toThrow(RuntimeException::class, 'needs an administrator');

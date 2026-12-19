@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\MemberType;
 use App\Models\Poll;
 use App\Models\User;
+use App\Services\PollSlugger;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Concerns\RefusesOutsideLocal;
 use Database\Seeders\Support\Clock;
@@ -60,14 +61,18 @@ class DevelopmentPollSeeder extends Seeder
     private function legacy(User $admin, CarbonImmutable $now): void
     {
         $poll = new Poll([
-            'created_by_user_id' => $admin->id, 'question' => self::LEGACY_QUESTION, 'slug' => 'qual-linguagem-de-programacao-voce-mais-usa',
+            'created_by_user_id' => $admin->id, 'question' => self::LEGACY_QUESTION,
             'started_at' => $now->subDays(90), 'started_on' => $now->subDays(90)->toDateString(), 'allow_multiple' => false, 'allow_new_options' => false,
             'closed_at' => $now->subDays(88), 'closed_by_user_id' => $admin->id,
         ]);
+        // As CreatePoll does: a poll made by hand may already hold the base slug.
+        $poll->slug = app(PollSlugger::class)->uniqueFor($poll);
         $poll->forceFill(['created_at' => $now->subDays(90), 'updated_at' => $now->subDays(88)])->save();
         $options = [];
         foreach (['PHP', 'JavaScript', 'Python', 'Go'] as $label) {
-            $options[] = $poll->options()->create(['label' => $label, 'created_by_user_id' => $admin->id]);
+            $option = $poll->options()->make(['label' => $label, 'created_by_user_id' => $admin->id]);
+            $option->forceFill(['created_at' => $now->subDays(90), 'updated_at' => $now->subDays(90)])->save();
+            $options[] = $option;
         }
         foreach ([0 => 5, 1 => 7, 2 => 4, 3 => 1] as $index => $count) {
             for ($i = 0; $i < $count; $i++) {

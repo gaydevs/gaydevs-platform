@@ -147,7 +147,7 @@ final class LocalBrowser
         }
 
         foreach ($response->headers->getCookies() as $cookie) {
-            if ($cookie->getValue() === null || $cookie->getValue() === '' || $cookie->isCleared()) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
                 unset($this->cookies[$cookie->getName()]);
             } else {
                 $this->cookies[$cookie->getName()] = $cookie->getValue();

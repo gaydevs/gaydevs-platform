@@ -106,7 +106,8 @@ O que o seed cria, nesta ordem (todas as tabelas ficam com dados):
   antiga encerrada com votos sem membro, como os dados legados.
 
 Os seeds só rodam com `APP_ENV=local` e recusam qualquer outro ambiente. Também exigem
-`DEVELOPMENT_SEED_ENABLED=true` (já é o padrão do `.env.example`). Podem ser repetidos com
+`DEVELOPMENT_SEED_ENABLED=true` (já é o padrão do `.env.example`) no comando padrão; os seeders
+chamados direto com `--class` não verificam essa chave e também substituem dados. Podem ser repetidos com
 `php artisan db:seed`, sem duplicar dados: o tráfego do seed, as candidaturas de demonstração e
 as enquetes desse seed são recriados, e o restante é atualizado por e-mail. O deploy nunca
 executa seeders. Como tudo passa pelas rotas do sistema, o seed leva cerca de um minuto
@@ -117,6 +118,13 @@ O `.env.example` já traz tudo o que o OTP e a candidatura exigem, com valores f
 faixa 555-01xx, reservada para ficção) e as chaves de teste do Turnstile
 (`TURNSTILE_TEST_MODE=true`). Sem um remetente ou número válido, o pedido de OTP falha com
 erro interno e a candidatura aparece como "Cadastro temporariamente indisponível".
+
+O seed foi pensado para um banco local descartável, e `migrate:fresh --seed` é o caminho
+recomendado. Rodar `db:seed` por cima de dados criados à mão tem limites conhecidos: uma enquete
+manual com a mesma pergunta de uma enquete do seed é substituída; o código OTP pendente de uma
+conta ativa pode ser invalidado, porque o seed também pede códigos para entrar; e, com
+`MAIL_MAILER=smtp`, o seed registra um envio SMTP que não aconteceu, o que pode atrasar o
+`smtp:keepalive`. Mantenha `MAIL_MAILER=log` ao semear.
 
 Para entrar como admin: abra o frontend, peça o código com um dos e-mails de admin acima e
 leia o OTP no log (veja "Consultar o OTP em desenvolvimento"). Com `MAIL_MAILER=log` qualquer

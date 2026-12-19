@@ -138,7 +138,11 @@ class DevelopmentActivitySeeder extends Seeder
             $addresses = DB::table('ip_addresses')->where('ip', 'like', '203.0.113.%')->pluck('id');
             DB::table('ip_geolocations')->whereIn('ip_address_id', $addresses)->delete();
             DB::table('ip_addresses')->whereIn('id', $addresses)->delete();
-            DB::table('user_preferences')->whereIn('user_id', $members)->delete();
+            // Only the seed's own people: the preferences of any other local account are that person's, not the seed's.
+            $fixtures = DB::table('users')->whereIn('id', $members)
+                ->where(fn ($query) => $query->whereIn('email', array_column(DevelopmentUserSeeder::USERS, 1))->orWhere('email', 'like', 'demo.%@example.test'))
+                ->pluck('id');
+            DB::table('user_preferences')->whereIn('user_id', $fixtures)->delete();
         });
     }
 }
