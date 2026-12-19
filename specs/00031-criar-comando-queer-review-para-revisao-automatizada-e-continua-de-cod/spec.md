@@ -172,7 +172,12 @@ Cada achado tem, no mínimo:
 - O comando não reposta achados com comentário existente nem achados cujas
   threads foram resolvidas.
 - Todos os achados são postados como comentários no código e seguem a regra de
-  `develop` de resolver as conversas antes do merge.
+  `develop` de resolver as conversas antes do merge. O GitHub só aceita
+  comentário de linha dentro do diff do PR. Por isso:
+  - achado numa linha alterada → comentário na linha;
+  - achado em arquivo do PR, fora das linhas alteradas → comentário no arquivo;
+  - achado fora dos arquivos do PR → item no comentário de resumo, sem thread.
+    Nesse caso, um achado alto ou de segurança só é barrado pelo check de CI.
 - O agente responde e resolve as threads de achados baixos e médios que corrigiu
   (depois que a rodada seguinte confirma) ou recusou (com a justificativa na
   resposta). Threads de achados altos ou de segurança só são resolvidas por um
@@ -214,7 +219,10 @@ Cada achado tem, no mínimo:
 - No CI, as revisões de task aparecem apenas como aviso. As demais revisões
   exigidas pelo risco são obrigatórias.
 - As regras de verificação valem para trabalhos iniciados depois da entrada
-  desta mudança em `develop`. Trabalhos anteriores ficam isentos.
+  desta mudança em `develop`. Esses trabalhos são identificados por uma linha de
+  marcação no cabeçalho da spec, gravada só pelo novo início de trabalho. Specs
+  sem essa marcação ficam isentas. Specs com a marcação e sem a linha `Risk:`
+  valem como High.
 - A verificação roda:
   - no início de cada etapa, para as etapas anteriores;
   - na criação do PR pelo fluxo, para todas as etapas;
@@ -336,8 +344,9 @@ Cada achado tem, no mínimo:
 - REQ-030: Ideias e textos aproveitados de BMAD, Superpowers ou outras referências
   devem ter procedência e licença registradas no repositório.
 - REQ-031: O risco deve ser lido de uma linha canônica no cabeçalho da spec,
-  aceitando o formato antigo `Fast-track risk:`. Sem a linha, deve valer High. Uma
-  redução de risco na branch deve exigir decisão de gdev.
+  aceitando o formato antigo `Fast-track risk:`. Numa spec com a marcação de
+  REQ-035 e sem a linha de risco, deve valer High. Uma redução de risco na branch
+  deve exigir decisão de gdev.
 - REQ-032: Um achado só deve passar a "corrigido" quando a rodada seguinte
   confirmar que o problema não existe mais.
 - REQ-033: A linha `Estado:`, a seção de aprovação humana, as caixas de marcação
@@ -347,13 +356,16 @@ Cada achado tem, no mínimo:
 - REQ-034: Cada revisão de task deve registrar o intervalo de commits revisado,
   encadeado com a revisão de task anterior, e só deve ser exigida para tasks que
   alteram arquivos.
-- REQ-035: As regras de verificação devem valer só para trabalhos iniciados depois
-  da entrada desta mudança em `develop`.
+- REQ-035: As regras de verificação devem valer só para specs com a linha de
+  marcação gravada pelo novo início de trabalho. Specs sem a marcação ficam
+  isentas.
 - REQ-036: Uma rodada de `--pr` fora da branch do PR não deve ser versionada. A
   rodada versionada seguinte deve incorporar seus comentários pelo marcador.
 - REQ-037: Todos os achados do `--pr` devem ser postados como comentários no
-  código. O agente só pode resolver threads de achados baixos e médios, com
-  resposta que registre a correção confirmada ou a justificativa da recusa.
+  código: de linha quando a linha está no diff, de arquivo quando o arquivo está
+  no PR, e como item do resumo nos demais casos. O agente só pode resolver
+  threads de achados baixos e médios, com resposta que registre a correção
+  confirmada ou a justificativa da recusa.
   Threads de achados altos ou de segurança só podem ser resolvidas por um gdev.
 - REQ-038: Ao final da implantação, o check de contrato SDD deve estar entre os
   checks obrigatórios de `develop`, com a configuração relida via gh.
@@ -465,4 +477,15 @@ Questões para o plan:
 
 ## Aprovação humana
 
-Aprovada por `luvittor` em 2026-12-19, na sessão de trabalho com agente que elaborou a spec. Registro na Issue #31: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862
+Aprovada por `luvittor` em 2026-12-19, na sessão de trabalho com agente que elaborou a spec.
+Registro na Issue #31:
+https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862
+
+Ajustes feitos durante o plan, pendentes de nova aprovação (constitution, item 6):
+
+- REQ-037 e a seção de revisão de PR: comentário de linha, de arquivo ou item do
+  resumo, conforme o achado esteja numa linha do diff, num arquivo do PR ou fora
+  dele. O GitHub só aceita comentário de linha dentro do diff.
+- REQ-031, REQ-035 e a seção de verificação: a isenção de trabalhos antigos passa
+  a usar uma linha de marcação gravada pelo novo início de trabalho, em vez da
+  data de início, para não conflitar com a regra de risco padrão High.
