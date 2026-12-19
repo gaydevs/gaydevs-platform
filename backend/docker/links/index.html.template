@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gdevs · endereços do ambiente de desenvolvimento</title>
+<style>
+  :root { color-scheme: light dark; --bg:#fafafa; --fg:#1b1b1f; --muted:#6b6b76; --card:#fff; --line:#e3e3e8; --accent:#7a3cff; --ok:#1a9d55; --off:#c4c4cc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121216; --fg:#ececf1; --muted:#9a9aa8; --card:#1b1b21; --line:#2c2c35; --off:#4a4a55; } }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:2rem 1rem; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:44rem; margin:0 auto; }
+  h1 { font-size:1.4rem; margin:0 0 .25rem; }
+  .sub { color:var(--muted); margin:0 0 1.5rem; font-size:.9rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:.75rem; padding:1rem 1.1rem; margin-bottom:.9rem; }
+  .card h2 { font-size:1rem; margin:0 0 .15rem; display:flex; align-items:center; gap:.5rem; }
+  .card p { margin:0 0 .5rem; color:var(--muted); font-size:.85rem; }
+  .dot { width:.65rem; height:.65rem; border-radius:50%; background:var(--off); flex:none; }
+  .dot.on { background:var(--ok); }
+  a { color:var(--accent); word-break:break-all; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { margin:.2rem 0; font-size:.92rem; }
+  li small { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Endereços do ambiente de desenvolvimento</h1>
+  <p class="sub">Servidor: <strong id="host"></strong> · os links usam o mesmo nome ou IP com que esta página foi aberta.</p>
+
+  <section class="card" data-port="${API_PORT}" data-check="/ping">
+    <h2><span class="dot"></span>Back-end (API)</h2>
+    <p>Resposta esperada: <code>pong</code></p>
+    <ul><li><a data-path="/ping"></a></li></ul>
+  </section>
+
+  <section class="card" data-port="${FRONTEND_PORT}" data-check="/gaydevs/platform/">
+    <h2><span class="dot"></span>Front-end (home)</h2>
+    <p>Aplicação React. Revisão de candidaturas em <code>/applicants</code> (admin <code>admin.gdev@admin.test</code>).</p>
+    <ul><li><a data-path="/gaydevs/platform/"></a></li></ul>
+  </section>
+
+  <section class="card" data-port="${MAILPIT_PORT}" data-check="/">
+    <h2><span class="dot"></span>Mailpit (e-mails e OTP)</h2>
+    <p>Caixa de entrada de desenvolvimento: o código de acesso chega aqui.</p>
+    <ul><li><a data-path="/"></a></li></ul>
+  </section>
+
+  <section class="card" data-port="${ADMINER_PORT}" data-check="/">
+    <h2><span class="dot"></span>Banco de dados (Adminer)</h2>
+    <p>Clique em Login na página aberta.</p>
+    <ul>
+      <li><a data-path="/?sqlite=&amp;username=&amp;db=/app/database/database.sqlite"></a> <small>SQLite, sem senha</small></li>
+      <li><a data-path="/?server=mysql&amp;username=gaydevs&amp;db=gaydevs"></a> <small>MySQL (perfil <code>mysql</code>), senha <code>gaydevs</code></small></li>
+    </ul>
+  </section>
+</main>
+<script>
+(function () {
+  var host = location.hostname;
+  document.getElementById('host').textContent = host;
+
+  function base(card) { return 'http://' + host + ':' + card.getAttribute('data-port'); }
+
+  var cards = document.querySelectorAll('.card');
+  Array.prototype.forEach.call(cards, function (card) {
+    Array.prototype.forEach.call(card.querySelectorAll('a'), function (a) {
+      var url = base(card) + a.getAttribute('data-path');
+      a.href = url;
+      a.textContent = url;
+    });
+  });
+
+  // Qualquer resposta HTTP (mesmo 403, como a tela de login do Adminer) conta como no ar;
+  // só falha de conexão ou tempo esgotado marca como fora do ar.
+  function check(card) {
+    var dot = card.querySelector('.dot');
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 3000);
+    fetch(base(card) + card.getAttribute('data-check'), { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal })
+      .then(function () { dot.classList.add('on'); dot.title = 'no ar'; })
+      .catch(function () { dot.classList.remove('on'); dot.title = 'fora do ar'; })
+      .then(function () { clearTimeout(timer); });
+  }
+  function checkAll() { Array.prototype.forEach.call(cards, check); }
+  checkAll();
+  setInterval(checkAll, 10000);
+})();
+</script>
+</body>
+</html>

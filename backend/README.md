@@ -300,6 +300,7 @@ o proxy do Vite já aponta para `localhost:8000`.
   `/applicants`. Para ter candidaturas em todos os estados, rode
   `docker compose exec app php artisan db:seed --class=ApplicantDemoSeeder` (só em
   ambiente local; repetir substitui os dados de demonstração).
+- **Página de endereços:** `http://localhost:8088` (`LINKS_PORT`) lista API, frontend, Mailpit e Adminer com as portas do grupo, usando o nome ou IP com que foi aberta, e mostra se cada serviço está no ar.
 - **Interface do banco (Adminer):** `http://localhost:8080` (`ADMINER_PORT`). SQLite:
   abra `http://localhost:8080/?sqlite=&username=&db=/app/database/database.sqlite` e clique
   em Login, sem senha. MySQL (profile `mysql`): `http://localhost:8080/?server=mysql&username=gaydevs&db=gaydevs`,
