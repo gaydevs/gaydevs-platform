@@ -1,7 +1,7 @@
 # 00165 — Ativar e desativar usuários com registro de alterações
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/165
-Estado: fast-track Medium Risk aguardando checkpoint humano.
+Estado: fast-track Medium Risk com checkpoint humano aprovado.
 Fast-track risk: Medium
 
 ## Objetivo

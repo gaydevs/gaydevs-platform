@@ -69,4 +69,4 @@ Migração única (`down()` recusa apagar histórico, como em `applicant_events`
 
 ## Aprovação
 
-Fast-track aprovado por um gdev antes da implementação. Implementação pendente do checkpoint Medium Risk.
+Fast-track aprovado por um gdev antes da implementação. Checkpoint Medium Risk aprovado; implementação autorizada.
