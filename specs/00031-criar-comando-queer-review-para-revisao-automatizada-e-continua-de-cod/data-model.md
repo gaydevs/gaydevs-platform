@@ -55,7 +55,7 @@ NNN-waiver.json          dispensa de revisão faltante ou vencida
 | `category` | string | `bug`, `acceptance`, `tests`, `quality`, `security`, `spec`, `plan`, `tasks`, `thread` |
 | `title` | string | uma linha |
 | `location` | objeto | `{ path, startLine, endLine }` ou `{ path, section }` |
-| `quote` | string | trecho citado, conferido pelo script no commit revisado |
+| `quote` | string | trecho citado, conferido pelo script no conteúdo revisado (árvore de trabalho para documentos, `headCommit` para código, índice para `staged`) |
 | `evidence` | string | por que é um problema |
 | `suggestion` | string | correção sugerida |
 | `preExisting` | bool | nunca `true` se a linha foi alterada pela mudança |
@@ -123,5 +123,6 @@ dispensa.
 ## Arquivos fora do versionamento
 
 `/.tmp/sdd-review/<etapa>-<timestamp>/` guarda o manifesto, o pacote de contexto
-por revisor e a saída bruta (`raw/<revisor>.json`). É ignorado pelo Git e serve
-para depuração.
+por revisor, a saída bruta (`raw/<revisor>.json`) e o resultado consolidado
+(`verified.json`), no formato definido no contrato ("Pasta da rodada"). É
+ignorado pelo Git e serve para depuração.

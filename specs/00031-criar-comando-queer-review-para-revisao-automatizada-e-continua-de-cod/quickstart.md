@@ -11,11 +11,12 @@ A sandbox passa a cobrir, com Git real, gh simulado e rede bloqueada:
 | Cenário | Resultado esperado |
 |---|---|
 | Registro de rodada de spec, plan e tasks | arquivo `NNN-<etapa>-rN.json` válido no schema, com sequência e `rN` corretos |
-| `quote` que não existe no commit | achado descartado com motivo em `dropped` |
+| `quote` que não existe no conteúdo revisado | achado descartado com motivo em `dropped` |
 | Mesmo achado em duas rodadas, com o código movido | a segunda rodada não o reporta (mesma impressão digital) |
 | Achado médio recusado pelo agente | `review-decide` aceita e a próxima rodada não o reporta |
 | Achado alto recusado sem `--gdev` | `review-decide` recusa |
-| Quarta rodada sem decisão de gdev | `review-record` recusa |
+| Quarta rodada com achado aberto e sem decisão de gdev | `review-record` recusa |
+| Quarta rodada sem achado aberto | `review-record` grava |
 | Correção confirmada pela rodada seguinte | estado `fixed` |
 | Spec editada só em `Estado:`, aprovação ou caixas | revisão continua atual |
 | Spec editada no corpo | revisão vencida (aviso) |

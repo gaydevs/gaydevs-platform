@@ -115,6 +115,80 @@ https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7862487135
   12 em `review-record.test.mjs`, 7 em `review-decide.test.mjs` e 2 em
   `review-check.test.mjs`.
 
+### Decisões da Fase 2 pendentes de confirmação do gdev
+
+Estas regras foram tomadas durante a implementação e não estavam no plan, no
+contrato ou no data-model aprovados. Já estão no contrato, no data-model e no
+quickstart, e valem como proposta até a confirmação de um gdev.
+
+1. **Formato da pasta da rodada.**
+   - Mudança: o contrato dizia só "lê `raw/` e o resultado de `triage` e
+     `verifier`". Agora ele define `raw/<revisor>.json`
+     (`{ reviewer, durationMs, tokens?, findings }`, sem `fingerprint` nem
+     `reviewer` nos achados) e `verified.json`
+     (`{ independence, checks, findings, dropped, verifications }`). A validação
+     é estrita: campo desconhecido, revisor fora da rodada ou verificação de
+     achado que não está aberto recusam a gravação inteira.
+   - Motivo: a saída do modelo é dado não confiável, e os prompts da Fase 3
+     precisam de um formato fixo. A impressão digital é sempre calculada pelo
+     script.
+   - Afeta: T010, T012, contrato (tabela "Pasta da rodada"), data-model
+     ("Arquivos fora do versionamento").
+2. **Base e diff da revisão de task.**
+   - Mudança: a spec define o intervalo como "do commit da revisão de task
+     anterior até o commit atual", mas não diz de onde parte a primeira task. Ela
+     parte de `origin/develop`, e também quando o commit anterior deixou de ser
+     ancestral de `HEAD`. O diff cobre só os arquivos que a branch altera, fora
+     de `specs/`. Task sem diff é recusada, porque não altera arquivos.
+   - Motivo: sem o filtro, um merge de `develop` entraria na task, e os
+     registros e artefatos em `specs/` virariam "código" revisado. A recusa
+     implementa "task só exigida quando altera arquivos", pendente desde a T005.
+   - Afeta: T011, contrato (escopo de `--task ID`).
+3. **`--task` e `--branch` exigem tudo commitado.**
+   - Mudança: o contrato não tratava alterações fora de commit. Agora o comando
+     recusa quando há alterações fora de commit, exceto registros em `reviews/`.
+   - Motivo: o escopo gravado é um commit. Com alterações pendentes, a
+     conferência do trecho e o hash não corresponderiam ao que foi revisado.
+   - Afeta: T010, T011, contrato (`review-context`).
+4. **A 4ª rodada só é recusada com achado aberto.**
+   - Mudança: o contrato, a T012 e o quickstart diziam "recusa a quarta rodada
+     sem decisão de gdev". Agora a recusa só acontece quando a etapa tem 3
+     rodadas desde a última decisão ou dispensa de gdev e ainda há achado aberto.
+     Sem achado aberto, a rodada seguinte é permitida.
+   - Motivo: a spec diz "se ainda houver achados abertos" (REQ-010), e o
+     `review-check` usa a mesma regra.
+   - Afeta: T012, contrato (`review-record`), quickstart.
+5. **Escopo de `--staged`.**
+   - Mudança: o data-model tinha a etapa `staged`, mas não tinha o escopo dela.
+     O escopo agora é `{ headCommit, diffHash }`, com o diff do índice
+     (`git diff --cached`).
+   - Motivo: o conteúdo preparado ainda não é um commit. O commit atual e o hash
+     do índice identificam o que foi revisado.
+   - Afeta: T010, data-model (`scope`), contrato.
+6. **Comando para a dispensa de redução de risco.**
+   - Mudança: a Fase 1 criou o formato (`stage: risk`, `kind: risk-reduction`),
+     mas o contrato não tinha comando para gravá-lo. O novo comando é
+     `review-decide --waive risk --kind risk-reduction --gdev LOGIN
+     --human-approved`. O `coversScope` (`inicial->atual`) é calculado pelo
+     script, e o comando recusa se o risco não foi reduzido.
+   - Motivo: sem ele, a única forma de liberar a redução seria escrever o JSON à
+     mão.
+   - Afeta: T013, contrato (`review-decide`).
+7. **`accepted-risk` é sempre decisão de gdev.**
+   - Mudança: o contrato dizia que, sem `--gdev`, o agente só não podia decidir
+     achados altos ou de segurança, o que deixaria o agente aceitar risco em
+     achados baixos e médios. Agora `accepted-risk` sem `--gdev` é recusado.
+   - Motivo: a spec só permite que o agente *recuse* achados baixos e médios
+     (REQ-008). O data-model já ligava `accepted-risk` apenas a gdev.
+   - Afeta: T013, contrato (`review-decide`).
+
+Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
+- `--spec`, `--plan` e `--tasks` são recusados em Low, porque a matriz não tem
+  revisão de documento nesse risco.
+- A dispensa de `pr` chega com a Fase 4.
+- O aviso de task do `review-check` aparece no `--stage pr`.
+- O escopo é calculado em `review-scope.mjs`, compartilhado pelos scripts.
+
 ## Fase 3 — Skill e revisores
 
 - [ ] T015 Escrever `.agents/skills/sdd-review/SKILL.md` (padrão Agent Skills:
