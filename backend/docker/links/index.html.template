@@ -51,7 +51,7 @@
     <p>Clique em Login na página aberta.</p>
     <ul>
       <li><a data-path="/?sqlite=&amp;username=&amp;db=" data-value="${SQLITE_DATABASE}"></a> <small>SQLite, sem senha</small></li>
-      <li><a data-path="/?server=mysql&amp;username=" data-user="${MYSQL_USER}" data-value="${MYSQL_DATABASE}"></a> <small>MySQL (perfil <code>mysql</code>), senha <code>${MYSQL_PASSWORD}</code></small></li>
+      <li><a data-path="/?server=mysql&amp;username=&amp;db=" data-user="${MYSQL_USER}" data-value="${MYSQL_DATABASE}"></a> <small>MySQL (perfil <code>mysql</code>), senha <code>${MYSQL_PASSWORD}</code></small></li>
     </ul>
   </section>
 </main>
