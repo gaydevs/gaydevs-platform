@@ -1,0 +1,31 @@
+# Ambiente de desenvolvimento do frontend. Execute a partir de frontend/:
+#   docker compose up
+# O proxy do Vite precisa de uma API alcançável pelo contêiner. O padrão é o serviço
+# `app` do compose da raiz, que sobe API e frontend juntos (`docker compose up` na raiz).
+# Sozinho, defina VITE_API_PROXY_TARGET com o endereço da API, por exemplo
+#   VITE_API_PROXY_TARGET=http://host.docker.internal:8000 docker compose up
+# Veja a seção "Docker" do README do frontend.
+
+services:
+  frontend:
+    build:
+      context: .
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    image: gaydevs-frontend-dev
+    ports:
+      # Em todas as interfaces, como o Vite local, para testar pelo celular na LAN.
+      - "5173:5173"
+    volumes:
+      - .:/app
+      # Binários do Linux ficam isolados da pasta do host.
+      - frontend-node-modules:/app/node_modules
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Dentro do contêiner, localhost é o próprio frontend, não a API.
+      VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://app:8000}
+
+volumes:
+  frontend-node-modules:

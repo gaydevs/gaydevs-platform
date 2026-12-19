@@ -5,6 +5,10 @@ import react from '@vitejs/plugin-react'
 // Vitest always runs with BASE_URL '/', so routes read this constant instead.
 const base = '/gaydevs/platform/'
 
+// Backend do proxy de desenvolvimento. Fora do Docker o padrão serve; no contêiner o
+// compose aponta para o serviço da API (http://app:8000), pois localhost seria o próprio front.
+const apiProxyTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:8000'
+
 /**
  * Vite only serves the base with its trailing slash ("did you mean to visit /gaydevs/platform/?").
  * Redirect /gaydevs/platform to /gaydevs/platform/ in dev and preview, as Apache already does in production.
@@ -35,7 +39,7 @@ export default defineConfig({
     host: true,
     proxy: {
       '/gaydevs/api': {
-        target: 'http://localhost:8000',
+        target: apiProxyTarget,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/gaydevs\/api/, ''),
       },

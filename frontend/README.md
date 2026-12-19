@@ -26,6 +26,43 @@ http://<ip-do-computador>:5173/gaydevs/platform/
 O proxy de desenvolvimento encaminha `/gaydevs/api` para o backend em
 `http://localhost:8000`. Inicie a API conforme o [README do backend](../backend/README.md).
 
+## Desenvolvimento com Docker
+
+Alternativa ao Node local: o contêiner usa a mesma versão do `.nvmrc` (24.15.0) e
+roda o `npm run dev`. O jeito mais simples é subir API e frontend juntos a partir da
+**raiz** do repositório (o `compose.yaml` de lá inclui o de `backend/` e o de
+`frontend/`):
+
+```sh
+docker compose up
+```
+
+O frontend fica em `http://localhost:5173/gaydevs/platform/` (também na LAN, como no
+Vite local). O contêiner instala as dependências na primeira vez e sempre que o
+`package-lock.json` muda; `node_modules` fica no volume `frontend-node-modules`,
+isolado da sua pasta (o Docker deixa um `node_modules/` vazio, de dono root, em
+`frontend/`; ele é ignorado pelo Git). Os profiles `mysql` e `scheduler` da API
+valem aqui também (`docker compose --profile mysql up`).
+
+Dentro do contêiner, `localhost` é o próprio frontend. Por isso o proxy do Vite
+lê `VITE_API_PROXY_TARGET`, cujo padrão no compose é `http://app:8000` (o serviço
+da API do compose da raiz). Sem a variável e fora do Docker, o padrão continua
+`http://localhost:8000`.
+
+Também é possível subir só o frontend, com `docker compose up` dentro de
+`frontend/`. Nesse caso `app` não existe: aponte `VITE_API_PROXY_TARGET` para uma
+API alcançável pelo contêiner. A API em contêiner publica a porta só em
+`127.0.0.1`, que o contêiner do frontend não enxerga; use o compose da raiz, ou
+inicie a API com `--host=0.0.0.0` e aponte para `http://host.docker.internal:8000`.
+
+As verificações rodam assim (na raiz, ou dentro de `frontend/`):
+
+```sh
+docker compose exec frontend npm run lint
+docker compose exec frontend npm run typecheck
+docker compose exec frontend npm test
+```
+
 ## Verificações
 
 ```powershell
