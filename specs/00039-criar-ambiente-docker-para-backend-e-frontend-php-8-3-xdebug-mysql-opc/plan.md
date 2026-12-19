@@ -77,7 +77,7 @@ Ainda a validar antes do PR: REQ-004 (profile `scheduler`) e REQ-008 (`docker co
 
 ## Aprovação humana
 
-Alterações de 2026-12-19 que aguardam aprovação do texto: cookie `Secure` configurável (risco High), grupos paralelos e testes no contêiner (REQ-013 a REQ-015).
+Alterações de 2026-12-19 aprovadas por luvittor ("Aprovado, push"): cookie `Secure` configurável (risco High), grupos paralelos e testes no contêiner (REQ-013 a REQ-015).
 
 Alterações posteriores (acesso pela rede, `LAN_HOSTS`, API fora do loopback e Mailpit como e-mail padrão no contêiner) solicitadas e aprovadas por luvittor em 2026-12-19, nesta sessão ("Aprovado, push"), junto com o texto alterado da spec.
 

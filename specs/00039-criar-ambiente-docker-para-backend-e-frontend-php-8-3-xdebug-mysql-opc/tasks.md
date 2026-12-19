@@ -13,11 +13,11 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] T006 Criar `compose.yaml` na raiz com `include` dos dois compose.
 - [x] T008 Acesso pela rede por HTTP: API em todas as interfaces, `LAN_HOSTS` para Vite e Sanctum, documentado nos READMEs (alteração aprovada em 2026-12-19).
 - [x] T009 Mailpit como e-mail padrão no contêiner (serviço, detecção no entrypoint e documentação); alteração aprovada em 2026-12-19.
-- [x] T010 Tornar o `Secure` do cookie `gdev_applicant` configurável (`APPLICATION_COOKIE_SECURE`), com bloqueio em produção, testes e documentação (aguardando aprovação).
-- [x] T011 Mover as variáveis de desenvolvimento do servidor do Compose para o entrypoint, para que `exec`/testes rodem com `APP_ENV=testing` (aguardando aprovação).
-- [x] T012 Suporte a grupos paralelos: portas por variável, `FRONTEND_PORT` no Sanctum e `XDEBUG_PORT` (aguardando aprovação).
-- [x] T013 Criar o administrador de desenvolvimento no seed e o serviço Adminer, com documentação (aguardando aprovação).
-- [x] T014 Página de endereços do grupo (serviço `links`), com documentação (aguardando aprovação).
+- [x] T010 Tornar o `Secure` do cookie `gdev_applicant` configurável (`APPLICATION_COOKIE_SECURE`), com bloqueio em produção, testes e documentação.
+- [x] T011 Mover as variáveis de desenvolvimento do servidor do Compose para o entrypoint, para que `exec`/testes rodem com `APP_ENV=testing`.
+- [x] T012 Suporte a grupos paralelos: portas por variável, `FRONTEND_PORT` no Sanctum e `XDEBUG_PORT`.
+- [x] T013 Criar o administrador de desenvolvimento no seed e o serviço Adminer, com documentação.
+- [x] T014 Página de endereços do grupo (serviço `links`), com documentação.
 - [x] T015 Smoke test `scripts/docker/smoke.mjs` (ainda sem execução completa registrada).
 - [x] T007 Documentar o uso nos READMEs da raiz, do `backend/` e do `frontend/`, incluindo Compose 2.20 como mínimo.
 

@@ -1,7 +1,7 @@
 # 00039 — Criar ambiente Docker para backend e frontend (PHP 8.3, Xdebug, MySQL opcional e Node 24)
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/39
-Estado: aprovada por luvittor em 2026-12-19; alterações de escopo anteriores (acesso pela rede, REQ-012, e Mailpit no REQ-005) aprovadas por luvittor em 2026-12-19; cookie da candidatura, grupos paralelos e testes no contêiner (REQ-013 a REQ-015) e administrador de desenvolvimento e interface do banco (REQ-016 e REQ-017) solicitados em 2026-12-19 e aguardando aprovação.
+Estado: aprovada por luvittor em 2026-12-19; alterações de escopo anteriores (acesso pela rede, REQ-012, e Mailpit no REQ-005) aprovadas por luvittor em 2026-12-19; cookie da candidatura, grupos paralelos e testes no contêiner (REQ-013 a REQ-015), administrador de desenvolvimento e interface do banco (REQ-016 e REQ-017), página de endereços (REQ-018) e smoke test (REQ-019) aprovados por luvittor em 2026-12-19.
 
 ## Problema e objetivo
 
@@ -41,8 +41,8 @@ Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção,
 - REQ-013: O cookie `gdev_applicant` é `Secure` por padrão; `APPLICATION_COOKIE_SECURE=false` remove só o `Secure` (mantendo `HttpOnly` e `SameSite=Lax`) e a sessão do candidato continua funcionando; com o atributo desligado em produção, `GET /applications/config` devolve `enabled: false`. No contêiner de desenvolvimento a candidatura completa (iniciar, OTP, verificar e continuar) funciona por IP ou nome de máquina em HTTP.
 - REQ-016: O seed de desenvolvimento cria um administrador (`admin.gdev@admin.test`, ativo, `member_type=admin`), de forma idempotente, que revisa candidaturas; nunca em produção.
 - REQ-017: O compose do backend sobe uma interface web do banco (Adminer, `ADMINER_PORT`, padrão 8080) que abre o SQLite local sem senha e o MySQL do profile com as credenciais descartáveis, sem alterar o app.
-- REQ-018: Uma página estática (nginx, `LINKS_PORT`, padrão 8088) lista os endereços do grupo (ping da API, home do frontend, Mailpit e banco) com as portas configuradas e o host de acesso, sem alterar o app. Aguardando aprovação.
-- REQ-019: `node scripts/docker/smoke.mjs` sobe um projeto Compose próprio, em portas e SQLite isolados, e verifica API, proxy, Vite, PHP e extensões, OTP via Mailpit, Adminer, página de endereços, Xdebug e posse dos arquivos (`--mysql` inclui o MySQL). Não roda no CI. Aguardando aprovação.
+- REQ-018: Uma página estática (nginx, `LINKS_PORT`, padrão 8088) lista os endereços do grupo (ping da API, home do frontend, Mailpit e banco) com as portas configuradas e o host de acesso, sem alterar o app.
+- REQ-019: `node scripts/docker/smoke.mjs` sobe um projeto Compose próprio, em portas e SQLite isolados, e verifica API, proxy, Vite, PHP e extensões, OTP via Mailpit, Adminer, página de endereços, Xdebug e posse dos arquivos (`--mysql` inclui o MySQL). Não roda no CI.
 - REQ-014: Dois checkouts diferentes sobem em paralelo, no mesmo computador, com portas distintas (`API_PORT`, `FRONTEND_PORT`, `MAILPIT_PORT`, `MYSQL_PORT`, `XDEBUG_PORT`) e sem interferir um no outro, incluindo o banco SQLite; `SQLITE_DATABASE` isola o banco de um segundo grupo no mesmo checkout.
 - REQ-015: `docker compose exec app composer test` passa dentro do contêiner, com `APP_ENV=testing` e sem herdar as variáveis do servidor de desenvolvimento.
 - REQ-012: Outro aparelho da rede abre `http://<ip>:5173/gaydevs/platform/` e a API em `http://<ip>:8000/ping` por HTTP; com `LAN_HOSTS` informando um nome de máquina, o frontend também abre por esse nome e o pedido de OTP por esse host é aceito.
@@ -67,6 +67,6 @@ Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção,
 
 Alteração de escopo solicitada por luvittor em 2026-12-19, nesta sessão ("eles têm que ser acessíveis pela rede sem https"): acrescenta o acesso pela rede, `LAN_HOSTS` e o REQ-012, e retira a restrição da API ao loopback. Também por luvittor em 2026-12-19 ("no container o mailpit é padrão, fora dele o padrão é log"): o OTP passa a ser lido no Mailpit dentro do contêiner. Texto alterado aprovado por luvittor em 2026-12-19, nesta sessão ("Aprovado, push").
 
-Solicitado por luvittor em 2026-12-19 ("Fazer na #39", "deve ser possível rodar em grupos paralelos", "os agentes vão usar esses contêineres"): REQ-013 (cookie `Secure` configurável, mudança de segurança), REQ-014 (grupos paralelos) e REQ-015 (testes no contêiner). Aprovação do texto pendente.
+Solicitado por luvittor em 2026-12-19 ("Fazer na #39", "deve ser possível rodar em grupos paralelos", "os agentes vão usar esses contêineres"): REQ-013 (cookie `Secure` configurável, mudança de segurança), REQ-014 (grupos paralelos) e REQ-015 (testes no contêiner). Texto aprovado por luvittor em 2026-12-19, nesta sessão ("Aprovado, push"), incluindo REQ-016 a REQ-019.
 
 Aprovada por luvittor em 2026-12-19, nesta sessão de trabalho (resposta "Aprovada, seguir" à revisão da spec). Libera a elaboração do plan; não substitui a aprovação do plan nem os gates de revisão e PR.
