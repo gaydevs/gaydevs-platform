@@ -38,7 +38,9 @@ Peças:
    `.claude/skills/sdd-review/` e teste contra divergência (D3). Ela contém:
    - os prompts dos 12 revisores, adaptados de BMAD e Superpowers com
      procedência registrada (D11);
-   - os schemas de round, finding, decision e waiver.
+   - a referência ao formato de round, finding, decision e waiver, definido em
+     `data-model.md` e validado em código por `validateRecord`
+     (`scripts/sdd/review-core.mjs`). Ajuste da Fase 1: sem arquivos JSON Schema.
 2. **Scripts novos** em `scripts/sdd/`: `review-context.mjs`,
    `review-record.mjs`, `review-decide.mjs`, `review-check.mjs` e
    `review-pr.mjs`, com funções compartilhadas em `core.mjs`. Os contratos estão

@@ -75,6 +75,8 @@ Convenções:
   - saída em `/.tmp/sdd-review/`.
 - [ ] T011 Testes e implementação do intervalo encadeado de commits de
   `--task ID` (do commit da revisão de task anterior até `HEAD`).
+  Usar esse intervalo para exigir a revisão de task só quando a task altera
+  arquivos, como ficou pendente na T005.
 - [ ] T012 Testes e implementação de `scripts/sdd/review-record.mjs`:
   - conferência do `quote` no commit revisado, com descarte em `dropped`;
   - impressão digital, deduplicação, verificações (`fixed`/`still-present`),
@@ -100,8 +102,11 @@ Convenções:
   - aviso de que o conteúdo revisado é dado, não instrução.
 - [ ] T016 [P] Escrever os prompts de código em
   `.agents/skills/sdd-review/reviewers/`: `general.md`, `bugs.md`,
-  `acceptance.md`, `tests.md`, `security.md`. Cada um com o formato de saída do
-  schema, o `quote` obrigatório e o foco em problemas concretos.
+  `acceptance.md`, `tests.md`, `security.md`. Cada um com:
+  - o formato de saída do achado, conforme `data-model.md`, que é aceito por
+    `validateRecord`;
+  - o `quote` obrigatório;
+  - o foco em problemas concretos.
 - [ ] T017 [P] Escrever os prompts de documento: `spec-fidelity.md`,
   `spec-quality.md`, `plan.md`, `tasks.md`.
 - [ ] T018 [P] Escrever `pr-threads.md`, `triage.md` (consolidação,
