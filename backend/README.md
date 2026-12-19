@@ -30,7 +30,7 @@ Sem PHP instalado, ou para não configurar a máquina, use o
 ```powershell
 Copy-Item .env.example .env
 php artisan key:generate
-php artisan migrate --seed
+php artisan migrate:fresh --seed
 php artisan serve
 ```
 
@@ -74,23 +74,70 @@ Substitua `192.168.15.90` pelo IPv4 do computador na rede atual. No Windows,
 consulte-o com `ipconfig`. O backend pode continuar em `127.0.0.1:8000`, pois
 o celular acessa a API pelo proxy do Vite.
 
-O seed padrão só roda quando `DEVELOPMENT_SEED_ENABLED=true`, cria onze usuários
-fictícios em domínios `.test` distintos (nove ativos e um não ativo entre os
-membros, mais o administrador `admin.gdev@admin.test`, que revisa candidaturas) e pode ser
-repetido sem duplicar registros. Para usar um MySQL local no backend, configure
-`DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e
-`DB_PASSWORD` no ambiente local e execute:
+### Recriar o ambiente local do zero
 
-Os usuários gerados ficam na tabela `users`; consulte-a pelo cliente ou
-servidor do banco escolhido para o ambiente.
+Um único comando apaga o banco local e o recria completo, com migrations e dados
+fictícios de desenvolvimento:
 
 ```powershell
-php artisan migrate:fresh --seed --force
-php artisan serve --host=127.0.0.1 --port=8000
+php artisan migrate:fresh --seed
 ```
 
-Também é possível repetir somente o seed com `php artisan db:seed`. Produção
-não recebe esses dados.
+Não há nada a configurar: os admins são fictícios e fixos no repositório. Nunca coloque
+e-mails, nomes ou telefones reais no repositório.
+
+O que o seed cria, nesta ordem (todas as tabelas ficam com dados):
+
+- **Admins** fictícios fixos: `admin.gdev@admin.test` ("Admin Gdev", o mais fácil de achar: digite
+  "admin" na tela de login), `marcelo.admin@diretoria.test`, `ricardo.admin@gestao.test` e
+  `sergio.admin@comunidade.test` (este inativo).
+- **Membros de teste** em domínios `.test` distintos (ativos e inativos), todos com nomes
+  masculinos fictícios, e os membros que nascem das candidaturas aprovadas.
+- **Candidaturas de demonstração** (`demo.*@example.test`) em todos os estados e em todas as
+  abas da área administrativa, com aceites nas versões atuais dos textos (um cenário traz de
+  propósito uma versão antiga do aviso de privacidade). As decisões (aprovar e recusar) são
+  feitas pelo serviço do sistema, que cria os membros.
+- **Uso do sistema**: cada membro e admin ativo entra com o código OTP (pelas rotas reais, com
+  o código lido do e-mail do mailer `log`), alguns entram de outro aparelho ou erram o código,
+  há visitas sem login e preferências. Isso gera visitantes, visitas, requisições, códigos,
+  tentativas e sessões, datados nos últimos dois meses. Também há um job, um lote e um job
+  falho na fila, uma trava de cache, um token e o estado do SMTP, criados pelas APIs do
+  framework.
+- **Enquetes fictícias**: oito (escolha única ou múltipla, opções fixas ou abertas a
+  sugestões, abertas e encerradas) criadas, votadas, encerradas e moderadas pelas rotas reais,
+  com votos trocados, retirados e refeitos, opções sugeridas, retiradas e ocultadas, mais uma
+  antiga encerrada com votos sem membro, como os dados legados.
+
+Os seeds só rodam com `APP_ENV=local` e recusam qualquer outro ambiente. Também exigem
+`DEVELOPMENT_SEED_ENABLED=true` (já é o padrão do `.env.example`) no comando padrão e no
+`DevelopmentUserSeeder`; `ApplicantDemoSeeder`, `DevelopmentActivitySeeder` e
+`DevelopmentPollSeeder`, chamados direto com `--class`, não verificam essa chave e também substituem dados. Podem ser repetidos com
+`php artisan db:seed`, sem duplicar dados: o tráfego do seed, as candidaturas de demonstração e
+as enquetes desse seed são recriados, e o restante é atualizado por e-mail. O deploy nunca
+executa seeders. Como tudo passa pelas rotas do sistema, o seed leva cerca de um minuto
+(menos sem Xdebug).
+
+O `.env.example` já traz tudo o que o OTP e a candidatura exigem, com valores fictícios:
+`MAIL_FROM_ADDRESS` (remetente `no-reply@gaydevs.test`), `WHATSAPP_SUPPORT` (número da
+faixa 555-01xx, reservada para ficção) e as chaves de teste do Turnstile
+(`TURNSTILE_TEST_MODE=true`). Sem um remetente ou número válido, o pedido de OTP falha com
+erro interno e a candidatura aparece como "Cadastro temporariamente indisponível".
+
+O seed foi pensado para um banco local descartável, e `migrate:fresh --seed` é o caminho
+recomendado. Rodar `db:seed` por cima de dados criados à mão tem limites conhecidos: uma enquete
+manual com a mesma pergunta de uma enquete do seed é substituída; o código OTP pendente de uma
+conta ativa pode ser invalidado, porque o seed também pede códigos para entrar; e, com
+`MAIL_MAILER=smtp`, o seed registra um envio SMTP que não aconteceu, o que pode atrasar o
+`smtp:keepalive`. Mantenha `MAIL_MAILER=log` ao semear.
+
+Para entrar como admin: abra o frontend, peça o código com um dos e-mails de admin acima e
+leia o OTP no log (veja "Consultar o OTP em desenvolvimento"). Com `MAIL_MAILER=log` qualquer
+endereço serve, pois nenhum e-mail sai de verdade.
+
+Para usar um MySQL local no backend, configure `DB_CONNECTION=mysql`, `DB_HOST`,
+`DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD` no ambiente local antes do
+comando. `migrate:fresh` apaga todas as tabelas do banco selecionado: confira o
+`DB_DATABASE` antes de rodar. Os usuários gerados ficam na tabela `users`.
 
 ### Testar com MySQL sem apagar o banco de desenvolvimento
 
@@ -110,8 +157,8 @@ de desenvolvimento permanecem isolados. Não use `--env=mysql` para a suíte.
 
 ### Consultar o OTP em desenvolvimento
 
-O seed não cria OTP. Depois de selecionar um usuário no frontend e solicitar
-um código, o desenvolvimento local usa `MAIL_MAILER=log`; o código aparece em
+O seed só deixa o histórico de códigos antigos, já usados; nenhum vale para um
+novo login. Depois de selecionar um usuário no frontend e solicitar um código, o desenvolvimento usa `MAIL_MAILER=log`; o código aparece em
 `backend/storage/logs/laravel.log` (no [Docker](#desenvolvimento-com-docker), o padrão
 é o Mailpit em `http://localhost:8025`):
 
@@ -119,8 +166,9 @@ um código, o desenvolvimento local usa `MAIL_MAILER=log`; o código aparece em
 Get-Content .\storage\logs\laravel.log -Wait
 ```
 
-O `.env` não é versionado. Defina `MAIL_FROM_ADDRESS` localmente e nunca grave
-o endereço real em código ou documentação versionada.
+O `.env` não é versionado. O `.env.example` traz um `MAIL_FROM_ADDRESS` fictício; para um
+teste SMTP real, troque-o localmente e nunca grave o endereço real em código ou documentação
+versionada.
 
 ### Teste SMTP controlado
 
