@@ -81,6 +81,12 @@ class AuthenticatedSessionManager
         }
     }
 
+    /** Ends every web session of the user, e.g. after an administrator deactivates the account. */
+    public function endSessionsFor(User $user, string $reason): void
+    {
+        $this->endAllWebSessions($user, $reason);
+    }
+
     private function endAllWebSessions(User $user, string $reason): void
     {
         $endedAt = now();

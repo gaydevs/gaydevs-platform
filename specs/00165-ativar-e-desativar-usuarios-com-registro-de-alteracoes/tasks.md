@@ -4,14 +4,14 @@ Issue: https://github.com/gaydevs/gaydevs-platform/issues/165 · Plano: [plan.md
 
 ## Backend
 
-- [ ] T001 Migração: `users.row_version` e tabela `user_change_logs` (índices, FKs `restrictOnDelete`, `down()` que preserva histórico).
-- [ ] T002 Model `UserChangeLog` imutável com observação de IP/dispositivo; `User` com `row_version` e relação de log.
-- [ ] T003 `EditableUserFields` + `StatusField` (validação, regras de auto-desativação e último admin, `describe`).
-- [ ] T004 `AuthenticatedSessionManager::endSessionsFor` público, reaproveitando `endAllWebSessions`.
-- [ ] T005 `UserChangeService::apply` (transação, lock, `row_version`, diff, `operation_id`, idempotência por `event_key`, encerramento de sessões).
-- [ ] T006 Controller, FormRequest e rotas `GET/GET/PATCH /admin/users` sob `EnsureUserIsActive` + `EnsureUserIsAdmin`.
-- [ ] T007 Garantir que usuário inativo não autentica (OTP) e restaura ao reativar.
-- [ ] T008 Testes de backend da matriz do plano, incluindo campo fictício (RF10) e rollback do log.
+- [x] T001 Migração: `users.row_version` e tabela `user_change_logs` (índices, FKs `restrictOnDelete`, `down()` que preserva histórico).
+- [x] T002 Model `UserChangeLog` imutável com observação de IP/dispositivo; `User` com `row_version` e relação de log.
+- [x] T003 `EditableUserFields` + `StatusField` (validação, regras de auto-desativação e último admin, `describe`).
+- [x] T004 `AuthenticatedSessionManager::endSessionsFor` público, reaproveitando `endAllWebSessions`.
+- [x] T005 `UserChangeService::apply` (transação, lock, `row_version`, diff, `operation_id`, idempotência por `event_key`, encerramento de sessões).
+- [x] T006 Controller, FormRequest e rotas `GET/GET/PATCH /admin/users` sob `EnsureUserIsActive` + `EnsureUserIsAdmin`.
+- [x] T007 Garantir que usuário inativo não autentica (OTP) e restaura ao reativar.
+- [x] T008 Testes de backend da matriz do plano, incluindo campo fictício (RF10) e rollback do log.
 
 ## Frontend
 
