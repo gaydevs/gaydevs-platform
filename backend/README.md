@@ -111,6 +111,12 @@ as enquetes desse seed são recriados, e o restante é atualizado por e-mail. O 
 executa seeders. Como tudo passa pelas rotas do sistema, o seed leva cerca de um minuto
 (menos sem Xdebug).
 
+O `.env.example` já traz tudo o que o OTP e a candidatura exigem, com valores fictícios:
+`MAIL_FROM_ADDRESS` (remetente `no-reply@gaydevs.test`), `WHATSAPP_SUPPORT` (número da
+faixa 555-01xx, reservada para ficção) e as chaves de teste do Turnstile
+(`TURNSTILE_TEST_MODE=true`). Sem um remetente ou número válido, o pedido de OTP falha com
+erro interno e a candidatura aparece como "Cadastro temporariamente indisponível".
+
 Para entrar como admin: abra o frontend, peça o código com um dos e-mails de admin acima e
 leia o OTP no log (veja "Consultar o OTP em desenvolvimento"). Com `MAIL_MAILER=log` qualquer
 endereço serve, pois nenhum e-mail sai de verdade.
@@ -146,8 +152,9 @@ novo login. Depois de selecionar um usuário no frontend e solicitar um código,
 Get-Content .\storage\logs\laravel.log -Wait
 ```
 
-O `.env` não é versionado. Defina `MAIL_FROM_ADDRESS` localmente e nunca grave
-o endereço real em código ou documentação versionada.
+O `.env` não é versionado. O `.env.example` traz um `MAIL_FROM_ADDRESS` fictício; para um
+teste SMTP real, troque-o localmente e nunca grave o endereço real em código ou documentação
+versionada.
 
 ### Teste SMTP controlado
 
