@@ -1,7 +1,7 @@
 # 00039 — Criar ambiente Docker para backend e frontend (PHP 8.3, Xdebug, MySQL opcional e Node 24)
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/39
-Estado: aprovada por luvittor em 2026-12-19; plan em elaboração.
+Estado: aprovada por luvittor em 2026-12-19; alteração de escopo (acesso pela rede, REQ-012) solicitada em 2026-12-19 e aguardando aprovação.
 
 ## Problema e objetivo
 
@@ -15,6 +15,7 @@ Rodar a plataforma localmente exige PHP 8.3 com um conjunto específico de exten
 - **E-mail e OTP:** o transporte de e-mail continua em `log`. O código OTP deve ser legível na saída do contêiner, e o ambiente deve funcionar sem o desenvolvedor configurar `MAIL_FROM_ADDRESS`.
 - **Frontend em contêiner:** Node na versão do `.nvmrc`, servidor de desenvolvimento do Vite em `localhost:5173`, com recarga a quente. O destino do proxy da API passa a ser configurável por `VITE_API_PROXY_TARGET`; o padrão `http://localhost:8000` preserva o uso fora do Docker.
 - **Pontos de entrada:** `backend/` e `frontend/` têm, cada um, seu compose, e um compose na raiz apenas os reúne para subir API e frontend juntos.
+- **Acesso pela rede:** as portas da API e do frontend ficam acessíveis na rede local por HTTP, sem TLS, como já ocorre com o Vite local. Abrir o frontend por nome de máquina (além de IP) é possível informando esse nome em `LAN_HOSTS`, que também habilita o login por cookie (Sanctum) para esse host.
 - **Código no host:** o código-fonte é compartilhado com o contêiner, de modo que edições valem sem rebuild e os arquivos criados pertencem ao usuário do host. `vendor/`, `.env` e o banco SQLite ficam na pasta do projeto.
 - **IDE:** o VS Code ganha um perfil de depuração com mapeamento de caminhos do contêiner, sem alterar o perfil existente para PHP local.
 - **Documentação:** READMEs da raiz, do `backend/` e do `frontend/` explicam como escolher entre Docker e instalação local.
@@ -33,7 +34,8 @@ Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção,
 - REQ-008: `docker compose up` em `frontend/`, com `VITE_API_PROXY_TARGET` apontando para uma API alcançável, serve `http://localhost:5173/gaydevs/platform/`.
 - REQ-009: Sem `VITE_API_PROXY_TARGET`, `npm run dev` fora do Docker continua usando `http://localhost:8000`.
 - REQ-010: Arquivos criados pelos contêineres na pasta do projeto pertencem ao usuário do host (UID/GID configurável).
-- REQ-011: Nenhum segredo real é versionado; credenciais do MySQL de desenvolvimento são descartáveis e a porta fica restrita ao loopback.
+- REQ-011: Nenhum segredo real é versionado; credenciais do MySQL de desenvolvimento são descartáveis e a porta do MySQL fica restrita ao loopback.
+- REQ-012: Outro aparelho da rede abre `http://<ip>:5173/gaydevs/platform/` e a API em `http://<ip>:8000/ping` por HTTP; com `LAN_HOSTS` informando um nome de máquina, o frontend também abre por esse nome e o pedido de OTP por esse host é aceito.
 
 ## Critérios de aceite
 
@@ -52,5 +54,7 @@ Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção,
 - A implementação foi prototipada antes desta spec, só no checkout local e sem commit, para validar a abordagem. Ela só avança para commit e PR depois da aprovação da spec e do plan.
 
 ## Aprovação humana
+
+Alteração de escopo solicitada por luvittor em 2026-12-19, nesta sessão ("eles têm que ser acessíveis pela rede sem https"): acrescenta o acesso pela rede, `LAN_HOSTS` e o REQ-012, e retira a restrição da API ao loopback. Aprovação do texto alterado pendente.
 
 Aprovada por luvittor em 2026-12-19, nesta sessão de trabalho (resposta "Aprovada, seguir" à revisão da spec). Libera a elaboração do plan; não substitui a aprovação do plan nem os gates de revisão e PR.

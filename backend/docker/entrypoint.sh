@@ -20,6 +20,19 @@ else
     echo "[docker] Banco: SQLite (database/database.sqlite)"
 fi
 
+# Acesso pela rede: cada host de LAN_HOSTS passa a ser stateful para o Sanctum (cookies de sessão
+# por HTTP), com e sem a porta do Vite. A lista base vem do .env do backend, se houver.
+if [ -n "${LAN_HOSTS:-}" ]; then
+    stateful="${SANCTUM_STATEFUL_DOMAINS:-$(grep -s '^SANCTUM_STATEFUL_DOMAINS=' .env | head -n1 | cut -d= -f2- || true)}"
+    stateful="${stateful:-localhost:5173,127.0.0.1:5173,localhost,127.0.0.1}"
+    IFS=',' read -ra lan_hosts <<< "$LAN_HOSTS"
+    for host in "${lan_hosts[@]}"; do
+        host="${host//[[:space:]]/}"
+        [ -n "$host" ] && stateful="$stateful,$host:5173,$host"
+    done
+    export SANCTUM_STATEFUL_DOMAINS="$stateful"
+fi
+
 # Só o serviço principal prepara o projeto; os demais apenas herdam o resultado.
 if [ "${APP_BOOTSTRAP:-0}" = "1" ]; then
     [ -f .env ] || cp .env.example .env

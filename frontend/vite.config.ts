@@ -9,6 +9,10 @@ const base = '/gaydevs/platform/'
 // compose aponta para o serviço da API (http://app:8000), pois localhost seria o próprio front.
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:8000'
 
+// O Vite recusa requisições cujo Host não seja localhost ou um IP. Para abrir o dev server por um
+// nome de máquina da rede (ex.: http://minha-maquina:5173), liste-o em VITE_ALLOWED_HOSTS, separado por vírgulas.
+const allowedHosts = (process.env.VITE_ALLOWED_HOSTS ?? '').split(',').map((host) => host.trim()).filter(Boolean)
+
 /**
  * Vite only serves the base with its trailing slash ("did you mean to visit /gaydevs/platform/?").
  * Redirect /gaydevs/platform to /gaydevs/platform/ in dev and preview, as Apache already does in production.
@@ -37,6 +41,7 @@ export default defineConfig({
     // Permite testar o frontend em celulares e outros dispositivos da LAN.
     // O backend continua sendo acessado pelo proxy local abaixo.
     host: true,
+    ...(allowedHosts.length > 0 ? { allowedHosts } : {}),
     proxy: {
       '/gaydevs/api': {
         target: apiProxyTarget,

@@ -11,6 +11,7 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] T004 Criar `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/docker/entrypoint.sh` e `frontend/compose.yaml`.
 - [x] T005 Tornar o alvo do proxy do Vite configurável por `VITE_API_PROXY_TARGET`, com `http://localhost:8000` como padrão.
 - [x] T006 Criar `compose.yaml` na raiz com `include` dos dois compose.
+- [x] T008 Acesso pela rede por HTTP: API em todas as interfaces, `LAN_HOSTS` para Vite e Sanctum, documentado nos READMEs (alteração aguardando aprovação).
 - [x] T007 Documentar o uso nos READMEs da raiz, do `backend/` e do `frontend/`, incluindo Compose 2.20 como mínimo.
 
 ## Validação
@@ -21,6 +22,7 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] REQ-007/009: proxy do Vite pelo compose da raiz; `typecheck` e lint do `vite.config.ts`.
 - [x] REQ-004: profile `scheduler` mantém o `schedule:work` em execução (serviço em execução, tarefas agendadas rodando).
 - [x] REQ-008: `docker compose up` isolado em `frontend/` com `VITE_API_PROXY_TARGET` serve `/gaydevs/platform/` (200).
+- [x] REQ-012: IP da LAN e nome de máquina (`LAN_HOSTS`) abrem o frontend e o pedido de OTP retorna 202 por esses hosts; API responde em `<ip>:8000`.
 - [ ] Perfil "Listen for Xdebug (Docker)" conectando ao VS Code (verificação do gdev).
 - [ ] Criar o PR para `develop` e obter a revisão de outro gdev.
 

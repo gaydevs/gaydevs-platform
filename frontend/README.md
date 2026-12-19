@@ -42,7 +42,9 @@ Vite local). O contêiner instala as dependências na primeira vez e sempre que 
 `package-lock.json` muda; `node_modules` fica no volume `frontend-node-modules`,
 isolado da sua pasta (o Docker deixa um `node_modules/` vazio, de dono root, em
 `frontend/`; ele é ignorado pelo Git). Os profiles `mysql` e `scheduler` da API
-valem aqui também (`docker compose --profile mysql up`).
+valem aqui também (`docker compose --profile mysql up`). Para abrir o frontend
+por nome de máquina na rede, use `LAN_HOSTS`, descrito no
+[README do backend](../backend/README.md); por IP não é preciso nada.
 
 Dentro do contêiner, `localhost` é o próprio frontend. Por isso o proxy do Vite
 lê `VITE_API_PROXY_TARGET`, cujo padrão no compose é `http://app:8000` (o serviço

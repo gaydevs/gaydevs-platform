@@ -21,6 +21,9 @@ x-backend: &backend
     # O .env.example deixa o remetente vazio e o envio falha sem ele. Defina
     # MAIL_FROM_ADDRESS no .env para usar outro valor (domínio .test é fictício).
     MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-dev@gaydevs.test}
+    # Nomes e IPs da máquina usados para abrir o frontend pela rede, separados por vírgulas
+    # (ex.: LAN_HOSTS=minha-maquina,192.168.0.10). Entram no SANCTUM_STATEFUL_DOMAINS.
+    LAN_HOSTS: ${LAN_HOSTS:-}
     # Além de storage/logs/laravel.log, envia o log ao stdout/stderr do contêiner
     # (`docker compose logs -f app`), onde aparece o OTP.
     LOG_STACK: single,stderr
@@ -33,7 +36,8 @@ services:
   app:
     <<: *backend
     ports:
-      - "127.0.0.1:8000:8000"
+      # Em todas as interfaces, como o Vite, para acessar a API pela rede (HTTP, sem TLS).
+      - "8000:8000"
     environment:
       <<: *backend-env
       APP_BOOTSTRAP: "1"

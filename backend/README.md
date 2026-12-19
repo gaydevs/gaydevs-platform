@@ -272,6 +272,15 @@ o proxy do Vite já aponta para `localhost:8000`.
   `docker compose exec app composer test`. Eles leem o `.env` (SQLite), não o
   MySQL do profile; a suíte usa seu próprio banco em memória e não toca nos dados
   de desenvolvimento. Para a suíte em MySQL, siga a seção de teste isolado acima.
+- **Rede (HTTP):** as portas 8000 (API) e 5173 (frontend) ficam em todas as
+  interfaces, sem HTTPS, então outros aparelhos da rede abrem
+  `http://<ip-ou-nome-da-máquina>:5173/gaydevs/platform/`. IPs funcionam direto.
+  Para abrir por **nome de máquina**, informe-o em `LAN_HOSTS`, separado por
+  vírgulas: `LAN_HOSTS=minha-maquina,192.168.0.10 docker compose up -d --build`.
+  A variável libera o nome no Vite (`allowedHosts`) e inclui cada host, com e sem
+  `:5173`, no `SANCTUM_STATEFUL_DOMAINS`, para o login por cookie funcionar. O
+  aparelho precisa resolver o nome (DNS ou mDNS); senão use o IP. O MySQL
+  continua só em `127.0.0.1`. Libere as portas 5173 e 8000 no firewall, se houver.
 - **Permissões:** a imagem usa UID/GID 1000 por padrão. Em Linux com outro
   usuário, defina `HOST_UID` e `HOST_GID` (por exemplo
   `HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up --build`).

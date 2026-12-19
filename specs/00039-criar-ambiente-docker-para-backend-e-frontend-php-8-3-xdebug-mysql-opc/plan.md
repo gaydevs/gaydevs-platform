@@ -23,7 +23,7 @@ Ambiente de desenvolvimento em contêineres, opcional, sem alterar código da ap
 
 - Imagem `node:24.15.0-bookworm-slim`, igual ao `.nvmrc`. O usuário `node` assume o UID/GID do host. `node_modules` fica em volume nomeado, isolado do host, e o entrypoint roda `npm ci` quando o hash do `package-lock.json` muda.
 - O proxy do Vite lê `VITE_API_PROXY_TARGET`, com `http://localhost:8000` como padrão; dentro do Compose o valor é `http://app:8000`. É a única mudança em arquivo existente da aplicação, e não altera o uso fora do Docker.
-- Porta 5173 em todas as interfaces, como o Vite local, para testes pelo celular na LAN.
+- Porta 5173 em todas as interfaces, como o Vite local, para testes pelo celular na LAN. O Vite recusa Hosts que não sejam localhost ou IP; `VITE_ALLOWED_HOSTS` (alimentada por `LAN_HOSTS` no compose) vira `server.allowedHosts` para permitir nomes de máquina.
 
 **Compose na raiz (`compose.yaml`)**: somente `include` dos dois arquivos; os dois serviços ficam no mesmo projeto e na mesma rede, então `app` é resolvível pelo frontend. O frontend não declara `depends_on: app`, porque o arquivo da raiz não pode alterar serviços incluídos; o Vite sobe sem a API e o proxy só falha se a página for aberta antes dela.
 
@@ -35,7 +35,7 @@ Ambiente de desenvolvimento em contêineres, opcional, sem alterar código da ap
 
 - Sem mudança de API, dados, migrations, segurança de produção, CI ou deploy. O ambiente é só de desenvolvimento e não é publicado.
 - Requer Docker com Compose 2.20 ou superior (`include` e `depends_on.required`). O README deve dizer isso.
-- Segurança local: portas da API e do MySQL em `127.0.0.1`; o frontend fica na LAN como já ocorre com o Vite. Credenciais do MySQL são descartáveis e sobrescrevíveis por variável; nenhum segredo real entra no Git.
+- Segurança local: o frontend (5173) e a API (8000) ficam em todas as interfaces, por HTTP, como já ocorre com o Vite local e a API que ele expõe pelo proxy; só o MySQL fica em `127.0.0.1`. Para cookies de sessão por HTTP em outro host, o entrypoint acrescenta cada host de `LAN_HOSTS`, com e sem `:5173`, ao `SANCTUM_STATEFUL_DOMAINS`. Credenciais do MySQL são descartáveis e sobrescrevíveis por variável; nenhum segredo real entra no Git.
 - Arquivos novos: `backend/{Dockerfile,compose.yaml,.dockerignore,docker/entrypoint.sh}`, `frontend/{Dockerfile,compose.yaml,.dockerignore,docker/entrypoint.sh}` e `compose.yaml`. Alterados: `.vscode/launch.json`, `frontend/vite.config.ts` e os READMEs da raiz, do `backend/` e do `frontend/`.
 - O contêiner do frontend deixa um `frontend/node_modules/` vazio, de dono root, no host (ponto de montagem do volume); ele já é ignorado pelo Git e isso é documentado.
 
@@ -59,5 +59,7 @@ Ainda a validar antes do PR: REQ-004 (profile `scheduler`) e REQ-008 (`docker co
 - Registro de desvio: a implementação foi prototipada antes da spec e do plan, localmente e sem commit. Ela só foi para commit depois da aprovação deste plan; as tasks registram o que resta (validações pendentes, commit e PR).
 
 ## Aprovação humana
+
+Alteração posterior (acesso pela rede, `LAN_HOSTS`, API fora do loopback) solicitada por luvittor em 2026-12-19; aprovação pendente junto com a spec.
 
 Aprovado por luvittor em 2026-12-19, nesta sessão (resposta "Aprovado, seguir" à revisão do plan). Libera tasks, validação e PR; não substitui a revisão de outro gdev nem o merge.
