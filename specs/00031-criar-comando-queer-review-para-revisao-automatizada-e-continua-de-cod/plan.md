@@ -3,8 +3,7 @@
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/31 · Spec: [spec.md](spec.md)
 Aprovação da spec: gdev `luvittor`, 2026-12-19, comentário
 https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862.
-Dois ajustes feitos durante o plan aguardam nova aprovação (ver a seção de
-aprovação da spec).
+Os dois ajustes feitos durante o plan foram aprovados junto com o plan.
 
 Artefatos: [research.md](research.md) (decisões D1–D12),
 [data-model.md](data-model.md), [contracts/sdd-review-cli.md](contracts/sdd-review-cli.md)
@@ -155,9 +154,9 @@ Cada fase termina com a sandbox verde e pode ser revisada isoladamente.
 
 - **Rastreabilidade:** Issue #31 → branch `feat/00031-…` → `specs/00031-…/`. Uma
   spec para toda a mudança.
-- **Escopo:** dentro do aprovado. Os dois ajustes de REQ-031/035/037 estão
-  explícitos e pedem nova aprovação (item 6).
-- **Gates humanos:** spec aprovada; plan pendente; review de outro gdev no PR;
+- **Escopo:** dentro do aprovado. Os dois ajustes de REQ-031/035/037 foram
+  aprovados junto com o plan (item 6).
+- **Gates humanos:** spec e plan aprovados; review de outro gdev no PR;
   alteração de proteção feita ou autorizada por admin. O comando nunca aprova
   nem faz merge.
 - **Agentes não forjam aprovação:** o modelo de confiança é declarado (D5), sem
@@ -168,4 +167,6 @@ Cada fase termina com a sandbox verde e pode ser revisada isoladamente.
 
 ## Aprovação humana
 
-Pendente. Registrar gdev, data e referência antes de tasks/implementação.
+Aprovado por `luvittor` em 2026-12-19, na sessão de trabalho com agente.
+Registro na Issue #31:
+https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562

@@ -481,7 +481,8 @@ Aprovada por `luvittor` em 2026-12-19, na sessão de trabalho com agente que ela
 Registro na Issue #31:
 https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862
 
-Ajustes feitos durante o plan, pendentes de nova aprovação (constitution, item 6):
+Ajustes feitos durante o plan, aprovados por `luvittor` em 2026-12-19 junto com o plan
+(constitution, item 6; https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562):
 
 - REQ-037 e a seção de revisão de PR: comentário de linha, de arquivo ou item do
   resumo, conforme o achado esteja numa linha do diff, num arquivo do PR ou fora
