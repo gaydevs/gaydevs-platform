@@ -17,7 +17,7 @@ if getent hosts mysql >/dev/null 2>&1; then
 else
     export DB_CONNECTION=sqlite
     unset DB_HOST DB_PORT DB_USERNAME DB_PASSWORD
-    if [ -n "${SQLITE_DATABASE:-}" ]; then
+    if [[ -n "${SQLITE_DATABASE:-}" ]]; then
         export DB_DATABASE="$SQLITE_DATABASE"
     else
         unset DB_DATABASE
@@ -29,10 +29,10 @@ fi
 # Ficam aqui, e não no environment do Compose, para os comandos `exec` (testes) não os herdarem.
 dotenv_default() {
     local key="$1" default="$2" current="${!1:-}"
-    if [ -z "$current" ]; then
+    if [[ -z "$current" ]]; then
         current="$(grep -s "^${key}=" .env | head -n1 | cut -d= -f2- | tr -d '"' || true)"
     fi
-    if [ -z "$current" ] || [ "$current" = "null" ]; then
+    if [[ -z "$current" ]] || [[ "$current" = "null" ]]; then
         export "$key=$default"
     fi
 }
@@ -61,23 +61,23 @@ fi
 
 # Acesso pela rede: cada host de LAN_HOSTS passa a ser stateful para o Sanctum (cookies de sessão
 # por HTTP), com e sem a porta do Vite (FRONTEND_PORT). A lista base vem do .env do backend, se houver.
-if [ -n "${LAN_HOSTS:-}" ]; then
+if [[ -n "${LAN_HOSTS:-}" ]]; then
     stateful="${SANCTUM_STATEFUL_DOMAINS:-$(grep -s '^SANCTUM_STATEFUL_DOMAINS=' .env | head -n1 | cut -d= -f2- || true)}"
     stateful="${stateful:-localhost:5173,127.0.0.1:5173,localhost,127.0.0.1}"
     IFS=',' read -ra lan_hosts <<< "$LAN_HOSTS"
     for host in "${lan_hosts[@]}"; do
         host="${host//[[:space:]]/}"
-        [ -n "$host" ] && stateful="$stateful,$host:${FRONTEND_PORT:-5173},$host"
+        [[ -n "$host" ]] && stateful="$stateful,$host:${FRONTEND_PORT:-5173},$host"
     done
     export SANCTUM_STATEFUL_DOMAINS="$stateful"
 fi
 
 # Só o serviço principal prepara o projeto; os demais apenas herdam o resultado.
-if [ "${APP_BOOTSTRAP:-0}" = "1" ]; then
-    [ -f .env ] || cp .env.example .env
-    [ -f vendor/autoload.php ] || composer install --no-interaction --prefer-dist
+if [[ "${APP_BOOTSTRAP:-0}" = "1" ]]; then
+    [[ -f .env ]] || cp .env.example .env
+    [[ -f vendor/autoload.php ]] || composer install --no-interaction --prefer-dist
     grep -q '^APP_KEY=.\+' .env || php artisan key:generate --ansi
-    if [ "$DB_CONNECTION" = "sqlite" ]; then
+    if [[ "$DB_CONNECTION" = "sqlite" ]]; then
         touch "${SQLITE_DATABASE:-database/database.sqlite}"
     fi
     php artisan migrate --seed --force
