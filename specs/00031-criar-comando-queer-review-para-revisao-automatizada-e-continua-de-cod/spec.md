@@ -465,4 +465,4 @@ Questões para o plan:
 
 ## Aprovação humana
 
-Aprovada por `luvittor` em 2026-12-19, na sessão de trabalho com agente que elaborou a spec. Registro na Issue #31: COMMENT_URL
+Aprovada por `luvittor` em 2026-12-19, na sessão de trabalho com agente que elaborou a spec. Registro na Issue #31: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862
