@@ -149,8 +149,8 @@ de desenvolvimento permanecem isolados. Não use `--env=mysql` para a suíte.
 
 ### Consultar o OTP em desenvolvimento
 
-O seed não cria OTP. Depois de selecionar um usuário no frontend e solicitar
-um código, o desenvolvimento usa `MAIL_MAILER=log`; o código aparece em
+O seed só deixa o histórico de códigos antigos, já usados; nenhum vale para um
+novo login. Depois de selecionar um usuário no frontend e solicitar um código, o desenvolvimento usa `MAIL_MAILER=log`; o código aparece em
 `backend/storage/logs/laravel.log`:
 
 ```powershell
