@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\MemberType;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DevelopmentUserSeeder;
@@ -18,8 +19,10 @@ test('the local database seeder creates deterministic development users idempote
         ->map(fn (string $email): string => str($email)->after('@')->toString())
         ->unique();
 
-    expect(User::query()->count())->toBe(10)
-        ->and($domains)->toHaveCount(10)
+    expect(User::query()->count())->toBe(11)
+        ->and($domains)->toHaveCount(11)
+        ->and(User::query()->where('member_type', MemberType::ADMIN)->pluck('email')->all())->toBe(['admin.gdev@admin.test'])
+        ->and(User::query()->where('email', 'admin.gdev@admin.test')->sole()->status)->toBe(User::STATUS_ACTIVE)
         ->and(User::query()->where('email', 'alex.dev@frontend.test')->sole()->status)
         ->toBe(User::STATUS_ACTIVE)
         ->and(User::query()->where('email', 'bruno.backend@backend.test')->sole()->status)
