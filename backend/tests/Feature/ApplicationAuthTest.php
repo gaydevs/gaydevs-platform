@@ -163,6 +163,18 @@ test('registration is stateful and member authentication is never granted', func
     verifyApplicationCode($this, $challenge)->assertUnprocessable();
 });
 
+test('the applicant cookie is Secure by default and only the explicit setting drops it, keeping the session working', function () {
+    $challenge = requestApplicationCode($this, 'cookie.default@example.test');
+    $cookie = verifyApplicationCode($this, $challenge)->assertOk()->getCookie(ApplicantSessions::COOKIE);
+    expect($cookie->isSecure())->toBeTrue();
+
+    config(['applications.session.secure' => false]);
+    $challenge = requestApplicationCode($this, 'cookie.http@example.test');
+    $cookie = verifyApplicationCode($this, $challenge)->assertOk()->getCookie(ApplicantSessions::COOKIE);
+    expect($cookie->isSecure())->toBeFalse()->and($cookie->isHttpOnly())->toBeTrue()->and($cookie->getSameSite())->toBe('lax');
+    $this->withCookie(ApplicantSessions::COOKIE, $cookie->getValue())->getJson('/applications/session')->assertOk();
+});
+
 test('active inactive and unknown email challenges have the same public shape', function () {
     User::factory()->create(['email' => 'active@example.test']);
     User::factory()->inactive()->create(['email' => 'inactive@example.test']);

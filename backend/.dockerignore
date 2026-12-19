@@ -1,0 +1,3 @@
+# O código entra por bind mount; o contexto de build só precisa de docker/.
+*
+!docker/

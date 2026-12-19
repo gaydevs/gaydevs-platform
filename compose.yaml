@@ -1,0 +1,12 @@
+# Ambiente de desenvolvimento completo (API + frontend). Execute a partir da raiz:
+#   docker compose up                          # API (SQLite) + frontend
+#   docker compose --profile mysql up          # API com MySQL 8.4
+#   docker compose --profile scheduler up      # acrescenta o scheduler
+# Cada parte define seus serviços no próprio arquivo e também funciona sozinha:
+# backend/compose.yaml (API) e frontend/compose.yaml. Este só junta os dois, e no
+# mesmo projeto o serviço `app` da API fica visível ao frontend por esse nome.
+# Veja a seção "Docker" dos READMEs do backend e do frontend.
+
+include:
+  - backend/compose.yaml
+  - frontend/compose.yaml
