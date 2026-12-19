@@ -20,9 +20,10 @@ else
     if [[ -n "${SQLITE_DATABASE:-}" ]]; then
         export DB_DATABASE="$SQLITE_DATABASE"
     else
-        unset DB_DATABASE
+        # Explícito: sem isso, um DB_DATABASE do .env (ex.: o nome de um banco MySQL) valeria para o SQLite.
+        export DB_DATABASE=/app/database/database.sqlite
     fi
-    echo "[docker] Banco: SQLite (${SQLITE_DATABASE:-database/database.sqlite})"
+    echo "[docker] Banco: SQLite (${DB_DATABASE})"
 fi
 
 # Padrões de desenvolvimento só para o servidor: o .env do backend, quando define um valor, vale mais.
@@ -61,16 +62,16 @@ fi
 
 # Acesso pela rede: cada host de LAN_HOSTS passa a ser stateful para o Sanctum (cookies de sessão
 # por HTTP), com e sem a porta do Vite (FRONTEND_PORT). A lista base vem do .env do backend, se houver.
-if [[ -n "${LAN_HOSTS:-}" ]]; then
-    stateful="${SANCTUM_STATEFUL_DOMAINS:-$(grep -s '^SANCTUM_STATEFUL_DOMAINS=' .env | head -n1 | cut -d= -f2- || true)}"
-    stateful="${stateful:-localhost:5173,127.0.0.1:5173,localhost,127.0.0.1}"
-    IFS=',' read -ra lan_hosts <<< "$LAN_HOSTS"
-    for host in "${lan_hosts[@]}"; do
-        host="${host//[[:space:]]/}"
-        [[ -n "$host" ]] && stateful="$stateful,$host:${FRONTEND_PORT:-5173},$host"
-    done
-    export SANCTUM_STATEFUL_DOMAINS="$stateful"
-fi
+# O loopback com a FRONTEND_PORT do grupo entra sempre, mesmo sem LAN_HOSTS.
+stateful="${SANCTUM_STATEFUL_DOMAINS:-$(grep -s '^SANCTUM_STATEFUL_DOMAINS=' .env | head -n1 | cut -d= -f2- || true)}"
+stateful="${stateful:-localhost:5173,127.0.0.1:5173,localhost,127.0.0.1}"
+stateful="$stateful,localhost:${FRONTEND_PORT:-5173},127.0.0.1:${FRONTEND_PORT:-5173}"
+IFS=',' read -ra lan_hosts <<< "${LAN_HOSTS:-}"
+for host in "${lan_hosts[@]}"; do
+    host="${host//[[:space:]]/}"
+    [[ -n "$host" ]] && stateful="$stateful,$host:${FRONTEND_PORT:-5173},$host"
+done
+export SANCTUM_STATEFUL_DOMAINS="$stateful"
 
 # Só o serviço principal prepara o projeto; os demais apenas herdam o resultado.
 if [[ "${APP_BOOTSTRAP:-0}" = "1" ]]; then

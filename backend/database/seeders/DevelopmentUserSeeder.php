@@ -81,7 +81,9 @@ class DevelopmentUserSeeder extends Seeder
                 [
                     'name' => $user['name'],
                     'status' => $user['status'],
-                    'member_type' => $user['member_type'] ?? MemberType::MEMBER,
+                    // Só o administrador do seed fixa o papel; os demais mantêm o que já tiverem
+                    // (um usuário promovido para testar autorização não perde o papel ao reiniciar).
+                    ...(isset($user['member_type']) ? ['member_type' => $user['member_type']] : []),
                 ],
             );
         }

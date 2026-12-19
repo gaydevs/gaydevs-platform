@@ -271,8 +271,9 @@ o proxy do Vite já aponta para `localhost:8000`.
   chegam a ele por SMTP e aparecem em `http://localhost:8025` (ou
   `http://<ip-da-máquina>:8025` de outro aparelho). Peça o código no frontend,
   abra essa página e leia o e-mail. Fora do Docker o padrão continua `log`, com o
-  código em `storage/logs/laravel.log`. Se o serviço `mailpit` não estiver no ar,
-  o contêiner também cai para `log`, e o log vai para a saída do contêiner
+  código em `storage/logs/laravel.log`. A escolha é feita quando o contêiner
+  `app` inicia: sem o serviço `mailpit` no ar, ele cai para `log` (se o Mailpit
+  cair depois, o envio falha até reiniciar o `app`), e o log vai para a saída do contêiner
   (`docker compose logs -f app`). `MAIL_FROM_ADDRESS` usa `dev@gaydevs.test`
   quando o `.env` o deixa vazio.
 - **Comandos:** `docker compose exec app php artisan ...` e
@@ -281,7 +282,7 @@ o proxy do Vite já aponta para `localhost:8000`.
   de desenvolvimento. Para a suíte em MySQL, siga a seção de teste isolado acima.
 - **Rede (HTTP):** as portas 8000 (API) e 5173 (frontend) ficam em todas as
   interfaces, sem HTTPS, então outros aparelhos da rede abrem
-  `http://<ip-ou-nome-da-máquina>:5173/gaydevs/platform/`. IPs funcionam direto.
+  `http://<ip-ou-nome-da-máquina>:5173/gaydevs/platform/`. A página abre por IP, mas o login (cookie de sessão) exige o IP ou o nome em `LAN_HOSTS`.
   Para abrir por **nome de máquina**, informe-o em `LAN_HOSTS`, separado por
   vírgulas: `LAN_HOSTS=minha-maquina,192.168.0.10 docker compose up -d --build`.
   A variável libera o nome no Vite (`allowedHosts`) e inclui cada host, com e sem
@@ -299,17 +300,23 @@ o proxy do Vite já aponta para `localhost:8000`.
   `admin.gdev@admin.test` (login por OTP, lido no Mailpit) para revisar candidaturas em
   `/applicants`. Para ter candidaturas em todos os estados, rode
   `docker compose exec app php artisan db:seed --class=ApplicantDemoSeeder` (só em
-  ambiente local; repetir substitui os dados de demonstração).
+  ambiente local; repetir substitui os dados de demonstração). Com o profile `mysql`,
+  o `exec` lê o `.env` (SQLite); aponte para o MySQL com
+  `docker compose exec -e DB_CONNECTION=mysql -e DB_HOST=mysql -e DB_PORT=3306 -e DB_DATABASE=gaydevs -e DB_USERNAME=gaydevs -e DB_PASSWORD=gaydevs app php artisan db:seed --class=ApplicantDemoSeeder`.
 - **Página de endereços:** `http://localhost:8088` (`LINKS_PORT`) lista API, frontend, Mailpit e Adminer com as portas do grupo, usando o nome ou IP com que foi aberta, e mostra se cada serviço está no ar.
 - **Interface do banco (Adminer):** `http://localhost:8080` (`ADMINER_PORT`). SQLite:
   abra `http://localhost:8080/?sqlite=&username=&db=/app/database/database.sqlite` e clique
   em Login, sem senha. MySQL (profile `mysql`): `http://localhost:8080/?server=mysql&username=gaydevs&db=gaydevs`,
   senha `gaydevs` (as credenciais descartáveis do compose). Aceita edição direta dos dados.
 - **Grupos paralelos (várias issues ao mesmo tempo):** cada pasta é um projeto Compose
-  isolado, então use um worktree por issue (`git worktree add`) e portas diferentes:
-  `API_PORT`, `FRONTEND_PORT`, `MAILPIT_PORT`, `MYSQL_PORT` e `XDEBUG_PORT`
-  (por exemplo `API_PORT=8001 FRONTEND_PORT=5174 MAILPIT_PORT=8026 XDEBUG_PORT=9004
-  docker compose up -d`). Em cada grupo, `LAN_HOSTS` usa a `FRONTEND_PORT` dele, e o
+  isolado (o nome do projeto é o da pasta), então use um worktree por issue
+  (`git worktree add`) e portas diferentes: `API_PORT`, `FRONTEND_PORT`,
+  `MAILPIT_PORT`, `MYSQL_PORT`, `ADMINER_PORT`, `LINKS_PORT` e `XDEBUG_PORT`
+  (por exemplo `API_PORT=8001 FRONTEND_PORT=5174 MAILPIT_PORT=8026 ADMINER_PORT=8081
+  LINKS_PORT=8089 XDEBUG_PORT=9004 docker compose up -d`). Rodando de dentro de
+  `backend/`, todo worktree tem a pasta `backend` e o mesmo nome de projeto padrão:
+  defina um nome único (`COMPOSE_PROJECT_NAME=issue-39` ou `docker compose -p issue-39`)
+  e use o mesmo nos comandos `exec` e `down`. Em cada grupo, `LAN_HOSTS` usa a `FRONTEND_PORT` dele, e o
   perfil do VS Code precisa da `XDEBUG_PORT` correspondente. Os comandos dos agentes
   (`docker compose exec app php artisan test`, `composer test`, `composer lint`) valem
   dentro do contêiner, sem PHP no host.

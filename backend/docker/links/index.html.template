@@ -50,8 +50,8 @@
     <h2><span class="dot"></span>Banco de dados (Adminer)</h2>
     <p>Clique em Login na página aberta.</p>
     <ul>
-      <li><a data-path="/?sqlite=&amp;username=&amp;db=/app/database/database.sqlite"></a> <small>SQLite, sem senha</small></li>
-      <li><a data-path="/?server=mysql&amp;username=gaydevs&amp;db=gaydevs"></a> <small>MySQL (perfil <code>mysql</code>), senha <code>gaydevs</code></small></li>
+      <li><a data-path="/?sqlite=&amp;username=&amp;db=${SQLITE_DATABASE}"></a> <small>SQLite, sem senha</small></li>
+      <li><a data-path="/?server=mysql&amp;username=${MYSQL_USER}&amp;db=${MYSQL_DATABASE}"></a> <small>MySQL (perfil <code>mysql</code>), senha <code>${MYSQL_PASSWORD}</code></small></li>
     </ul>
   </section>
 </main>

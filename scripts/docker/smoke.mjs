@@ -26,6 +26,9 @@ const lanHost = 'smoke.test';
 const project = 'gaydevs-smoke';
 const env = {
   ...process.env,
+  // Não herdar do shell: estes valores apontariam o smoke para outro ambiente.
+  VITE_API_PROXY_TARGET: 'http://app:8000',
+  XDEBUG_PORT: String(ports.xdebug),
   API_PORT: String(ports.api),
   FRONTEND_PORT: String(ports.frontend),
   MAILPIT_PORT: String(ports.mailpit),
@@ -102,14 +105,25 @@ before(async () => {
   await waitFor('frontend respondendo', async () => (await request(ports.frontend, { pathname: '/gaydevs/platform/' })).status === 200, 300_000);
 });
 
-after(() => {
+let cleaned = false;
+function cleanup() {
+  if (cleaned) return;
+  cleaned = true;
   if (keep) {
     console.log(`Ambiente mantido (projeto ${project}). Para derrubar: docker compose -p ${project} down -v`);
     return;
   }
   docker(['--profile', 'mysql', '--profile', 'scheduler', 'down', '-v'], { allowFailure: true });
   rmSync(path.join(root, 'backend/database/gaydevs-smoke.sqlite'), { force: true });
-});
+}
+after(cleanup);
+// Ctrl+C ou kill não executam o `after`; o mesmo cleanup (idempotente, respeita --keep) roda aqui.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, () => {
+    cleanup();
+    process.exit(130);
+  });
+}
 
 test('a API responde direto e pelo proxy do Vite', async () => {
   assert.equal((await request(ports.api, { pathname: '/ping' })).body, 'pong');
@@ -223,7 +237,8 @@ test('o Xdebug conecta ao IDE só com XDEBUG_TRIGGER e usa o caminho mapeado no 
 });
 
 test('os arquivos criados pelo contêiner pertencem ao usuário do host', { skip: typeof process.getuid !== 'function' }, () => {
-  for (const item of ['backend/vendor', 'backend/.env', 'backend/database/database.sqlite']) {
+  const items = ['backend/vendor', 'backend/.env', ...(withMysql ? [] : ['backend/database/gaydevs-smoke.sqlite'])];
+  for (const item of items) {
     assert.equal(statSync(path.join(root, item)).uid, process.getuid(), `${item} não pertence ao usuário do host`);
   }
 });

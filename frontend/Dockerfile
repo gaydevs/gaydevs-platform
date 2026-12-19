@@ -8,8 +8,9 @@ ARG GID=1000
 
 # O usuário `node` da imagem passa a ter o UID/GID do host, para que os arquivos
 # criados no bind mount não pertençam ao root.
-RUN groupmod --gid "${GID}" node \
-    && usermod --uid "${UID}" --gid "${GID}" node \
+# `-o` aceita IDs que a imagem já usa (ex.: GID 100, grupo `users`).
+RUN groupmod -o --gid "${GID}" node \
+    && usermod -o --uid "${UID}" --gid "${GID}" node \
     && mkdir -p /app/node_modules \
     && chown -R node:node /app
 
