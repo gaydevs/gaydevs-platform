@@ -33,7 +33,7 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] REQ-013/015: 55 testes de candidatura passam no contêiner (`ApplicationAuthTest`, `ApplicationPlatformTest`).
 - [x] Fluxos principais testados por luvittor no ambiente Docker em 2026-12-19: candidatura, aprovação de candidatura e enquetes (criar, votar e encerrar), todos funcionando (relato do gdev; sem detalhes adicionais registrados).
 - [x] REQ-019: `node scripts/docker/smoke.mjs` executado em 2026-12-19, com o ambiente em uso parado: 9 testes passaram e 1 (MySQL, só com `--mysql`) foi ignorado. A execução ao lado de um ambiente em uso (REQ-014) não foi repetida depois dos ajustes.
-- [ ] Perfil "Listen for Xdebug (Docker)" conectando ao VS Code (verificação do gdev).
+- [x] Perfil "Listen for Xdebug (Docker)" validado por luvittor em 2026-12-19, com o VS Code em Remote-SSH no `survivor`: o breakpoint em `backend/routes/api.php` parou ao chamar a API com `XDEBUG_TRIGGER=1` (relato do gdev).
 - [ ] Criar o PR para `develop` e obter a revisão de outro gdev.
 
 Tasks permanecem neste arquivo; não gerar Issues automaticamente.
