@@ -19,6 +19,17 @@ Ambiente de desenvolvimento em contêineres, opcional, sem alterar código da ap
 - Serviço `mysql:8.4` (profile `mysql`) com senha de root aleatória, usuário e banco de desenvolvimento descartáveis, volume nomeado e porta só em `127.0.0.1` (`MYSQL_PORT`, padrão 3306). Serviço `scheduler` (profile `scheduler`) roda `schedule:work` depois que `app` fica saudável.
 - Healthcheck do `app` consulta `/ping` com o próprio PHP, sem instalar `curl`.
 
+**Cookie da candidatura (`backend/config/applications.php`, `ApplicantSessions`, `ApplicationAvailability`, `.env.example`, `docs/applications-operations.md`)**
+
+- `applications.session.secure`, lida de `APPLICATION_COOKIE_SECURE` (padrão `true`, valores inválidos voltam a `true`), alimenta o atributo `Secure` em `ApplicantSessions::cookie()`; `HttpOnly` e `SameSite=Lax` não mudam.
+- `ApplicationAvailability::ensure()` já torna o cadastro indisponível em produção quando `test_mode` está ligado; a mesma regra passa a valer para `secure=false`, então produção não perde o `Secure` por descuido. Fora de produção, `false` é aceito.
+- O entrypoint do contêiner define `APPLICATION_COOKIE_SECURE=false` só para o servidor, salvo valor no `.env`. Alternativa descartada: decidir pelo esquema da requisição (`isSecure()`), que depende de proxy confiável e é mais frágil para um cookie de autenticação.
+- Testes Pest: padrão `Secure`, override mantendo `HttpOnly`/`SameSite` e a sessão funcionando, bloqueio em produção e liberação fora dela.
+
+**Variáveis de desenvolvimento só para o servidor**: `APP_ENV=local`, e-mail (`MAIL_MAILER`, `MAIL_FROM_ADDRESS`), `LOG_STACK`, `WHATSAPP_SUPPORT` e `APPLICATION_COOKIE_SECURE` são exportadas pelo entrypoint (com `dotenv_default`, que respeita o `.env`) e não pelo `environment` do Compose, porque este vaza para `docker compose exec` e a suíte rodava com `APP_ENV=local` (CSRF ativo, 36 falhas com 419). O que ficou no Compose são só valores de infraestrutura (`LAN_HOSTS`, `FRONTEND_PORT`, `SQLITE_DATABASE`, `XDEBUG_CONFIG`, credenciais do MySQL).
+
+**Grupos paralelos**: cada checkout é um projeto Compose (nome da pasta) com rede e volumes próprios, e as portas são variáveis (`API_PORT`, `FRONTEND_PORT`, `MAILPIT_PORT`, `MYSQL_PORT`, `XDEBUG_PORT`). `FRONTEND_PORT` também entra no `SANCTUM_STATEFUL_DOMAINS` dos hosts de `LAN_HOSTS`, e `XDEBUG_CONFIG=client_port=...` muda a porta do Xdebug. O SQLite fica no bind mount do checkout; um segundo grupo no mesmo checkout usa `SQLITE_DATABASE`.
+
 **Frontend (`frontend/Dockerfile`, `frontend/compose.yaml`, `frontend/docker/entrypoint.sh`, `frontend/vite.config.ts`)**
 
 - Imagem `node:24.15.0-bookworm-slim`, igual ao `.nvmrc`. O usuário `node` assume o UID/GID do host. `node_modules` fica em volume nomeado, isolado do host, e o entrypoint roda `npm ci` quando o hash do `package-lock.json` muda.
@@ -50,6 +61,10 @@ Já executada com os compose reais (Docker 26.1.5, Compose 2.26.1), sem a suíte
 
 Ainda a validar antes do PR: REQ-004 (profile `scheduler`) e REQ-008 (`docker compose up` isolado em `frontend/`), que foram escritos e passam em `docker compose config`, mas não executados; além do perfil do VS Code ("Listen for Xdebug (Docker)") conectando de fato ao IDE, que só o gdev consegue conferir.
 
+- REQ-013: testes Pest no contêiner (`ApplicationAuthTest` e `ApplicationPlatformTest`, 55 testes) cobrindo o padrão, o override e a produção; lint (`composer lint`); verificação manual da candidatura completa por IP/hostname em HTTP, a cargo do gdev.
+- REQ-014: smoke test `scripts/docker/smoke.mjs`, com projeto e portas próprios e SQLite isolado, rodando ao lado de um ambiente em uso.
+- REQ-015: `docker compose exec app php artisan test` nos arquivos de candidatura e a suíte completa do backend.
+
 ## Constitution check
 
 - Uma feature, uma spec, cobrindo frontend e backend: atende.
@@ -59,6 +74,8 @@ Ainda a validar antes do PR: REQ-004 (profile `scheduler`) e REQ-008 (`docker co
 - Registro de desvio: a implementação foi prototipada antes da spec e do plan, localmente e sem commit. Ela só foi para commit depois da aprovação deste plan; as tasks registram o que resta (validações pendentes, commit e PR).
 
 ## Aprovação humana
+
+Alterações de 2026-12-19 que aguardam aprovação do texto: cookie `Secure` configurável (risco High), grupos paralelos e testes no contêiner (REQ-013 a REQ-015).
 
 Alterações posteriores (acesso pela rede, `LAN_HOSTS`, API fora do loopback e Mailpit como e-mail padrão no contêiner) solicitadas e aprovadas por luvittor em 2026-12-19, nesta sessão ("Aprovado, push"), junto com o texto alterado da spec.
 

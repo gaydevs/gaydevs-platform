@@ -1,7 +1,7 @@
 # 00039 — Criar ambiente Docker para backend e frontend (PHP 8.3, Xdebug, MySQL opcional e Node 24)
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/39
-Estado: aprovada por luvittor em 2026-12-19; alterações de escopo (acesso pela rede, REQ-012, e Mailpit no REQ-005) aprovadas por luvittor em 2026-12-19.
+Estado: aprovada por luvittor em 2026-12-19; alterações de escopo anteriores (acesso pela rede, REQ-012, e Mailpit no REQ-005) aprovadas por luvittor em 2026-12-19; cookie da candidatura, grupos paralelos e testes no contêiner (REQ-013 a REQ-015) solicitados em 2026-12-19 e aguardando aprovação.
 
 ## Problema e objetivo
 
@@ -16,11 +16,14 @@ Rodar a plataforma localmente exige PHP 8.3 com um conjunto específico de exten
 - **Frontend em contêiner:** Node na versão do `.nvmrc`, servidor de desenvolvimento do Vite em `localhost:5173`, com recarga a quente. O destino do proxy da API passa a ser configurável por `VITE_API_PROXY_TARGET`; o padrão `http://localhost:8000` preserva o uso fora do Docker.
 - **Pontos de entrada:** `backend/` e `frontend/` têm, cada um, seu compose, e um compose na raiz apenas os reúne para subir API e frontend juntos.
 - **Acesso pela rede:** as portas da API e do frontend ficam acessíveis na rede local por HTTP, sem TLS, como já ocorre com o Vite local. Abrir o frontend por nome de máquina (além de IP) é possível informando esse nome em `LAN_HOSTS`, que também habilita o login por cookie (Sanctum) para esse host.
+- **Candidatura por HTTP:** o cookie `gdev_applicant` é `Secure` fixo e o navegador o descarta em HTTP fora de `localhost`, o que derruba a candidatura acessada por IP ou nome de máquina na LAN. O atributo passa a ser configurável (`APPLICATION_COOKIE_SECURE`, padrão `true`); o contêiner de desenvolvimento o desliga, e produção com o atributo desligado deixa o cadastro indisponível. Mudança de código sensível à segurança; risco classificado como High, por isso a issue segue o fluxo normal.
+- **Grupos paralelos:** cada checkout (worktree) é um projeto Compose isolado e suas portas são configuráveis (API, frontend, Mailpit, MySQL e Xdebug), para desenvolver várias issues ao mesmo tempo no mesmo computador, inclusive por agentes.
+- **Testes no contêiner:** `docker compose exec app composer test` roda a suíte como fora do Docker: as variáveis de desenvolvimento do servidor não vazam para comandos `exec`.
 - **Código no host:** o código-fonte é compartilhado com o contêiner, de modo que edições valem sem rebuild e os arquivos criados pertencem ao usuário do host. `vendor/`, `.env` e o banco SQLite ficam na pasta do projeto.
 - **IDE:** o VS Code ganha um perfil de depuração com mapeamento de caminhos do contêiner, sem alterar o perfil existente para PHP local.
 - **Documentação:** READMEs da raiz, do `backend/` e do `frontend/` explicam como escolher entre Docker e instalação local.
 
-Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção, contêiner para as ferramentas do fluxo SDD (Node, `gh` e `pwsh` ficam no host) e mudanças no CI ou no deploy. Não há mudança de comportamento da aplicação.
+Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção, contêiner para as ferramentas do fluxo SDD (Node, `gh` e `pwsh` ficam no host) e mudanças no CI ou no deploy. Exceção ao "sem mudança de comportamento da aplicação": o atributo `Secure` do cookie da candidatura passa a ser configurável (REQ-013), com o padrão e a produção inalterados.
 
 ## Requisitos verificáveis
 
@@ -35,6 +38,9 @@ Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção,
 - REQ-009: Sem `VITE_API_PROXY_TARGET`, `npm run dev` fora do Docker continua usando `http://localhost:8000`.
 - REQ-010: Arquivos criados pelos contêineres na pasta do projeto pertencem ao usuário do host (UID/GID configurável).
 - REQ-011: Nenhum segredo real é versionado; credenciais do MySQL de desenvolvimento são descartáveis e a porta do MySQL fica restrita ao loopback.
+- REQ-013: O cookie `gdev_applicant` é `Secure` por padrão; `APPLICATION_COOKIE_SECURE=false` remove só o `Secure` (mantendo `HttpOnly` e `SameSite=Lax`) e a sessão do candidato continua funcionando; com o atributo desligado em produção, `GET /applications/config` devolve `enabled: false`. No contêiner de desenvolvimento a candidatura completa (iniciar, OTP, verificar e continuar) funciona por IP ou nome de máquina em HTTP.
+- REQ-014: Dois checkouts diferentes sobem em paralelo, no mesmo computador, com portas distintas (`API_PORT`, `FRONTEND_PORT`, `MAILPIT_PORT`, `MYSQL_PORT`, `XDEBUG_PORT`) e sem interferir um no outro, incluindo o banco SQLite; `SQLITE_DATABASE` isola o banco de um segundo grupo no mesmo checkout.
+- REQ-015: `docker compose exec app composer test` passa dentro do contêiner, com `APP_ENV=testing` e sem herdar as variáveis do servidor de desenvolvimento.
 - REQ-012: Outro aparelho da rede abre `http://<ip>:5173/gaydevs/platform/` e a API em `http://<ip>:8000/ping` por HTTP; com `LAN_HOSTS` informando um nome de máquina, o frontend também abre por esse nome e o pedido de OTP por esse host é aceito.
 
 ## Critérios de aceite
@@ -56,5 +62,7 @@ Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção,
 ## Aprovação humana
 
 Alteração de escopo solicitada por luvittor em 2026-12-19, nesta sessão ("eles têm que ser acessíveis pela rede sem https"): acrescenta o acesso pela rede, `LAN_HOSTS` e o REQ-012, e retira a restrição da API ao loopback. Também por luvittor em 2026-12-19 ("no container o mailpit é padrão, fora dele o padrão é log"): o OTP passa a ser lido no Mailpit dentro do contêiner. Texto alterado aprovado por luvittor em 2026-12-19, nesta sessão ("Aprovado, push").
+
+Solicitado por luvittor em 2026-12-19 ("Fazer na #39", "deve ser possível rodar em grupos paralelos", "os agentes vão usar esses contêineres"): REQ-013 (cookie `Secure` configurável, mudança de segurança), REQ-014 (grupos paralelos) e REQ-015 (testes no contêiner). Aprovação do texto pendente.
 
 Aprovada por luvittor em 2026-12-19, nesta sessão de trabalho (resposta "Aprovada, seguir" à revisão da spec). Libera a elaboração do plan; não substitui a aprovação do plan nem os gates de revisão e PR.
