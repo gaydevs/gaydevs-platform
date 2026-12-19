@@ -22,5 +22,8 @@ return [
     'session' => [
         'idle_days' => (int) env('APPLICATION_SESSION_IDLE_DAYS', 30),
         'absolute_days' => (int) env('APPLICATION_SESSION_ABSOLUTE_DAYS', 90),
+        // Marca o cookie do candidato como Secure. O padrão é true; só desenvolvimento por HTTP fora de
+        // localhost (ex.: celular na LAN) desliga. Produção com false deixa o cadastro indisponível.
+        'secure' => filter_var(env('APPLICATION_COOKIE_SECURE', true), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true,
     ],
 ];
