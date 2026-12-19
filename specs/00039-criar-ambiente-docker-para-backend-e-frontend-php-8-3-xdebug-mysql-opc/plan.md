@@ -60,6 +60,6 @@ Ainda a validar antes do PR: REQ-004 (profile `scheduler`) e REQ-008 (`docker co
 
 ## Aprovação humana
 
-Alterações posteriores (acesso pela rede, `LAN_HOSTS`, API fora do loopback e Mailpit como e-mail padrão no contêiner) solicitadas por luvittor em 2026-12-19; aprovação pendente junto com a spec.
+Alterações posteriores (acesso pela rede, `LAN_HOSTS`, API fora do loopback e Mailpit como e-mail padrão no contêiner) solicitadas e aprovadas por luvittor em 2026-12-19, nesta sessão ("Aprovado, push"), junto com o texto alterado da spec.
 
 Aprovado por luvittor em 2026-12-19, nesta sessão (resposta "Aprovado, seguir" à revisão do plan). Libera tasks, validação e PR; não substitui a revisão de outro gdev nem o merge.

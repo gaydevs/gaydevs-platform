@@ -11,8 +11,8 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] T004 Criar `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/docker/entrypoint.sh` e `frontend/compose.yaml`.
 - [x] T005 Tornar o alvo do proxy do Vite configurável por `VITE_API_PROXY_TARGET`, com `http://localhost:8000` como padrão.
 - [x] T006 Criar `compose.yaml` na raiz com `include` dos dois compose.
-- [x] T008 Acesso pela rede por HTTP: API em todas as interfaces, `LAN_HOSTS` para Vite e Sanctum, documentado nos READMEs (alteração aguardando aprovação).
-- [x] T009 Mailpit como e-mail padrão no contêiner (serviço, detecção no entrypoint e documentação); alteração aguardando aprovação.
+- [x] T008 Acesso pela rede por HTTP: API em todas as interfaces, `LAN_HOSTS` para Vite e Sanctum, documentado nos READMEs (alteração aprovada em 2026-12-19).
+- [x] T009 Mailpit como e-mail padrão no contêiner (serviço, detecção no entrypoint e documentação); alteração aprovada em 2026-12-19.
 - [x] T007 Documentar o uso nos READMEs da raiz, do `backend/` e do `frontend/`, incluindo Compose 2.20 como mínimo.
 
 ## Validação

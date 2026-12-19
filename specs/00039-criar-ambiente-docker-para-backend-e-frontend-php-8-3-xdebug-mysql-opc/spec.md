@@ -1,7 +1,7 @@
 # 00039 — Criar ambiente Docker para backend e frontend (PHP 8.3, Xdebug, MySQL opcional e Node 24)
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/39
-Estado: aprovada por luvittor em 2026-12-19; alterações de escopo (acesso pela rede, REQ-012, e Mailpit no REQ-005) solicitada em 2026-12-19 e aguardando aprovação.
+Estado: aprovada por luvittor em 2026-12-19; alterações de escopo (acesso pela rede, REQ-012, e Mailpit no REQ-005) aprovadas por luvittor em 2026-12-19.
 
 ## Problema e objetivo
 
@@ -55,6 +55,6 @@ Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção,
 
 ## Aprovação humana
 
-Alteração de escopo solicitada por luvittor em 2026-12-19, nesta sessão ("eles têm que ser acessíveis pela rede sem https"): acrescenta o acesso pela rede, `LAN_HOSTS` e o REQ-012, e retira a restrição da API ao loopback. Também por luvittor em 2026-12-19 ("no container o mailpit é padrão, fora dele o padrão é log"): o OTP passa a ser lido no Mailpit dentro do contêiner. Aprovação do texto alterado pendente.
+Alteração de escopo solicitada por luvittor em 2026-12-19, nesta sessão ("eles têm que ser acessíveis pela rede sem https"): acrescenta o acesso pela rede, `LAN_HOSTS` e o REQ-012, e retira a restrição da API ao loopback. Também por luvittor em 2026-12-19 ("no container o mailpit é padrão, fora dele o padrão é log"): o OTP passa a ser lido no Mailpit dentro do contêiner. Texto alterado aprovado por luvittor em 2026-12-19, nesta sessão ("Aprovado, push").
 
 Aprovada por luvittor em 2026-12-19, nesta sessão de trabalho (resposta "Aprovada, seguir" à revisão da spec). Libera a elaboração do plan; não substitui a aprovação do plan nem os gates de revisão e PR.
