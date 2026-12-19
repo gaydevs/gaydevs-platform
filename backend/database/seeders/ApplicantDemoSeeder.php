@@ -6,15 +6,20 @@ use App\Enums\ApplicantStatus;
 use App\Enums\MemberType;
 use App\Models\Applicant;
 use App\Models\User;
+use App\Services\ApplicantLifecycle;
+use App\Services\ApplicantSessions;
 use App\Services\ApplicationTerms;
 use Carbon\CarbonImmutable;
+use Database\Seeders\Concerns\RefusesOutsideLocal;
+use Database\Seeders\Support\Clock;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
  * Local demo data for the admin area (/applicants): applications in every tab and the states that never show there.
- * Run with `php artisan db:seed --class=ApplicantDemoSeeder`; running again replaces the previous demo data.
+ * Part of the default seed (`php artisan migrate:fresh --seed`); also runs alone with
+ * `php artisan db:seed --class=ApplicantDemoSeeder`. Running again replaces the previous demo data.
  *
  * The names are of publicly out gay people, except the minor's, which is made up. Everything else is made up too
  *
@@ -22,18 +27,19 @@ use RuntimeException;
  */
 class ApplicantDemoSeeder extends Seeder
 {
+    use RefusesOutsideLocal;
+
     private const EMAIL_PATTERN = 'demo.%@example.test';
 
-    public function __construct(private ApplicationTerms $terms) {}
+    public function __construct(private ApplicationTerms $terms, private ApplicantLifecycle $lifecycle, private ApplicantSessions $sessions) {}
 
     public function run(): void
     {
-        if (! app()->environment('local')) {
-            throw new RuntimeException('ApplicantDemoSeeder only runs in the local environment.');
-        }
+        $this->refuseOutsideLocal();
         $this->clear();
         $now = CarbonImmutable::now();
-        $admin = User::query()->where('member_type', MemberType::ADMIN)->orderBy('created_at')->first();
+        $admin = User::query()->where('member_type', MemberType::ADMIN)->where('status', User::STATUS_ACTIVE)->orderBy('created_at')->first()
+            ?? throw new RuntimeException('ApplicantDemoSeeder needs an administrator to decide applications: set DEVELOPMENT_ADMIN_EMAILS in backend/.env or run DevelopmentUserSeeder first.');
 
         // Pending, sent 2 days ago: opened and read the privacy notice to the end, did not open the proposal; e-mail sent.
         $turing = $this->applicant('demo.turing@example.test', ApplicantStatus::Pending, 'ready', $now->subDays(2)->subHours(3), [
@@ -89,33 +95,98 @@ class ApplicantDemoSeeder extends Seeder
         $this->entryConsents($minor, $now->subHours(2)->subMinutes(1), privacyRead: 100, proposalRead: 100);
         $minor->events()->create(['event_key' => 'demo:minor_blocked', 'event_type' => 'minor_blocked', 'step' => 'birth_date', 'occurred_at' => $now->subHour()]);
 
-        // Approved yesterday, with notes.
-        $martin = $this->applicant('demo.martin@example.test', ApplicantStatus::Approved, 'submitted', $now->subDays(4), [
+        // Approved yesterday, with notes: decided by the real service, which also creates the member.
+        $martin = $this->applicant('demo.martin@example.test', ApplicantStatus::Pending, 'submitted', $now->subDays(4), [
             'first_name' => 'Ricky', 'last_name' => 'Martin', 'birth_date' => '1994-12-24', 'whatsapp' => '+5511900000006',
             'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-martin', 'github' => 'https://github.com/demo-gaydevs-martin',
             'referral_source' => 'linkedin', 'collaboration_interest' => true, 'collaboration_community' => true,
-            'collaboration_platform' => true, 'submitted_at' => $now->subDays(3), 'admin_notes' => 'Conversamos no zap, gente boa.',
-            'reviewed_at' => $now->subDay(), 'reviewed_by' => $admin?->id,
+            'collaboration_platform' => true, 'submitted_at' => $now->subDays(3),
         ]);
         $this->entryConsents($martin, $now->subDays(4)->subMinutes(1), privacyRead: 100, proposalRead: 100);
         $this->termsConsents($martin, $now->subDays(3)->subMinutes(5), rulesRead: 100);
         $this->notification($martin, 'sent', $now->subDays(3));
+        $this->decide($martin, true, $admin, $now->subDay(), 'Conversamos no zap, gente boa.');
 
         // Rejected 4 days ago, with notes.
-        $john = $this->applicant('demo.john@example.test', ApplicantStatus::Rejected, 'submitted', $now->subDays(8), [
+        $john = $this->applicant('demo.john@example.test', ApplicantStatus::Pending, 'submitted', $now->subDays(8), [
             'first_name' => 'Elton', 'last_name' => 'John', 'birth_date' => '1988-03-25', 'whatsapp' => '+5541900000007',
             'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-john', 'github_skip_confirmed_at' => $now->subDays(7),
             'referral_source' => 'google', 'collaboration_interest' => false, 'submitted_at' => $now->subDays(7),
-            'admin_notes' => 'Exemplo de recusa para teste.', 'reviewed_at' => $now->subDays(4), 'reviewed_by' => $admin?->id,
         ]);
         $this->entryConsents($john, $now->subDays(8)->subMinutes(1), privacyRead: null, proposalRead: null);
         $this->termsConsents($john, $now->subDays(7)->subMinutes(2));
         $this->notification($john, 'sent', $now->subDays(7));
+        $this->decide($john, false, $admin, $now->subDays(4), 'Exemplo de recusa para teste.');
+
+        // More of the same, with made-up men, so every tab has a queue to scroll: waiting for review (one for 12 days,
+        // one that has just arrived), decided by the service, in progress at other steps, a second minor, and more
+        // that never showed in the admin area.
+        $this->submitted('moreira', 'Rafael', 'Moreira', '1996-04-12', '+5511900000011', $now->subDays(1)->subHours(4), $now->subDays(1), 'amigo');
+        $this->submitted('barbosa', 'Thiago', 'Barbosa', '1990-09-30', '+5521900000012', $now->subDays(12)->subHours(2), $now->subDays(12), 'linkedin', github: false);
+        $this->submitted('pires', 'Leandro', 'Pires', '2001-01-18', '+5531900000013', $now->subMinutes(55), $now->subMinutes(30), 'instagram');
+        $farias = $this->submitted('farias', 'Gustavo', 'Farias', '1993-07-07', '+5511900000014', $now->subDays(6)->subHours(1), $now->subDays(6), 'evento gaydevs');
+        $this->decide($farias, true, $admin, $now->subDays(2));
+        $cardoso = $this->submitted('cardoso', 'Matheus', 'Cardoso', '1999-02-21', '+5551900000015', $now->subDays(2)->subHours(8), $now->subDays(2)->subHours(6), 'google');
+        $this->decide($cardoso, true, $admin, $now->subHours(6), 'Quer ajudar na plataforma.');
+        $teixeira = $this->submitted('teixeira', 'Lucas', 'Teixeira', '1987-11-03', '+5561900000016', $now->subDays(10)->subHours(3), $now->subDays(10), 'amigo');
+        $this->decide($teixeira, false, $admin, $now->subDays(9), 'Perfil sem relação com a comunidade.');
+
+        $castro = $this->applicant('demo.castro@example.test', ApplicantStatus::Draft, 'origin', $now->subDays(3)->subHours(2), [
+            'first_name' => 'Vinícius', 'last_name' => 'Castro', 'birth_date' => '1995-05-09', 'whatsapp' => '+5511900000017',
+            'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-castro', 'github' => 'https://github.com/demo-gaydevs-castro',
+        ], updatedAt: $now->subDays(3));
+        $this->entryConsents($castro, $now->subDays(3)->subHours(2)->subMinutes(1), privacyRead: 100, proposalRead: 80);
+        $dias = $this->applicant('demo.dias@example.test', ApplicantStatus::Draft, 'terms', $now->subHours(9), [
+            'first_name' => 'Renan', 'last_name' => 'Dias', 'birth_date' => '1992-08-16', 'whatsapp' => '+5571900000018',
+            'linkedin' => 'https://www.linkedin.com/in/demo-gaydevs-dias', 'github_skip_confirmed_at' => $now->subHours(8),
+            'referral_source' => 'instagram', 'collaboration_interest' => true, 'collaboration_community' => true,
+        ], updatedAt: $now->subHours(5));
+        $this->entryConsents($dias, $now->subHours(9)->subMinutes(1), privacyRead: 100, proposalRead: 100);
+        $davi = $this->applicant('demo.davi@example.test', ApplicantStatus::Draft, 'birth_date', $now->subDays(2), [
+            'first_name' => 'Davi', 'last_name' => 'Demo', 'birth_date' => $now->subYears(15)->subMonths(8)->toDateString(),
+        ], updatedAt: $now->subDays(2)->addMinutes(3));
+        $this->entryConsents($davi, $now->subDays(2)->subMinutes(1), privacyRead: 100, proposalRead: null);
+        $davi->events()->create(['event_key' => 'demo:minor_blocked', 'event_type' => 'minor_blocked', 'step' => 'birth_date', 'occurred_at' => $now->subDays(2)->addMinutes(3)]);
+
+        // Whoever confirmed the e-mail holds a session, opened when they confirmed it (the service ends any older one).
+        foreach ([$castro, $dias, $davi, $gustavo, $sivan, $minor] as $draft) {
+            Clock::during(CarbonImmutable::parse($draft->email_verified_at), fn () => $this->sessions->issue($draft));
+        }
+
+        $this->applicant('demo.noronha@example.test', ApplicantStatus::Unverified, 'email', $now->subDays(1), [], verified: false);
+        $this->applicant('demo.santiago@example.test', ApplicantStatus::Abandoned, 'email', $now->subDays(3), [], verified: false);
 
         // Never shown in the admin area: they did not prove the e-mail.
         $this->applicant('demo.milk@example.test', ApplicantStatus::Unverified, 'email', $now->subMinutes(8), [], verified: false);
         $this->applicant('demo.mckellen@example.test', ApplicantStatus::Abandoned, 'email', $now->subHours(2), [], verified: false);
         $this->applicant('demo.harris@example.test', ApplicantStatus::RateLimited, 'email', $now->subHours(1), [], verified: false);
+    }
+
+    /** An application sent and waiting for review, with its consents and the confirmation e-mail already sent. */
+    private function submitted(string $handle, string $first, string $last, string $birth, string $phone, CarbonImmutable $createdAt, CarbonImmutable $submittedAt, string $source, bool $github = true): Applicant
+    {
+        $applicant = $this->applicant("demo.{$handle}@example.test", ApplicantStatus::Pending, 'submitted', $createdAt, [
+            'first_name' => $first, 'last_name' => $last, 'birth_date' => $birth, 'whatsapp' => $phone,
+            'linkedin' => "https://www.linkedin.com/in/demo-gaydevs-{$handle}",
+            ...($github ? ['github' => "https://github.com/demo-gaydevs-{$handle}"] : ['github_skip_confirmed_at' => $submittedAt->subMinutes(5)]),
+            'referral_source' => $source, 'collaboration_interest' => true, 'collaboration_community' => true, 'collaboration_platform' => false,
+            'submitted_at' => $submittedAt,
+        ]);
+        $this->entryConsents($applicant, $createdAt->subMinutes(1), privacyRead: 100, proposalRead: 100);
+        $this->termsConsents($applicant, $submittedAt->subMinutes(3), rulesRead: 100);
+        $this->notification($applicant, 'sent', $submittedAt);
+
+        return $applicant;
+    }
+
+    /** Approves or rejects through the application service at the given moment, after the admin saved their notes. */
+    private function decide(Applicant $applicant, bool $approve, User $admin, CarbonImmutable $at, ?string $notes = null): void
+    {
+        if ($notes !== null) {
+            $applicant->forceFill(['admin_notes' => $notes])->save();
+            $applicant->events()->create(['event_key' => 'demo:notes_updated', 'event_type' => 'notes_updated', 'occurred_at' => $at->subMinutes(30), 'actor_user_id' => $admin->id]);
+        }
+        Clock::during($at, fn () => $approve ? $this->lifecycle->approve($applicant, $admin) : $this->lifecycle->reject($applicant, $admin));
     }
 
     private function clear(): void

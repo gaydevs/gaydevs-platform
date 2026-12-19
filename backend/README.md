@@ -27,7 +27,8 @@ o PHP 8.3 do Homebrew. O `composer.lock` é resolvido com
 ```powershell
 Copy-Item .env.example .env
 php artisan key:generate
-php artisan migrate --seed
+# Defina DEVELOPMENT_ADMIN_EMAILS no .env (veja "Recriar o ambiente local do zero")
+php artisan migrate:fresh --seed
 php artisan serve
 ```
 
@@ -71,22 +72,64 @@ Substitua `192.168.15.90` pelo IPv4 do computador na rede atual. No Windows,
 consulte-o com `ipconfig`. O backend pode continuar em `127.0.0.1:8000`, pois
 o celular acessa a API pelo proxy do Vite.
 
-O seed padrão só roda quando `DEVELOPMENT_SEED_ENABLED=true`, cria dez usuários
-fictícios em domínios `.test` distintos (nove ativos e um não ativo) e pode ser
-repetido sem duplicar registros. Para usar um MySQL local no backend, configure
-`DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e
-`DB_PASSWORD` no ambiente local e execute:
+### Recriar o ambiente local do zero
 
-Os usuários gerados ficam na tabela `users`; consulte-a pelo cliente ou
-servidor do banco escolhido para o ambiente.
+Um único comando apaga o banco local e o recria completo, com migrations e dados
+fictícios de desenvolvimento:
 
 ```powershell
-php artisan migrate:fresh --seed --force
-php artisan serve --host=127.0.0.1 --port=8000
+php artisan migrate:fresh --seed
 ```
 
-Também é possível repetir somente o seed com `php artisan db:seed`. Produção
-não recebe esses dados.
+Antes, defina no seu `backend/.env` (que não é versionado) quem será admin. Use um
+e-mail que você consiga usar para entrar; com `MAIL_MAILER=log` o código OTP aparece
+em `storage/logs/laravel.log`, então qualquer endereço serve:
+
+```env
+DEVELOPMENT_ADMIN_EMAILS=voce@exemplo.test
+DEVELOPMENT_ADMIN_NAMES=Seu Nome
+```
+
+Mais de um admin: separe e-mails e nomes por vírgula, na mesma ordem. Sem
+`DEVELOPMENT_ADMIN_EMAILS` nenhum admin pessoal é criado e o seed avisa; ainda existe o
+admin fictício fixo `marcelo.admin@admin.test`. Nunca coloque e-mails, nomes ou telefones
+reais no repositório.
+
+O que o seed cria, nesta ordem (todas as tabelas ficam com dados):
+
+- **Admins**: os do `.env` e três fictícios fixos (`marcelo.admin@admin.test`,
+  `ricardo.admin@gestao.test` e `sergio.admin@comunidade.test`, este inativo).
+- **Membros de teste** em domínios `.test` distintos (ativos e inativos), todos com nomes
+  masculinos fictícios, e os membros que nascem das candidaturas aprovadas.
+- **Candidaturas de demonstração** (`demo.*@example.test`) em todos os estados e em todas as
+  abas da área administrativa, com aceites nas versões atuais dos textos (um cenário traz de
+  propósito uma versão antiga do aviso de privacidade). As decisões (aprovar e recusar) são
+  feitas pelo serviço do sistema, que cria os membros.
+- **Uso do sistema**: cada membro e admin ativo entra com o código OTP (pelas rotas reais, com
+  o código lido do e-mail do mailer `log`), alguns entram de outro aparelho ou erram o código,
+  há visitas sem login e preferências. Isso gera visitantes, visitas, requisições, códigos,
+  tentativas e sessões, datados nos últimos dois meses. Também há um job, um lote e um job
+  falho na fila, uma trava de cache, um token e o estado do SMTP, criados pelas APIs do
+  framework.
+- **Enquetes fictícias**: oito (escolha única ou múltipla, opções fixas ou abertas a
+  sugestões, abertas e encerradas) criadas, votadas, encerradas e moderadas pelas rotas reais,
+  com votos trocados, retirados e refeitos, opções sugeridas, retiradas e ocultadas, mais uma
+  antiga encerrada com votos sem membro, como os dados legados.
+
+Os seeds só rodam com `APP_ENV=local` e recusam qualquer outro ambiente. Também exigem
+`DEVELOPMENT_SEED_ENABLED=true` (já é o padrão do `.env.example`). Podem ser repetidos com
+`php artisan db:seed`, sem duplicar dados: o tráfego do seed, as candidaturas de demonstração e
+as enquetes desse seed são recriados, e o restante é atualizado por e-mail. O deploy nunca
+executa seeders. Como tudo passa pelas rotas do sistema, o seed leva cerca de um minuto
+(menos sem Xdebug).
+
+Para entrar como admin: abra o frontend, peça o código com o e-mail do admin e leia o OTP no
+log (veja "Consultar o OTP em desenvolvimento").
+
+Para usar um MySQL local no backend, configure `DB_CONNECTION=mysql`, `DB_HOST`,
+`DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD` no ambiente local antes do
+comando. `migrate:fresh` apaga todas as tabelas do banco selecionado: confira o
+`DB_DATABASE` antes de rodar. Os usuários gerados ficam na tabela `users`.
 
 ### Testar com MySQL sem apagar o banco de desenvolvimento
 
