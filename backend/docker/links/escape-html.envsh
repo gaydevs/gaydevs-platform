@@ -1,0 +1,9 @@
+# Lido pelo entrypoint do nginx antes do envsubst: escapa para HTML os valores de banco que vão
+# para o template, para que `&`, `"`, `<` e `>` nunca quebrem a página nem injetem marcação.
+escape_html() {
+    printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' -e "s/'/\&#39;/g"
+}
+for name in SQLITE_DATABASE MYSQL_DATABASE MYSQL_USER MYSQL_PASSWORD; do
+    eval "value=\${$name-}"
+    export "$name=$(escape_html "$value")"
+done

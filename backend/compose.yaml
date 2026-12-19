@@ -87,6 +87,7 @@ services:
       - "${LINKS_PORT:-8088}:80"
     volumes:
       - ./docker/links/index.html.template:/etc/nginx/templates/index.html.template:ro
+      - ./docker/links/escape-html.envsh:/docker-entrypoint.d/16-escape-html.envsh:ro
     environment:
       NGINX_ENVSUBST_OUTPUT_DIR: /usr/share/nginx/html
       NGINX_ENVSUBST_FILTER: ^(API_PORT|FRONTEND_PORT|MAILPIT_PORT|ADMINER_PORT|SQLITE_DATABASE|MYSQL_DATABASE|MYSQL_USER|MYSQL_PASSWORD)$$

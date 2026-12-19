@@ -50,8 +50,8 @@
     <h2><span class="dot"></span>Banco de dados (Adminer)</h2>
     <p>Clique em Login na página aberta.</p>
     <ul>
-      <li><a data-path="/?sqlite=&amp;username=&amp;db=${SQLITE_DATABASE}"></a> <small>SQLite, sem senha</small></li>
-      <li><a data-path="/?server=mysql&amp;username=${MYSQL_USER}&amp;db=${MYSQL_DATABASE}"></a> <small>MySQL (perfil <code>mysql</code>), senha <code>${MYSQL_PASSWORD}</code></small></li>
+      <li><a data-path="/?sqlite=&amp;username=&amp;db=" data-value="${SQLITE_DATABASE}"></a> <small>SQLite, sem senha</small></li>
+      <li><a data-path="/?server=mysql&amp;username=" data-user="${MYSQL_USER}" data-value="${MYSQL_DATABASE}"></a> <small>MySQL (perfil <code>mysql</code>), senha <code>${MYSQL_PASSWORD}</code></small></li>
     </ul>
   </section>
 </main>
@@ -65,7 +65,11 @@
   var cards = document.querySelectorAll('.card');
   Array.prototype.forEach.call(cards, function (card) {
     Array.prototype.forEach.call(card.querySelectorAll('a'), function (a) {
-      var url = base(card) + a.getAttribute('data-path');
+      // Valores de configuração entram codificados na URL (o HTML já veio escapado do contêiner).
+      var path = a.getAttribute('data-path');
+      if (a.hasAttribute('data-user')) path = path.replace('username=', 'username=' + encodeURIComponent(a.getAttribute('data-user')));
+      if (a.hasAttribute('data-value')) path += encodeURIComponent(a.getAttribute('data-value'));
+      var url = base(card) + path;
       a.href = url;
       a.textContent = url;
     });
