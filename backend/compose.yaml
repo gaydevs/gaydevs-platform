@@ -16,23 +16,18 @@ x-backend: &backend
   extra_hosts:
     - "host.docker.internal:host-gateway"
   environment: &backend-env
-    APP_ENV: local
-    # Fallback quando o serviço mailpit não existe; com ele, o entrypoint troca para SMTP.
-    MAIL_MAILER: log
-    # O .env.example deixa o remetente vazio e o envio falha sem ele. Defina
-    # MAIL_FROM_ADDRESS no .env para usar outro valor (domínio .test é fictício).
-    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-dev@gaydevs.test}
     # Nomes e IPs da máquina usados para abrir o frontend pela rede, separados por vírgulas
-    # (ex.: LAN_HOSTS=minha-maquina,192.168.0.10). Entram no SANCTUM_STATEFUL_DOMAINS.
+    # (ex.: LAN_HOSTS=minha-maquina,192.168.0.10). Entram no SANCTUM_STATEFUL_DOMAINS, com a
+    # porta do frontend (FRONTEND_PORT).
     LAN_HOSTS: ${LAN_HOSTS:-}
-    # A tela de candidatura só abre com um WhatsApp de suporte válido (ApplicationAvailability);
-    # o .env.example o deixa vazio. Número fictício de desenvolvimento, substituível no .env.
-    WHATSAPP_SUPPORT: ${WHATSAPP_SUPPORT:-+5511900000000}
+    FRONTEND_PORT: ${FRONTEND_PORT:-5173}
     # Caminho de um SQLite alternativo (dentro do contêiner); vazio usa database/database.sqlite.
     SQLITE_DATABASE: ${SQLITE_DATABASE:-}
-    # Além de storage/logs/laravel.log, envia o log ao stdout/stderr do contêiner
-    # (`docker compose logs -f app`), onde aparece o OTP.
-    LOG_STACK: single,stderr
+    # O Xdebug conecta ao IDE nesta porta do host; mude para rodar grupos em paralelo.
+    XDEBUG_CONFIG: client_port=${XDEBUG_PORT:-9003}
+    # As variáveis de desenvolvimento do servidor (APP_ENV, e-mail, log, candidatura) são
+    # exportadas só pelo entrypoint: comandos `docker compose exec` (testes) não as herdam e
+    # seguem o phpunit.xml.
     # Credenciais descartáveis do MySQL de desenvolvimento (porta só no loopback).
     MYSQL_DATABASE: ${MYSQL_DATABASE:-gaydevs}
     MYSQL_USER: ${MYSQL_USER:-gaydevs}
