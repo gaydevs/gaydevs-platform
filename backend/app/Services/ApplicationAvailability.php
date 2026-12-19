@@ -21,6 +21,7 @@ class ApplicationAvailability
             || (app()->environment('production') && (
                 ! app(ApplicationTerms::class)->finalized()
                 || config('applications.turnstile.test_mode')
+                || ! config('applications.session.secure', true)
             ))) {
             Log::channel('operational')->error('applications.configuration_invalid');
             throw new HttpException(503, 'Cadastro temporariamente indisponível.');
