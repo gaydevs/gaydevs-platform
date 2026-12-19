@@ -8,7 +8,8 @@ use Illuminate\Database\Seeder;
 
 /**
  * The whole local environment in one command: `php artisan migrate:fresh --seed`. Development only; the order matters
- * (administrators first: they review the demo applications and create the polls; people sign in before the polls).
+ * (people first, administrators included: they review the demo applications and create the polls; people sign in
+ * before the polls).
  */
 class DatabaseSeeder extends Seeder
 {
@@ -26,7 +27,6 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call([
-            DevelopmentAdminSeeder::class,
             DevelopmentUserSeeder::class,
             ApplicantDemoSeeder::class,
             DevelopmentActivitySeeder::class,

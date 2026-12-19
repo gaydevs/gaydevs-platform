@@ -39,7 +39,7 @@ class ApplicantDemoSeeder extends Seeder
         $this->clear();
         $now = CarbonImmutable::now();
         $admin = User::query()->where('member_type', MemberType::ADMIN)->where('status', User::STATUS_ACTIVE)->orderBy('created_at')->first()
-            ?? throw new RuntimeException('ApplicantDemoSeeder needs an administrator to decide applications: set DEVELOPMENT_ADMIN_EMAILS in backend/.env or run DevelopmentUserSeeder first.');
+            ?? throw new RuntimeException('ApplicantDemoSeeder needs an administrator to decide applications: run DevelopmentUserSeeder first.');
 
         // Pending, sent 2 days ago: opened and read the privacy notice to the end, did not open the proposal; e-mail sent.
         $turing = $this->applicant('demo.turing@example.test', ApplicantStatus::Pending, 'ready', $now->subDays(2)->subHours(3), [

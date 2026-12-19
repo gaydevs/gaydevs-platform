@@ -19,8 +19,8 @@ Recriar um ambiente local completo e reproduzível com um único comando,
 
 ## Requisitos
 
-- R1. Admin(s) de desenvolvimento definidos por variáveis do `.env` local (e-mail e nome);
-  nenhum dado pessoal no repositório. Sem as variáveis, nenhum admin é criado e o seed avisa.
+- R1. Admins de desenvolvimento fictícios e fixos, criados pelo `DevelopmentUserSeeder`
+  (nenhum dado pessoal no repositório). Decisão do gdev: sem variáveis de admin no `.env`.
 - R2. Membros de teste em cada situação: ativo, inativo, admin e membro originado de
   candidatura aprovada.
 - R3. Candidaturas de demonstração em todos os estados e abas, com aceites coerentes
@@ -49,7 +49,7 @@ de schema ou de migrations.
 - Teste Pest comprova a recusa fora do ambiente local.
 - Teste Pest roda os seeds sobre banco migrado e confere a coerência básica (textos
   sincronizados, aceites nas versões atuais).
-- Nenhum e-mail, nome ou telefone real no repositório; dados do admin vêm do `.env`.
+- Nenhum e-mail, nome ou telefone real no repositório; os admins são fictícios e fixos.
 - Documentação atualizada.
 
 ## Aprovação

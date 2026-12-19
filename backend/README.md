@@ -27,7 +27,6 @@ o PHP 8.3 do Homebrew. O `composer.lock` é resolvido com
 ```powershell
 Copy-Item .env.example .env
 php artisan key:generate
-# Defina DEVELOPMENT_ADMIN_EMAILS no .env (veja "Recriar o ambiente local do zero")
 php artisan migrate:fresh --seed
 php artisan serve
 ```
@@ -81,24 +80,13 @@ fictícios de desenvolvimento:
 php artisan migrate:fresh --seed
 ```
 
-Antes, defina no seu `backend/.env` (que não é versionado) quem será admin. Use um
-e-mail que você consiga usar para entrar; com `MAIL_MAILER=log` o código OTP aparece
-em `storage/logs/laravel.log`, então qualquer endereço serve:
-
-```env
-DEVELOPMENT_ADMIN_EMAILS=voce@exemplo.test
-DEVELOPMENT_ADMIN_NAMES=Seu Nome
-```
-
-Mais de um admin: separe e-mails e nomes por vírgula, na mesma ordem. Sem
-`DEVELOPMENT_ADMIN_EMAILS` nenhum admin pessoal é criado e o seed avisa; ainda existe o
-admin fictício fixo `marcelo.admin@admin.test`. Nunca coloque e-mails, nomes ou telefones
-reais no repositório.
+Não há nada a configurar: os admins são fictícios e fixos no repositório. Nunca coloque
+e-mails, nomes ou telefones reais no repositório.
 
 O que o seed cria, nesta ordem (todas as tabelas ficam com dados):
 
-- **Admins**: os do `.env` e três fictícios fixos (`marcelo.admin@admin.test`,
-  `ricardo.admin@gestao.test` e `sergio.admin@comunidade.test`, este inativo).
+- **Admins** fictícios fixos: `marcelo.admin@admin.test`, `ricardo.admin@gestao.test` e
+  `sergio.admin@comunidade.test` (este inativo).
 - **Membros de teste** em domínios `.test` distintos (ativos e inativos), todos com nomes
   masculinos fictícios, e os membros que nascem das candidaturas aprovadas.
 - **Candidaturas de demonstração** (`demo.*@example.test`) em todos os estados e em todas as
@@ -123,8 +111,9 @@ as enquetes desse seed são recriados, e o restante é atualizado por e-mail. O 
 executa seeders. Como tudo passa pelas rotas do sistema, o seed leva cerca de um minuto
 (menos sem Xdebug).
 
-Para entrar como admin: abra o frontend, peça o código com o e-mail do admin e leia o OTP no
-log (veja "Consultar o OTP em desenvolvimento").
+Para entrar como admin: abra o frontend, peça o código com um dos e-mails de admin acima e
+leia o OTP no log (veja "Consultar o OTP em desenvolvimento"). Com `MAIL_MAILER=log` qualquer
+endereço serve, pois nenhum e-mail sai de verdade.
 
 Para usar um MySQL local no backend, configure `DB_CONNECTION=mysql`, `DB_HOST`,
 `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD` no ambiente local antes do

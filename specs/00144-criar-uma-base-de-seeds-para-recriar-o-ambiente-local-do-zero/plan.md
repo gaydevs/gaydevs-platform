@@ -13,9 +13,8 @@ Tudo em `backend/`, sem mudar migrations nem código de produção; só seeders,
    que `db:seed --class=...` também seja protegido. Hoje `DevelopmentUserSeeder`
    apenas retorna em silêncio fora de produção; passa a recusar de forma explícita.
    Mantém `DEVELOPMENT_SEED_ENABLED` como chave adicional.
-2. **Admin por `.env`.** Novas chaves em `config/development.php` (ex.:
-   `DEVELOPMENT_ADMIN_EMAIL`, `DEVELOPMENT_ADMIN_NAME`), documentadas em `.env.example`
-   com valores vazios. `updateOrCreate` por e-mail, `member_type = admin`.
+2. **Admins fixos.** Sem variáveis novas no `.env` (decisão do gdev): os admins são os
+   fictícios fixos do `DevelopmentUserSeeder`, que roda antes dos demais seeders.
 3. **Membros de teste.** Estender `DevelopmentUserSeeder` com cenários que faltam
    (admin de teste, membro vindo de candidatura aprovada), mantendo os e-mails `.test`
    já existentes. O membro de candidatura aprovada deve usar `ApplicantLifecycle`
@@ -53,7 +52,7 @@ Tudo em `backend/`, sem mudar migrations nem código de produção; só seeders,
    e garantir que os seeds usem essas versões (sem versões hardcoded; hoje há uma
    versão antiga proposital no caso do Tim Cook, que é parte do cenário).
 7. **Documentação.** Seção no `backend/README.md` (substituindo a atual de seed) com
-   passo a passo: `.env`, variáveis do admin, `migrate:fresh --seed`, login por OTP
+   passo a passo: `.env`, `migrate:fresh --seed`, login por OTP
    com mailer `log`, re-execução.
 
 ## Riscos e pontos a decidir no checkpoint

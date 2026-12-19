@@ -12,7 +12,6 @@ use App\Services\ApplicationTerms;
 use Database\Seeders\ApplicantDemoSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DevelopmentActivitySeeder;
-use Database\Seeders\DevelopmentAdminSeeder;
 use Database\Seeders\DevelopmentPollSeeder;
 use Database\Seeders\DevelopmentUserSeeder;
 use Database\Seeders\Support\LocalBrowser;
@@ -23,14 +22,12 @@ use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
-/** Runs the callback as the local environment with the development seed on, and an administrator in the .env. */
+/** Runs the callback as the local environment with the development seed on. */
 function asLocalEnvironment(Closure $callback): void
 {
     $original = app()->environment();
     app()->instance('env', 'local');
     config()->set('development.seed_enabled', true);
-    config()->set('development.admin_emails', 'Dev.Admin@example.test');
-    config()->set('development.admin_names', 'Admin Teste');
     // As in a local .env: sessions and cache in the database, so what the seed does through the app is stored.
     config()->set('session.driver', 'database');
     config()->set('cache.default', 'database');
@@ -52,7 +49,6 @@ test('every development seeder refuses to run outside the local environment', fu
     $original = app()->environment();
     app()->instance('env', $environment);
     config()->set('development.seed_enabled', true);
-    config()->set('development.admin_emails', 'dev.admin@example.test');
     try {
         // Called directly: `db:seed` itself stops to ask for confirmation in production, which would hide this guard.
         expect(fn () => $this->app->make($seeder)->setContainer($this->app)->__invoke())
@@ -63,7 +59,7 @@ test('every development seeder refuses to run outside the local environment', fu
 
     expect(User::count())->toBe(0)->and(Applicant::count())->toBe(0)->and(Poll::count())->toBe(0);
 })->with(['production', 'staging', 'testing'])->with([
-    DatabaseSeeder::class, DevelopmentAdminSeeder::class, DevelopmentUserSeeder::class, ApplicantDemoSeeder::class, DevelopmentActivitySeeder::class, DevelopmentPollSeeder::class,
+    DatabaseSeeder::class, DevelopmentUserSeeder::class, ApplicantDemoSeeder::class, DevelopmentActivitySeeder::class, DevelopmentPollSeeder::class,
 ]);
 
 // Seeding goes through the application's routes, so it takes a while: one run (and one repeat) serves all the checks.
@@ -78,8 +74,8 @@ test('the default seed builds the whole local environment, fills every table, an
         // People of every kind: administrators and members, active or not, and the ones that came from an application.
         $people = function () {
 
-            $admin = User::query()->where('email', 'dev.admin@example.test')->sole();
-            expect($admin->name)->toBe('Admin Teste')->and($admin->member_type)->toBe(MemberType::ADMIN)->and($admin->status)->toBe(User::STATUS_ACTIVE);
+            $admin = User::query()->where('email', 'marcelo.admin@admin.test')->sole();
+            expect($admin->name)->toBe('Marcelo Duarte')->and($admin->member_type)->toBe(MemberType::ADMIN)->and($admin->status)->toBe(User::STATUS_ACTIVE);
             foreach ([MemberType::ADMIN, MemberType::MEMBER] as $type) {
                 foreach ([User::STATUS_ACTIVE, User::STATUS_INACTIVE] as $status) {
                     expect(User::query()->where('member_type', $type)->where('status', $status)->count())->toBeGreaterThan(0, "{$type->value} {$status}");
@@ -99,7 +95,7 @@ test('the default seed builds the whole local environment, fills every table, an
             foreach (ApplicantStatus::cases() as $status) {
                 expect(Applicant::query()->where('status', $status)->count())->toBeGreaterThan(0, $status->value);
             }
-            $admin = User::query()->where('email', 'dev.admin@example.test')->sole();
+            $admin = User::query()->where('email', 'marcelo.admin@admin.test')->sole();
             $this->actingAs($admin);
             $counts = $this->getJson('/applications')->json('counts');
             foreach (['pending', 'draft', 'approved', 'rejected', 'minors', 'others'] as $tab) {
@@ -182,42 +178,20 @@ test('the default seed builds the whole local environment, fills every table, an
     });
 });
 
-test('without administrators in the .env none is created, and the fixed ones carry the base', function () {
+test('the fixed fictitious administrators carry the base, with one of them inactive', function () {
     asLocalEnvironment(function () {
-        config()->set('development.admin_emails', '');
-
         $this->seed(DevelopmentUserSeeder::class);
-        $this->seed(DevelopmentAdminSeeder::class);
 
         expect(User::query()->where('member_type', MemberType::ADMIN)->where('status', User::STATUS_ACTIVE)->pluck('email')->sort()->values()->all())
-            ->toBe(['marcelo.admin@admin.test', 'ricardo.admin@gestao.test']);
-    });
-});
-
-test('an invalid administrator e-mail in the .env stops the seed with a clear message', function () {
-    asLocalEnvironment(function () {
-        config()->set('development.admin_emails', 'dev.admin@example.test, not-an-email');
-
-        expect(fn () => $this->seed(DevelopmentAdminSeeder::class))->toThrow(RuntimeException::class, 'position 2');
-    });
-});
-
-test('several administrators can be listed, with names matched by position', function () {
-    asLocalEnvironment(function () {
-        config()->set('development.admin_emails', 'um@example.test, dois@example.test');
-        config()->set('development.admin_names', 'Primeiro');
-
-        $this->seed(DevelopmentAdminSeeder::class);
-
-        expect(User::query()->where('email', 'um@example.test')->sole()->name)->toBe('Primeiro')
-            ->and(User::query()->where('email', 'dois@example.test')->sole()->name)->toBe('Admin Dev 2');
+            ->toBe(['marcelo.admin@admin.test', 'ricardo.admin@gestao.test'])
+            ->and(User::query()->where('email', 'sergio.admin@comunidade.test')->sole()->status)->toBe(User::STATUS_INACTIVE);
     });
 });
 
 test('seeding polls again replaces only the seed polls and keeps any other', function () {
     asLocalEnvironment(function () {
-        $this->seed([DevelopmentAdminSeeder::class, DevelopmentUserSeeder::class]);
-        $admin = User::query()->where('email', 'dev.admin@example.test')->sole();
+        $this->seed(DevelopmentUserSeeder::class);
+        $admin = User::query()->where('email', 'marcelo.admin@admin.test')->sole();
         $other = Poll::query()->create(['created_by_user_id' => $admin->id, 'question' => 'enquete manual', 'slug' => 'enquete-manual']);
 
         $this->seed(DevelopmentPollSeeder::class);
@@ -231,7 +205,7 @@ test('the polls seeder needs an administrator and members', function () {
     asLocalEnvironment(function () {
         expect(fn () => $this->seed(DevelopmentPollSeeder::class))->toThrow(RuntimeException::class, 'needs an administrator');
 
-        $this->seed(DevelopmentAdminSeeder::class);
+        User::query()->create(['email' => 'so.admin@example.test', 'name' => 'Admin Sozinho', 'status' => User::STATUS_ACTIVE, 'member_type' => MemberType::ADMIN]);
 
         expect(fn () => $this->seed(DevelopmentPollSeeder::class))->toThrow(RuntimeException::class, 'at least 8 active members');
     });

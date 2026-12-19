@@ -3,7 +3,7 @@
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/144 · Plano: [plan.md](plan.md)
 
 - [ ] T001 Guarda de ambiente local compartilhada e teste de recusa fora de `local`.
-- [ ] T002 Admin(s) por `.env`: config, `.env.example` e seeder, com teste.
+- [ ] T002 Admins fixos fictícios no `DevelopmentUserSeeder`, sem variáveis novas no `.env`, com teste.
 - [ ] T003 Estender `DevelopmentUserSeeder` (admin de teste, membro de candidatura aprovada).
 - [ ] T004 Incluir `ApplicantDemoSeeder` no `DatabaseSeeder` e garantir idempotência.
 - [ ] T005 Seeds pelo próprio sistema: `LocalBrowser`/`Clock`, `DevelopmentActivitySeeder` (logins, sessões, visitas, preferências e tabelas do framework) e `DevelopmentPollSeeder` (oito tipos de enquete, abertas e encerradas, votos trocados e retirados).

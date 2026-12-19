@@ -40,7 +40,7 @@ class DevelopmentPollSeeder extends Seeder
         $admins = User::query()->where('member_type', MemberType::ADMIN)->where('status', User::STATUS_ACTIVE)->orderBy('created_at')->orderBy('email')->get();
         $members = User::query()->where('member_type', MemberType::MEMBER)->where('status', User::STATUS_ACTIVE)->orderBy('email')->limit(10)->get()->values();
         if ($admins->isEmpty()) {
-            throw new RuntimeException('DevelopmentPollSeeder needs an administrator: set DEVELOPMENT_ADMIN_EMAILS in backend/.env or run DevelopmentUserSeeder first.');
+            throw new RuntimeException('DevelopmentPollSeeder needs an administrator: run DevelopmentUserSeeder first.');
         }
         if ($members->count() < 8) {
             throw new RuntimeException('DevelopmentPollSeeder needs at least 8 active members: run DevelopmentUserSeeder first.');
