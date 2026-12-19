@@ -20,6 +20,16 @@ else
     echo "[docker] Banco: SQLite (database/database.sqlite)"
 fi
 
+# E-mail: com o serviço `mailpit` na rede, o app envia por SMTP para ele (interface web em
+# :8025). Sem ele, vale o MAIL_MAILER do ambiente (log, em storage/logs/laravel.log).
+if getent hosts mailpit >/dev/null 2>&1; then
+    export MAIL_MAILER=smtp MAIL_HOST=mailpit MAIL_PORT=1025
+    export MAIL_SCHEME=null MAIL_USERNAME=null MAIL_PASSWORD=null
+    echo "[docker] E-mail: Mailpit (http://localhost:8025)"
+else
+    echo "[docker] E-mail: ${MAIL_MAILER:-log}"
+fi
+
 # Acesso pela rede: cada host de LAN_HOSTS passa a ser stateful para o Sanctum (cookies de sessão
 # por HTTP), com e sem a porta do Vite. A lista base vem do .env do backend, se houver.
 if [ -n "${LAN_HOSTS:-}" ]; then

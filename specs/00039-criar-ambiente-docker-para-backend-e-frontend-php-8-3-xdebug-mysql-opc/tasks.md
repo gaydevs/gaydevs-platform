@@ -12,12 +12,13 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] T005 Tornar o alvo do proxy do Vite configurável por `VITE_API_PROXY_TARGET`, com `http://localhost:8000` como padrão.
 - [x] T006 Criar `compose.yaml` na raiz com `include` dos dois compose.
 - [x] T008 Acesso pela rede por HTTP: API em todas as interfaces, `LAN_HOSTS` para Vite e Sanctum, documentado nos READMEs (alteração aguardando aprovação).
+- [x] T009 Mailpit como e-mail padrão no contêiner (serviço, detecção no entrypoint e documentação); alteração aguardando aprovação.
 - [x] T007 Documentar o uso nos READMEs da raiz, do `backend/` e do `frontend/`, incluindo Compose 2.20 como mínimo.
 
 ## Validação
 
 - [x] REQ-001/002/003/010: API em SQLite e com `--profile mysql`, extensões, propriedade dos arquivos.
-- [x] REQ-005: OTP no log do contêiner.
+- [x] REQ-005: OTP lido no Mailpit (`/api/v1/messages` retornou o e-mail com o código; interface em `:8025` responde 200).
 - [x] REQ-006: Xdebug conecta a um listener na 9003 só com `XDEBUG_TRIGGER`.
 - [x] REQ-007/009: proxy do Vite pelo compose da raiz; `typecheck` e lint do `vite.config.ts`.
 - [x] REQ-004: profile `scheduler` mantém o `schedule:work` em execução (serviço em execução, tarefas agendadas rodando).

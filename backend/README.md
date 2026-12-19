@@ -110,8 +110,9 @@ de desenvolvimento permanecem isolados. Não use `--env=mysql` para a suíte.
 ### Consultar o OTP em desenvolvimento
 
 O seed não cria OTP. Depois de selecionar um usuário no frontend e solicitar
-um código, o desenvolvimento usa `MAIL_MAILER=log`; o código aparece em
-`backend/storage/logs/laravel.log`:
+um código, o desenvolvimento local usa `MAIL_MAILER=log`; o código aparece em
+`backend/storage/logs/laravel.log` (no [Docker](#desenvolvimento-com-docker), o padrão
+é o Mailpit em `http://localhost:8025`):
 
 ```powershell
 Get-Content .\storage\logs\laravel.log -Wait
@@ -265,9 +266,14 @@ o proxy do Vite já aponta para `localhost:8000`.
 - **Scheduler:** `docker compose --profile scheduler up` acrescenta
   `schedule:work`, equivalente ao cron de um minuto da produção. Os profiles
   combinam (`--profile mysql --profile scheduler`).
-- **OTP:** o log também vai para a saída do contêiner; use
-  `docker compose logs -f app` e procure o e-mail com o código.
-  `MAIL_FROM_ADDRESS` usa `dev@gaydevs.test` quando o `.env` o deixa vazio.
+- **OTP e e-mail:** dentro do Docker o padrão é o **Mailpit**: os e-mails do app
+  chegam a ele por SMTP e aparecem em `http://localhost:8025` (ou
+  `http://<ip-da-máquina>:8025` de outro aparelho). Peça o código no frontend,
+  abra essa página e leia o e-mail. Fora do Docker o padrão continua `log`, com o
+  código em `storage/logs/laravel.log`. Se o serviço `mailpit` não estiver no ar,
+  o contêiner também cai para `log`, e o log vai para a saída do contêiner
+  (`docker compose logs -f app`). `MAIL_FROM_ADDRESS` usa `dev@gaydevs.test`
+  quando o `.env` o deixa vazio.
 - **Comandos:** `docker compose exec app php artisan ...` e
   `docker compose exec app composer test`. Eles leem o `.env` (SQLite), não o
   MySQL do profile; a suíte usa seu próprio banco em memória e não toca nos dados

@@ -14,7 +14,7 @@ Ambiente de desenvolvimento em contêineres, opcional, sem alterar código da ap
 - O entrypoint prepara o projeto só no serviço `app` (`APP_BOOTSTRAP=1`): cria o `.env` a partir do `.env.example` se faltar, roda `composer install` se `vendor/` faltar, gera a `APP_KEY`, cria o SQLite e roda `migrate --seed --force`.
 - Escolha do banco: se o nome `mysql` resolve na rede do Compose (serviço do profile `mysql`), o entrypoint exporta `DB_CONNECTION=mysql` e as credenciais para o processo; senão usa SQLite. O `app` declara `depends_on: mysql` com `required: false`, então espera o MySQL ficar saudável só quando o profile está ativo. Alternativa descartada: uma variável `DB_CONNECTION` informada pelo usuário, porque o critério de aceite pede que `--profile mysql` baste.
 - A API sobe com `php artisan serve --no-reload`. Sem essa opção, o `artisan serve` remove do servidor as variáveis de ambiente que também existem no `.env`, e o banco e o log definidos pelo contêiner se perderiam.
-- Log também em stderr (`LOG_STACK=single,stderr`) para o OTP aparecer em `docker compose logs`. `MAIL_FROM_ADDRESS` tem padrão `dev@gaydevs.test` no compose, porque o `.env.example` o deixa vazio e o envio falha sem ele; o `.env` do usuário prevalece se preenchido.
+- E-mail: serviço `axllent/mailpit` (versão fixada) no compose, com a interface web na 8025 e o SMTP (1025) só na rede dos contêineres. O entrypoint detecta o serviço `mailpit` como faz com o `mysql` e exporta `MAIL_MAILER=smtp` para ele; sem o serviço, vale `MAIL_MAILER=log`, o padrão fora do Docker. Log também em stderr (`LOG_STACK=single,stderr`) para o fallback aparecer em `docker compose logs`. `MAIL_FROM_ADDRESS` tem padrão `dev@gaydevs.test` no compose, porque o `.env.example` o deixa vazio e o envio falha sem ele; o `.env` do usuário prevalece se preenchido.
 - Os comandos `exec` não herdam as variáveis exportadas pelo entrypoint, então a suíte de testes continua usando seu SQLite em memória (`phpunit.xml`) e nunca toca o banco de desenvolvimento.
 - Serviço `mysql:8.4` (profile `mysql`) com senha de root aleatória, usuário e banco de desenvolvimento descartáveis, volume nomeado e porta só em `127.0.0.1` (`MYSQL_PORT`, padrão 3306). Serviço `scheduler` (profile `scheduler`) roda `schedule:work` depois que `app` fica saudável.
 - Healthcheck do `app` consulta `/ping` com o próprio PHP, sem instalar `curl`.
@@ -44,7 +44,7 @@ Ambiente de desenvolvimento em contêineres, opcional, sem alterar código da ap
 Já executada com os compose reais (Docker 26.1.5, Compose 2.26.1), sem a suíte automatizada, já que nenhum código da aplicação mudou:
 
 - REQ-001/002/003/010: imagem construída; `php -m` lista as extensões exigidas; `docker compose up` sobe a API, `/ping` responde `pong`, migrations e seed rodam em SQLite; com `--profile mysql` o `app` informa MySQL e o banco tem 23 migrations e 10 usuários; arquivos criados pertencem ao usuário do host.
-- REQ-005: `POST /auth/otp` com cookie CSRF do Sanctum retorna 202 e o e-mail com o código aparece no log do contêiner.
+- REQ-005: `POST /auth/otp` com cookie CSRF do Sanctum retorna 202 e o e-mail com o código aparece no Mailpit (`/api/v1/messages` e a interface em `:8025`).
 - REQ-006: um listener TCP na 9003 do host recebe a conexão do Xdebug com `XDEBUG_TRIGGER=1`.
 - REQ-007/009: `docker compose up` na raiz; `/gaydevs/api/ping` e `/gaydevs/api/sanctum/csrf-cookie` passam pelo proxy do Vite, `/gaydevs/platform/` responde 200; `typecheck` e lint do `vite.config.ts` passam no contêiner. O `npm test` do frontend apresentou timeouts nesta máquina de 4 CPUs, com e sem a mudança, então não é regressão.
 
@@ -60,6 +60,6 @@ Ainda a validar antes do PR: REQ-004 (profile `scheduler`) e REQ-008 (`docker co
 
 ## Aprovação humana
 
-Alteração posterior (acesso pela rede, `LAN_HOSTS`, API fora do loopback) solicitada por luvittor em 2026-12-19; aprovação pendente junto com a spec.
+Alterações posteriores (acesso pela rede, `LAN_HOSTS`, API fora do loopback e Mailpit como e-mail padrão no contêiner) solicitadas por luvittor em 2026-12-19; aprovação pendente junto com a spec.
 
 Aprovado por luvittor em 2026-12-19, nesta sessão (resposta "Aprovado, seguir" à revisão do plan). Libera tasks, validação e PR; não substitui a revisão de outro gdev nem o merge.
