@@ -37,6 +37,19 @@ export function fastTrackRisk(value) {
   if (!fastTrackRiskLevels.includes(risk)) throw new Error('Risk deve ser low, medium ou high.');
   return risk;
 }
+// The header is everything before the first "## " section; lines in the body never count.
+function specHeader(text) {
+  return String(text).replace(/\r\n/g, '\n').split(/^## /m)[0];
+}
+export function specMarker(text) {
+  return /^SDD review:\s*v1\s*$/m.test(specHeader(text));
+}
+export function specRisk(text) {
+  const header = specHeader(text);
+  const line = /^(?:Risk|Fast-track risk):\s*(.*?)\s*$/m.exec(header);
+  if (!line) return specMarker(text) ? 'high' : null;
+  return fastTrackRisk(line[1]);
+}
 export function sddIdentity(issue, { fastTrack = false, trivial = false, requireOpen = true } = {}) {
   const type = issue.type?.name;
   const prefix = config.types[type];

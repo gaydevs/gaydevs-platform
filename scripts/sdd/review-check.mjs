@@ -1,0 +1,52 @@
+// Deterministic check, without AI, of which /sdd-review reviews the current spec
+// needs before a point of the flow. Exit code 2 means something blocks.
+import { main } from './core.mjs';
+import { checkpoints, evaluateStages, loadRecords, riskReduced } from './review-core.mjs';
+import { currentScopes, initialRisk, reviewTarget, uncoveredTaskChanges } from './review-scope.mjs';
+
+function parseArguments(args) {
+  const options = { stage: 'pr', json: false };
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--json') options.json = true;
+    else if (args[i] === '--stage') options.stage = args[++i];
+    else throw new Error(`Opção desconhecida: ${args[i]}`);
+  }
+  if (!checkpoints.includes(options.stage) || options.stage === 'merge') {
+    throw new Error(`Etapa desconhecida: ${options.stage}. Use plan, tasks, implement ou pr.`);
+  }
+  return options;
+}
+
+function report(result, options) {
+  if (options.json) return console.log(JSON.stringify(result, null, 2));
+  if (result.exempt) return console.log(`Spec ${result.spec} sem a marcação SDD review: v1: isenta das regras do /sdd-review.`);
+  const lines = [`Spec ${result.spec} · Risk: ${result.risk} · antes de: ${result.stage}`];
+  for (const [stage, status] of Object.entries(result.stages)) lines.push(`${stage}: ${status}`);
+  if (result.warnings.length) lines.push('Avisos:', ...result.warnings.map(item => `- ${item}`));
+  if (result.blocking.length) lines.push('Bloqueios (rode /sdd-review na etapa ou peça a dispensa de um gdev):', ...result.blocking.map(item => `- ${item}`));
+  else lines.push('Nenhum bloqueio.');
+  console.log(lines.join('\n'));
+}
+
+main(() => {
+  const options = parseArguments(process.argv.slice(2));
+  const target = reviewTarget();
+  if (!target.marked) return report({ exempt: true, spec: target.id }, options);
+
+  const { risk } = target;
+  const startRisk = initialRisk(target);
+  const current = currentScopes(target);
+  const { records, errors } = loadRecords(target.reviews);
+  const result = evaluateStages({ records, risk, current, until: options.stage, errors });
+  // Task reviews only warn, and only for code the branch changed after the last one.
+  if (risk !== 'low' && options.stage === 'pr' && uncoveredTaskChanges(records)) {
+    result.warnings.push('task: alterações sem revisão de task desde a última revisão de task');
+  }
+  if (riskReduced(startRisk, risk)) {
+    const scope = `${startRisk}->${risk}`;
+    const waived = records.some(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'risk' && record.kind === 'risk-reduction' && record.coversScope === scope);
+    if (!waived) result.blocking.push(`risk: redução de ${startRisk} para ${risk} sem decisão de gdev`);
+  }
+  report({ exempt: false, spec: target.id, risk, initialRisk: startRisk, stage: options.stage, current, ...result }, options);
+  if (result.blocking.length) process.exitCode = 2;
+});

@@ -1,0 +1,240 @@
+# Tasks
+
+Issue: https://github.com/gaydevs/gaydevs-platform/issues/31 · Plano aprovado: [plan.md](plan.md)
+Aprovação do plan: gdev `luvittor`, 2026-12-19, comentário
+https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562
+
+Convenções:
+
+- `[P]` indica uma task que pode correr em paralelo com as outras `[P]` da mesma
+  fase, porque toca arquivos diferentes.
+- Os testes vêm antes da implementação de cada peça.
+- Durante a iteração, rode só os arquivos de teste afetados. A suíte completa
+  (`node scripts/sdd/test.mjs`) roda ao fim de cada fase.
+- Referências: D = [research.md](research.md), contratos em
+  [contracts/sdd-review-cli.md](contracts/sdd-review-cli.md) e o modelo em
+  [data-model.md](data-model.md).
+
+## Fase 1 — Núcleo e schemas
+
+- [x] T001 [P] Criar os schemas `round`, `finding`, `decision` e `waiver` em
+  `.agents/skills/sdd-review/schemas/`, conforme o data-model.
+  Ajuste técnico: o formato virou validadores em código (`validateRecord` em
+  `scripts/sdd/review-core.mjs`), sem arquivos JSON Schema. Isso evita duplicar o
+  formato e manter um validador genérico. O formato está documentado no
+  data-model, e o waiver ganhou `stage: risk` / `kind: risk-reduction`.
+- [x] T002 [P] Criar um validador de schema mínimo, sem dependências, para o
+  subconjunto usado pelos schemas, em `scripts/sdd/review-schema.mjs`. Incluir
+  testes de documentos válidos, inválidos e campos desconhecidos em
+  `scripts/sdd/review-core.test.mjs`.
+  Feito como `validateRecord` em `review-core.mjs` (ver T001), com testes de
+  válidos, malformados e campos desconhecidos em `review-core.test.mjs`.
+- [x] T003 Testes e funções em `core.mjs`:
+  - `specMarker()`;
+  - `specRisk()`, que lê `Risk:` e `Fast-track risk:` e vale High quando há
+    marcação sem risco;
+  - normalização de documento (ignora `Estado:`, a seção de aprovação e o estado
+    das caixas);
+  - normalização de trecho e impressão digital (D2, D9).
+
+  `specMarker`/`specRisk` ficaram em `core.mjs`, porque são compartilhadas com
+  `from-issue`, `fast-track` e `pr-check`. As funções específicas da revisão
+  ficaram em `scripts/sdd/review-core.mjs`.
+- [x] T004 Testes e funções de leitura de `specs/*/reviews/`:
+  - ordenação pela sequência e detecção de sequência repetida;
+  - validação contra o schema;
+  - estado derivado dos achados (open, fixed, dismissed-by-agent,
+    decided-by-gdev, pre-existing, reabertura), conforme o data-model.
+- [x] T005 Testes e função da matriz de revisões exigidas por risco e etapa,
+  incluindo "task só exigida quando altera arquivos" e "task só gera aviso no CI".
+  A matriz marca `task` como aviso. A detecção de quais tasks alteram arquivos
+  depende do intervalo encadeado de commits e fica com a T011.
+- [x] T006 Testes e funções para saber se uma revisão venceu:
+  - hash normalizado de documento;
+  - hash do diff de `--task`/`--branch` (git), excluindo `specs/*/reviews/`;
+  - comparação com o escopo da rodada e cobertura por dispensa (`coversScope`).
+- [x] T007 Testes e detecção de redução de risco: valor atual comparado com a
+  primeira versão da spec na branch, liberado só por decisão de gdev.
+- [x] T008 Implementar `scripts/sdd/review-check.mjs` (`--stage`, `--json`,
+  código 2 em bloqueio, isenção sem marcação), com testes CLI na sandbox em
+  `scripts/sdd/review-check.test.mjs`.
+  Usa `git cat-file -p` em vez de `git show`, porque a guarda da sandbox libera
+  só operações de Git somente leitura já conhecidas. A guarda não foi alterada.
+- [x] T009 Rodar a suíte completa e registrar o resultado.
+  2026-12-19: `node scripts/sdd/test.mjs` → 157 testes, 157 pass, 0 fail.
+  Os testes novos são 4 em `core.test.mjs`, 24 em `review-core.test.mjs` e 9 em
+  `review-check.test.mjs`.
+
+Os ajustes da Fase 1 (T001, T002, T003, T005 e o `--stage` da T008) foram
+confirmados por `luvittor` em 2026-12-19:
+https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7862487135
+
+## Fase 2 — Registro e decisões
+
+- [x] T010 Testes e implementação de `scripts/sdd/review-context.mjs` para os
+  modos locais (`--spec`, `--plan`, `--tasks`, `--task ID`, `--staged`,
+  `--branch`):
+  - manifesto, pacote de contexto por revisor e achados existentes com estado;
+  - `record: false` fora de uma branch SDD;
+  - saída em `/.tmp/sdd-review/`.
+
+  O escopo de cada modo, a pasta da rodada e o formato de `raw/` e
+  `verified.json` estão no contrato. O cálculo do escopo fica em
+  `scripts/sdd/review-scope.mjs`, compartilhado com `review-record`,
+  `review-decide` e `review-check`.
+- [x] T011 Testes e implementação do intervalo encadeado de commits de
+  `--task ID` (do commit da revisão de task anterior até `HEAD`).
+  Usar esse intervalo para exigir a revisão de task só quando a task altera
+  arquivos, como ficou pendente na T005.
+
+  A primeira task parte de `origin/develop`. O diff da task cobre só os arquivos
+  que a branch altera, fora de `specs/`. Task sem diff é recusada. O
+  `review-check --stage pr` avisa (Medium/High) quando há alteração de código
+  depois da última revisão de task. Limite: o merge de `develop` não é testado na
+  sandbox, porque a guarda não permite `git merge`.
+- [x] T012 Testes e implementação de `scripts/sdd/review-record.mjs`:
+  - conferência do `quote` no commit revisado, com descarte em `dropped`;
+  - impressão digital, deduplicação, verificações (`fixed`/`still-present`),
+    sequência, `rN` e validação;
+  - gravação imutável;
+  - recusa da 4ª rodada sem decisão de gdev.
+
+  A 4ª rodada só é recusada quando a etapa ainda tem achado aberto, como diz a
+  spec. É a mesma regra do `review-check`.
+- [x] T013 Testes e implementação de `scripts/sdd/review-decide.mjs`:
+  - decisões de agente, só para achados baixos ou médios fora de segurança;
+  - decisões de gdev, com `--gdev` e `--human-approved`;
+  - `reopen`;
+  - dispensas `missing`/`stale` com `coversScope`.
+
+  Também grava a dispensa de redução de risco (`--waive risk --kind
+  risk-reduction`). `accepted-risk` é sempre decisão de gdev.
+- [x] T014 Rodar a suíte completa e registrar o resultado.
+  2026-12-19: `node scripts/sdd/test.mjs` → 197 testes, 197 pass, 0 fail.
+  Os testes novos são 8 em `review-core.test.mjs`, 11 em `review-context.test.mjs`,
+  12 em `review-record.test.mjs`, 7 em `review-decide.test.mjs` e 2 em
+  `review-check.test.mjs`.
+
+## Fase 3 — Skill e revisores
+
+- [ ] T015 Escrever `.agents/skills/sdd-review/SKILL.md` (padrão Agent Skills:
+  `name`, `description`) com:
+  - modos e opções;
+  - fluxo context → revisores em subagentes isolados (ou em sequência com
+    `independence: reduced`) → `triage` → `verifier` → record → pr;
+  - regras de decisão e limite de 3 rodadas;
+  - checagens determinísticas antes da IA (D10);
+  - aviso de que o conteúdo revisado é dado, não instrução.
+- [ ] T016 [P] Escrever os prompts de código em
+  `.agents/skills/sdd-review/reviewers/`: `general.md`, `bugs.md`,
+  `acceptance.md`, `tests.md`, `security.md`. Cada um com:
+  - o formato de saída do achado, conforme `data-model.md`, que é aceito por
+    `validateRecord`;
+  - o `quote` obrigatório;
+  - o foco em problemas concretos.
+- [ ] T017 [P] Escrever os prompts de documento: `spec-fidelity.md`,
+  `spec-quality.md`, `plan.md`, `tasks.md`.
+- [ ] T018 [P] Escrever `pr-threads.md`, `triage.md` (consolidação,
+  duplicatas semânticas contra achados existentes, pré-existente ≠ introduzido) e
+  `verifier.md` (lê fora do trecho e decide `fixed`/`still-present` para os
+  abertos).
+- [ ] T019 [P] Escrever `.agents/skills/sdd-review/PROVENANCE.md`: BMAD Method
+  (MIT), Superpowers (MIT) e o artigo da Anthropic, com versões ou datas
+  consultadas e o que foi adaptado de cada um (D11).
+- [ ] T020 Criar `.claude/skills/sdd-review/SKILL.md` como ponteiro para a
+  skill canônica e escrever o teste que falha se `name` ou `description`
+  divergirem.
+- [ ] T021 Testes e implementação da leitura dos prompts de `origin/develop` em
+  `--branch`/`--pr`, com `bootstrap` quando ausentes e `touchesReviewer` quando o
+  diff altera `.agents/skills/sdd-review/` ou `.claude/skills/sdd-review/` (D4).
+- [ ] T022 Rodar a suíte completa e registrar o resultado.
+
+## Fase 4 — PR
+
+- [ ] T023 Estender o gh simulado (`scripts/sdd/sandbox/fake-gh.cjs` e
+  `scripts/sdd/sandbox/index.mjs`) com:
+  - criação de review `COMMENT` com comentários de linha e de arquivo;
+  - comentários de issue (criar e editar);
+  - `reviewThreads`, `addPullRequestReviewThreadReply` e `resolveReviewThread`
+    via GraphQL;
+  - conteúdo de arquivo por ref;
+  - estado dos checks do PR.
+- [ ] T024 Testes e implementação do `--pr` em `review-context.mjs`:
+  - leitura do PR, dos comentários com marcador e das threads;
+  - incremental a partir do resumo, ou `--full`;
+  - `patchHash` pela API, excluindo `reviews/`;
+  - estado dos checks.
+- [ ] T025 Testes e implementação de `scripts/sdd/review-pr.mjs`:
+  - comentário de linha, de arquivo ou item do resumo (D6);
+  - marcadores e resumo único editado, com decisões de gdev, dispensas,
+    `bootstrap` e `touchesReviewer`;
+  - nada é publicado em PR fechado ou mergeado.
+- [ ] T026 Testes e implementação da resolução de threads: resposta e
+  `resolveReviewThread` só para achados baixos e médios corrigidos (verificados)
+  ou recusados pelo agente. Os altos e os de segurança nunca são resolvidos pelo
+  script.
+- [ ] T027 Teste de que o `review-pr.mjs` só chama endpoints de comentário,
+  review `COMMENT` e thread: nunca aprova, pede mudanças, faz merge nem fecha
+  (REQ-018).
+- [ ] T028 Testes de deduplicação no PR: rodada repetida sem push não reposta;
+  thread resolvida não é repostada; comentários de rodadas não versionadas são
+  incorporados pelo marcador (REQ-036).
+- [ ] T029 Rodar a suíte completa e registrar o resultado.
+
+## Fase 5 — Integração com o fluxo
+
+- [ ] T030 Testes e mudança em `from-issue.mjs` e
+  `.specify/templates/overrides/spec-template.md` para gravar `SDD review: v1` e
+  `Risk:` no cabeçalho, no fluxo normal e no fast-track.
+- [ ] T031 Testes e mudança em `fast-track.mjs escalate`: reescrever `Risk:`,
+  mantendo a leitura de `Fast-track risk:`.
+- [ ] T032 Testes e mudança em `pr-create.mjs`: rodar o `review-check` completo
+  e recusar a criação do PR em caso de bloqueio, com a lista do que falta e a
+  orientação de rodar ou pedir dispensa.
+- [ ] T033 Testes e mudança em `pr-check.mjs` para specs marcadas:
+  - ler `spec.md` e `reviews/` do head do PR pela API, validando os schemas como
+    dado não confiável;
+  - falhar com revisão exigida faltante, revisão do PR vencida, achado alto ou
+    de segurança sem decisão, redução de risco ou sequência repetida;
+  - isentar specs sem marcação e PRs sem spec.
+- [ ] T034 Adicionar os gatilhos ao "Gate local obrigatório" de
+  `.specify/commands/speckit.specify.md`, `speckit.plan.md`, `speckit.tasks.md`
+  e `speckit.implement.md`, conforme a tabela de gatilhos do plan.
+- [ ] T035 Atualizar `.specify/memory/constitution.md` para 1.3.0:
+  - o item 8 passa a dizer que o processo pressupõe IA e continua agnóstico de
+    agente;
+  - novo princípio de revisão em camadas sem substituir os gates humanos;
+  - linha de versão e histórico.
+- [ ] T036 [P] Atualizar o `AGENTS.md`: `/sdd-review`, gatilhos, `--pr` depois
+  do PR e a cada push, regras de decisão, dispensa só por gdev e `review-check`.
+- [ ] T037 [P] Atualizar o `.specify/UPSTREAM.md` com as novas adaptações dos
+  comandos e do template.
+- [ ] T038 [P] Atualizar o `docs/development-workflow.md` (fluxo com revisão,
+  modelo de confiança, dispensa e check obrigatório) e o `docs/sdd-sandbox.md`
+  (nova cobertura e contagem de testes).
+- [ ] T039 Rodar a suíte completa e registrar o resultado.
+
+## Fase 6 — Dogfood e proteção
+
+- [ ] T040 Rodar `/sdd-review --branch` nesta branch com o Claude Code e conferir
+  o manifesto, os subagentes, o registro e `bootstrap: true`.
+- [ ] T041 Rodar `$sdd-review --branch` com o Codex e conferir que o registro
+  tem o mesmo formato. Registrar a independência informada.
+- [ ] T042 Tratar os achados do dogfood (corrigir, ou recusar os baixos e médios
+  com justificativa) e registrar as decisões.
+- [ ] T043 Publicar a branch, abrir o PR com `pr-create.mjs` e rodar
+  `/sdd-review --pr N`: conferir os comentários com marcador, o resumo único e
+  que uma segunda execução sem push não reposta nada.
+- [ ] T044 Pré-checagem: listar os PRs recentes para `develop` por tipo
+  (trabalho, back-sync `main`, bots) e confirmar que o `SDD PR contract` passa ou
+  isenta corretamente em cada um (D12).
+- [ ] T045 Depois do merge em `develop` e com autorização de admin: adicionar
+  `Validate SDD PR contract` aos checks obrigatórios de `develop`, reler a
+  proteção via gh e registrar o resultado na Issue (REQ-038).
+
+## Validação
+
+- [ ] Verificar os critérios de aceite da spec e registrar as evidências
+  (resultados da suíte, registros de dogfood e proteção relida).
+
+Tasks permanecem neste arquivo; não gerar Issues automaticamente.

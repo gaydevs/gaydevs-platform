@@ -1,0 +1,186 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { setup, dir, specText, proposal } from './sandbox/review-fixture.mjs';
+import { sandbox } from './sandbox/index.mjs';
+
+test('review-record grava a rodada da spec, e o review-check passa a ver a spec revisada', t => {
+  const s = setup(t);
+  assert.match(s.report(['--stage', 'plan']).blocking.join('\n'), /spec: revisão faltante/);
+  const { manifest, result } = s.round('--spec', { findings: [proposal('spec-quality')] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /001-spec-r1\.json/);
+  assert.match(result.stdout, /1 achado novo/);
+  assert.deepEqual(s.reviews(), ['001-spec-r1.json']);
+  const round = s.reviewJson('001-spec-r1.json');
+  assert.equal(round.sequence, 1);
+  assert.equal(round.round, 1);
+  assert.equal(round.risk, 'high');
+  assert.deepEqual(round.scope, manifest.scope);
+  assert.equal(round.independence, 'isolated');
+  assert.deepEqual(round.reviewers.map(item => [item.id, item.ran, item.independent, item.rawFindings]), [
+    ['spec-fidelity', true, true, 0], ['spec-quality', true, true, 1], ['triage', true, true, 0], ['verifier', true, true, 0],
+  ]);
+  assert.equal(round.findings.length, 1);
+  assert.match(round.findings[0].fingerprint, /^[0-9a-f]{20}$/);
+  assert.equal(round.findings[0].reviewer, 'spec-quality');
+  const report = s.report(['--stage', 'plan']);
+  assert.equal(report.status, 0, report.blocking.join('\n'));
+  assert.deepEqual(report.stages, { spec: 'ok' });
+});
+
+test('review-record descarta achado cujo trecho não existe no conteúdo revisado', t => {
+  const s = setup(t);
+  const { result } = s.round('--spec', { findings: [proposal('spec-quality', { quote: 'Texto que não está na spec.' })] });
+  assert.equal(result.status, 0, result.stderr);
+  const round = s.reviewJson('001-spec-r1.json');
+  assert.deepEqual(round.findings, []);
+  assert.equal(round.dropped.length, 1);
+  assert.equal(round.dropped[0].reviewer, 'spec-quality');
+  assert.match(round.dropped[0].reason, /trecho não encontrado/);
+  assert.equal(round.reviewers.find(item => item.id === 'spec-quality').droppedByVerifier, 0);
+});
+
+test('review-record não reporta de novo um achado já registrado e conta a rodada', t => {
+  const s = setup(t);
+  s.round('--spec', { findings: [proposal('spec-quality')] });
+  const { result } = s.round('--spec', { findings: [proposal('spec-fidelity', { quote: '  O comando   revisa\na spec. ' })] });
+  assert.equal(result.status, 0, result.stderr);
+  const second = s.reviewJson('002-spec-r2.json');
+  assert.deepEqual(second.findings, []);
+  assert.match(result.stdout, /0 achados novos/);
+});
+
+test('review-record registra correção confirmada e recusa verificação de achado que não está aberto', t => {
+  const s = setup(t);
+  s.round('--spec', { findings: [proposal('spec-quality')] });
+  const id = s.reviewJson('001-spec-r1.json').findings[0].fingerprint;
+  s.write(`${dir}/spec.md`, specText({ body: 'O comando revisa spec, plan e tasks.' }));
+  const fixed = s.round('--spec', { verifications: [{ fingerprint: id, result: 'fixed' }] });
+  assert.equal(fixed.result.status, 0, fixed.result.stderr);
+  const again = s.round('--spec', { verifications: [{ fingerprint: id, result: 'still-present' }] });
+  assert.equal(again.result.status, 1);
+  assert.match(again.result.stderr, /não está aberto/);
+  const unknown = s.round('--spec', { verifications: [{ fingerprint: 'f'.repeat(20), result: 'fixed' }] });
+  assert.equal(unknown.result.status, 1);
+  assert.deepEqual(s.reviews(), ['001-spec-r1.json', '002-spec-r2.json']);
+});
+
+test('review-record recusa quando o artefato mudou depois do contexto', t => {
+  const s = setup(t);
+  const manifest = s.json('review-context', ['--spec']);
+  s.fill(manifest);
+  s.write(`${dir}/spec.md`, specText({ body: 'Outro texto.' }));
+  const result = s.cli('review-record', ['--run', manifest.runDir]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /mudou depois do contexto/);
+  assert.deepEqual(s.reviews(), []);
+});
+
+test('review-record recusa rodada sem a saída de algum revisor ou com saída inválida', t => {
+  const s = setup(t);
+  const missing = s.json('review-context', ['--spec']);
+  s.fill(missing, { skip: ['spec-fidelity'] });
+  const result = s.cli('review-record', ['--run', missing.runDir]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /spec-fidelity/);
+  const invalid = s.json('review-context', ['--spec']);
+  s.fill(invalid);
+  const { reviewer, ...withoutReviewer } = proposal('spec-quality');
+  writeFileSync(path.join(invalid.runDir, 'raw', 'spec-quality.json'), JSON.stringify({ reviewer, durationMs: 1, findings: [{ ...withoutReviewer, fingerprint: 'a'.repeat(20) }] }));
+  const bad = s.cli('review-record', ['--run', invalid.runDir]);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /fingerprint/);
+  assert.deepEqual(s.reviews(), []);
+});
+
+test('review-record recusa achado de revisor fora da rodada', t => {
+  const s = setup(t);
+  const { result } = s.round('--spec', { findings: [proposal('security')] });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /security/);
+});
+
+test('review-record recusa a 4ª rodada com achado aberto até uma decisão de gdev', t => {
+  const s = setup(t);
+  s.round('--spec', { findings: [proposal('spec-quality')] });
+  s.round('--spec');
+  s.round('--spec');
+  const fourth = s.round('--spec');
+  assert.equal(fourth.result.status, 1);
+  assert.match(fourth.result.stderr, /3 rodadas/);
+  const id = s.reviewJson('001-spec-r1.json').findings[0].fingerprint;
+  const decided = s.cli('review-decide', ['--fingerprint', id, '--outcome', 'accepted-risk', '--reason', 'Risco aceito.', '--gdev', 'luvittor', '--human-approved']);
+  assert.equal(decided.status, 0, decided.stderr);
+  const after = s.round('--spec');
+  assert.equal(after.result.status, 0, after.result.stderr);
+  assert.deepEqual(s.reviews(), ['001-spec-r1.json', '002-spec-r2.json', '003-spec-r3.json', '004-decision.json', '005-spec-r1.json']);
+});
+
+test('review-record em código: trecho alterado pela branch nunca é pré-existente', t => {
+  const s = setup(t, { risk: 'Low' });
+  s.write('src/app.mjs', 'export const keep = 1;\n');
+  s.commit('base app', 'src/app.mjs');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.write('src/app.mjs', 'export const keep = 1;\nexport const added = keep == 1;\n');
+  s.commit('change app', 'src/app.mjs');
+  const code = changes => ({ reviewer: 'general', severity: 'low', category: 'quality', title: 'Comparação',
+    location: { path: 'src/app.mjs', startLine: 1, endLine: 2 }, evidence: 'x', suggestion: 'y', preExisting: true, ...changes });
+  const { result } = s.round('--branch', { findings: [
+    code({ quote: 'export const added = keep == 1;' }),
+    code({ quote: 'export const keep = 1;', title: 'Nome' }),
+  ] });
+  assert.equal(result.status, 0, result.stderr);
+  const round = s.reviewJson('001-branch-r1.json');
+  assert.deepEqual(round.findings.map(item => [item.title, item.preExisting]), [['Comparação', false], ['Nome', true]]);
+});
+
+test('review-record de código confere o trecho no commit revisado, não na árvore de trabalho', t => {
+  const s = setup(t, { risk: 'Low' });
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('app', 'src/app.mjs');
+  const manifest = s.json('review-context', ['--branch']);
+  s.fill(manifest, { findings: [{ reviewer: 'general', severity: 'low', category: 'quality', title: 'Nome',
+    location: { path: 'src/app.mjs', startLine: 1, endLine: 1 }, quote: 'export const value = 1;', evidence: 'x', suggestion: 'y', preExisting: false }] });
+  s.write('src/app.mjs', 'export const value = 2;\n');
+  const result = s.cli('review-record', ['--run', manifest.runDir]);
+  assert.equal(result.status, 1, 'a árvore suja também é recusada');
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  const recorded = s.cli('review-record', ['--run', manifest.runDir]);
+  assert.equal(recorded.status, 0, recorded.stderr);
+  assert.equal(s.reviewJson('001-branch-r1.json').findings.length, 1);
+});
+
+test('review-record fora de branch SDD não versiona e deixa o registro na pasta da rodada', t => {
+  const s = sandbox(t);
+  writeFileSync(path.join(s.repo, 'app.mjs'), 'export const staged = 1;\n');
+  s.git('add', '--', 'app.mjs');
+  const manifest = JSON.parse(s.cli('review-context', ['--staged']).stdout);
+  for (const id of manifest.reviewers) writeFileSync(path.join(manifest.runDir, 'raw', `${id}.json`), JSON.stringify({ reviewer: id, durationMs: 1, findings: [] }));
+  writeFileSync(path.join(manifest.runDir, 'verified.json'), JSON.stringify({ independence: 'reduced', checks: {}, findings: [], dropped: [], verifications: [] }));
+  const result = s.cli('review-record', ['--run', manifest.runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /não versionad/);
+  const record = JSON.parse(readFileSync(path.join(manifest.runDir, 'record.json'), 'utf8'));
+  assert.equal(record.stage, 'staged');
+  assert.equal(record.independence, 'reduced');
+  assert.equal(existsSync(path.join(s.repo, 'specs/00027-technical-fixture-27')), false);
+});
+
+test('review-record não sobrescreve nem reaproveita números de registros existentes', t => {
+  const s = setup(t);
+  const pending = s.json('review-context', ['--spec']);
+  s.fill(pending);
+  s.round('--spec');
+  s.write(`${dir}/reviews/007-lixo.txt`, 'x');
+  const context = s.cli('review-context', ['--spec']);
+  assert.equal(context.status, 1, 'arquivo fora do padrão bloqueia uma nova rodada');
+  assert.match(context.stderr, /007-lixo\.txt/);
+  const record = s.cli('review-record', ['--run', pending.runDir]);
+  assert.equal(record.status, 1, 'e também a gravação de uma rodada já montada');
+  assert.match(record.stderr, /Corrija/);
+  unlinkSync(path.join(s.repo, dir, 'reviews/007-lixo.txt'));
+  assert.equal(s.round('--spec').result.status, 0);
+  assert.deepEqual(s.reviews(), ['001-spec-r1.json', '002-spec-r2.json']);
+});

@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, dir, specText, proposal } from './sandbox/review-fixture.mjs';
+
+function withFindings(t, findings) {
+  const s = setup(t);
+  const { result } = s.round('--spec', { findings });
+  assert.equal(result.status, 0, result.stderr);
+  s.ids = s.reviewJson('001-spec-r1.json').findings.map(item => item.fingerprint);
+  s.decide = args => s.cli('review-decide', args);
+  return s;
+}
+const high = proposal('spec-fidelity', { severity: 'high', title: 'Escopo diverge da Issue', quote: 'Issue: https://example.invalid/27', location: { path: `${dir}/spec.md`, section: 'Cabeçalho' } });
+
+test('review-decide: agente recusa achado médio com justificativa, e a rodada seguinte não o reporta', t => {
+  const s = withFindings(t, [proposal('spec-quality')]);
+  const result = s.decide(['--fingerprint', s.ids[0], '--outcome', 'dismissed', '--reason', 'O escopo está detalhado na seção seguinte.']);
+  assert.equal(result.status, 0, result.stderr);
+  const decision = s.reviewJson('002-decision.json');
+  assert.equal(decision.actor, 'agent');
+  assert.equal(decision.outcome, 'dismissed');
+  assert.deepEqual(decision.fingerprints, [s.ids[0]]);
+  assert.equal(decision.gdev, undefined);
+  const next = s.round('--spec', { findings: [proposal('spec-quality')] });
+  assert.equal(next.result.status, 0, next.result.stderr);
+  assert.deepEqual(s.reviewJson('003-spec-r2.json').findings, []);
+});
+
+test('review-decide: agente não decide achado alto, de segurança nem aceita risco', t => {
+  const s = withFindings(t, [high, proposal('spec-quality', { category: 'security', severity: 'low', title: 'Dado pessoal' })]);
+  for (const [id, outcome] of [[s.ids[0], 'dismissed'], [s.ids[1], 'dismissed']]) {
+    const result = s.decide(['--fingerprint', id, '--outcome', outcome, '--reason', 'Não se aplica.']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /gdev/);
+  }
+  const accepted = withFindings(t, [proposal('spec-quality')]);
+  const result = accepted.decide(['--fingerprint', accepted.ids[0], '--outcome', 'accepted-risk', '--reason', 'Aceito.']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /gdev/);
+  assert.deepEqual(s.reviews(), ['001-spec-r1.json']);
+});
+
+test('review-decide: decisão de gdev exige --human-approved e libera o achado alto', t => {
+  const s = withFindings(t, [high]);
+  assert.match(s.report(['--stage', 'plan']).blocking.join('\n'), /achado aberto/);
+  const without = s.decide(['--fingerprint', s.ids[0], '--outcome', 'accepted-risk', '--reason', 'Aceito.', '--gdev', 'luvittor']);
+  assert.equal(without.status, 1);
+  assert.match(without.stderr, /--human-approved/);
+  const approvedOnly = s.decide(['--fingerprint', s.ids[0], '--outcome', 'accepted-risk', '--reason', 'Aceito.', '--human-approved']);
+  assert.equal(approvedOnly.status, 1);
+  const result = s.decide(['--fingerprint', s.ids[0], '--outcome', 'accepted-risk', '--reason', 'Aceito para esta versão.', '--gdev', 'luvittor', '--human-approved']);
+  assert.equal(result.status, 0, result.stderr);
+  const decision = s.reviewJson('002-decision.json');
+  assert.deepEqual([decision.actor, decision.gdev, decision.humanApproved], ['gdev', 'luvittor', true]);
+  assert.doesNotMatch(s.report(['--stage', 'plan']).blocking.join('\n'), /achado aberto/);
+});
+
+test('review-decide: reopen só reabre achado decidido; impressão digital desconhecida é recusada', t => {
+  const s = withFindings(t, [proposal('spec-quality')]);
+  assert.equal(s.decide(['--fingerprint', s.ids[0], '--outcome', 'reopen', '--reason', 'Ainda aberto.']).status, 1);
+  assert.equal(s.decide(['--fingerprint', s.ids[0], '--outcome', 'dismissed', '--reason', 'Falso positivo.']).status, 0);
+  assert.equal(s.decide(['--fingerprint', s.ids[0], '--outcome', 'dismissed', '--reason', 'De novo.']).status, 1);
+  assert.equal(s.decide(['--fingerprint', s.ids[0], '--outcome', 'reopen', '--reason', 'O texto mudou.']).status, 0);
+  const unknown = s.decide(['--fingerprint', 'f'.repeat(20), '--outcome', 'dismissed', '--reason', 'x']);
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /desconhecid/);
+  assert.equal(s.decide(['--fingerprint', s.ids[0], '--outcome', 'dismissed']).status, 1, 'justificativa é obrigatória');
+});
+
+test('review-decide --waive missing cobre o escopo atual e só serve enquanto o artefato não mudar', t => {
+  const s = setup(t);
+  const agent = s.cli('review-decide', ['--waive', 'spec', '--kind', 'missing', '--reason', 'Spec trivial.']);
+  assert.equal(agent.status, 1);
+  assert.match(agent.stderr, /gdev/);
+  const result = s.cli('review-decide', ['--waive', 'spec', '--kind', 'missing', '--reason', 'Spec trivial.', '--gdev', 'luvittor', '--human-approved']);
+  assert.equal(result.status, 0, result.stderr);
+  const waiver = s.reviewJson('001-waiver.json');
+  assert.equal(waiver.coversScope, s.report(['--stage', 'plan']).current.spec);
+  assert.deepEqual(s.report(['--stage', 'plan']).stages, { spec: 'waived' });
+  s.write(`${dir}/spec.md`, specText({ body: 'Texto novo.' }));
+  assert.deepEqual(s.report(['--stage', 'plan']).stages, { spec: 'missing' });
+});
+
+test('review-decide --waive: missing exige que não haja rodada; stale exige rodada vencida', t => {
+  const s = setup(t);
+  const gdev = ['--gdev', 'luvittor', '--human-approved', '--reason', 'Decisão do gdev.'];
+  assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'stale', ...gdev]).status, 1);
+  assert.equal(s.round('--spec').result.status, 0);
+  assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'missing', ...gdev]).status, 1);
+  assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'stale', ...gdev]).status, 1, 'a revisão está atual');
+  s.write(`${dir}/spec.md`, specText({ body: 'Texto novo.' }));
+  assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'stale', ...gdev]).status, 0);
+  assert.deepEqual(s.report(['--stage', 'plan']).stages, { spec: 'waived' });
+  assert.equal(s.cli('review-decide', ['--waive', 'pr', '--kind', 'missing', ...gdev]).status, 1);
+});
+
+test('review-decide --waive risk registra a redução de risco do início até agora', t => {
+  const s = setup(t);
+  const gdev = ['--gdev', 'luvittor', '--human-approved', '--reason', 'Escopo reduzido na revisão do plan.'];
+  assert.equal(s.cli('review-decide', ['--waive', 'risk', '--kind', 'risk-reduction', ...gdev]).status, 1, 'sem redução não há o que dispensar');
+  s.write(`${dir}/spec.md`, specText({ risk: 'Medium' }));
+  s.commit('lower risk', `${dir}/spec.md`);
+  assert.match(s.report(['--stage', 'plan']).blocking.join('\n'), /redução de high para medium/);
+  const result = s.cli('review-decide', ['--waive', 'risk', '--kind', 'risk-reduction', ...gdev]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(s.reviewJson('001-waiver.json').coversScope, 'high->medium');
+  assert.doesNotMatch(s.report(['--stage', 'plan']).blocking.join('\n'), /redução/);
+  assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'risk-reduction', ...gdev]).status, 1);
+});

@@ -1,0 +1,377 @@
+// Deterministic core of /sdd-review: hashes, fingerprints, review records and the
+// state derived from them. The model proposes findings; everything here is computed.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const sha256 = text => createHash('sha256').update(text, 'utf8').digest('hex');
+const pad = sequence => String(sequence).padStart(3, '0');
+
+// Edits the flow makes on purpose (state line, approval record, task checkboxes)
+// must not make a document review stale.
+export function documentHash(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  const kept = [];
+  let inHeader = true;
+  let inApproval = false;
+  for (const line of lines) {
+    if (/^## /.test(line)) {
+      inHeader = false;
+      inApproval = /^## Aprovação humana\s*$/.test(line);
+      if (inApproval) continue;
+    }
+    if (inApproval) continue;
+    if (inHeader && /^Estado:/.test(line)) continue;
+    kept.push(line.replace(/^(\s*[-*]\s+)\[[ xX]\]/, '$1[ ]').replace(/\s+$/, ''));
+  }
+  return sha256(kept.join('\n').replace(/\n+$/, ''));
+}
+
+// Review records are excluded, so recording a review never makes it stale.
+export const reviewsPathspec = ':(exclude,glob)specs/*/reviews/**';
+export const textHash = text => sha256(String(text).replace(/\r\n?/g, '\n'));
+export function branchDiffHash(git, base) {
+  return textHash(git('diff', '--no-color', '--no-ext-diff', `${base}...HEAD`, '--', '.', reviewsPathspec));
+}
+
+export function normalizeQuote(quote) {
+  return String(quote).replace(/\s+/g, ' ').trim();
+}
+
+// Line numbers are left out on purpose: moving code must not change the fingerprint.
+export function fingerprint({ path: file, section = '', category, quote }) {
+  return sha256([file, section, category, normalizeQuote(quote)].join('\n')).slice(0, 20);
+}
+
+const stagePattern = '(?:spec|plan|tasks|staged|branch|pr|task-T\\d{3,})';
+const recordName = new RegExp(`^(\\d{3,})-(?:(decision|waiver)|(${stagePattern})-r([1-9]\\d*))\\.json$`);
+export function parseRecordName(name) {
+  const match = recordName.exec(name);
+  if (!match) return null;
+  const sequence = Number(match[1]);
+  if (match[2]) return { sequence, kind: match[2] };
+  return { sequence, kind: 'round', stage: match[3], round: Number(match[4]) };
+}
+
+const severities = ['low', 'medium', 'high'];
+const categories = ['bug', 'acceptance', 'tests', 'quality', 'security', 'spec', 'plan', 'tasks', 'thread'];
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isText = value => typeof value === 'string' && value.trim().length > 0;
+const isCount = value => Number.isInteger(value) && value >= 0;
+const isPositive = value => Number.isInteger(value) && value >= 1;
+const isFingerprint = value => typeof value === 'string' && /^[0-9a-f]{20}$/.test(value);
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+function onlyFields(record, allowed, where) {
+  for (const key of Object.keys(record)) check(allowed.includes(key), `${where}: campo desconhecido ${key}`);
+}
+
+function validateFinding(finding, where) {
+  check(isObject(finding), `${where}: achado deve ser objeto`);
+  onlyFields(finding, ['fingerprint', 'reviewer', 'severity', 'category', 'title', 'location', 'quote', 'evidence', 'suggestion', 'preExisting', 'prComment'], where);
+  check(isFingerprint(finding.fingerprint), `${where}: fingerprint inválido`);
+  check(isText(finding.reviewer), `${where}: reviewer obrigatório`);
+  check(severities.includes(finding.severity), `${where}: severity deve ser low, medium ou high`);
+  check(categories.includes(finding.category), `${where}: category inválida`);
+  check(isText(finding.title), `${where}: title obrigatório`);
+  check(isObject(finding.location) && isText(finding.location.path), `${where}: location.path obrigatório`);
+  const { startLine, endLine, section } = finding.location;
+  check(isText(section) || (isPositive(startLine) && isPositive(endLine) && endLine >= startLine), `${where}: location exige linhas válidas ou section`);
+  check(isText(finding.quote), `${where}: quote obrigatório`);
+  check(isText(finding.evidence), `${where}: evidence obrigatório`);
+  check(typeof finding.suggestion === 'string', `${where}: suggestion deve ser texto`);
+  check(typeof finding.preExisting === 'boolean', `${where}: preExisting deve ser booleano`);
+  check(finding.prComment === undefined || isObject(finding.prComment), `${where}: prComment deve ser objeto`);
+}
+
+function validateRound(record, where) {
+  onlyFields(record, ['schema', 'sequence', 'stage', 'round', 'createdAt', 'risk', 'scope', 'reviewers', 'independence', 'bootstrap', 'touchesReviewer', 'checks', 'findings', 'verifications', 'dropped'], where);
+  check(new RegExp(`^${stagePattern}$`).test(record.stage ?? ''), `${where}: stage inválido`);
+  check(isPositive(record.round), `${where}: round inválido`);
+  check(severities.includes(record.risk), `${where}: risk deve ser low, medium ou high`);
+  check(isObject(record.scope), `${where}: scope deve ser objeto`);
+  check(Array.isArray(record.reviewers), `${where}: reviewers deve ser lista`);
+  record.reviewers.forEach((reviewer, i) => {
+    const at = `${where}: reviewers[${i}]`;
+    check(isObject(reviewer), `${at} deve ser objeto`);
+    onlyFields(reviewer, ['id', 'ran', 'independent', 'rawFindings', 'droppedByVerifier', 'durationMs', 'tokens'], at);
+    check(isText(reviewer.id) && typeof reviewer.ran === 'boolean' && typeof reviewer.independent === 'boolean', `${at}: id, ran e independent obrigatórios`);
+    check(isCount(reviewer.rawFindings) && isCount(reviewer.droppedByVerifier) && isCount(reviewer.durationMs), `${at}: contagens inválidas`);
+    check(reviewer.tokens === undefined || isCount(reviewer.tokens), `${at}: tokens inválido`);
+  });
+  check(['isolated', 'reduced'].includes(record.independence), `${where}: independence deve ser isolated ou reduced`);
+  check(typeof record.bootstrap === 'boolean' && typeof record.touchesReviewer === 'boolean', `${where}: bootstrap e touchesReviewer devem ser booleanos`);
+  check(isObject(record.checks), `${where}: checks deve ser objeto`);
+  check(Array.isArray(record.findings), `${where}: findings deve ser lista`);
+  record.findings.forEach((finding, i) => validateFinding(finding, `${where}: findings[${i}]`));
+  check(Array.isArray(record.verifications), `${where}: verifications deve ser lista`);
+  record.verifications.forEach((item, i) => check(isObject(item) && isFingerprint(item.fingerprint) && ['fixed', 'still-present'].includes(item.result) && Object.keys(item).length === 2, `${where}: verifications[${i}] inválida`));
+  check(Array.isArray(record.dropped), `${where}: dropped deve ser lista`);
+  record.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason), `${where}: dropped[${i}] inválido`));
+}
+
+function validateHuman(record, where) {
+  check(isText(record.gdev), `${where}: gdev obrigatório para decisão humana`);
+  check(record.humanApproved === true, `${where}: humanApproved deve ser true`);
+}
+
+function validateDecision(record, where) {
+  onlyFields(record, ['schema', 'sequence', 'createdAt', 'fingerprints', 'outcome', 'actor', 'gdev', 'humanApproved', 'reason'], where);
+  check(Array.isArray(record.fingerprints) && record.fingerprints.length > 0 && record.fingerprints.every(isFingerprint), `${where}: fingerprints inválidos`);
+  check(['dismissed', 'accepted-risk', 'reopen'].includes(record.outcome), `${where}: outcome inválido`);
+  check(['agent', 'gdev'].includes(record.actor), `${where}: actor deve ser agent ou gdev`);
+  if (record.actor === 'gdev') validateHuman(record, where);
+  check(isText(record.reason), `${where}: reason obrigatório`);
+}
+
+function validateWaiver(record, where) {
+  onlyFields(record, ['schema', 'sequence', 'createdAt', 'stage', 'kind', 'coversScope', 'gdev', 'humanApproved', 'reason'], where);
+  check(new RegExp(`^(?:${stagePattern}|risk)$`).test(record.stage ?? ''), `${where}: stage inválido`);
+  check(['missing', 'stale', 'risk-reduction'].includes(record.kind), `${where}: kind deve ser missing, stale ou risk-reduction`);
+  check(isText(record.coversScope), `${where}: coversScope obrigatório`);
+  validateHuman(record, where);
+  check(isText(record.reason), `${where}: reason obrigatório`);
+}
+
+const validators = { 'sdd-review/round@1': validateRound, 'sdd-review/decision@1': validateDecision, 'sdd-review/waiver@1': validateWaiver };
+export function validateRecord(record, where = 'registro') {
+  check(isObject(record), `${where}: registro deve ser objeto JSON`);
+  const validate = validators[record.schema];
+  check(validate, `${where}: schema desconhecido`);
+  check(isPositive(record.sequence), `${where}: sequence inválido`);
+  check(isText(record.createdAt), `${where}: createdAt obrigatório`);
+  validate(record, where);
+  return record;
+}
+
+// Reads specs/NNNNN-*/reviews/. Anything wrong becomes an error to report, never a crash
+// that would hide the other problems.
+export function loadRecords(directory) {
+  const records = [];
+  const errors = [];
+  if (!existsSync(directory)) return { records, errors };
+  const seen = new Map();
+  for (const name of readdirSync(directory).sort()) {
+    const parsed = parseRecordName(name);
+    if (!parsed) { errors.push(`${name}: nome fora do padrão de registro`); continue; }
+    if (seen.has(parsed.sequence)) { errors.push(`${pad(parsed.sequence)}: sequência repetida (${seen.get(parsed.sequence)} e ${name})`); continue; }
+    seen.set(parsed.sequence, name);
+    try {
+      const record = validateRecord(JSON.parse(readFileSync(path.join(directory, name), 'utf8')), name);
+      check(record.sequence === parsed.sequence, `${name}: sequence diverge do nome`);
+      if (parsed.kind === 'round') check(record.stage === parsed.stage && record.round === parsed.round, `${name}: etapa ou rodada diverge do nome`);
+      else check(record.schema === `sdd-review/${parsed.kind}@1`, `${name}: tipo diverge do nome`);
+      records.push(record);
+    } catch (error) {
+      errors.push(error.message);
+    }
+  }
+  records.sort((a, b) => a.sequence - b.sequence);
+  return { records, errors };
+}
+
+export const blocksAsHuman = finding => finding.severity === 'high' || finding.category === 'security';
+
+export function deriveFindings(records) {
+  const findings = new Map();
+  const errors = [];
+  for (const record of records) {
+    if (record.schema === 'sdd-review/round@1') {
+      for (const finding of record.findings) {
+        if (findings.has(finding.fingerprint)) continue;
+        findings.set(finding.fingerprint, { finding, stage: record.stage, sequence: record.sequence, state: finding.preExisting ? 'pre-existing' : 'open' });
+      }
+      for (const { fingerprint: id, result } of record.verifications) {
+        const entry = findings.get(id);
+        if (entry?.state === 'open' && result === 'fixed') entry.state = 'fixed';
+      }
+    } else if (record.schema === 'sdd-review/decision@1') {
+      const entries = record.fingerprints.map(id => findings.get(id));
+      const unknown = record.fingerprints.filter((id, i) => !entries[i]);
+      if (unknown.length) { errors.push(`${pad(record.sequence)}: decisão sobre impressão digital desconhecida ${unknown.join(', ')}`); continue; }
+      if (record.actor === 'agent' && record.outcome !== 'reopen' && entries.some(entry => blocksAsHuman(entry.finding))) {
+        errors.push(`${pad(record.sequence)}: agente não pode decidir achado alto ou de segurança`);
+        continue;
+      }
+      for (const entry of entries) {
+        if (record.outcome === 'reopen') entry.state = 'open';
+        else entry.state = record.actor === 'gdev' ? 'decided-by-gdev' : 'dismissed-by-agent';
+      }
+    }
+  }
+  return { findings, errors };
+}
+
+export function requiredStages(risk) {
+  if (risk === 'low') return { branch: 'required', pr: 'required' };
+  return { spec: 'required', plan: 'required', tasks: 'required', task: 'warning', branch: 'required', pr: 'required' };
+}
+
+// Which earlier stages must have been reviewed before entering each point of the flow.
+const stagesBefore = {
+  plan: ['spec'],
+  tasks: ['spec', 'plan'],
+  implement: ['spec', 'plan', 'tasks'],
+  pr: ['spec', 'plan', 'tasks', 'branch'],
+  merge: ['spec', 'plan', 'tasks', 'branch', 'pr'],
+};
+export const checkpoints = Object.keys(stagesBefore);
+const scopeHash = scope => scope.contentHash ?? scope.diffHash ?? scope.patchHash;
+const maxRounds = 3;
+
+export function evaluateStages({ records, risk, current, until, errors = [] }) {
+  if (!stagesBefore[until]) throw new Error(`Etapa desconhecida: ${until}`);
+  const required = requiredStages(risk);
+  const rounds = records.filter(record => record.schema === 'sdd-review/round@1');
+  const waivers = records.filter(record => record.schema === 'sdd-review/waiver@1');
+  const stages = {};
+  const blocking = [...errors];
+  const warnings = [];
+  for (const stage of stagesBefore[until]) {
+    if (required[stage] !== 'required') continue;
+    const latest = rounds.filter(record => record.stage === stage).at(-1);
+    const waived = waivers.some(record => record.stage === stage && record.coversScope === current[stage]);
+    let status;
+    if (latest && scopeHash(latest.scope) === current[stage]) status = 'ok';
+    else if (waived) status = 'waived';
+    else status = latest ? 'stale' : 'missing';
+    stages[stage] = status;
+    if (status === 'missing') blocking.push(`${stage}: revisão faltante`);
+    if (status === 'stale') (stage === 'pr' ? blocking : warnings).push(`${stage}: revisão vencida`);
+  }
+  const derived = deriveFindings(records);
+  blocking.push(...derived.errors);
+  for (const [id, entry] of derived.findings) {
+    if (entry.state === 'open' && blocksAsHuman(entry.finding)) blocking.push(`achado aberto ${id} (${entry.finding.severity}, ${entry.finding.category})`);
+  }
+  const escalate = [];
+  for (const stage of new Set(rounds.map(record => record.stage))) {
+    if (roundState(records, stage, derived).exceeded) {
+      escalate.push(stage);
+      blocking.push(`${stage}: ${maxRounds} rodadas com achados abertos; peça a decisão de um gdev`);
+    }
+  }
+  return { stages, blocking, warnings, escalate };
+}
+
+// Rounds count from the last gdev decision or waiver for the stage. The limit only
+// applies while the stage still has open findings (spec: "se ainda houver achados abertos").
+function roundState(records, stage, derived = deriveFindings(records)) {
+  const resetAt = Math.max(0, ...records.filter(record =>
+    (record.schema === 'sdd-review/waiver@1' && record.stage === stage) ||
+    (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev' && record.fingerprints.some(id => derived.findings.get(id)?.stage === stage)),
+  ).map(record => record.sequence));
+  const count = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === stage && record.sequence > resetAt).length;
+  const open = [...derived.findings.values()].some(entry => entry.stage === stage && entry.state === 'open');
+  return { count, exceeded: count >= maxRounds && open };
+}
+export function nextRound(records, stage) {
+  const { count, exceeded } = roundState(records, stage);
+  return { round: count + 1, exceeded };
+}
+
+// Every numbered file counts, valid or not, so a new record never reuses a number.
+export function nextSequence(names) {
+  return Math.max(0, ...names.map(name => /^(\d{3,})-/.exec(name)).filter(Boolean).map(match => Number(match[1]))) + 1;
+}
+export const recordFileName = record => record.schema === 'sdd-review/round@1'
+  ? `${pad(record.sequence)}-${record.stage}-r${record.round}.json`
+  : `${pad(record.sequence)}-${record.schema === 'sdd-review/decision@1' ? 'decision' : 'waiver'}.json`;
+
+// Records are immutable: the sequence is taken at write time and the file is never overwritten.
+export function writeRecord(directory, build) {
+  const { records, errors } = loadRecords(directory);
+  if (errors.length) throw new Error(`Corrija os registros de revisão antes de gravar:\n- ${errors.join('\n- ')}`);
+  const sequence = nextSequence(existsSync(directory) ? readdirSync(directory) : []);
+  const record = validateRecord(build({ records, sequence }), 'novo registro');
+  mkdirSync(directory, { recursive: true });
+  const name = recordFileName(record);
+  writeFileSync(path.join(directory, name), `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx' });
+  return { name, record };
+}
+
+const documentReviewers = { spec: ['spec-fidelity', 'spec-quality'], plan: ['plan'], tasks: ['tasks'] };
+const codeReviewers = { low: ['general'], medium: ['general', 'bugs', 'acceptance', 'tests'], high: ['general', 'bugs', 'acceptance', 'tests', 'security'] };
+export function reviewersFor(mode, risk) {
+  check(severities.includes(risk), `Risco inválido: ${risk}`);
+  if (documentReviewers[mode]) {
+    check(risk !== 'low', `--${mode} não roda em Low Risk: a revisão de documentos só existe em Medium e High.`);
+    return [...documentReviewers[mode], 'triage', 'verifier'];
+  }
+  if (mode === 'task') return ['general', 'verifier'];
+  check(['branch', 'staged', 'pr'].includes(mode), `Modo desconhecido: ${mode}`);
+  const reviewers = [...codeReviewers[risk], ...(mode === 'pr' ? ['pr-threads'] : [])];
+  return [...reviewers, ...(risk === 'low' ? [] : ['triage']), 'verifier'];
+}
+
+// Paths come from model output: keep them relative and inside the repository.
+const isRepoPath = value => isText(value) && !path.isAbsolute(value) && !/^[a-zA-Z]:/.test(value) && !value.replaceAll('\\', '/').split('/').includes('..');
+const proposalFields = ['severity', 'category', 'title', 'location', 'quote', 'evidence', 'suggestion', 'preExisting'];
+function validateProposal(item, where, extra = []) {
+  check(isObject(item), `${where}: achado deve ser objeto`);
+  onlyFields(item, [...proposalFields, ...extra], where);
+  check(isObject(item.location) && isRepoPath(item.location.path), `${where}: location.path deve ser um caminho relativo do repositório`);
+  onlyFields(item.location, ['path', 'startLine', 'endLine', 'section'], `${where}: location`);
+  validateFinding({ ...item, fingerprint: 'f'.repeat(20), reviewer: item.reviewer ?? 'model' }, where);
+}
+export function validateReviewerOutput(output, reviewer) {
+  const where = `raw/${reviewer}.json`;
+  check(isObject(output), `${where}: deve ser objeto JSON`);
+  onlyFields(output, ['reviewer', 'durationMs', 'tokens', 'findings'], where);
+  check(output.reviewer === reviewer, `${where}: reviewer deve ser ${reviewer}`);
+  check(isCount(output.durationMs), `${where}: durationMs obrigatório`);
+  check(output.tokens === undefined || isCount(output.tokens), `${where}: tokens inválido`);
+  check(Array.isArray(output.findings), `${where}: findings deve ser lista`);
+  output.findings.forEach((item, i) => validateProposal(item, `${where}: findings[${i}]`));
+  return output;
+}
+export function validateVerified(output) {
+  const where = 'verified.json';
+  check(isObject(output), `${where}: deve ser objeto JSON`);
+  onlyFields(output, ['independence', 'checks', 'findings', 'dropped', 'verifications'], where);
+  check(['isolated', 'reduced'].includes(output.independence), `${where}: independence deve ser isolated ou reduced`);
+  check(isObject(output.checks), `${where}: checks deve ser objeto`);
+  check(Array.isArray(output.findings), `${where}: findings deve ser lista`);
+  output.findings.forEach((item, i) => {
+    check(isText(item?.reviewer), `${where}: findings[${i}]: reviewer obrigatório`);
+    validateProposal(item, `${where}: findings[${i}]`, ['reviewer']);
+  });
+  check(Array.isArray(output.dropped), `${where}: dropped deve ser lista`);
+  output.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason) && Object.keys(item).length === 3, `${where}: dropped[${i}] inválido`));
+  check(Array.isArray(output.verifications), `${where}: verifications deve ser lista`);
+  output.verifications.forEach((item, i) => check(isObject(item) && isFingerprint(item.fingerprint) && ['fixed', 'still-present'].includes(item.result) && Object.keys(item).length === 2, `${where}: verifications[${i}] inválida`));
+  return output;
+}
+
+export const quoteFound = (text, quote) => normalizeQuote(text).includes(normalizeQuote(quote));
+
+// Lines added by a unified diff, per file. A quote containing one of them was touched
+// by the change, so it can never be pre-existing.
+export function addedLines(diff) {
+  const added = new Map();
+  let file = null;
+  for (const line of String(diff).replace(/\r\n?/g, '\n').split('\n')) {
+    if (line.startsWith('+++ ')) { file = line === '+++ /dev/null' ? null : line.slice(4).replace(/^b\//, ''); continue; }
+    if (line.startsWith('diff --git ')) { file = null; continue; }
+    if (file && line.startsWith('+')) {
+      const text = normalizeQuote(line.slice(1));
+      if (text) added.set(file, [...(added.get(file) ?? []), text]);
+    }
+  }
+  return added;
+}
+// Compared line by line, and only lines with letters or digits: a lone "}" must not
+// mark half the file as changed. A false "touched" only keeps a finding blocking.
+export function touchedByChange(added, file, quote) {
+  const lines = added.get(file) ?? [];
+  return String(quote).replace(/\r\n?/g, '\n').split('\n').map(normalizeQuote)
+    .filter(line => /[\p{L}\p{N}]/u.test(line))
+    .some(part => lines.some(line => line.includes(part)));
+}
+
+const riskOrder = { low: 0, medium: 1, high: 2 };
+export function riskReduced(initial, current) {
+  return riskOrder[current] < riskOrder[initial];
+}

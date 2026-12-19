@@ -1,0 +1,167 @@
+# Contratos — 00031 `/sdd-review`
+
+## Skill (entrada para os agentes)
+
+| Caminho | Papel |
+|---|---|
+| `.agents/skills/sdd-review/SKILL.md` | canônica: lida pelo Codex e por qualquer agente compatível com Agent Skills |
+| `.agents/skills/sdd-review/reviewers/<id>.md` | um prompt por revisor (`general`, `bugs`, `acceptance`, `tests`, `security`, `pr-threads`, `spec-fidelity`, `spec-quality`, `plan`, `tasks`, `triage`, `verifier`) |
+| `scripts/sdd/review-core.mjs` | validadores de round, finding, decision e waiver (formato no data-model) |
+| `.agents/skills/sdd-review/PROVENANCE.md` | fontes, versões e licenças |
+| `.claude/skills/sdd-review/SKILL.md` | ponteiro para a skill canônica, com o mesmo `name`/`description` |
+
+Invocação: `/sdd-review <modo> [opções]` no Claude Code e `$sdd-review` no Codex.
+
+Fluxo que a skill descreve:
+
+1. `node scripts/sdd/review-context.mjs <modo>` → manifesto JSON.
+2. Para cada revisor do manifesto, abrir um subagente com contexto novo, passando
+   o prompt e o pacote de contexto daquele revisor. Cada subagente grava
+   `raw/<revisor>.json`. Sem subagentes, os revisores rodam em sequência e a
+   rodada registra `independence: reduced`.
+3. `triage` e depois `verifier`, sobre os achados brutos e os já existentes.
+4. `node scripts/sdd/review-record.mjs --run <dir>` → grava o registro.
+5. No `--pr`, `node scripts/sdd/review-pr.mjs --run <dir>` → publica no PR.
+6. O agente corrige, recusa os baixos e médios (`review-decide.mjs`) ou para e
+   chama um gdev, conforme as regras.
+
+## Scripts (Node, sem dependências, em `scripts/sdd/`)
+
+Todos saem com código 1 e mensagem em português quando há erro, pelo `main()` de
+`core.mjs`. Nenhum lê ponteiro ou cache.
+
+### `review-context.mjs <modo> [--task ID] [--pr N] [--full]`
+
+- Resolve a spec pela branch, como os helpers existentes. Sem branch SDD, aceita
+  só `--staged` e `--pr`, com `record: false`.
+- Calcula o risco e a lista de revisores pela matriz.
+- Monta `/.tmp/sdd-review/<etapa>-<timestamp>/` com:
+  - `manifest.json`: modo, etapa, risco, revisores, escopo, `record`,
+    `bootstrap` e `touchesReviewer`;
+  - `context/<revisor>.md`: prompt do revisor, vindo de `origin/develop` em
+    `--branch` e `--pr` (D4);
+  - os artefatos ou o diff;
+  - os achados existentes, com o estado derivado;
+  - no `--pr`, os comentários e threads com marcador.
+- Imprime o manifesto em stdout.
+- Recusa `--spec`, `--plan` e `--tasks` em Low, porque a revisão de documentos
+  não existe nesse risco.
+- `--task` e `--branch` exigem a árvore sem alterações fora de commit (os
+  registros em `reviews/` não contam), para que o revisado seja um commit.
+- Escopo de cada modo:
+  - documentos: `{ artifact, path, contentHash }`;
+  - `--branch`: `{ baseCommit, headCommit, diffHash }`, com `baseCommit` igual a
+    `origin/develop` e o diff `origin/develop...HEAD`;
+  - `--task ID`: `{ baseCommit, headCommit, diffHash }`. `baseCommit` é o
+    `headCommit` da revisão de task anterior, se ele for ancestral de `HEAD`; senão,
+    `origin/develop`. O diff cobre só os arquivos que a branch altera, fora de
+    `specs/`, para que um merge de `develop` não entre na task. Sem diff, a task
+    não altera arquivos e o comando recusa;
+  - `--staged`: `{ headCommit, diffHash }` do `git diff --cached`.
+- Na Fase 2, `context/<revisor>.md` usa o prompt da árvore de trabalho, se
+  existir, e grava `bootstrap: false` e `touchesReviewer: false`. A leitura de
+  `origin/develop` chega com a T021.
+
+#### Pasta da rodada
+
+| Arquivo | Quem escreve | Conteúdo |
+|---|---|---|
+| `manifest.json` | `review-context` | `version`, `mode`, `stage`, `task?`, `spec`, `specDirectory`, `risk`, `reviewers`, `scope`, `files`, `record`, `bootstrap`, `touchesReviewer`, `createdAt`, `runDir` |
+| `context/<revisor>.md` | `review-context` | prompt, escopo, material e formato de saída |
+| `artifacts/<caminho>` ou `diff.patch` | `review-context` | documentos copiados ou o diff revisado |
+| `findings.json` | `review-context` | achados registrados: `fingerprint`, `state`, `stage`, `reviewer`, `severity`, `category`, `title`, `location`, `quote` |
+| `raw/<revisor>.json` | cada revisor, inclusive `triage` e `verifier` | `{ reviewer, durationMs, tokens?, findings }`. Cada achado tem `severity`, `category`, `title`, `location` (`{ path, startLine, endLine }` ou `{ path, section }`), `quote`, `evidence`, `suggestion`, `preExisting`, sem `fingerprint` nem `reviewer`. `triage` e `verifier` gravam `findings: []` |
+| `verified.json` | agente, depois de `triage` e `verifier` | `{ independence, checks, findings, dropped, verifications }`. `findings` traz os achados confirmados, cada um com `reviewer`; `dropped` traz `{ reviewer, title, reason }`; `verifications` traz `{ fingerprint, result: fixed \| still-present }` só de achados abertos |
+| `record.json` | `review-record` | cópia do registro gravado, ou o registro não versionado |
+
+Os arquivos dos revisores são validados de forma estrita: campo desconhecido,
+`fingerprint` vindo do modelo, revisor fora da rodada ou verificação de achado que
+não está aberto recusam a gravação inteira.
+
+### `review-record.mjs --run DIR`
+
+- Lê `raw/` e `verified.json` em `DIR`. Recusa se faltar a saída de algum revisor
+  do manifesto.
+- Recusa se o conteúdo revisado mudou depois do contexto (escopo recalculado
+  diferente do manifesto).
+- Confere cada `quote` no conteúdo revisado (árvore de trabalho para documentos,
+  `headCommit` para código, índice para `--staged`) e descarta, registrando o
+  motivo, o que não confere.
+- Calcula as impressões digitais, remove duplicatas contra o estado derivado,
+  aplica as verificações, calcula a sequência e o `rN` e valida o registro.
+- Um achado cujo trecho contém linha adicionada pelo diff nunca é gravado como
+  pré-existente.
+- Grava `specs/NNNNN-*/reviews/NNN-<etapa>-rN.json`, quando `record: true`, sem
+  sobrescrever. Registros com erro em `reviews/` impedem a gravação.
+- Recusa uma nova rodada quando a etapa já tem 3 rodadas desde a última decisão
+  ou dispensa de gdev e ainda há achado aberto dela, como diz a spec ("se ainda
+  houver achados abertos"). Sem achado aberto, a rodada seguinte é permitida.
+- Imprime o resumo: achados novos, abertos, descartados e bloqueantes.
+
+### `review-decide.mjs --fingerprint FP[,FP] --outcome dismissed|accepted-risk|reopen --reason TEXTO [--gdev LOGIN --human-approved]`
+
+- Sem `--gdev`, registra `actor: agent` e recusa achados altos ou de segurança e
+  `accepted-risk`, que é sempre decisão de gdev.
+- Com `--gdev`, exige `--human-approved`, e `--human-approved` exige `--gdev`.
+- `dismissed` e `accepted-risk` só valem para achados abertos; `reopen`, só para
+  achados que não estão abertos.
+
+### `review-decide.mjs --waive ETAPA --kind missing|stale --reason TEXTO --gdev LOGIN --human-approved`
+
+- Grava `NNN-waiver.json`, cobrindo o escopo atual. Vale para `spec`, `plan`,
+  `tasks` e `branch`. A dispensa de `pr` chega com a Fase 4.
+- `missing` exige que a etapa não tenha rodada; `stale`, que a última rodada
+  esteja vencida.
+
+### `review-decide.mjs --waive risk --kind risk-reduction --reason TEXTO --gdev LOGIN --human-approved`
+
+- Grava a dispensa da redução de risco, com `coversScope` `inicial->atual`
+  calculado pelo script. Recusa se o risco não foi reduzido.
+
+### `review-check.mjs [--stage plan|tasks|implement|pr] [--json]`
+
+- `--stage` indica o ponto do fluxo que vai começar e verifica as etapas
+  anteriores a ele. O padrão é `pr`. A etapa `pr` (revisão do PR atual) é
+  avaliada pelo `pr-check.mjs`, no PR.
+- Uma redução de risco é liberada por uma dispensa com `stage: risk`,
+  `kind: risk-reduction` e `coversScope` `inicial->atual`.
+
+- Determinístico e sem IA. Lê a spec (marcação, risco), `reviews/` e o estado do
+  git.
+- Informa, para a etapa pedida ou para todas: exigidas, presentes, faltantes,
+  vencidas, dispensadas, achados bloqueantes, redução de risco e sequências
+  repetidas.
+- Código de saída 2 quando há bloqueio. Spec sem `SDD review: v1` → isenta,
+  código 0.
+
+### `review-pr.mjs --run DIR`
+
+- Requer PR aberto. Em PR fechado ou mergeado, não publica.
+- Publica uma review `event: COMMENT` com os comentários de linha ou de arquivo
+  (D6) dos achados novos. Achados fora do PR vão para o resumo.
+- Cria ou edita o comentário de resumo `<!-- sdd-review:summary -->`, com:
+  - último commit e `patchHash` revisados;
+  - achados abertos, incluindo os que só existem no resumo;
+  - todas as decisões de gdev e dispensas;
+  - avisos de `bootstrap` e de `touchesReviewer`.
+- Responde e resolve as threads de achados baixos e médios verificados como
+  corrigidos ou recusados pelo agente. Nunca resolve threads de achados altos ou
+  de segurança.
+- Nunca aprova, pede mudanças, faz merge nem fecha PR.
+
+## Integrações com scripts existentes
+
+| Script | Mudança |
+|---|---|
+| `core.mjs` | `specMarker()`, `specRisk()` (lê `Risk:` e `Fast-track risk:`), helpers de reviews, threads e conteúdo do PR pela API |
+| `from-issue.mjs` + template de spec | gravam `SDD review: v1` e `Risk:` |
+| `fast-track.mjs` | `escalate` reescreve `Risk:` |
+| `pr-create.mjs` | executa `review-check` completo antes de criar o PR e recusa se houver bloqueio |
+| `pr-check.mjs` | para specs marcadas: lê `reviews/` e `spec.md` do head do PR pela API, valida os schemas (dado não confiável), avalia faltantes, `pr` vencida, achados bloqueantes e redução de risco, e falha com a lista |
+| `sdd-pr-check.yml` | sem mudança de gatilho. Permissões de leitura já bastam |
+
+## Marcadores
+
+- Cabeçalho da spec: `SDD review: v1`, `Risk: Low|Medium|High`.
+- Comentário de achado: `<!-- sdd-review:finding <fingerprint> -->`.
+- Comentário de resumo: `<!-- sdd-review:summary {"headSha":"…","patchHash":"…"} -->`.
