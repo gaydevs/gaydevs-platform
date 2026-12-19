@@ -1,0 +1,56 @@
+# 00039 — Criar ambiente Docker para backend e frontend (PHP 8.3, Xdebug, MySQL opcional e Node 24)
+
+Issue: https://github.com/gaydevs/gaydevs-platform/issues/39
+Estado: aprovada por luvittor em 2026-12-19; plan em elaboração.
+
+## Problema e objetivo
+
+Rodar a plataforma localmente exige PHP 8.3 com um conjunto específico de extensões, Composer, Node 24.15.0 e, para testar contra o banco de produção, MySQL 8.4. Cada gdev instala e configura isso à mão, e a paridade com a produção depende da máquina. O objetivo é oferecer, como alternativa opcional à instalação local, um ambiente de desenvolvimento em contêineres que suba a API e o frontend com um comando, sem PHP, Composer ou Node no host, e com as mesmas versões e extensões da produção.
+
+## Escopo e comportamento
+
+- **Backend em contêiner:** PHP 8.3 com todas as extensões de `docs/backend-hosting-requirements.md`, Composer e Xdebug sempre carregado, mas só ativo sob `XDEBUG_TRIGGER`, conectando ao IDE do host na porta 9003. A API fica em `localhost:8000`.
+- **Banco:** SQLite por padrão, como no desenvolvimento local. O MySQL 8.4 é opcional por profile; quando presente, a API o usa, aplica as migrations e o seed nele e preserva os dados entre execuções.
+- **Scheduler opcional:** um profile executa o scheduler do Laravel, equivalente ao cron de um minuto da produção.
+- **E-mail e OTP:** o transporte de e-mail continua em `log`. O código OTP deve ser legível na saída do contêiner, e o ambiente deve funcionar sem o desenvolvedor configurar `MAIL_FROM_ADDRESS`.
+- **Frontend em contêiner:** Node na versão do `.nvmrc`, servidor de desenvolvimento do Vite em `localhost:5173`, com recarga a quente. O destino do proxy da API passa a ser configurável por `VITE_API_PROXY_TARGET`; o padrão `http://localhost:8000` preserva o uso fora do Docker.
+- **Pontos de entrada:** `backend/` e `frontend/` têm, cada um, seu compose, e um compose na raiz apenas os reúne para subir API e frontend juntos.
+- **Código no host:** o código-fonte é compartilhado com o contêiner, de modo que edições valem sem rebuild e os arquivos criados pertencem ao usuário do host. `vendor/`, `.env` e o banco SQLite ficam na pasta do projeto.
+- **IDE:** o VS Code ganha um perfil de depuração com mapeamento de caminhos do contêiner, sem alterar o perfil existente para PHP local.
+- **Documentação:** READMEs da raiz, do `backend/` e do `frontend/` explicam como escolher entre Docker e instalação local.
+
+Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção, contêiner para as ferramentas do fluxo SDD (Node, `gh` e `pwsh` ficam no host) e mudanças no CI ou no deploy. Não há mudança de comportamento da aplicação.
+
+## Requisitos verificáveis
+
+- REQ-001: `docker compose up` em `backend/` sobe a API em `localhost:8000` sem PHP instalado no host; `GET /ping` responde `pong`.
+- REQ-002: O contêiner do backend tem as extensões exigidas por `docs/backend-hosting-requirements.md` e PHP 8.3.
+- REQ-003: Com o profile `mysql`, as migrations e o seed rodam no MySQL 8.4; sem ele, usam SQLite.
+- REQ-004: Com o profile `scheduler`, o scheduler do Laravel fica em execução.
+- REQ-005: Um pedido de OTP via `POST /auth/otp` retorna sucesso e o código aparece no log do contêiner, sem configuração prévia do remetente.
+- REQ-006: Com o IDE escutando na porta 9003 e `XDEBUG_TRIGGER` presente, o Xdebug do contêiner conecta ao IDE; sem o gatilho, não conecta.
+- REQ-007: `docker compose up` na raiz sobe API e frontend, e `GET http://localhost:5173/gaydevs/api/ping` responde `pong` pelo proxy do Vite.
+- REQ-008: `docker compose up` em `frontend/`, com `VITE_API_PROXY_TARGET` apontando para uma API alcançável, serve `http://localhost:5173/gaydevs/platform/`.
+- REQ-009: Sem `VITE_API_PROXY_TARGET`, `npm run dev` fora do Docker continua usando `http://localhost:8000`.
+- REQ-010: Arquivos criados pelos contêineres na pasta do projeto pertencem ao usuário do host (UID/GID configurável).
+- REQ-011: Nenhum segredo real é versionado; credenciais do MySQL de desenvolvimento são descartáveis e a porta fica restrita ao loopback.
+
+## Critérios de aceite
+
+- Dado um host só com Docker e Compose, quando `docker compose up` é executado em `backend/`, então a API responde em `localhost:8000` e o banco SQLite já contém as migrations e os usuários de desenvolvimento.
+- Dado o profile `mysql`, quando o ambiente sobe, então o MySQL 8.4 fica saudável e as migrations rodam nele.
+- Dado um pedido de OTP, quando `docker compose logs app` é consultado, então o e-mail com o código aparece.
+- Dado o IDE escutando na 9003 e uma requisição com `XDEBUG_TRIGGER`, quando ela chega à API, então o Xdebug conecta.
+- Dado `docker compose up` na raiz, quando o navegador abre `http://localhost:5173/gaydevs/platform/`, então a página carrega e as chamadas a `/gaydevs/api` chegam à API.
+- Dado um host com Node e PHP instalados, quando se usa o fluxo local descrito nos READMEs, então nada mudou em relação ao comportamento anterior.
+
+## Dependências e questões abertas
+
+- Depende do esqueleto do Laravel da #29, já presente em `develop`. Sem blockers nativos.
+- O frontend isolado só funciona se a API for alcançável pelo contêiner; a API em contêiner publica a porta apenas no loopback do host. O caminho recomendado é o compose da raiz. Decidir se isso basta ou se a API deve ser publicada em outra interface.
+- O container do frontend e o compose da raiz ampliam o texto original da #39, que citava só o backend; a issue foi atualizada para refletir isso. Se preferirem, esses itens podem sair para uma issue própria.
+- A implementação foi prototipada antes desta spec, só no checkout local e sem commit, para validar a abordagem. Ela só avança para commit e PR depois da aprovação da spec e do plan.
+
+## Aprovação humana
+
+Aprovada por luvittor em 2026-12-19, nesta sessão de trabalho (resposta "Aprovada, seguir" à revisão da spec). Libera a elaboração do plan; não substitui a aprovação do plan nem os gates de revisão e PR.

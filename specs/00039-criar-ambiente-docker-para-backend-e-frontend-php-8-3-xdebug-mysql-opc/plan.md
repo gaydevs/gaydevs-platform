@@ -1,0 +1,63 @@
+# Plano técnico
+
+Issue: https://github.com/gaydevs/gaydevs-platform/issues/39 · Spec: [spec.md](spec.md)
+Aprovação da spec: luvittor, 2026-12-19, nesta sessão ("Aprovada, seguir").
+
+## Abordagem
+
+Ambiente de desenvolvimento em contêineres, opcional, sem alterar código da aplicação. Frontend e backend na mesma spec, com um compose por pasta e um na raiz que os reúne.
+
+**Backend (`backend/Dockerfile`, `backend/compose.yaml`, `backend/docker/entrypoint.sh`)**
+
+- Imagem `php:8.3-cli`. As extensões que a imagem oficial não traz (`intl`, `pdo_mysql`, `zip`) são compiladas com `docker-php-ext-install`; o restante da lista de `docs/backend-hosting-requirements.md` já vem embutido. Xdebug via `pecl`, sempre carregado, com `start_with_request=trigger`, `client_host=host.docker.internal` e porta 9003; o compose mapeia `host.docker.internal` para o host também em Linux.
+- Código por bind mount (`.:/app`): edições valem sem rebuild e `vendor/`, `.env` e `database/database.sqlite` ficam na pasta do projeto. O usuário do contêiner recebe o UID/GID do host (`HOST_UID`/`HOST_GID`, padrão 1000) para que esses arquivos não sejam do root.
+- O entrypoint prepara o projeto só no serviço `app` (`APP_BOOTSTRAP=1`): cria o `.env` a partir do `.env.example` se faltar, roda `composer install` se `vendor/` faltar, gera a `APP_KEY`, cria o SQLite e roda `migrate --seed --force`.
+- Escolha do banco: se o nome `mysql` resolve na rede do Compose (serviço do profile `mysql`), o entrypoint exporta `DB_CONNECTION=mysql` e as credenciais para o processo; senão usa SQLite. O `app` declara `depends_on: mysql` com `required: false`, então espera o MySQL ficar saudável só quando o profile está ativo. Alternativa descartada: uma variável `DB_CONNECTION` informada pelo usuário, porque o critério de aceite pede que `--profile mysql` baste.
+- A API sobe com `php artisan serve --no-reload`. Sem essa opção, o `artisan serve` remove do servidor as variáveis de ambiente que também existem no `.env`, e o banco e o log definidos pelo contêiner se perderiam.
+- Log também em stderr (`LOG_STACK=single,stderr`) para o OTP aparecer em `docker compose logs`. `MAIL_FROM_ADDRESS` tem padrão `dev@gaydevs.test` no compose, porque o `.env.example` o deixa vazio e o envio falha sem ele; o `.env` do usuário prevalece se preenchido.
+- Os comandos `exec` não herdam as variáveis exportadas pelo entrypoint, então a suíte de testes continua usando seu SQLite em memória (`phpunit.xml`) e nunca toca o banco de desenvolvimento.
+- Serviço `mysql:8.4` (profile `mysql`) com senha de root aleatória, usuário e banco de desenvolvimento descartáveis, volume nomeado e porta só em `127.0.0.1` (`MYSQL_PORT`, padrão 3306). Serviço `scheduler` (profile `scheduler`) roda `schedule:work` depois que `app` fica saudável.
+- Healthcheck do `app` consulta `/ping` com o próprio PHP, sem instalar `curl`.
+
+**Frontend (`frontend/Dockerfile`, `frontend/compose.yaml`, `frontend/docker/entrypoint.sh`, `frontend/vite.config.ts`)**
+
+- Imagem `node:24.15.0-bookworm-slim`, igual ao `.nvmrc`. O usuário `node` assume o UID/GID do host. `node_modules` fica em volume nomeado, isolado do host, e o entrypoint roda `npm ci` quando o hash do `package-lock.json` muda.
+- O proxy do Vite lê `VITE_API_PROXY_TARGET`, com `http://localhost:8000` como padrão; dentro do Compose o valor é `http://app:8000`. É a única mudança em arquivo existente da aplicação, e não altera o uso fora do Docker.
+- Porta 5173 em todas as interfaces, como o Vite local, para testes pelo celular na LAN.
+
+**Compose na raiz (`compose.yaml`)**: somente `include` dos dois arquivos; os dois serviços ficam no mesmo projeto e na mesma rede, então `app` é resolvível pelo frontend. O frontend não declara `depends_on: app`, porque o arquivo da raiz não pode alterar serviços incluídos; o Vite sobe sem a API e o proxy só falha se a página for aberta antes dela.
+
+**Alternativas descartadas**: um único contêiner para API e frontend (stacks diferentes e perde o hot reload separado); imagem espelhando a DreamHost com Apache (não reproduz o ambiente de desenvolvimento do Vite e fica para uma issue própria); contêiner das ferramentas SDD (decisão de manter Node, `gh` e `pwsh` no host).
+
+**IDE**: `.vscode/launch.json` ganha o perfil "Listen for Xdebug (Docker)" com `pathMappings` de `/app` para `backend/`; o perfil existente permanece.
+
+## Impactos e dependências
+
+- Sem mudança de API, dados, migrations, segurança de produção, CI ou deploy. O ambiente é só de desenvolvimento e não é publicado.
+- Requer Docker com Compose 2.20 ou superior (`include` e `depends_on.required`). O README deve dizer isso.
+- Segurança local: portas da API e do MySQL em `127.0.0.1`; o frontend fica na LAN como já ocorre com o Vite. Credenciais do MySQL são descartáveis e sobrescrevíveis por variável; nenhum segredo real entra no Git.
+- Arquivos novos: `backend/{Dockerfile,compose.yaml,.dockerignore,docker/entrypoint.sh}`, `frontend/{Dockerfile,compose.yaml,.dockerignore,docker/entrypoint.sh}` e `compose.yaml`. Alterados: `.vscode/launch.json`, `frontend/vite.config.ts` e os READMEs da raiz, do `backend/` e do `frontend/`.
+- O contêiner do frontend deixa um `frontend/node_modules/` vazio, de dono root, no host (ponto de montagem do volume); ele já é ignorado pelo Git e isso é documentado.
+
+## Validação
+
+Já executada com os compose reais (Docker 26.1.5, Compose 2.26.1), sem a suíte automatizada, já que nenhum código da aplicação mudou:
+
+- REQ-001/002/003/010: imagem construída; `php -m` lista as extensões exigidas; `docker compose up` sobe a API, `/ping` responde `pong`, migrations e seed rodam em SQLite; com `--profile mysql` o `app` informa MySQL e o banco tem 23 migrations e 10 usuários; arquivos criados pertencem ao usuário do host.
+- REQ-005: `POST /auth/otp` com cookie CSRF do Sanctum retorna 202 e o e-mail com o código aparece no log do contêiner.
+- REQ-006: um listener TCP na 9003 do host recebe a conexão do Xdebug com `XDEBUG_TRIGGER=1`.
+- REQ-007/009: `docker compose up` na raiz; `/gaydevs/api/ping` e `/gaydevs/api/sanctum/csrf-cookie` passam pelo proxy do Vite, `/gaydevs/platform/` responde 200; `typecheck` e lint do `vite.config.ts` passam no contêiner. O `npm test` do frontend apresentou timeouts nesta máquina de 4 CPUs, com e sem a mudança, então não é regressão.
+
+Ainda a validar antes do PR: REQ-004 (profile `scheduler`) e REQ-008 (`docker compose up` isolado em `frontend/`), que foram escritos e passam em `docker compose config`, mas não executados; além do perfil do VS Code ("Listen for Xdebug (Docker)") conectando de fato ao IDE, que só o gdev consegue conferir.
+
+## Constitution check
+
+- Uma feature, uma spec, cobrindo frontend e backend: atende.
+- Escopo dentro do aprovado na spec e na issue atualizada; sem decisão técnica na spec.
+- Sem blockers nativos na #39. O fluxo normal (sem fast-track) foi escolhido para não presumir classificação de risco.
+- Gates humanos: spec aprovada em 2026-12-19; plan, revisão de PR e release permanecem humanos.
+- Registro de desvio: a implementação foi prototipada antes da spec e do plan, localmente e sem commit. Ela só foi para commit depois da aprovação deste plan; as tasks registram o que resta (validações pendentes, commit e PR).
+
+## Aprovação humana
+
+Aprovado por luvittor em 2026-12-19, nesta sessão (resposta "Aprovado, seguir" à revisão do plan). Libera tasks, validação e PR; não substitui a revisão de outro gdev nem o merge.

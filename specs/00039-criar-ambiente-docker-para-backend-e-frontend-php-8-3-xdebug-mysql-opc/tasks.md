@@ -1,0 +1,27 @@
+# Tasks
+
+Issue: https://github.com/gaydevs/gaydevs-platform/issues/39 · Plano aprovado: [plan.md](plan.md)
+Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
+
+## Execução
+
+- [x] T001 Criar `backend/Dockerfile` (PHP 8.3, extensões exigidas, Xdebug em modo trigger), `backend/.dockerignore` e `backend/docker/entrypoint.sh`.
+- [x] T002 Criar `backend/compose.yaml` com `app`, `mysql` (profile `mysql`) e `scheduler` (profile `scheduler`).
+- [x] T003 Criar `.vscode/launch.json` com o perfil "Listen for Xdebug (Docker)" e `pathMappings`.
+- [x] T004 Criar `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/docker/entrypoint.sh` e `frontend/compose.yaml`.
+- [x] T005 Tornar o alvo do proxy do Vite configurável por `VITE_API_PROXY_TARGET`, com `http://localhost:8000` como padrão.
+- [x] T006 Criar `compose.yaml` na raiz com `include` dos dois compose.
+- [x] T007 Documentar o uso nos READMEs da raiz, do `backend/` e do `frontend/`, incluindo Compose 2.20 como mínimo.
+
+## Validação
+
+- [x] REQ-001/002/003/010: API em SQLite e com `--profile mysql`, extensões, propriedade dos arquivos.
+- [x] REQ-005: OTP no log do contêiner.
+- [x] REQ-006: Xdebug conecta a um listener na 9003 só com `XDEBUG_TRIGGER`.
+- [x] REQ-007/009: proxy do Vite pelo compose da raiz; `typecheck` e lint do `vite.config.ts`.
+- [x] REQ-004: profile `scheduler` mantém o `schedule:work` em execução (serviço em execução, tarefas agendadas rodando).
+- [x] REQ-008: `docker compose up` isolado em `frontend/` com `VITE_API_PROXY_TARGET` serve `/gaydevs/platform/` (200).
+- [ ] Perfil "Listen for Xdebug (Docker)" conectando ao VS Code (verificação do gdev).
+- [ ] Criar o PR para `develop` e obter a revisão de outro gdev.
+
+Tasks permanecem neste arquivo; não gerar Issues automaticamente.
