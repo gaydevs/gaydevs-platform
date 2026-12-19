@@ -54,8 +54,9 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
     `origin/develop` e o diff `origin/develop...HEAD`;
   - `--task ID`: `{ baseCommit, headCommit, diffHash }`. `baseCommit` é o
     `headCommit` da revisão de task anterior, se ele for ancestral de `HEAD`; senão,
-    `origin/develop`. O diff cobre só os arquivos que a branch altera, fora de
-    `specs/`, para que um merge de `develop` não entre na task. Sem diff, a task
+    `origin/develop`. O diff cobre só os arquivos que a branch altera diretamente,
+    menos os registros em `specs/*/reviews/`, para que um merge de `develop` não
+    entre na task e a rodada não revise o próprio registro. Sem diff, a task
     não altera arquivos e o comando recusa;
   - `--staged`: `{ headCommit, diffHash }` do `git diff --cached`.
 - Na Fase 2, `context/<revisor>.md` usa o prompt da árvore de trabalho, se

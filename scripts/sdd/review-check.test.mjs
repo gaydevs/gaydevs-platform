@@ -109,10 +109,9 @@ test('review-check: código sem revisão de task gera só aviso em Medium e High
   assert.doesNotMatch(s.report(['--stage', 'pr']).warnings.join('\n'), /task:/);
   s.write(`${dir}/tasks.md`, '# Tasks\n\n- [x] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n');
   s.commit('mark T001', `${dir}/tasks.md`);
-  assert.doesNotMatch(s.report(['--stage', 'pr']).warnings.join('\n'), /task:/, 'marcar a task não é alteração de código');
-  s.write('src/app.mjs', 'export const value = 2;\n');
-  s.commit('T002 app', 'src/app.mjs');
-  assert.match(s.report(['--stage', 'pr']).warnings.join('\n'), /task: alterações sem revisão de task/);
+  assert.match(s.report(['--stage', 'pr']).warnings.join('\n'), /task: alterações sem revisão de task/, 'marcar a task altera um arquivo da branch (só os registros em reviews/ ficam de fora)');
+  assert.equal(s.round('--task', {}, ['T002']).result.status, 0);
+  assert.doesNotMatch(s.report(['--stage', 'pr']).warnings.join('\n'), /task:/);
 });
 
 test('review-check: Low não pede revisão de task', t => {

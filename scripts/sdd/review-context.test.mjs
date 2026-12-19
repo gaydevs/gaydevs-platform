@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { setup, dir, ok } from './sandbox/review-fixture.mjs';
+import { setup, dir, ok, branch } from './sandbox/review-fixture.mjs';
 import { sandbox } from './sandbox/index.mjs';
 
 test('review-context --spec monta a rodada em /.tmp/sdd-review e imprime o manifesto', t => {
@@ -99,8 +99,8 @@ test('review-context --task encadeia o intervalo a partir da revisão de task an
   assert.doesNotMatch(patch, /reviews/);
 });
 
-test('review-context --task sem alteração de código é recusado', t => {
-  const s = setup(t);
+test('review-context --task sem alteração é recusado', t => {
+  const s = sandbox(t, { branch, specs: ['00027-technical-fixture-27'] }); // sem commit na branch
   const result = s.cli('review-context', ['--task', 'T001']);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /não altera arquivos/);

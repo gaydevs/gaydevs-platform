@@ -87,8 +87,8 @@ https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7862487135
   Usar esse intervalo para exigir a revisão de task só quando a task altera
   arquivos, como ficou pendente na T005.
 
-  A primeira task parte de `origin/develop`. O diff da task cobre só os arquivos
-  que a branch altera, fora de `specs/`. Task sem diff é recusada. O
+  A primeira task parte de `origin/develop`. O diff da task cobre os arquivos
+  que a branch altera diretamente, menos os registros em `specs/*/reviews/`. Task sem diff é recusada. O
   `review-check --stage pr` avisa (Medium/High) quando há alteração de código
   depois da última revisão de task. Limite: o merge de `develop` não é testado na
   sandbox, porque a guarda não permite `git merge`.
@@ -138,8 +138,8 @@ quickstart, e valem como proposta até a confirmação de um gdev.
    - Mudança: a spec define o intervalo como "do commit da revisão de task
      anterior até o commit atual", mas não diz de onde parte a primeira task. Ela
      parte de `origin/develop`, e também quando o commit anterior deixou de ser
-     ancestral de `HEAD`. O diff cobre só os arquivos que a branch altera, fora
-     de `specs/`. Task sem diff é recusada, porque não altera arquivos.
+     ancestral de `HEAD`. O diff cobre os arquivos que a branch altera
+     diretamente, menos os registros em `specs/*/reviews/`. Task sem diff é recusada, porque não altera arquivos.
    - Motivo: sem o filtro, um merge de `develop` entraria na task, e os
      registros e artefatos em `specs/` virariam "código" revisado. A recusa
      implementa "task só exigida quando altera arquivos", pendente desde a T005.

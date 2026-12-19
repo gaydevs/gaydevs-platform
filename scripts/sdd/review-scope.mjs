@@ -87,8 +87,9 @@ export function branchScope() {
 }
 
 // A task review covers the commits since the previous task review (or since develop).
-// Only files the branch itself changes count, so a merge of develop does not leak into
-// the task, and the spec folder (task checkboxes, docs) is reviewed by the document modes.
+// Only files the branch itself changes count (branchFiles), so a merge of develop does
+// not leak into the task. The review records under reviews/ are left out by the
+// pathspec, since each round would otherwise change the very diff it reviews.
 function isAncestor(commit) {
   return git('log', '--format=%H', 'HEAD').split('\n').includes(commit);
 }
@@ -98,7 +99,7 @@ export function taskBase(records) {
   return previous && isAncestor(previous) ? previous : git('rev-parse', baseRef());
 }
 export function taskDiff(base) {
-  const files = branchFiles().filter(file => !file.startsWith('specs/'));
+  const files = branchFiles();
   return files.length ? git(...diffArgs, `${base}...HEAD`, '--', ...files) : '';
 }
 export function taskScope(base) {
