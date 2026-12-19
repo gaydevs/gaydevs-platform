@@ -1,7 +1,7 @@
 # Seções do frontend
 
 Uma **seção** é uma área da plataforma com marca própria (`/gdevs/polls`,
-`/gdevs/applicants`): ícone + wordmark, página inicial com título grande e
+`/gdevs/applicants`, `/gdevs/users`): ícone + wordmark, página inicial com título grande e
 páginas internas. Toda seção usa as mesmas peças, em `frontend/src/components/`.
 
 | Peça | Arquivo | Para que serve |
@@ -14,6 +14,7 @@ páginas internas. Toda seção usa as mesmas peças, em `frontend/src/component
 | Esqueletos | `SectionSkeletons.tsx` | `SectionListSkeleton` (hero real + cards) para a página inicial; `SectionDetailSkeleton` para páginas internas, com a própria tela como `children`; `SkeletonText` (texto), `Shine` (controles) e `SkeletonCards` como blocos. |
 | Status | `StatusLabel.tsx` | Linha de status acima do título (card e cabeçalho de detalhe). O tom diz o significado, não a seção: `info` (aguardando, aberta), `positive` (aprovada), `negative` (encerrada, recusada), `warning` (em andamento), `neutral` (sem efeito). As cores ficam em `.status-label--*`. |
 | Card de lista | `ListCard.tsx` | Card de enquete e de candidatura: status, título, tempo (`list-card__time`), meta e ações. Abre no clique ou Enter/Espaço; Ctrl/⌘ ou clique do meio abre em nova aba; links dentro do título continuam funcionando. Os cards ficam dentro de `.card-list`. |
+| Seleção de gdevs | `MemberPicker.tsx`, `useMemberList.ts` | Cards alfabéticos com iniciais, nome e uma linha secundária opcional (status, tipo...), com esqueleto (`MemberPickerSkeleton`), vazio e links reais. `useMemberList` carrega a lista, atualiza em silêncio a cada 15 s e ao voltar para a aba, e mantém o último resultado se uma atualização falhar. Usado por `/gdevs/users`; as Anotações (#115) adotam o mesmo componente quando forem retomadas. |
 | Confirmação | `ConfirmDialog.tsx` | Modal padrão antes de uma ação que muda estado (encerrar enquete, ocultar opção, aprovar ou recusar candidatura): marca da seção, o que será feito, cancelar e confirmar. Tom `danger` ou `positive`; se a ação falhar, o erro aparece no próprio modal, que continua aberto. O fechamento (Esc, clique fora, animação) vem de `useDialogClose.ts`, usado também pelos outros modais de enquete. |
 | Visibilidade do hero | `useSectionBrandVisibility.ts` | Observa o ícone do hero e avisa quando ele sai da tela, para a segunda linha aparecer. |
 

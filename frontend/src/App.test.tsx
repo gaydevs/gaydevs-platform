@@ -69,6 +69,35 @@ describe('applicants area authentication', () => {
   })
 })
 
+describe('users area authentication', () => {
+  it.each([
+    ['/gaydevs/platform/users', 'Carregando usuários…', false],
+    ['/gaydevs/platform/users/someone', 'Carregando usuário…', true],
+  ])('%s keeps its own skeleton behind automatic login and goes home when canceled', async (path, skeleton, sectionBar) => {
+    window.history.replaceState(null, '', path)
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    vi.mocked(useAuth).mockReturnValue({ user: null, restoring: false, refresh: vi.fn(), logout: vi.fn() })
+    const open = vi.fn()
+    vi.mocked(useLoginHash).mockImplementation(() => {
+      const [step, setStep] = useState<LoginStep | null>(null)
+
+      return { step, open: () => { open(); setStep('search') }, showStep: (nextStep) => setStep(nextStep), close: () => setStep(null) }
+    })
+    const ui = userEvent.setup()
+
+    render(<App />)
+
+    await waitFor(() => expect(open).toHaveBeenCalledOnce())
+    expect(screen.getByText(skeleton)).toBeInTheDocument()
+    const bar = document.querySelector('.section-submenu-bar')
+    expect(bar?.classList.contains('section-submenu-bar--visible')).toBe(sectionBar)
+    expect(bar?.querySelector('a')).toHaveAttribute('href', '/gaydevs/platform/users')
+    await ui.click(screen.getByRole('button', { name: 'fechar login' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/gaydevs/platform'))
+    expect(screen.queryByText(skeleton)).not.toBeInTheDocument()
+  })
+})
+
 describe('member login on the application page', () => {
   it('ends on the home page, address included, after the dialog closes', async () => {
     window.history.replaceState(null, '', '/gaydevs/platform/apply')

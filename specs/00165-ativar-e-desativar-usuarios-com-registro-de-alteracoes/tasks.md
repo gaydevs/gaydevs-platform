@@ -15,10 +15,10 @@ Issue: https://github.com/gaydevs/gaydevs-platform/issues/165 · Plano: [plan.md
 
 ## Frontend
 
-- [ ] T009 `routes.ts`, `.htaccess` e `App.tsx` para a página `users`.
-- [ ] T010 `MemberPicker` compartilhado + `useMemberList` (refresh de 15s, esqueleto, vazio, erro) com testes.
-- [ ] T011 `usersApi.ts`, `AdminUsers` (gate login/restrito), ficha, confirmação de status e histórico.
-- [ ] T012 Testes de frontend (lista, ficha, confirmação, histórico, 401/403/409, mobile).
+- [x] T009 `routes.ts`, `.htaccess` e `App.tsx` para a página `users`.
+- [x] T010 `MemberPicker` compartilhado + `useMemberList` (refresh de 15s, esqueleto, vazio, erro) com testes.
+- [x] T011 `usersApi.ts`, `AdminUsers` (gate login/restrito), ficha, confirmação de status e histórico.
+- [x] T012 Testes de frontend (lista, ficha, confirmação, histórico, 401/403/409, mobile).
 
 ## Validação
 

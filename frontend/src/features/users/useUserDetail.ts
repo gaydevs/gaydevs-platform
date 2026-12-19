@@ -1,0 +1,55 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError, messageForApiError } from '../auth/api'
+import { MEMBER_LIST_REFRESH_MS } from '../../components/useMemberList'
+import { getUser, type UserDetail } from './usersApi'
+
+/** Ficha de um usuário: carrega ao abrir e atualiza sem piscar, exceto enquanto uma ação está em andamento (`paused`). */
+export function useUserDetail({ enabled, id, paused }: { enabled: boolean; id?: string; paused: boolean }) {
+  const [state, setState] = useState<{ id: string; detail: UserDetail | null; error: string; notFound: boolean } | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const pausedRef = useRef(paused)
+  useEffect(() => { pausedRef.current = paused })
+  // Resultado de ação (PATCH) entra aqui; uma atualização que já estava em voo e começou antes dele não o sobrescreve.
+  const generation = useRef(0)
+
+  useEffect(() => {
+    if (!enabled || !id) return
+    let active = true
+    let current: AbortController | null = null
+    const refresh = async () => {
+      if (!active || current || pausedRef.current) return
+      const controller = new AbortController()
+      current = controller
+      const started = generation.current
+      try {
+        const detail = await getUser(id, controller.signal)
+        if (!active || controller.signal.aborted || started !== generation.current) return
+        setState({ id, detail, error: '', notFound: false })
+      } catch (reason) {
+        if (!active || controller.signal.aborted) return
+        if (reason instanceof ApiError && reason.status === 404) setState({ id, detail: null, error: '', notFound: true })
+        else setState(previous => previous?.id === id && previous.detail ? previous : { id, detail: null, error: messageForApiError(reason), notFound: false })
+      } finally {
+        if (current === controller) current = null
+      }
+    }
+    const refreshVisible = () => { if (document.visibilityState !== 'hidden') void refresh() }
+    void refresh()
+    const interval = window.setInterval(refreshVisible, MEMBER_LIST_REFRESH_MS)
+    document.addEventListener('visibilitychange', refreshVisible)
+    return () => {
+      active = false
+      current?.abort()
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', refreshVisible)
+    }
+  }, [enabled, id, attempt])
+
+  const setDetail = useCallback((detail: UserDetail) => {
+    generation.current += 1
+    setState(previous => ({ id: previous?.id ?? detail.user.id, detail, error: '', notFound: false }))
+  }, [])
+  const retry = useCallback(() => { setState(null); setAttempt(count => count + 1) }, [])
+  const own = enabled && id && state?.id === id ? state : null
+  return { detail: own?.detail ?? null, error: own?.error ?? '', notFound: own?.notFound ?? false, setDetail, retry }
+}
