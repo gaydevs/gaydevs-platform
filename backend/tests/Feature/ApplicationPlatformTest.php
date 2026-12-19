@@ -55,6 +55,36 @@ test('production refuses activation while a current text is a draft', function (
     }
 });
 
+test('production refuses activation when the applicant cookie is not Secure', function () {
+    config([
+        'mail.from.address' => 'admin@example.test',
+        'app.frontend_url' => 'https://example.test/platform',
+        'applications.support_whatsapp' => '5511999999999',
+        'applications.turnstile' => ['sitekey' => 'public-test', 'secret' => 'private-test', 'hostname' => 'example.test', 'action' => 'application_otp'],
+        'mail.default' => 'smtp',
+    ]);
+    $original = app()->environment();
+    app()->instance('env', 'production');
+    try {
+        $this->getJson('/applications/config')->assertOk()->assertJsonPath('enabled', true);
+        config(['applications.session.secure' => false]);
+        $this->getJson('/applications/config')->assertOk()->assertExactJson(['enabled' => false]);
+    } finally {
+        app()->instance('env', $original);
+    }
+});
+
+test('outside production an insecure applicant cookie does not block the registration', function () {
+    config([
+        'mail.from.address' => 'admin@example.test',
+        'app.frontend_url' => 'http://localhost:5173/gaydevs/platform',
+        'applications.support_whatsapp' => '5511999999999',
+        'applications.turnstile' => ['sitekey' => 'public-test', 'secret' => 'private-test', 'hostname' => 'localhost', 'action' => 'application_otp'],
+        'applications.session.secure' => false,
+    ]);
+    $this->getJson('/applications/config')->assertOk()->assertJsonPath('enabled', true);
+});
+
 test('shared authentication observations redact private page referer', function () {
     $this->actingAs(User::factory()->create())->withHeaders(['Referer' => 'http://127.0.0.1:5173/gaydevs/platform/applicants/private-id?email=private@example.test'])
         ->getJson('/auth/session')->assertOk();
