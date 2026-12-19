@@ -3,7 +3,7 @@ import { ApiError, messageForApiError, request } from './auth/api'
 export interface PollVoter { id: string; name: string }
 export interface PollOption { id: string; label: string; created_at?: string; votes: number; percentage: number; creator?: PollVoter; voters?: PollVoter[]; anonymous_votes?: number }
 export interface Poll { id: string; slug: string; question: string; created_at?: string | null; creator: PollVoter; started_at: string | null; started_on: string | null; allow_multiple: boolean; allow_new_options: boolean; closed: boolean; closed_at: string | null; has_votes: boolean; total_votes: number; message: string | null; selected_options?: string[]; options: PollOption[] }
-export interface PollSuggestion { id: string; slug: string; question: string; started_at: string | null; started_on: string | null; options_count: number; total_votes: number }
+export interface PollSuggestion { id: string; slug: string; question: string; created_at: string | null; started_at: string | null; started_on: string | null; options_count: number; total_votes: number }
 export interface PollSubmissionResponse { poll: Poll; suggested_polls: PollSuggestion[] }
 export type PollAuditEventType = 'poll_created' | 'option_added' | 'option_hidden' | 'vote_recorded' | 'vote_canceled' | 'poll_closed'
 export interface PollAuditEvent { id: string; type: PollAuditEventType; vote_id?: number; option_id?: string; option_label?: string; actor: PollVoter | null; at: string | null; cancellation_reason?: string | null }

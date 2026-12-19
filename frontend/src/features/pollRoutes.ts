@@ -1,3 +1,4 @@
+import { elapsedPollTime } from './pollPresentation'
 import { platformRoute } from '../routes'
 import { ApiError } from './auth/api'
 import type { Poll, PollAuditEvent, PollListResponse } from './pollsApi'
@@ -6,31 +7,12 @@ export function pollsBase(): string {
   return platformRoute(window.location.pathname).path('polls')
 }
 
-export function pollElapsedTime(poll: Poll): string {
-  return elapsedPollTime(poll.started_at, poll.started_on, 'iniciada')
+export function pollElapsedTime(poll: Pick<Poll, 'created_at'>): string {
+  return elapsedPollTime(poll.created_at ?? null, null, 'iniciada')
 }
 
-export function pollClosedElapsedTime(poll: Poll): string {
+export function pollClosedElapsedTime(poll: Pick<Poll, 'closed_at'>): string {
   return elapsedPollTime(poll.closed_at, null, 'encerrada')
-}
-
-function elapsedPollTime(timestamp: string | null, dateOnly: string | null, prefix: 'iniciada' | 'encerrada'): string {
-  const moment = dateOnly ? new Date(`${dateOnly}T00:00:00Z`) : timestamp ? new Date(timestamp) : null
-  if (!moment || Number.isNaN(moment.getTime())) return `${prefix} recentemente`
-  const elapsedMs = Math.max(0, Date.now() - moment.getTime())
-  const hours = Math.floor(elapsedMs / 3_600_000)
-  if (hours < 1) return `${prefix} agora`
-  if (hours < 24) return `${prefix} há ${hours} ${hours === 1 ? 'hora' : 'horas'}`
-  const days = Math.floor(elapsedMs / 86_400_000)
-  if (days < 7) return `${prefix} há ${days} ${days === 1 ? 'dia' : 'dias'}`
-  const weeks = Math.floor(days / 7)
-  if (days < 30) return `${prefix} há ${weeks} ${weeks === 1 ? 'semana' : 'semanas'}`
-  const months = Math.floor(days / 30)
-  if (months < 12) return `${prefix} há ${months} ${months === 1 ? 'mês' : 'meses'}`
-  const years = Math.floor(months / 12)
-  const remainingMonths = months % 12
-  if (remainingMonths === 0) return `${prefix} há ${years} ${years === 1 ? 'ano' : 'anos'}`
-  return `${prefix} há ${years} ${years === 1 ? 'ano' : 'anos'} e ${remainingMonths} ${remainingMonths === 1 ? 'mês' : 'meses'}`
 }
 
 export function translatePollCreateApiMessage(message: string, field: string): string {

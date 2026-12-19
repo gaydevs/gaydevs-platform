@@ -51,6 +51,7 @@ test('only admins can close an open poll', function () {
         'question' => 'Qual jogo será encerrado?',
         'slug' => 'qual-jogo-sera-encerrado',
     ]);
+    $this->travel(1)->minute();
 
     Sanctum::actingAs($member);
     $this->postJson('/polls/'.$poll->slug.'/close')->assertForbidden();
@@ -65,8 +66,8 @@ test('only admins can close an open poll', function () {
 
     $this->getJson('/polls/'.$poll->slug.'/audit')
         ->assertOk()
-        ->assertJsonPath('audit.events.1.type', 'poll_closed')
-        ->assertJsonPath('audit.events.1.actor.name', $admin->name);
+        ->assertJsonPath('audit.events.0.type', 'poll_closed')
+        ->assertJsonPath('audit.events.0.actor.name', $admin->name);
 });
 
 test('poll questions need two words and slug collisions use the defined suffix order', function () {
@@ -450,6 +451,7 @@ test('a successful vote suggests only open polls without an active vote for the 
 
     $suggestedCandidate = collect($response->json('suggested_polls'))->firstWhere('id', $candidate->id);
     expect($suggestedCandidate)->toMatchArray([
+        'created_at' => $candidate->fresh()->created_at->toISOString(),
         'started_at' => null,
         'started_on' => null,
         'options_count' => 2,
@@ -548,20 +550,20 @@ test('poll audit requires authentication and lists active and canceled vote reco
     expect($response->json('audit.events'))->toHaveCount(8);
     $response->assertJsonPath('audit.poll.slug', 'historico-de-votos')
         ->assertJsonPath('audit.poll.creator.name', $creator->name)
-        ->assertJsonPath('audit.events.0.type', 'poll_created')
-        ->assertJsonPath('audit.events.0.actor.name', $creator->name)
-        ->assertJsonPath('audit.events.1.type', 'option_added')
-        ->assertJsonPath('audit.events.1.actor.name', $creator->name)
-        ->assertJsonPath('audit.events.2.type', 'vote_recorded')
-        ->assertJsonPath('audit.events.2.actor', null)
-        ->assertJsonPath('audit.events.3.type', 'option_added')
+        ->assertJsonPath('audit.events.0.type', 'poll_closed')
+        ->assertJsonPath('audit.events.1.type', 'vote_recorded')
+        ->assertJsonPath('audit.events.2.type', 'vote_canceled')
+        ->assertJsonPath('audit.events.2.cancellation_reason', 'replaced')
+        ->assertJsonPath('audit.events.3.type', 'vote_recorded')
         ->assertJsonPath('audit.events.3.actor.name', 'Gdev Auditor')
-        ->assertJsonPath('audit.events.4.type', 'vote_recorded')
+        ->assertJsonPath('audit.events.4.type', 'option_added')
         ->assertJsonPath('audit.events.4.actor.name', 'Gdev Auditor')
-        ->assertJsonPath('audit.events.5.type', 'vote_canceled')
-        ->assertJsonPath('audit.events.5.cancellation_reason', 'replaced')
-        ->assertJsonPath('audit.events.6.type', 'vote_recorded')
-        ->assertJsonPath('audit.events.7.type', 'poll_closed');
+        ->assertJsonPath('audit.events.5.type', 'vote_recorded')
+        ->assertJsonPath('audit.events.5.actor', null)
+        ->assertJsonPath('audit.events.6.type', 'option_added')
+        ->assertJsonPath('audit.events.6.actor.name', $creator->name)
+        ->assertJsonPath('audit.events.7.type', 'poll_created')
+        ->assertJsonPath('audit.events.7.actor.name', $creator->name);
 });
 
 test('a poll without votes reports zero counts and the empty state message', function () {

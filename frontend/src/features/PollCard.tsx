@@ -2,13 +2,13 @@ import type { ReactNode } from 'react'
 import { ListCard } from '../components/ListCard'
 import { StatusLabel } from '../components/StatusLabel'
 import { LinkifiedText } from '../components/LinkifiedText'
-import { elapsedPollTime, voteLabel } from './pollPresentation'
+import { pollElapsedTime, pollClosedElapsedTime } from './pollRoutes'
+import { voteLabel } from './pollPresentation'
 
 export interface PollCardItem {
   slug: string
   question: string
-  started_at: string | null
-  started_on: string | null
+  created_at?: string | null
   closed: boolean
   closed_at: string | null
   total_votes: number
@@ -25,14 +25,6 @@ interface PollCardProps {
   compact?: boolean
   showUnvotedStatus?: boolean
   actions?: ReactNode
-}
-
-function pollElapsedTime(item: PollCardItem): string {
-  return elapsedPollTime(item.started_at, item.started_on, 'iniciada')
-}
-
-function pollClosedElapsedTime(item: PollCardItem): string {
-  return elapsedPollTime(item.closed_at, null, 'encerrada')
 }
 
 export function PollCard({ item, path, onNavigate, cardRef, compact = false, showUnvotedStatus = true, actions }: PollCardProps) {

@@ -81,7 +81,7 @@ class PollReadService
         ];
     }
 
-    /** @return array<int, array{id: string, slug: string, question: string, started_at: string|null, started_on: string|null, options_count: int, total_votes: int}> */
+    /** @return array<int, array{id: string, slug: string, question: string, created_at: string|null, started_at: string|null, started_on: string|null, options_count: int, total_votes: int}> */
     public function suggestionsFor(Poll $currentPoll, User $user): array
     {
         if ($this->preferences->pollSuggestionsAreSnoozed($user)) {
@@ -110,11 +110,12 @@ class PollReadService
                     ->where('status', PollVote::STATUS_ACTIVE)
                     ->whereHas('option', fn (Builder $optionQuery): Builder => $optionQuery->whereNull('hidden_at')),
             ])
-            ->get(['id', 'slug', 'question', 'started_at', 'started_on'])
+            ->get(['id', 'slug', 'question', 'created_at', 'started_at', 'started_on'])
             ->map(fn (Poll $poll): array => [
                 'id' => $poll->id,
                 'slug' => $poll->slug,
                 'question' => $poll->question,
+                'created_at' => $poll->created_at?->toISOString(),
                 'started_at' => $poll->started_at?->toISOString(),
                 'started_on' => $poll->started_on?->toDateString(),
                 'options_count' => (int) $poll->options_count,
