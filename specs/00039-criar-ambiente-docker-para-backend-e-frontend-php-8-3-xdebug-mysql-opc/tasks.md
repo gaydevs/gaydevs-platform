@@ -18,6 +18,7 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] T012 Suporte a grupos paralelos: portas por variável, `FRONTEND_PORT` no Sanctum e `XDEBUG_PORT` (aguardando aprovação).
 - [x] T013 Criar o administrador de desenvolvimento no seed e o serviço Adminer, com documentação (aguardando aprovação).
 - [x] T014 Página de endereços do grupo (serviço `links`), com documentação (aguardando aprovação).
+- [x] T015 Smoke test `scripts/docker/smoke.mjs` (ainda sem execução completa registrada).
 - [x] T007 Documentar o uso nos READMEs da raiz, do `backend/` e do `frontend/`, incluindo Compose 2.20 como mínimo.
 
 ## Validação
