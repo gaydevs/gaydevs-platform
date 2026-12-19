@@ -22,6 +22,9 @@ Em Linux, use um pacote `php8.3` compatível com a distribuição. No macOS, use
 o PHP 8.3 do Homebrew. O `composer.lock` é resolvido com
 `config.platform.php=8.3.30`, a mesma versão da produção.
 
+Sem PHP instalado, ou para não configurar a máquina, use o
+[ambiente Docker](#desenvolvimento-com-docker): só o Docker é necessário.
+
 ## Desenvolvimento local
 
 ```powershell
@@ -228,6 +231,62 @@ biblioteca podem não fornecer detalhes HTTP; não inventar diagnósticos.
 A suíte contém um teste funcional com `8.8.8.8`: ele usa os arquivos reais
 quando estão instalados e é marcado como skipped em ambientes, como o CI, que
 não possuem as bases privadas.
+
+## Desenvolvimento com Docker
+
+Alternativa ao PHP local: o contêiner traz PHP 8.3, Composer, as extensões
+listadas em [requisitos de hospedagem](../docs/backend-hosting-requirements.md)
+e o Xdebug. É um ambiente de desenvolvimento; a produção (DreamHost) não usa
+contêineres. Requer Docker com Compose 2.20 ou superior (`docker compose`).
+
+```sh
+cd backend
+docker compose up
+```
+
+Na primeira execução o contêiner cria o `.env` a partir do `.env.example`
+(se ele não existir), roda `composer install`, gera a `APP_KEY`, aplica as
+migrations e o seed e inicia `php artisan serve`. A API fica em
+`http://localhost:8000`; confira com `http://localhost:8000/ping`. O código é
+um bind mount de `backend/`, então `vendor/`, `.env` e `database/database.sqlite`
+ficam na sua pasta e as edições valem sem rebuild. Para subir também o frontend
+em contêiner, rode `docker compose up` na raiz do repositório (veja o
+[README do frontend](../frontend/README.md)); ou use `npm run dev` na máquina, pois
+o proxy do Vite já aponta para `localhost:8000`.
+
+- **SQLite (padrão):** o mesmo banco do desenvolvimento local, com
+  `MAIL_MAILER=log`.
+- **MySQL 8.4:** `docker compose --profile mysql up` sobe também o serviço
+  `mysql`; o contêiner `app` o detecta, usa-o e roda as migrations e o seed nele.
+  Os dados ficam no volume `mysql-data` (`docker compose down -v` apaga). O
+  banco é publicado só em `127.0.0.1:3306` (mude com `MYSQL_PORT`) com credenciais
+  de desenvolvimento descartáveis (`MYSQL_DATABASE`, `MYSQL_USER` e
+  `MYSQL_PASSWORD`, padrão `gaydevs`).
+- **Scheduler:** `docker compose --profile scheduler up` acrescenta
+  `schedule:work`, equivalente ao cron de um minuto da produção. Os profiles
+  combinam (`--profile mysql --profile scheduler`).
+- **OTP:** o log também vai para a saída do contêiner; use
+  `docker compose logs -f app` e procure o e-mail com o código.
+  `MAIL_FROM_ADDRESS` usa `dev@gaydevs.test` quando o `.env` o deixa vazio.
+- **Comandos:** `docker compose exec app php artisan ...` e
+  `docker compose exec app composer test`. Eles leem o `.env` (SQLite), não o
+  MySQL do profile; a suíte usa seu próprio banco em memória e não toca nos dados
+  de desenvolvimento. Para a suíte em MySQL, siga a seção de teste isolado acima.
+- **Permissões:** a imagem usa UID/GID 1000 por padrão. Em Linux com outro
+  usuário, defina `HOST_UID` e `HOST_GID` (por exemplo
+  `HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up --build`).
+  Se o arquivo `.env` contiver variáveis com esses nomes, o Compose as usa.
+
+### Depurar com Xdebug no Docker
+
+O Xdebug está sempre carregado, mas com `xdebug.start_with_request=trigger`:
+só depura requisições com `XDEBUG_TRIGGER` (query string, cookie ou extensão do
+navegador), por exemplo `http://localhost:8000/ping?XDEBUG_TRIGGER=1`. Abra o
+VS Code, instale a extensão recomendada (`xdebug.php-debug`) e inicie o perfil
+**Listen for Xdebug (Docker)** de `.vscode/launch.json`, que mapeia `/app` do
+contêiner para `backend/`. O contêiner conecta em `host.docker.internal:9003`
+(mapeado para o host também em Linux). O perfil **Listen for Xdebug** continua
+valendo para o PHP local.
 
 ## Verificações
 

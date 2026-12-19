@@ -1,0 +1,80 @@
+# Ambiente de desenvolvimento do backend. Execute a partir de backend/:
+#   docker compose up                          # API com SQLite
+#   docker compose --profile mysql up          # API com MySQL 8.4
+#   docker compose --profile scheduler up      # acrescenta o scheduler
+# Veja a seção "Docker" do README do backend.
+
+x-backend: &backend
+  build:
+    context: .
+    args:
+      UID: ${HOST_UID:-1000}
+      GID: ${HOST_GID:-1000}
+  image: gaydevs-backend-dev
+  volumes:
+    - .:/app
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment: &backend-env
+    APP_ENV: local
+    MAIL_MAILER: log
+    # O .env.example deixa o remetente vazio e o envio falha sem ele. Defina
+    # MAIL_FROM_ADDRESS no .env para usar outro valor (domínio .test é fictício).
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-dev@gaydevs.test}
+    # Além de storage/logs/laravel.log, envia o log ao stdout/stderr do contêiner
+    # (`docker compose logs -f app`), onde aparece o OTP.
+    LOG_STACK: single,stderr
+    # Credenciais descartáveis do MySQL de desenvolvimento (porta só no loopback).
+    MYSQL_DATABASE: ${MYSQL_DATABASE:-gaydevs}
+    MYSQL_USER: ${MYSQL_USER:-gaydevs}
+    MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gaydevs}
+
+services:
+  app:
+    <<: *backend
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      <<: *backend-env
+      APP_BOOTSTRAP: "1"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/ping') === 'pong' ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 5s
+    depends_on:
+      # Com o profile `mysql` inativo, a dependência é ignorada.
+      mysql:
+        condition: service_healthy
+        required: false
+
+  mysql:
+    profiles: ["mysql"]
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-gaydevs}
+      MYSQL_USER: ${MYSQL_USER:-gaydevs}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gaydevs}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Equivale ao cron da produção (`schedule:run` a cada minuto).
+  scheduler:
+    <<: *backend
+    profiles: ["scheduler"]
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
