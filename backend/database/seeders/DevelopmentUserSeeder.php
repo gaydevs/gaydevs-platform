@@ -11,108 +11,27 @@ class DevelopmentUserSeeder extends Seeder
 {
     use RefusesOutsideLocal;
 
-    /** @var array<int, array{name: string, email: string, status: string, member_type?: MemberType}> */
+    /** @var array<int, array{0: string, 1: string, 2: string, 3: MemberType}> name, e-mail, status and type of each person */
     private const USERS = [
-        [
-            'name' => 'Alex Monteiro',
-            'email' => 'alex.dev@frontend.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Bruno Santos',
-            'email' => 'bruno.backend@backend.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Caio Oliveira',
-            'email' => 'caio.inativo@qa.test',
-            'status' => User::STATUS_INACTIVE,
-        ],
-        [
-            'name' => 'Daniel Ferreira',
-            'email' => 'daniel.cloud@cloud.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Eduardo Lima',
-            'email' => 'edu.mobile@mobile.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Felipe Costa',
-            'email' => 'felipe.dados@dados.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Gabriel Rocha',
-            'email' => 'gabriel.sec@seguranca.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Henrique Alves',
-            'email' => 'henrique.produto@produto.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Igor Martins',
-            'email' => 'igor.design@design.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'João Ribeiro',
-            'email' => 'joao.devops@devops.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Kaique Barros',
-            'email' => 'kaique.mobile@games.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Leonardo Nunes',
-            'email' => 'leonardo.front@web.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Murilo Cardoso',
-            'email' => 'murilo.dados@ia.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Nicolas Prado',
-            'email' => 'nicolas.infra@redes.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        [
-            'name' => 'Otávio Freitas',
-            'email' => 'otavio.inativo@legado.test',
-            'status' => User::STATUS_INACTIVE,
-        ],
-        [
-            'name' => 'Pedro Lopes',
-            'email' => 'pedro.sec@appsec.test',
-            'status' => User::STATUS_ACTIVE,
-        ],
-        // Fixed administrators of the fictitious base (one of them not active); the personal ones come from the .env
-        // (DevelopmentAdminSeeder). All example names are men's.
-        [
-            'name' => 'Marcelo Duarte',
-            'email' => 'marcelo.admin@admin.test',
-            'status' => User::STATUS_ACTIVE,
-            'member_type' => MemberType::ADMIN,
-        ],
-        [
-            'name' => 'Ricardo Almeida',
-            'email' => 'ricardo.admin@gestao.test',
-            'status' => User::STATUS_ACTIVE,
-            'member_type' => MemberType::ADMIN,
-        ],
-        [
-            'name' => 'Sérgio Tavares',
-            'email' => 'sergio.admin@comunidade.test',
-            'status' => User::STATUS_INACTIVE,
-            'member_type' => MemberType::ADMIN,
-        ],
+        ['Alex Monteiro', 'alex.dev@frontend.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Bruno Santos', 'bruno.backend@backend.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Caio Oliveira', 'caio.inativo@qa.test', User::STATUS_INACTIVE, MemberType::MEMBER],
+        ['Daniel Ferreira', 'daniel.cloud@cloud.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Eduardo Lima', 'edu.mobile@mobile.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Felipe Costa', 'felipe.dados@dados.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Gabriel Rocha', 'gabriel.sec@seguranca.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Henrique Alves', 'henrique.produto@produto.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Igor Martins', 'igor.design@design.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['João Ribeiro', 'joao.devops@devops.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Kaique Barros', 'kaique.mobile@games.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Leonardo Nunes', 'leonardo.front@web.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Murilo Cardoso', 'murilo.dados@ia.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Nicolas Prado', 'nicolas.infra@redes.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Otávio Freitas', 'otavio.inativo@legado.test', User::STATUS_INACTIVE, MemberType::MEMBER],
+        ['Pedro Lopes', 'pedro.sec@appsec.test', User::STATUS_ACTIVE, MemberType::MEMBER],
+        ['Marcelo Duarte', 'marcelo.admin@admin.test', User::STATUS_ACTIVE, MemberType::ADMIN],
+        ['Ricardo Almeida', 'ricardo.admin@gestao.test', User::STATUS_ACTIVE, MemberType::ADMIN],
+        ['Sérgio Tavares', 'sergio.admin@comunidade.test', User::STATUS_INACTIVE, MemberType::ADMIN],
     ];
 
     public function run(): void
@@ -122,11 +41,8 @@ class DevelopmentUserSeeder extends Seeder
             return;
         }
 
-        foreach (self::USERS as $user) {
-            User::query()->updateOrCreate(
-                ['email' => $user['email']],
-                ['name' => $user['name'], 'status' => $user['status'], 'member_type' => $user['member_type'] ?? MemberType::MEMBER],
-            );
+        foreach (self::USERS as [$name, $email, $status, $type]) {
+            User::query()->updateOrCreate(['email' => $email], ['name' => $name, 'status' => $status, 'member_type' => $type]);
         }
     }
 }

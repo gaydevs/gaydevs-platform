@@ -75,15 +75,11 @@ final class PollStory
     {
         $this->day(28);
         $poll = $this->create('single_new_closed', ['picanha', 'linguiça', 'legumes grelhados'], false, true);
-        $this->at(20)->vote(0, $poll, add: ['picanha']);
-        $this->at(30)->suggest(2, $poll, 'costela', vote: true);
-        $this->at(40)->vote(1, $poll, add: ['legumes grelhados']);
-        $this->at(45)->vote(3, $poll, add: ['costela']);
-        $this->at(60)->suggest(6, $poll, 'pão de alho');
-        $this->at(70)->removeOwnOption(6, $poll, 'pão de alho'); // suggested and took it back before anyone voted
-        $this->day(27);
-        $this->vote(4, $poll, add: ['picanha']);
-        $this->day(26);
+        $this->script($poll, [
+            ['vote', 20, 0, 'picanha'], ['suggestVote', 30, 2, 'costela'], ['vote', 40, 1, 'legumes grelhados'], ['vote', 45, 3, 'costela'],
+            ['suggest', 60, 6, 'pão de alho'], ['takeBack', 70, 6, 'pão de alho'], // suggested and took it back before anyone voted
+            ['day', 27], ['vote', 0, 4, 'picanha'], ['day', 26],
+        ]);
         $this->close($poll, $this->admin);
     }
 
@@ -130,14 +126,11 @@ final class PollStory
     {
         $this->day(5);
         $poll = $this->create('single_new_open', ['quiz relâmpago', 'jogo de palavras', 'corrida de karts'], false, true);
-        $this->at(12)->vote(0, $poll, add: ['quiz relâmpago']);
-        $this->at(25)->suggest(1, $poll, 'jogo da memória', vote: true);
-        $this->at(35)->vote(4, $poll, add: ['jogo da memória']);
-        $this->at(45)->vote(5, $poll, add: ['corrida de karts']);
-        $this->at(60)->suggest(7, $poll, 'caça ao tesouro');
-        $this->at(75)->removeOwnOption(7, $poll, 'caça ao tesouro');
-        $this->day(4);
-        $this->vote(5, $poll, add: ['jogo da memória'], remove: ['corrida de karts']);
+        $this->script($poll, [
+            ['vote', 12, 0, 'quiz relâmpago'], ['suggestVote', 25, 1, 'jogo da memória'], ['vote', 35, 4, 'jogo da memória'], ['vote', 45, 5, 'corrida de karts'],
+            ['suggest', 60, 7, 'caça ao tesouro'], ['takeBack', 75, 7, 'caça ao tesouro'],
+            ['day', 4], ['vote', 0, 5, 'jogo da memória', 'corrida de karts'],
+        ]);
     }
 
     private function multipleNewOpen(): void
@@ -204,6 +197,26 @@ final class PollStory
         $this->options[$slug][$label] = $this->as($who)->post("/polls/{$slug}/options", ['label' => $label])['option']['id'];
         if ($vote) {
             $this->vote($who, $slug, add: [$label]);
+        }
+    }
+
+    /**
+     * Plays a list of steps on a poll: [action, minute (days ago for "day"), who, label, label to drop].
+     *
+     * @param  list<array{0: string, 1: int, 2?: int, 3?: string, 4?: string}>  $steps
+     */
+    private function script(string $slug, array $steps): void
+    {
+        foreach ($steps as $step) {
+            [$action, $when, $who, $label, $drop] = $step + [null, null, null, null, null];
+            $action === 'day' ? $this->day($when) : $this->at($when);
+            match ($action) {
+                'vote' => $this->vote($who, $slug, add: [$label], remove: $drop === null ? [] : [$drop]),
+                'suggest' => $this->suggest($who, $slug, $label),
+                'suggestVote' => $this->suggest($who, $slug, $label, vote: true),
+                'takeBack' => $this->removeOwnOption($who, $slug, $label),
+                'day' => null,
+            };
         }
     }
 

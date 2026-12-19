@@ -163,7 +163,7 @@ test('the default seed builds the whole local environment, fills every table, an
                 ->and(DB::table('poll_options')->whereNotNull('hidden_at')->whereNotIn('hidden_by_user_id', $admins)->count())->toBe(2)
                 // Single choice polls never hold two active votes of one member, and no active vote is for a hidden option.
                 ->and(PollVote::query()->where('status', PollVote::STATUS_ACTIVE)->whereNotNull('user_id')->whereIn('poll_id', $polls->where('allow_multiple', false)->pluck('id'))
-                    ->groupBy('poll_id', 'user_id')->havingRaw('count(*) > 1')->get())->toHaveCount(0)
+                    ->select('poll_id', 'user_id')->groupBy('poll_id', 'user_id')->havingRaw('count(*) > 1')->get())->toHaveCount(0)
                 ->and(PollVote::query()->where('status', PollVote::STATUS_ACTIVE)->whereIn('poll_option_id', DB::table('poll_options')->whereNotNull('hidden_at')->pluck('id'))->exists())->toBeFalse();
 
             // The seeded polls are served by the polls API like real ones.
