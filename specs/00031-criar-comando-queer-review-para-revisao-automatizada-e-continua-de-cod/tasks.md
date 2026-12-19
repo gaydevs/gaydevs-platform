@@ -65,30 +65,55 @@ Convenções:
   Os testes novos são 4 em `core.test.mjs`, 24 em `review-core.test.mjs` e 9 em
   `review-check.test.mjs`.
 
+Os ajustes da Fase 1 (T001, T002, T003, T005 e o `--stage` da T008) foram
+confirmados por `luvittor` em 2026-12-19:
+https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7862487135
+
 ## Fase 2 — Registro e decisões
 
-- [ ] T010 Testes e implementação de `scripts/sdd/review-context.mjs` para os
+- [x] T010 Testes e implementação de `scripts/sdd/review-context.mjs` para os
   modos locais (`--spec`, `--plan`, `--tasks`, `--task ID`, `--staged`,
   `--branch`):
   - manifesto, pacote de contexto por revisor e achados existentes com estado;
   - `record: false` fora de uma branch SDD;
   - saída em `/.tmp/sdd-review/`.
-- [ ] T011 Testes e implementação do intervalo encadeado de commits de
+
+  O escopo de cada modo, a pasta da rodada e o formato de `raw/` e
+  `verified.json` estão no contrato. O cálculo do escopo fica em
+  `scripts/sdd/review-scope.mjs`, compartilhado com `review-record`,
+  `review-decide` e `review-check`.
+- [x] T011 Testes e implementação do intervalo encadeado de commits de
   `--task ID` (do commit da revisão de task anterior até `HEAD`).
   Usar esse intervalo para exigir a revisão de task só quando a task altera
   arquivos, como ficou pendente na T005.
-- [ ] T012 Testes e implementação de `scripts/sdd/review-record.mjs`:
+
+  A primeira task parte de `origin/develop`. O diff da task cobre só os arquivos
+  que a branch altera, fora de `specs/`. Task sem diff é recusada. O
+  `review-check --stage pr` avisa (Medium/High) quando há alteração de código
+  depois da última revisão de task. Limite: o merge de `develop` não é testado na
+  sandbox, porque a guarda não permite `git merge`.
+- [x] T012 Testes e implementação de `scripts/sdd/review-record.mjs`:
   - conferência do `quote` no commit revisado, com descarte em `dropped`;
   - impressão digital, deduplicação, verificações (`fixed`/`still-present`),
     sequência, `rN` e validação;
   - gravação imutável;
   - recusa da 4ª rodada sem decisão de gdev.
-- [ ] T013 Testes e implementação de `scripts/sdd/review-decide.mjs`:
+
+  A 4ª rodada só é recusada quando a etapa ainda tem achado aberto, como diz a
+  spec. É a mesma regra do `review-check`.
+- [x] T013 Testes e implementação de `scripts/sdd/review-decide.mjs`:
   - decisões de agente, só para achados baixos ou médios fora de segurança;
   - decisões de gdev, com `--gdev` e `--human-approved`;
   - `reopen`;
   - dispensas `missing`/`stale` com `coversScope`.
-- [ ] T014 Rodar a suíte completa e registrar o resultado.
+
+  Também grava a dispensa de redução de risco (`--waive risk --kind
+  risk-reduction`). `accepted-risk` é sempre decisão de gdev.
+- [x] T014 Rodar a suíte completa e registrar o resultado.
+  2026-12-19: `node scripts/sdd/test.mjs` → 197 testes, 197 pass, 0 fail.
+  Os testes novos são 8 em `review-core.test.mjs`, 11 em `review-context.test.mjs`,
+  12 em `review-record.test.mjs`, 7 em `review-decide.test.mjs` e 2 em
+  `review-check.test.mjs`.
 
 ## Fase 3 — Skill e revisores
 

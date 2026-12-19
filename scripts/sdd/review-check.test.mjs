@@ -1,35 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { sandbox, ok } from './sandbox/index.mjs';
-
-const branch = 'feat/00027-technical-fixture-27';
-const dir = 'specs/00027-technical-fixture-27';
-const specText = ({ risk = 'High', body = 'O comando revisa a spec.', estado = 'Estado: rascunho.', marker = true } = {}) =>
-  `# 00027 — Fixture\n\nIssue: https://example.invalid/27\n${estado}\n${marker ? 'SDD review: v1\n' : ''}Risk: ${risk}\n\n## Escopo\n\n${body}\n\n## Aprovação humana\n\nPendente.\n`;
-
-function setup(t, { risk = 'High', marker = true } = {}) {
-  const s = sandbox(t, { branch, specs: ['00027-technical-fixture-27'] });
-  s.write = (file, content) => {
-    const target = path.join(s.repo, file);
-    mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(target, content);
-  };
-  s.commit = (message, ...files) => { s.git('add', '--', ...files); s.git('commit', '-m', message); };
-  s.write(`${dir}/spec.md`, specText({ risk, marker }));
-  s.write(`${dir}/plan.md`, '# Plano\n\nUsar Node.\n');
-  s.write(`${dir}/tasks.md`, '# Tasks\n\n- [ ] T001 Fazer.\n');
-  s.commit('start work', dir);
-  s.check = (args = []) => s.cli('review-check', args);
-  s.report = (args = []) => {
-    const result = s.check([...args, '--json']);
-    assert.ifError(result.error);
-    return { status: result.status, ...JSON.parse(result.stdout) };
-  };
-  s.record = (name, record) => s.write(`${dir}/reviews/${name}`, JSON.stringify(record, null, 2));
-  return s;
-}
+import { setup, dir, specText, ok } from './sandbox/review-fixture.mjs';
 
 const roundFor = (sequence, stage, scope) => ({
   schema: 'sdd-review/round@1', sequence, stage, round: 1, createdAt: '2026-12-19T12:00:00Z', risk: 'high', scope,
@@ -125,6 +96,30 @@ test('review-check: sequência repetida e registro malformado bloqueiam', t => {
   assert.equal(report.status, 2);
   assert.match(report.blocking.join('\n'), /001: sequência repetida/);
   assert.match(report.blocking.join('\n'), /002-branch-r2\.json/);
+});
+
+test('review-check: código sem revisão de task gera só aviso em Medium e High', t => {
+  const s = setup(t, { risk: 'Medium' });
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('T001 app', 'src/app.mjs');
+  const before = s.report(['--stage', 'pr']);
+  assert.match(before.warnings.join('\n'), /task: alterações sem revisão de task/);
+  assert.doesNotMatch(before.blocking.join('\n'), /task:/);
+  assert.equal(s.round('--task', {}, ['T001']).result.status, 0);
+  assert.doesNotMatch(s.report(['--stage', 'pr']).warnings.join('\n'), /task:/);
+  s.write(`${dir}/tasks.md`, '# Tasks\n\n- [x] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n');
+  s.commit('mark T001', `${dir}/tasks.md`);
+  assert.doesNotMatch(s.report(['--stage', 'pr']).warnings.join('\n'), /task:/, 'marcar a task não é alteração de código');
+  s.write('src/app.mjs', 'export const value = 2;\n');
+  s.commit('T002 app', 'src/app.mjs');
+  assert.match(s.report(['--stage', 'pr']).warnings.join('\n'), /task: alterações sem revisão de task/);
+});
+
+test('review-check: Low não pede revisão de task', t => {
+  const s = setup(t, { risk: 'Low' });
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('app', 'src/app.mjs');
+  assert.doesNotMatch(s.report(['--stage', 'pr']).warnings.join('\n'), /task/);
 });
 
 test('review-check: etapa desconhecida é recusada', t => {

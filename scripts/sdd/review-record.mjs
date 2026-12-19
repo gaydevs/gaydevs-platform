@@ -1,0 +1,124 @@
+// Records a /sdd-review round from the run directory review-context created. The model
+// proposed the findings; this script checks the quotes, computes fingerprints, drops
+// repeats, applies the round limit and writes the immutable record.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { main } from './core.mjs';
+import {
+  addedLines, blocksAsHuman, deriveFindings, fingerprint, loadRecords, nextRound, quoteFound, touchedByChange,
+  validateRecord, validateReviewerOutput, validateVerified, writeRecord,
+} from './review-core.mjs';
+import {
+  assertCommitted, branchScope, documentModes, documentScope, repoPath, reviewTarget, reviewedContent,
+  stagedScope, taskScope,
+} from './review-scope.mjs';
+
+function parseArguments(args) {
+  if (args.length !== 2 || args[0] !== '--run' || !args[1]) throw new Error('Use: review-record.mjs --run DIR');
+  return { run: path.resolve(args[1]) };
+}
+function readJson(file, label) {
+  if (!existsSync(file)) throw new Error(`${label} não encontrado: ${file}`);
+  try { return JSON.parse(readFileSync(file, 'utf8')); } catch (error) { throw new Error(`${label} não é JSON válido: ${error.message}`); }
+}
+
+// The reviewed content must still be what review-context captured.
+function currentScope(manifest, target) {
+  if (documentModes.includes(manifest.mode)) return documentScope(target, manifest.mode);
+  if (manifest.mode === 'staged') return stagedScope().scope;
+  assertCommitted();
+  if (manifest.mode === 'branch') return branchScope();
+  return taskScope(manifest.scope.baseCommit).scope;
+}
+
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+main(() => {
+  const { run } = parseArguments(process.argv.slice(2));
+  const manifest = readJson(path.join(run, 'manifest.json'), 'manifest.json');
+  if (manifest.version !== 1 || !Array.isArray(manifest.reviewers) || typeof manifest.record !== 'boolean') throw new Error('manifest.json inválido.');
+  const target = reviewTarget({ required: manifest.record });
+  if (manifest.record && target.id !== manifest.spec) throw new Error(`A rodada é da spec ${manifest.spec}, mas a branch atual é da spec ${target.id}.`);
+  if (JSON.stringify(currentScope(manifest, target)) !== JSON.stringify(manifest.scope)) {
+    throw new Error('O conteúdo revisado mudou depois do contexto. Rode review-context de novo.');
+  }
+
+  const { records, errors } = manifest.record ? loadRecords(target.reviews) : { records: [], errors: [] };
+  if (errors.length) throw new Error(`Corrija os registros de revisão antes de gravar:\n- ${errors.join('\n- ')}`);
+  const raw = new Map(manifest.reviewers.map(id => {
+    const file = path.join(run, 'raw', `${id}.json`);
+    if (!existsSync(file)) throw new Error(`O revisor ${id} não rodou: falta raw/${id}.json.`);
+    return [id, validateReviewerOutput(readJson(file, `raw/${id}.json`), id)];
+  }));
+  const verified = validateVerified(readJson(path.join(run, 'verified.json'), 'verified.json'));
+  const proposing = manifest.reviewers.filter(id => !['triage', 'verifier'].includes(id));
+  for (const item of [...verified.findings, ...verified.dropped]) {
+    if (!proposing.includes(item.reviewer)) throw new Error(`O revisor ${item.reviewer} não faz parte desta rodada (${proposing.join(', ')}).`);
+  }
+
+  const derived = deriveFindings(records);
+  const diffFile = path.join(run, 'diff.patch');
+  const added = existsSync(diffFile) ? addedLines(readFileSync(diffFile, 'utf8')) : new Map();
+  const findings = [];
+  const dropped = [...verified.dropped];
+  const seen = new Set();
+  for (const item of verified.findings) {
+    const file = item.location.path.replaceAll('\\', '/');
+    const content = reviewedContent(manifest.mode, manifest.scope, file);
+    if (content === null || !quoteFound(content, item.quote)) {
+      dropped.push({ reviewer: item.reviewer, title: item.title, reason: `trecho não encontrado em ${file} no conteúdo revisado` });
+      continue;
+    }
+    const id = fingerprint({ path: file, section: item.location.section ?? '', category: item.category, quote: item.quote });
+    if (derived.findings.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    findings.push({
+      fingerprint: id, reviewer: item.reviewer, severity: item.severity, category: item.category, title: item.title,
+      location: { ...item.location, path: file }, quote: item.quote, evidence: item.evidence, suggestion: item.suggestion,
+      // A passage the change touched is never pre-existing.
+      preExisting: item.preExisting && !touchedByChange(added, file, item.quote),
+    });
+  }
+  for (const { fingerprint: id } of verified.verifications) {
+    const state = derived.findings.get(id)?.state;
+    if (state !== 'open') throw new Error(`Verificação de ${id}: o achado ${state ? `não está aberto (${state})` : 'é desconhecido'}.`);
+  }
+
+  const { round, exceeded } = nextRound(records, manifest.stage);
+  if (manifest.record && exceeded) {
+    throw new Error(`${manifest.stage}: 3 rodadas com achados abertos. Peça a decisão de um gdev (review-decide --gdev LOGIN --human-approved) antes de outra rodada.`);
+  }
+  const body = {
+    schema: 'sdd-review/round@1', stage: manifest.stage, round, createdAt: new Date().toISOString(), risk: manifest.risk,
+    scope: manifest.scope,
+    reviewers: manifest.reviewers.map(id => {
+      const output = raw.get(id);
+      return {
+        id, ran: true, independent: verified.independence === 'isolated', rawFindings: output.findings.length,
+        droppedByVerifier: verified.dropped.filter(item => item.reviewer === id).length, durationMs: output.durationMs,
+        ...(output.tokens !== undefined && { tokens: output.tokens }),
+      };
+    }),
+    independence: verified.independence, bootstrap: manifest.bootstrap === true, touchesReviewer: manifest.touchesReviewer === true,
+    checks: verified.checks, findings, verifications: verified.verifications, dropped,
+  };
+
+  let where;
+  if (manifest.record) {
+    const { name, record } = writeRecord(target.reviews, ({ sequence }) => ({ ...body, sequence }));
+    writeFileSync(path.join(run, 'record.json'), `${JSON.stringify(record, null, 2)}\n`);
+    where = `Registro gravado: ${repoPath(path.join(target.reviews, name))}`;
+  } else {
+    validateRecord({ ...body, sequence: 1 }, 'record.json');
+    writeFileSync(path.join(run, 'record.json'), `${JSON.stringify(body, null, 2)}\n`);
+    where = `Rodada não versionada (fora de branch SDD): ${path.join(run, 'record.json')}`;
+  }
+  const after = deriveFindings([...records, { ...body, sequence: Number.MAX_SAFE_INTEGER }]).findings;
+  const open = [...after.values()].filter(entry => entry.state === 'open');
+  const blocking = open.filter(entry => blocksAsHuman(entry.finding));
+  console.log([
+    where,
+    `${plural(findings.length, 'achado novo', 'achados novos')}, ${plural(open.length, 'aberto', 'abertos')}, ${plural(dropped.length, 'descartado', 'descartados')}.`,
+    ...(blocking.length ? ['Bloqueantes (só um gdev decide):', ...blocking.map(entry => `- ${entry.finding.fingerprint} ${entry.finding.severity}/${entry.finding.category}: ${entry.finding.title}`)] : []),
+  ].join('\n'));
+});

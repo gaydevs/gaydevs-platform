@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   documentHash, fingerprint, parseRecordName, validateRecord, deriveFindings,
-  requiredStages, evaluateStages, riskReduced,
+  requiredStages, evaluateStages, riskReduced, reviewersFor, nextRound, nextSequence,
+  validateReviewerOutput, validateVerified, quoteFound, addedLines, touchedByChange,
 } from './review-core.mjs';
 
 const spec = ({ estado = 'Estado: rascunho.', approval = 'Pendente.', body = 'O comando revisa a spec.', box = '[ ]' } = {}) =>
@@ -216,4 +217,73 @@ test('redução de risco: só quando o atual é menor que o inicial', () => {
   assert.equal(riskReduced('medium', 'low'), true);
   assert.equal(riskReduced('low', 'high'), false);
   assert.equal(riskReduced('medium', 'medium'), false);
+});
+
+test('revisores: documentos usam os do modo; código cresce com o risco; Low não roda documentos', () => {
+  assert.deepEqual(reviewersFor('spec', 'high'), ['spec-fidelity', 'spec-quality', 'triage', 'verifier']);
+  assert.deepEqual(reviewersFor('plan', 'medium'), ['plan', 'triage', 'verifier']);
+  assert.deepEqual(reviewersFor('tasks', 'high'), ['tasks', 'triage', 'verifier']);
+  assert.throws(() => reviewersFor('spec', 'low'), /Low/);
+  assert.deepEqual(reviewersFor('task', 'high'), ['general', 'verifier']);
+  assert.deepEqual(reviewersFor('branch', 'low'), ['general', 'verifier']);
+  assert.deepEqual(reviewersFor('branch', 'medium'), ['general', 'bugs', 'acceptance', 'tests', 'triage', 'verifier']);
+  assert.deepEqual(reviewersFor('staged', 'high'), ['general', 'bugs', 'acceptance', 'tests', 'security', 'triage', 'verifier']);
+  assert.deepEqual(reviewersFor('pr', 'low'), ['general', 'pr-threads', 'verifier']);
+});
+
+test('rodadas: rN conta desde a última decisão de gdev ou dispensa da etapa', () => {
+  const scope = { baseCommit: 'a', headCommit: 'b', diffHash: 'B1' };
+  const records = [round(1, 'branch', 1, { scope, findings: [goodFinding({ fingerprint: fp('a') })] }), round(2, 'branch', 2, { scope }), round(3, 'spec', 1)];
+  assert.deepEqual(nextRound(records, 'branch'), { round: 3, exceeded: false });
+  assert.deepEqual(nextRound(records, 'plan'), { round: 1, exceeded: false });
+  const third = [...records, round(4, 'branch', 3, { scope })];
+  assert.deepEqual(nextRound(third, 'branch'), { round: 4, exceeded: true });
+  const decided = [...third, decision(5, { fingerprints: [fp('a')], actor: 'gdev', gdev: 'luvittor', humanApproved: true })];
+  assert.deepEqual(nextRound(decided, 'branch'), { round: 1, exceeded: false });
+  assert.deepEqual(nextRound([...third, waiver(5, { stage: 'branch', kind: 'stale' })], 'branch'), { round: 1, exceeded: false });
+});
+test('rodadas: depois de 3 rodadas sem achado aberto, uma nova rodada é permitida', () => {
+  const scope = { baseCommit: 'a', headCommit: 'b', diffHash: 'B1' };
+  const records = [round(1, 'branch', 1, { scope }), round(2, 'branch', 2, { scope }), round(3, 'branch', 3, { scope })];
+  assert.deepEqual(nextRound(records, 'branch'), { round: 4, exceeded: false });
+});
+
+test('sequência: maior número de qualquer arquivo numerado + 1, com 3 dígitos', () => {
+  assert.equal(nextSequence([]), 1);
+  assert.equal(nextSequence(['001-spec-r1.json', '007-waiver.json', '003-lixo.txt', 'README.md']), 8);
+  assert.equal(nextSequence(['999-pr-r1.json']), 1000);
+});
+
+const proposal = (changes = {}) => ({
+  severity: 'medium', category: 'bug', title: 'Comparação frouxa', location: { path: 'src/app.mjs', startLine: 1, endLine: 1 },
+  quote: 'if (a == b) {', evidence: '== converte tipos.', suggestion: 'Usar ===.', preExisting: false, ...changes,
+});
+test('saída de revisor: aceita achados sem impressão digital e recusa campos do script', () => {
+  assert.doesNotThrow(() => validateReviewerOutput({ reviewer: 'bugs', durationMs: 10, findings: [proposal()] }, 'bugs'));
+  assert.doesNotThrow(() => validateReviewerOutput({ reviewer: 'verifier', durationMs: 3, tokens: 50, findings: [] }, 'verifier'));
+  assert.throws(() => validateReviewerOutput({ reviewer: 'bugs', durationMs: 10, findings: [proposal({ fingerprint: fp('a') })] }, 'bugs'), /fingerprint/);
+  assert.throws(() => validateReviewerOutput({ reviewer: 'tests', durationMs: 10, findings: [] }, 'bugs'), /reviewer/);
+  assert.throws(() => validateReviewerOutput({ reviewer: 'bugs', findings: [] }, 'bugs'), /durationMs/);
+  assert.throws(() => validateReviewerOutput({ reviewer: 'bugs', durationMs: 1, findings: [proposal({ location: { path: '../fora.mjs', startLine: 1, endLine: 1 } })] }, 'bugs'), /path/);
+});
+test('resultado verificado: achados com revisor, descartes e verificações', () => {
+  const verified = { independence: 'isolated', checks: {}, findings: [{ ...proposal(), reviewer: 'bugs' }], dropped: [{ reviewer: 'tests', title: 'x', reason: 'não confirmado' }], verifications: [{ fingerprint: fp('a'), result: 'fixed' }] };
+  assert.doesNotThrow(() => validateVerified(verified));
+  assert.throws(() => validateVerified({ ...verified, independence: 'total' }), /independence/);
+  assert.throws(() => validateVerified({ ...verified, findings: [proposal()] }), /reviewer/);
+  assert.throws(() => validateVerified({ ...verified, verifications: [{ fingerprint: 'x', result: 'fixed' }] }), /verifications/);
+});
+
+test('trecho: encontrado com espaços e quebras diferentes; ausente não', () => {
+  const file = 'export function x(a, b) {\r\n  if (a == b) {\r\n    run();\r\n  }\r\n}\r\n';
+  assert.equal(quoteFound(file, 'if (a == b) {\n run();'), true);
+  assert.equal(quoteFound(file, 'if (a === b) {'), false);
+});
+test('pré-existente: trecho que contém linha adicionada pela mudança não é pré-existente', () => {
+  const diff = 'diff --git a/src/app.mjs b/src/app.mjs\n--- a/src/app.mjs\n+++ b/src/app.mjs\n@@ -1,2 +1,2 @@\n export const a = 1;\n-export const b = 2;\n+export const b = a == 2;\n';
+  const added = addedLines(diff);
+  assert.deepEqual(added.get('src/app.mjs'), ['export const b = a == 2;']);
+  assert.equal(touchedByChange(added, 'src/app.mjs', 'export const a = 1;\nexport const b = a == 2;'), true);
+  assert.equal(touchedByChange(added, 'src/app.mjs', 'export const a = 1;'), false);
+  assert.equal(touchedByChange(added, 'src/outro.mjs', 'export const b = a == 2;'), false);
 });

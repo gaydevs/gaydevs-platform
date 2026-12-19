@@ -42,6 +42,7 @@ NNN-waiver.json          dispensa de revisão faltante ou vencida
 
 - documentos: `{ artifact, path, contentHash }`, com o hash normalizado (D9);
 - `task-*` e `branch`: `{ baseCommit, headCommit, diffHash }`;
+- `staged`: `{ headCommit, diffHash }`, com o diff do índice;
 - `pr`: `{ number, baseSha, headSha, patchHash, incrementalFrom }`.
 
 ## Finding (achado)

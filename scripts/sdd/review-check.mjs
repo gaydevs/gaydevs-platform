@@ -1,9 +1,8 @@
 // Deterministic check, without AI, of which /sdd-review reviews the current spec
 // needs before a point of the flow. Exit code 2 means something blocks.
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { config, currentSddBranch, git, localSpecDirectory, main, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
-import { branchDiffHash, checkpoints, documentHash, evaluateStages, loadRecords, riskReduced } from './review-core.mjs';
+import { main } from './core.mjs';
+import { checkpoints, evaluateStages, loadRecords, riskReduced } from './review-core.mjs';
+import { currentScopes, initialRisk, reviewTarget, uncoveredTaskChanges } from './review-scope.mjs';
 
 function parseArguments(args) {
   const options = { stage: 'pr', json: false };
@@ -16,16 +15,6 @@ function parseArguments(args) {
     throw new Error(`Etapa desconhecida: ${options.stage}. Use plan, tasks, implement ou pr.`);
   }
   return options;
-}
-
-// The risk recorded when the marked spec first appeared on the branch history.
-function initialRisk(relativeSpec, fallback) {
-  const commits = git('log', '--reverse', '--format=%H', '--', relativeSpec).split('\n').filter(Boolean);
-  for (const commit of commits) {
-    const text = git('cat-file', '-p', `${commit}:${relativeSpec}`);
-    if (specMarker(text)) return specRisk(text);
-  }
-  return fallback;
 }
 
 function report(result, options) {
@@ -41,30 +30,23 @@ function report(result, options) {
 
 main(() => {
   const options = parseArguments(process.argv.slice(2));
-  const { issueNumber } = currentSddBranch();
-  const id = specIdForIssue(issueNumber);
-  const directory = localSpecDirectory(issueNumber);
-  if (!directory) throw new Error(`Spec ${id} não encontrada.`);
-  const specText = readFileSync(path.join(directory, 'spec.md'), 'utf8');
-  if (!specMarker(specText)) return report({ exempt: true, spec: id }, options);
+  const target = reviewTarget();
+  if (!target.marked) return report({ exempt: true, spec: target.id }, options);
 
-  const risk = specRisk(specText);
-  const relativeSpec = path.relative(root, path.join(directory, 'spec.md')).replaceAll('\\', '/');
-  const startRisk = initialRisk(relativeSpec, risk);
-  const current = {};
-  for (const artifact of ['spec', 'plan', 'tasks']) {
-    const file = path.join(directory, `${artifact}.md`);
-    if (existsSync(file)) current[artifact] = documentHash(readFileSync(file, 'utf8'));
-  }
-  current.branch = branchDiffHash(git, `origin/${config.baseBranch}`);
-
-  const { records, errors } = loadRecords(path.join(directory, 'reviews'));
+  const { risk } = target;
+  const startRisk = initialRisk(target);
+  const current = currentScopes(target);
+  const { records, errors } = loadRecords(target.reviews);
   const result = evaluateStages({ records, risk, current, until: options.stage, errors });
+  // Task reviews only warn, and only for code the branch changed after the last one.
+  if (risk !== 'low' && options.stage === 'pr' && uncoveredTaskChanges(records)) {
+    result.warnings.push('task: alterações sem revisão de task desde a última revisão de task');
+  }
   if (riskReduced(startRisk, risk)) {
     const scope = `${startRisk}->${risk}`;
     const waived = records.some(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'risk' && record.kind === 'risk-reduction' && record.coversScope === scope);
     if (!waived) result.blocking.push(`risk: redução de ${startRisk} para ${risk} sem decisão de gdev`);
   }
-  report({ exempt: false, spec: id, risk, initialRisk: startRisk, stage: options.stage, current, ...result }, options);
+  report({ exempt: false, spec: target.id, risk, initialRisk: startRisk, stage: options.stage, current, ...result }, options);
   if (result.blocking.length) process.exitCode = 2;
 });

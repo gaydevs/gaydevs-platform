@@ -44,26 +44,79 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
   - os achados existentes, com o estado derivado;
   - no `--pr`, os comentários e threads com marcador.
 - Imprime o manifesto em stdout.
+- Recusa `--spec`, `--plan` e `--tasks` em Low, porque a revisão de documentos
+  não existe nesse risco.
+- `--task` e `--branch` exigem a árvore sem alterações fora de commit (os
+  registros em `reviews/` não contam), para que o revisado seja um commit.
+- Escopo de cada modo:
+  - documentos: `{ artifact, path, contentHash }`;
+  - `--branch`: `{ baseCommit, headCommit, diffHash }`, com `baseCommit` igual a
+    `origin/develop` e o diff `origin/develop...HEAD`;
+  - `--task ID`: `{ baseCommit, headCommit, diffHash }`. `baseCommit` é o
+    `headCommit` da revisão de task anterior, se ele for ancestral de `HEAD`; senão,
+    `origin/develop`. O diff cobre só os arquivos que a branch altera, fora de
+    `specs/`, para que um merge de `develop` não entre na task. Sem diff, a task
+    não altera arquivos e o comando recusa;
+  - `--staged`: `{ headCommit, diffHash }` do `git diff --cached`.
+- Na Fase 2, `context/<revisor>.md` usa o prompt da árvore de trabalho, se
+  existir, e grava `bootstrap: false` e `touchesReviewer: false`. A leitura de
+  `origin/develop` chega com a T021.
+
+#### Pasta da rodada
+
+| Arquivo | Quem escreve | Conteúdo |
+|---|---|---|
+| `manifest.json` | `review-context` | `version`, `mode`, `stage`, `task?`, `spec`, `specDirectory`, `risk`, `reviewers`, `scope`, `files`, `record`, `bootstrap`, `touchesReviewer`, `createdAt`, `runDir` |
+| `context/<revisor>.md` | `review-context` | prompt, escopo, material e formato de saída |
+| `artifacts/<caminho>` ou `diff.patch` | `review-context` | documentos copiados ou o diff revisado |
+| `findings.json` | `review-context` | achados registrados: `fingerprint`, `state`, `stage`, `reviewer`, `severity`, `category`, `title`, `location`, `quote` |
+| `raw/<revisor>.json` | cada revisor, inclusive `triage` e `verifier` | `{ reviewer, durationMs, tokens?, findings }`. Cada achado tem `severity`, `category`, `title`, `location` (`{ path, startLine, endLine }` ou `{ path, section }`), `quote`, `evidence`, `suggestion`, `preExisting`, sem `fingerprint` nem `reviewer`. `triage` e `verifier` gravam `findings: []` |
+| `verified.json` | agente, depois de `triage` e `verifier` | `{ independence, checks, findings, dropped, verifications }`. `findings` traz os achados confirmados, cada um com `reviewer`; `dropped` traz `{ reviewer, title, reason }`; `verifications` traz `{ fingerprint, result: fixed \| still-present }` só de achados abertos |
+| `record.json` | `review-record` | cópia do registro gravado, ou o registro não versionado |
+
+Os arquivos dos revisores são validados de forma estrita: campo desconhecido,
+`fingerprint` vindo do modelo, revisor fora da rodada ou verificação de achado que
+não está aberto recusam a gravação inteira.
 
 ### `review-record.mjs --run DIR`
 
-- Lê `raw/` e o resultado de `triage` e `verifier` em `DIR`.
-- Confere cada `quote` no commit revisado e descarta, registrando o motivo, o que
-  não confere.
+- Lê `raw/` e `verified.json` em `DIR`. Recusa se faltar a saída de algum revisor
+  do manifesto.
+- Recusa se o conteúdo revisado mudou depois do contexto (escopo recalculado
+  diferente do manifesto).
+- Confere cada `quote` no conteúdo revisado (árvore de trabalho para documentos,
+  `headCommit` para código, índice para `--staged`) e descarta, registrando o
+  motivo, o que não confere.
 - Calcula as impressões digitais, remove duplicatas contra o estado derivado,
-  aplica as verificações, calcula a sequência e o `rN` e valida contra o schema.
-- Grava `specs/NNNNN-*/reviews/NNN-<etapa>-rN.json`, quando `record: true`.
-- Recusa a quarta rodada da etapa sem decisão de gdev posterior à terceira.
-- Imprime o resumo: achados novos, abertos e bloqueantes.
+  aplica as verificações, calcula a sequência e o `rN` e valida o registro.
+- Um achado cujo trecho contém linha adicionada pelo diff nunca é gravado como
+  pré-existente.
+- Grava `specs/NNNNN-*/reviews/NNN-<etapa>-rN.json`, quando `record: true`, sem
+  sobrescrever. Registros com erro em `reviews/` impedem a gravação.
+- Recusa uma nova rodada quando a etapa já tem 3 rodadas desde a última decisão
+  ou dispensa de gdev e ainda há achado aberto dela, como diz a spec ("se ainda
+  houver achados abertos"). Sem achado aberto, a rodada seguinte é permitida.
+- Imprime o resumo: achados novos, abertos, descartados e bloqueantes.
 
 ### `review-decide.mjs --fingerprint FP[,FP] --outcome dismissed|accepted-risk|reopen --reason TEXTO [--gdev LOGIN --human-approved]`
 
-- Sem `--gdev`, registra `actor: agent` e recusa achados altos ou de segurança.
-- Com `--gdev`, exige `--human-approved`.
+- Sem `--gdev`, registra `actor: agent` e recusa achados altos ou de segurança e
+  `accepted-risk`, que é sempre decisão de gdev.
+- Com `--gdev`, exige `--human-approved`, e `--human-approved` exige `--gdev`.
+- `dismissed` e `accepted-risk` só valem para achados abertos; `reopen`, só para
+  achados que não estão abertos.
 
 ### `review-decide.mjs --waive ETAPA --kind missing|stale --reason TEXTO --gdev LOGIN --human-approved`
 
-- Grava `NNN-waiver.json`, cobrindo o escopo atual.
+- Grava `NNN-waiver.json`, cobrindo o escopo atual. Vale para `spec`, `plan`,
+  `tasks` e `branch`. A dispensa de `pr` chega com a Fase 4.
+- `missing` exige que a etapa não tenha rodada; `stale`, que a última rodada
+  esteja vencida.
+
+### `review-decide.mjs --waive risk --kind risk-reduction --reason TEXTO --gdev LOGIN --human-approved`
+
+- Grava a dispensa da redução de risco, com `coversScope` `inicial->atual`
+  calculado pelo script. Recusa se o risco não foi reduzido.
 
 ### `review-check.mjs [--stage plan|tasks|implement|pr] [--json]`
 

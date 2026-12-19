@@ -1,7 +1,7 @@
 // Deterministic core of /sdd-review: hashes, fingerprints, review records and the
 // state derived from them. The model proposes findings; everything here is computed.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const sha256 = text => createHash('sha256').update(text, 'utf8').digest('hex');
@@ -29,9 +29,9 @@ export function documentHash(text) {
 
 // Review records are excluded, so recording a review never makes it stale.
 export const reviewsPathspec = ':(exclude,glob)specs/*/reviews/**';
+export const textHash = text => sha256(String(text).replace(/\r\n?/g, '\n'));
 export function branchDiffHash(git, base) {
-  const diff = git('diff', '--no-color', '--no-ext-diff', `${base}...HEAD`, '--', '.', reviewsPathspec);
-  return sha256(diff.replace(/\r\n?/g, '\n'));
+  return textHash(git('diff', '--no-color', '--no-ext-diff', `${base}...HEAD`, '--', '.', reviewsPathspec));
 }
 
 export function normalizeQuote(quote) {
@@ -172,7 +172,7 @@ export function loadRecords(directory) {
   return { records, errors };
 }
 
-const blocksAsHuman = finding => finding.severity === 'high' || finding.category === 'security';
+export const blocksAsHuman = finding => finding.severity === 'high' || finding.category === 'security';
 
 export function deriveFindings(records) {
   const findings = new Map();
@@ -248,18 +248,127 @@ export function evaluateStages({ records, risk, current, until, errors = [] }) {
   }
   const escalate = [];
   for (const stage of new Set(rounds.map(record => record.stage))) {
-    const resetAt = Math.max(0, ...records.filter(record =>
-      (record.schema === 'sdd-review/waiver@1' && record.stage === stage) ||
-      (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev' && record.fingerprints.some(id => derived.findings.get(id)?.stage === stage)),
-    ).map(record => record.sequence));
-    const count = rounds.filter(record => record.stage === stage && record.sequence > resetAt).length;
-    const open = [...derived.findings.values()].some(entry => entry.stage === stage && entry.state === 'open');
-    if (count >= maxRounds && open) {
+    if (roundState(records, stage, derived).exceeded) {
       escalate.push(stage);
       blocking.push(`${stage}: ${maxRounds} rodadas com achados abertos; peça a decisão de um gdev`);
     }
   }
   return { stages, blocking, warnings, escalate };
+}
+
+// Rounds count from the last gdev decision or waiver for the stage. The limit only
+// applies while the stage still has open findings (spec: "se ainda houver achados abertos").
+function roundState(records, stage, derived = deriveFindings(records)) {
+  const resetAt = Math.max(0, ...records.filter(record =>
+    (record.schema === 'sdd-review/waiver@1' && record.stage === stage) ||
+    (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev' && record.fingerprints.some(id => derived.findings.get(id)?.stage === stage)),
+  ).map(record => record.sequence));
+  const count = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === stage && record.sequence > resetAt).length;
+  const open = [...derived.findings.values()].some(entry => entry.stage === stage && entry.state === 'open');
+  return { count, exceeded: count >= maxRounds && open };
+}
+export function nextRound(records, stage) {
+  const { count, exceeded } = roundState(records, stage);
+  return { round: count + 1, exceeded };
+}
+
+// Every numbered file counts, valid or not, so a new record never reuses a number.
+export function nextSequence(names) {
+  return Math.max(0, ...names.map(name => /^(\d{3,})-/.exec(name)).filter(Boolean).map(match => Number(match[1]))) + 1;
+}
+export const recordFileName = record => record.schema === 'sdd-review/round@1'
+  ? `${pad(record.sequence)}-${record.stage}-r${record.round}.json`
+  : `${pad(record.sequence)}-${record.schema === 'sdd-review/decision@1' ? 'decision' : 'waiver'}.json`;
+
+// Records are immutable: the sequence is taken at write time and the file is never overwritten.
+export function writeRecord(directory, build) {
+  const { records, errors } = loadRecords(directory);
+  if (errors.length) throw new Error(`Corrija os registros de revisão antes de gravar:\n- ${errors.join('\n- ')}`);
+  const sequence = nextSequence(existsSync(directory) ? readdirSync(directory) : []);
+  const record = validateRecord(build({ records, sequence }), 'novo registro');
+  mkdirSync(directory, { recursive: true });
+  const name = recordFileName(record);
+  writeFileSync(path.join(directory, name), `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx' });
+  return { name, record };
+}
+
+const documentReviewers = { spec: ['spec-fidelity', 'spec-quality'], plan: ['plan'], tasks: ['tasks'] };
+const codeReviewers = { low: ['general'], medium: ['general', 'bugs', 'acceptance', 'tests'], high: ['general', 'bugs', 'acceptance', 'tests', 'security'] };
+export function reviewersFor(mode, risk) {
+  check(severities.includes(risk), `Risco inválido: ${risk}`);
+  if (documentReviewers[mode]) {
+    check(risk !== 'low', `--${mode} não roda em Low Risk: a revisão de documentos só existe em Medium e High.`);
+    return [...documentReviewers[mode], 'triage', 'verifier'];
+  }
+  if (mode === 'task') return ['general', 'verifier'];
+  check(['branch', 'staged', 'pr'].includes(mode), `Modo desconhecido: ${mode}`);
+  const reviewers = [...codeReviewers[risk], ...(mode === 'pr' ? ['pr-threads'] : [])];
+  return [...reviewers, ...(risk === 'low' ? [] : ['triage']), 'verifier'];
+}
+
+// Paths come from model output: keep them relative and inside the repository.
+const isRepoPath = value => isText(value) && !path.isAbsolute(value) && !/^[a-zA-Z]:/.test(value) && !value.replaceAll('\\', '/').split('/').includes('..');
+const proposalFields = ['severity', 'category', 'title', 'location', 'quote', 'evidence', 'suggestion', 'preExisting'];
+function validateProposal(item, where, extra = []) {
+  check(isObject(item), `${where}: achado deve ser objeto`);
+  onlyFields(item, [...proposalFields, ...extra], where);
+  check(isObject(item.location) && isRepoPath(item.location.path), `${where}: location.path deve ser um caminho relativo do repositório`);
+  onlyFields(item.location, ['path', 'startLine', 'endLine', 'section'], `${where}: location`);
+  validateFinding({ ...item, fingerprint: 'f'.repeat(20), reviewer: item.reviewer ?? 'model' }, where);
+}
+export function validateReviewerOutput(output, reviewer) {
+  const where = `raw/${reviewer}.json`;
+  check(isObject(output), `${where}: deve ser objeto JSON`);
+  onlyFields(output, ['reviewer', 'durationMs', 'tokens', 'findings'], where);
+  check(output.reviewer === reviewer, `${where}: reviewer deve ser ${reviewer}`);
+  check(isCount(output.durationMs), `${where}: durationMs obrigatório`);
+  check(output.tokens === undefined || isCount(output.tokens), `${where}: tokens inválido`);
+  check(Array.isArray(output.findings), `${where}: findings deve ser lista`);
+  output.findings.forEach((item, i) => validateProposal(item, `${where}: findings[${i}]`));
+  return output;
+}
+export function validateVerified(output) {
+  const where = 'verified.json';
+  check(isObject(output), `${where}: deve ser objeto JSON`);
+  onlyFields(output, ['independence', 'checks', 'findings', 'dropped', 'verifications'], where);
+  check(['isolated', 'reduced'].includes(output.independence), `${where}: independence deve ser isolated ou reduced`);
+  check(isObject(output.checks), `${where}: checks deve ser objeto`);
+  check(Array.isArray(output.findings), `${where}: findings deve ser lista`);
+  output.findings.forEach((item, i) => {
+    check(isText(item?.reviewer), `${where}: findings[${i}]: reviewer obrigatório`);
+    validateProposal(item, `${where}: findings[${i}]`, ['reviewer']);
+  });
+  check(Array.isArray(output.dropped), `${where}: dropped deve ser lista`);
+  output.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason) && Object.keys(item).length === 3, `${where}: dropped[${i}] inválido`));
+  check(Array.isArray(output.verifications), `${where}: verifications deve ser lista`);
+  output.verifications.forEach((item, i) => check(isObject(item) && isFingerprint(item.fingerprint) && ['fixed', 'still-present'].includes(item.result) && Object.keys(item).length === 2, `${where}: verifications[${i}] inválida`));
+  return output;
+}
+
+export const quoteFound = (text, quote) => normalizeQuote(text).includes(normalizeQuote(quote));
+
+// Lines added by a unified diff, per file. A quote containing one of them was touched
+// by the change, so it can never be pre-existing.
+export function addedLines(diff) {
+  const added = new Map();
+  let file = null;
+  for (const line of String(diff).replace(/\r\n?/g, '\n').split('\n')) {
+    if (line.startsWith('+++ ')) { file = line === '+++ /dev/null' ? null : line.slice(4).replace(/^b\//, ''); continue; }
+    if (line.startsWith('diff --git ')) { file = null; continue; }
+    if (file && line.startsWith('+')) {
+      const text = normalizeQuote(line.slice(1));
+      if (text) added.set(file, [...(added.get(file) ?? []), text]);
+    }
+  }
+  return added;
+}
+// Compared line by line, and only lines with letters or digits: a lone "}" must not
+// mark half the file as changed. A false "touched" only keeps a finding blocking.
+export function touchedByChange(added, file, quote) {
+  const lines = added.get(file) ?? [];
+  return String(quote).replace(/\r\n?/g, '\n').split('\n').map(normalizeQuote)
+    .filter(line => /[\p{L}\p{N}]/u.test(line))
+    .some(part => lines.some(line => line.includes(part)));
 }
 
 const riskOrder = { low: 0, medium: 1, high: 2 };
