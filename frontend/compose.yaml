@@ -16,7 +16,7 @@ services:
     image: gaydevs-frontend-dev
     ports:
       # Em todas as interfaces, como o Vite local, para testar pelo celular na LAN.
-      - "5173:5173"
+      - "${FRONTEND_PORT:-5173}:5173"
     volumes:
       - .:/app
       # Binários do Linux ficam isolados da pasta do host.
