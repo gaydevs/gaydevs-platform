@@ -287,6 +287,14 @@ o proxy do Vite já aponta para `localhost:8000`.
   `:5173`, no `SANCTUM_STATEFUL_DOMAINS`, para o login por cookie funcionar. O
   aparelho precisa resolver o nome (DNS ou mDNS); senão use o IP. O MySQL
   continua só em `127.0.0.1`. Libere as portas 5173 e 8000 no firewall, se houver.
+- **Candidatura:** a tela `/gdevs/apply` só abre com um WhatsApp de suporte
+  válido (`WHATSAPP_SUPPORT`, vazio no `.env.example`); o compose usa um número
+  fictício (`+5511900000000`), que o `.env` pode substituir. Fora do Docker, defina
+  essa variável para a tela carregar.
+- **Banco compartilhado:** o SQLite fica em `backend/database/database.sqlite`, no
+  bind mount. Dois ambientes apontando para a mesma pasta (por exemplo, dois
+  projetos Compose) usam o mesmo arquivo e podem dar `database is locked`; suba
+  um só ou defina `SQLITE_DATABASE` (caminho dentro do contêiner) em um deles.
 - **Permissões:** a imagem usa UID/GID 1000 por padrão. Em Linux com outro
   usuário, defina `HOST_UID` e `HOST_GID` (por exemplo
   `HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up --build`).

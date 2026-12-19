@@ -25,6 +25,11 @@ x-backend: &backend
     # Nomes e IPs da máquina usados para abrir o frontend pela rede, separados por vírgulas
     # (ex.: LAN_HOSTS=minha-maquina,192.168.0.10). Entram no SANCTUM_STATEFUL_DOMAINS.
     LAN_HOSTS: ${LAN_HOSTS:-}
+    # A tela de candidatura só abre com um WhatsApp de suporte válido (ApplicationAvailability);
+    # o .env.example o deixa vazio. Número fictício de desenvolvimento, substituível no .env.
+    WHATSAPP_SUPPORT: ${WHATSAPP_SUPPORT:-+5511900000000}
+    # Caminho de um SQLite alternativo (dentro do contêiner); vazio usa database/database.sqlite.
+    SQLITE_DATABASE: ${SQLITE_DATABASE:-}
     # Além de storage/logs/laravel.log, envia o log ao stdout/stderr do contêiner
     # (`docker compose logs -f app`), onde aparece o OTP.
     LOG_STACK: single,stderr
@@ -38,14 +43,14 @@ services:
     <<: *backend
     ports:
       # Em todas as interfaces, como o Vite, para acessar a API pela rede (HTTP, sem TLS).
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     environment:
       <<: *backend-env
       APP_BOOTSTRAP: "1"
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/ping') === 'pong' ? 0 : 1);"]
-      interval: 5s
-      timeout: 5s
+      interval: 10s
+      timeout: 10s
       retries: 60
       start_period: 5s
     depends_on:
@@ -61,7 +66,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1.35.1
     ports:
-      - "8025:8025"
+      - "${MAILPIT_PORT:-8025}:8025"
 
   mysql:
     profiles: ["mysql"]

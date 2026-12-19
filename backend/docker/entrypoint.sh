@@ -16,8 +16,13 @@ if getent hosts mysql >/dev/null 2>&1; then
     echo "[docker] Banco: MySQL (serviço mysql)"
 else
     export DB_CONNECTION=sqlite
-    unset DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD
-    echo "[docker] Banco: SQLite (database/database.sqlite)"
+    unset DB_HOST DB_PORT DB_USERNAME DB_PASSWORD
+    if [ -n "${SQLITE_DATABASE:-}" ]; then
+        export DB_DATABASE="$SQLITE_DATABASE"
+    else
+        unset DB_DATABASE
+    fi
+    echo "[docker] Banco: SQLite (${SQLITE_DATABASE:-database/database.sqlite})"
 fi
 
 # E-mail: com o serviço `mailpit` na rede, o app envia por SMTP para ele (interface web em
@@ -49,7 +54,7 @@ if [ "${APP_BOOTSTRAP:-0}" = "1" ]; then
     [ -f vendor/autoload.php ] || composer install --no-interaction --prefer-dist
     grep -q '^APP_KEY=.\+' .env || php artisan key:generate --ansi
     if [ "$DB_CONNECTION" = "sqlite" ]; then
-        touch database/database.sqlite
+        touch "${SQLITE_DATABASE:-database/database.sqlite}"
     fi
     php artisan migrate --seed --force
 fi
