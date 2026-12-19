@@ -7,7 +7,7 @@
 // Usa um projeto Compose próprio (gaydevs-smoke) e portas diferentes das padrão, então pode rodar
 // ao lado de um `docker compose up` em uso. Exige Docker com Compose 2.20+ e Node 20+; não é
 // executado no CI. A porta 9003 do host precisa estar livre (o teste do Xdebug escuta nela).
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -21,7 +21,7 @@ const args = new Set(process.argv.slice(2));
 const withMysql = args.has('--mysql');
 const keep = args.has('--keep');
 
-const ports = { api: 18000, frontend: 15173, mailpit: 18025, mysql: 13306, adminer: 18080, links: 18088, xdebug: 9003 };
+const ports = { api: 18000, frontend: 15173, mailpit: 18025, mysql: 13306, adminer: 38080, links: 38088, xdebug: 9003 };
 const lanHost = 'smoke.test';
 const project = 'gaydevs-smoke';
 const env = {
@@ -203,6 +203,8 @@ test('o Xdebug conecta ao IDE só com XDEBUG_TRIGGER e usa o caminho mapeado no 
       server.listen(9003, '0.0.0.0', resolve);
     });
     try {
+      // O comando precisa rodar sem bloquear este processo: o listener fica aqui e, com o Xdebug
+      // conectado, o PHP espera a resposta do IDE (que nunca vem) até o `timeout` do contêiner.
       run();
       await new Promise(resolve => setTimeout(resolve, waitMs));
     } finally {
@@ -211,11 +213,12 @@ test('o Xdebug conecta ao IDE só com XDEBUG_TRIGGER e usa o caminho mapeado no 
     return received;
   }
 
-  const withTrigger = await listen(() => docker(['exec', '-T', '-e', 'XDEBUG_TRIGGER=1', 'app', 'php', '/app/artisan', '--version']), 1_500);
+  const dockerAsync = argv => spawn(dockerBin, ['compose', '-p', project, ...argv], { cwd: root, env, stdio: 'ignore' });
+  const withTrigger = await listen(() => dockerAsync(['exec', '-T', '-e', 'XDEBUG_TRIGGER=1', 'app', 'timeout', '5', 'php', '/app/artisan', '--version']), 3_000);
   assert.match(withTrigger, /fileuri="file:\/\//, 'o Xdebug não conectou com XDEBUG_TRIGGER');
   assert.ok(withTrigger.includes(`fileuri="file://${containerPath}/`), `fileuri fora de ${containerPath}: ${withTrigger.slice(0, 300)}`);
 
-  const withoutTrigger = await listen(() => docker(['exec', '-T', 'app', 'php', '/app/artisan', '--version']), 1_500);
+  const withoutTrigger = await listen(() => dockerAsync(['exec', '-T', 'app', 'timeout', '5', 'php', '/app/artisan', '--version']), 3_000);
   assert.equal(withoutTrigger, '', 'o Xdebug conectou sem XDEBUG_TRIGGER');
 });
 

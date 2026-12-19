@@ -32,7 +32,7 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] REQ-012: IP da LAN e nome de máquina (`LAN_HOSTS`) abrem o frontend e o pedido de OTP retorna 202 por esses hosts; API responde em `<ip>:8000`.
 - [x] REQ-013/015: 55 testes de candidatura passam no contêiner (`ApplicationAuthTest`, `ApplicationPlatformTest`).
 - [x] Fluxos principais testados por luvittor no ambiente Docker em 2026-12-19: candidatura, aprovação de candidatura e enquetes (criar, votar e encerrar), todos funcionando (relato do gdev; sem detalhes adicionais registrados).
-- [ ] REQ-014: smoke test `scripts/docker/smoke.mjs` executado ao lado de um ambiente em uso.
+- [x] REQ-019: `node scripts/docker/smoke.mjs` executado em 2026-12-19, com o ambiente em uso parado: 9 testes passaram e 1 (MySQL, só com `--mysql`) foi ignorado. A execução ao lado de um ambiente em uso (REQ-014) não foi repetida depois dos ajustes.
 - [ ] Perfil "Listen for Xdebug (Docker)" conectando ao VS Code (verificação do gdev).
 - [ ] Criar o PR para `develop` e obter a revisão de outro gdev.
 
