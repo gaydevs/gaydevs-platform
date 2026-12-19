@@ -6,7 +6,7 @@
 |---|---|
 | `.agents/skills/sdd-review/SKILL.md` | canônica: lida pelo Codex e por qualquer agente compatível com Agent Skills |
 | `.agents/skills/sdd-review/reviewers/<id>.md` | um prompt por revisor (`general`, `bugs`, `acceptance`, `tests`, `security`, `pr-threads`, `spec-fidelity`, `spec-quality`, `plan`, `tasks`, `triage`, `verifier`) |
-| `.agents/skills/sdd-review/schemas/*.json` | schemas de round, finding, decision e waiver |
+| `scripts/sdd/review-core.mjs` | validadores de round, finding, decision e waiver (formato no data-model) |
 | `.agents/skills/sdd-review/PROVENANCE.md` | fontes, versões e licenças |
 | `.claude/skills/sdd-review/SKILL.md` | ponteiro para a skill canônica, com o mesmo `name`/`description` |
 
@@ -65,7 +65,13 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
 
 - Grava `NNN-waiver.json`, cobrindo o escopo atual.
 
-### `review-check.mjs [--stage ETAPA] [--json]`
+### `review-check.mjs [--stage plan|tasks|implement|pr] [--json]`
+
+- `--stage` indica o ponto do fluxo que vai começar e verifica as etapas
+  anteriores a ele. O padrão é `pr`. A etapa `pr` (revisão do PR atual) é
+  avaliada pelo `pr-check.mjs`, no PR.
+- Uma redução de risco é liberada por uma dispensa com `stage: risk`,
+  `kind: risk-reduction` e `coversScope` `inicial->atual`.
 
 - Determinístico e sem IA. Lê a spec (marcação, risco), `reviews/` e o estado do
   git.

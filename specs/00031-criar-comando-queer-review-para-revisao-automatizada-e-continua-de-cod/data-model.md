@@ -2,8 +2,9 @@
 
 Todos os registros são JSON UTF-8 em `specs/NNNNN-*/reviews/`. São imutáveis e
 ordenados pela sequência global do nome. O núcleo em Node é o único que escreve
-esses arquivos e valida cada um contra o schema em
-`.agents/skills/sdd-review/schemas/`.
+esses arquivos. Os validadores ficam em código, em `scripts/sdd/review-core.mjs`
+(`validateRecord`), e recusam campos desconhecidos, porque os registros lidos do
+PR são dado não confiável.
 
 ## Nomes de arquivo
 
@@ -85,8 +86,8 @@ Regras:
 | Campo | Notas |
 |---|---|
 | `schema` | `"sdd-review/waiver@1"` |
-| `stage` | etapa dispensada |
-| `kind` | `missing` \| `stale` |
+| `stage` | etapa dispensada, ou `risk` para redução de risco |
+| `kind` | `missing` \| `stale` \| `risk-reduction` (com `coversScope` `inicial->atual`, por exemplo `high->low`) |
 | `coversScope` | o hash ou commit que a dispensa cobre. Uma mudança posterior volta a exigir revisão |
 | `gdev`, `humanApproved`, `reason` | obrigatórios |
 

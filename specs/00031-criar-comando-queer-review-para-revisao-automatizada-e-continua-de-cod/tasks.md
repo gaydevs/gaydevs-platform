@@ -17,36 +17,53 @@ Convenções:
 
 ## Fase 1 — Núcleo e schemas
 
-- [ ] T001 [P] Criar os schemas `round`, `finding`, `decision` e `waiver` em
+- [x] T001 [P] Criar os schemas `round`, `finding`, `decision` e `waiver` em
   `.agents/skills/sdd-review/schemas/`, conforme o data-model.
-- [ ] T002 [P] Criar um validador de schema mínimo, sem dependências, para o
+  Ajuste técnico: o formato virou validadores em código (`validateRecord` em
+  `scripts/sdd/review-core.mjs`), sem arquivos JSON Schema. Isso evita duplicar o
+  formato e manter um validador genérico. O formato está documentado no
+  data-model, e o waiver ganhou `stage: risk` / `kind: risk-reduction`.
+- [x] T002 [P] Criar um validador de schema mínimo, sem dependências, para o
   subconjunto usado pelos schemas, em `scripts/sdd/review-schema.mjs`. Incluir
   testes de documentos válidos, inválidos e campos desconhecidos em
   `scripts/sdd/review-core.test.mjs`.
-- [ ] T003 Testes e funções em `core.mjs`:
+  Feito como `validateRecord` em `review-core.mjs` (ver T001), com testes de
+  válidos, malformados e campos desconhecidos em `review-core.test.mjs`.
+- [x] T003 Testes e funções em `core.mjs`:
   - `specMarker()`;
   - `specRisk()`, que lê `Risk:` e `Fast-track risk:` e vale High quando há
     marcação sem risco;
   - normalização de documento (ignora `Estado:`, a seção de aprovação e o estado
     das caixas);
   - normalização de trecho e impressão digital (D2, D9).
-- [ ] T004 Testes e funções de leitura de `specs/*/reviews/`:
+
+  `specMarker`/`specRisk` ficaram em `core.mjs`, porque são compartilhadas com
+  `from-issue`, `fast-track` e `pr-check`. As funções específicas da revisão
+  ficaram em `scripts/sdd/review-core.mjs`.
+- [x] T004 Testes e funções de leitura de `specs/*/reviews/`:
   - ordenação pela sequência e detecção de sequência repetida;
   - validação contra o schema;
   - estado derivado dos achados (open, fixed, dismissed-by-agent,
     decided-by-gdev, pre-existing, reabertura), conforme o data-model.
-- [ ] T005 Testes e função da matriz de revisões exigidas por risco e etapa,
+- [x] T005 Testes e função da matriz de revisões exigidas por risco e etapa,
   incluindo "task só exigida quando altera arquivos" e "task só gera aviso no CI".
-- [ ] T006 Testes e funções para saber se uma revisão venceu:
+  A matriz marca `task` como aviso. A detecção de quais tasks alteram arquivos
+  depende do intervalo encadeado de commits e fica com a T011.
+- [x] T006 Testes e funções para saber se uma revisão venceu:
   - hash normalizado de documento;
   - hash do diff de `--task`/`--branch` (git), excluindo `specs/*/reviews/`;
   - comparação com o escopo da rodada e cobertura por dispensa (`coversScope`).
-- [ ] T007 Testes e detecção de redução de risco: valor atual comparado com a
+- [x] T007 Testes e detecção de redução de risco: valor atual comparado com a
   primeira versão da spec na branch, liberado só por decisão de gdev.
-- [ ] T008 Implementar `scripts/sdd/review-check.mjs` (`--stage`, `--json`,
+- [x] T008 Implementar `scripts/sdd/review-check.mjs` (`--stage`, `--json`,
   código 2 em bloqueio, isenção sem marcação), com testes CLI na sandbox em
   `scripts/sdd/review-check.test.mjs`.
-- [ ] T009 Rodar a suíte completa e registrar o resultado.
+  Usa `git cat-file -p` em vez de `git show`, porque a guarda da sandbox libera
+  só operações de Git somente leitura já conhecidas. A guarda não foi alterada.
+- [x] T009 Rodar a suíte completa e registrar o resultado.
+  2026-12-19: `node scripts/sdd/test.mjs` → 157 testes, 157 pass, 0 fail.
+  Os testes novos são 4 em `core.test.mjs`, 24 em `review-core.test.mjs` e 9 em
+  `review-check.test.mjs`.
 
 ## Fase 2 — Registro e decisões
 
