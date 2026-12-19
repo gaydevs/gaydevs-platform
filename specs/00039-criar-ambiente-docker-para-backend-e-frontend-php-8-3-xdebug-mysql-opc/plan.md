@@ -30,6 +30,8 @@ Ambiente de desenvolvimento em contêineres, opcional, sem alterar código da ap
 
 **Grupos paralelos**: cada checkout é um projeto Compose (nome da pasta) com rede e volumes próprios, e as portas são variáveis (`API_PORT`, `FRONTEND_PORT`, `MAILPIT_PORT`, `MYSQL_PORT`, `XDEBUG_PORT`). `FRONTEND_PORT` também entra no `SANCTUM_STATEFUL_DOMAINS` dos hosts de `LAN_HOSTS`, e `XDEBUG_CONFIG=client_port=...` muda a porta do Xdebug. O SQLite fica no bind mount do checkout; um segundo grupo no mesmo checkout usa `SQLITE_DATABASE`.
 
+**Administrador e interface do banco**: `DevelopmentUserSeeder` ganha `admin.gdev@admin.test` com `member_type=admin` (o teste do seeder passa a esperar 11 usuários); o serviço `adminer` (imagem `adminer:5`, mesma UID do host para gravar no SQLite, plugin local `docker/adminer/sqlite-sem-senha.php` que só dispensa a senha no driver SQLite) fica na porta `ADMINER_PORT`. Alternativas descartadas: `sqlite-web` (só SQLite, imagem antiga) e phpMyAdmin (só MySQL).
+
 **Frontend (`frontend/Dockerfile`, `frontend/compose.yaml`, `frontend/docker/entrypoint.sh`, `frontend/vite.config.ts`)**
 
 - Imagem `node:24.15.0-bookworm-slim`, igual ao `.nvmrc`. O usuário `node` assume o UID/GID do host. `node_modules` fica em volume nomeado, isolado do host, e o entrypoint roda `npm ci` quando o hash do `package-lock.json` muda.

@@ -16,6 +16,7 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] T010 Tornar o `Secure` do cookie `gdev_applicant` configurável (`APPLICATION_COOKIE_SECURE`), com bloqueio em produção, testes e documentação (aguardando aprovação).
 - [x] T011 Mover as variáveis de desenvolvimento do servidor do Compose para o entrypoint, para que `exec`/testes rodem com `APP_ENV=testing` (aguardando aprovação).
 - [x] T012 Suporte a grupos paralelos: portas por variável, `FRONTEND_PORT` no Sanctum e `XDEBUG_PORT` (aguardando aprovação).
+- [x] T013 Criar o administrador de desenvolvimento no seed e o serviço Adminer, com documentação (aguardando aprovação).
 - [x] T007 Documentar o uso nos READMEs da raiz, do `backend/` e do `frontend/`, incluindo Compose 2.20 como mínimo.
 
 ## Validação

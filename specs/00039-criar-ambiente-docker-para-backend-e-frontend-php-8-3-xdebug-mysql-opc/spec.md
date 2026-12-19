@@ -1,7 +1,7 @@
 # 00039 — Criar ambiente Docker para backend e frontend (PHP 8.3, Xdebug, MySQL opcional e Node 24)
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/39
-Estado: aprovada por luvittor em 2026-12-19; alterações de escopo anteriores (acesso pela rede, REQ-012, e Mailpit no REQ-005) aprovadas por luvittor em 2026-12-19; cookie da candidatura, grupos paralelos e testes no contêiner (REQ-013 a REQ-015) solicitados em 2026-12-19 e aguardando aprovação.
+Estado: aprovada por luvittor em 2026-12-19; alterações de escopo anteriores (acesso pela rede, REQ-012, e Mailpit no REQ-005) aprovadas por luvittor em 2026-12-19; cookie da candidatura, grupos paralelos e testes no contêiner (REQ-013 a REQ-015) e administrador de desenvolvimento e interface do banco (REQ-016 e REQ-017) solicitados em 2026-12-19 e aguardando aprovação.
 
 ## Problema e objetivo
 
@@ -39,6 +39,8 @@ Fora do escopo: Dev Container/Codespaces, imagens ou contêineres de produção,
 - REQ-010: Arquivos criados pelos contêineres na pasta do projeto pertencem ao usuário do host (UID/GID configurável).
 - REQ-011: Nenhum segredo real é versionado; credenciais do MySQL de desenvolvimento são descartáveis e a porta do MySQL fica restrita ao loopback.
 - REQ-013: O cookie `gdev_applicant` é `Secure` por padrão; `APPLICATION_COOKIE_SECURE=false` remove só o `Secure` (mantendo `HttpOnly` e `SameSite=Lax`) e a sessão do candidato continua funcionando; com o atributo desligado em produção, `GET /applications/config` devolve `enabled: false`. No contêiner de desenvolvimento a candidatura completa (iniciar, OTP, verificar e continuar) funciona por IP ou nome de máquina em HTTP.
+- REQ-016: O seed de desenvolvimento cria um administrador (`admin.gdev@admin.test`, ativo, `member_type=admin`), de forma idempotente, que revisa candidaturas; nunca em produção.
+- REQ-017: O compose do backend sobe uma interface web do banco (Adminer, `ADMINER_PORT`, padrão 8080) que abre o SQLite local sem senha e o MySQL do profile com as credenciais descartáveis, sem alterar o app.
 - REQ-014: Dois checkouts diferentes sobem em paralelo, no mesmo computador, com portas distintas (`API_PORT`, `FRONTEND_PORT`, `MAILPIT_PORT`, `MYSQL_PORT`, `XDEBUG_PORT`) e sem interferir um no outro, incluindo o banco SQLite; `SQLITE_DATABASE` isola o banco de um segundo grupo no mesmo checkout.
 - REQ-015: `docker compose exec app composer test` passa dentro do contêiner, com `APP_ENV=testing` e sem herdar as variáveis do servidor de desenvolvimento.
 - REQ-012: Outro aparelho da rede abre `http://<ip>:5173/gaydevs/platform/` e a API em `http://<ip>:8000/ping` por HTTP; com `LAN_HOSTS` informando um nome de máquina, o frontend também abre por esse nome e o pedido de OTP por esse host é aceito.

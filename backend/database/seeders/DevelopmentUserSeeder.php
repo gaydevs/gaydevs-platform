@@ -2,12 +2,13 @@
 
 namespace Database\Seeders;
 
+use App\Enums\MemberType;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class DevelopmentUserSeeder extends Seeder
 {
-    /** @var array<int, array{name: string, email: string, status: string}> */
+    /** @var array<int, array{name: string, email: string, status: string, member_type?: MemberType}> */
     private const USERS = [
         [
             'name' => 'Alex Monteiro',
@@ -59,6 +60,13 @@ class DevelopmentUserSeeder extends Seeder
             'email' => 'joao.devops@devops.test',
             'status' => User::STATUS_ACTIVE,
         ],
+        // Administrador de desenvolvimento: revisa candidaturas em /applicants (login por OTP).
+        [
+            'name' => 'Admin Gdev',
+            'email' => 'admin.gdev@admin.test',
+            'status' => User::STATUS_ACTIVE,
+            'member_type' => MemberType::ADMIN,
+        ],
     ];
 
     public function run(): void
@@ -70,7 +78,11 @@ class DevelopmentUserSeeder extends Seeder
         foreach (self::USERS as $user) {
             User::query()->updateOrCreate(
                 ['email' => $user['email']],
-                ['name' => $user['name'], 'status' => $user['status']],
+                [
+                    'name' => $user['name'],
+                    'status' => $user['status'],
+                    'member_type' => $user['member_type'] ?? MemberType::MEMBER,
+                ],
             );
         }
     }

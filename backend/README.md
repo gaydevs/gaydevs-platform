@@ -74,8 +74,9 @@ Substitua `192.168.15.90` pelo IPv4 do computador na rede atual. No Windows,
 consulte-o com `ipconfig`. O backend pode continuar em `127.0.0.1:8000`, pois
 o celular acessa a API pelo proxy do Vite.
 
-O seed padrão só roda quando `DEVELOPMENT_SEED_ENABLED=true`, cria dez usuários
-fictícios em domínios `.test` distintos (nove ativos e um não ativo) e pode ser
+O seed padrão só roda quando `DEVELOPMENT_SEED_ENABLED=true`, cria onze usuários
+fictícios em domínios `.test` distintos (nove ativos e um não ativo entre os
+membros, mais o administrador `admin.gdev@admin.test`, que revisa candidaturas) e pode ser
 repetido sem duplicar registros. Para usar um MySQL local no backend, configure
 `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e
 `DB_PASSWORD` no ambiente local e execute:
@@ -294,6 +295,15 @@ o proxy do Vite já aponta para `localhost:8000`.
   e o navegador o descarta em HTTP fora de `localhost`; o contêiner define
   `APPLICATION_COOKIE_SECURE=false` (só para o servidor, e o `.env` prevalece), e
   em produção esse valor deixa o cadastro indisponível.
+- **Administrador e candidaturas de teste:** o seed cria o administrador
+  `admin.gdev@admin.test` (login por OTP, lido no Mailpit) para revisar candidaturas em
+  `/applicants`. Para ter candidaturas em todos os estados, rode
+  `docker compose exec app php artisan db:seed --class=ApplicantDemoSeeder` (só em
+  ambiente local; repetir substitui os dados de demonstração).
+- **Interface do banco (Adminer):** `http://localhost:8080` (`ADMINER_PORT`). SQLite:
+  abra `http://localhost:8080/?sqlite=&username=&db=/app/database/database.sqlite` e clique
+  em Login, sem senha. MySQL (profile `mysql`): `http://localhost:8080/?server=mysql&username=gaydevs&db=gaydevs`,
+  senha `gaydevs` (as credenciais descartáveis do compose). Aceita edição direta dos dados.
 - **Grupos paralelos (várias issues ao mesmo tempo):** cada pasta é um projeto Compose
   isolado, então use um worktree por issue (`git worktree add`) e portas diferentes:
   `API_PORT`, `FRONTEND_PORT`, `MAILPIT_PORT`, `MYSQL_PORT` e `XDEBUG_PORT`
