@@ -22,6 +22,9 @@ Em Linux, use um pacote `php8.3` compatível com a distribuição. No macOS, use
 o PHP 8.3 do Homebrew. O `composer.lock` é resolvido com
 `config.platform.php=8.3.30`, a mesma versão da produção.
 
+Sem PHP instalado, ou para não configurar a máquina, use o
+[ambiente Docker](#desenvolvimento-com-docker): só o Docker é necessário.
+
 ## Desenvolvimento local
 
 ```powershell
@@ -85,8 +88,8 @@ e-mails, nomes ou telefones reais no repositório.
 
 O que o seed cria, nesta ordem (todas as tabelas ficam com dados):
 
-- **Admins** fictícios fixos: `admin@local.test` ("Admin Dev", o mais fácil de achar: digite
-  "admin" na tela de login), `marcelo.admin@admin.test`, `ricardo.admin@gestao.test` e
+- **Admins** fictícios fixos: `admin.gdev@admin.test` ("Admin Gdev", o mais fácil de achar: digite
+  "admin" na tela de login), `marcelo.admin@diretoria.test`, `ricardo.admin@gestao.test` e
   `sergio.admin@comunidade.test` (este inativo).
 - **Membros de teste** em domínios `.test` distintos (ativos e inativos), todos com nomes
   masculinos fictícios, e os membros que nascem das candidaturas aprovadas.
@@ -106,8 +109,9 @@ O que o seed cria, nesta ordem (todas as tabelas ficam com dados):
   antiga encerrada com votos sem membro, como os dados legados.
 
 Os seeds só rodam com `APP_ENV=local` e recusam qualquer outro ambiente. Também exigem
-`DEVELOPMENT_SEED_ENABLED=true` (já é o padrão do `.env.example`) no comando padrão; os seeders
-chamados direto com `--class` não verificam essa chave e também substituem dados. Podem ser repetidos com
+`DEVELOPMENT_SEED_ENABLED=true` (já é o padrão do `.env.example`) no comando padrão e no
+`DevelopmentUserSeeder`; `ApplicantDemoSeeder`, `DevelopmentActivitySeeder` e
+`DevelopmentPollSeeder`, chamados direto com `--class`, não verificam essa chave e também substituem dados. Podem ser repetidos com
 `php artisan db:seed`, sem duplicar dados: o tráfego do seed, as candidaturas de demonstração e
 as enquetes desse seed são recriados, e o restante é atualizado por e-mail. O deploy nunca
 executa seeders. Como tudo passa pelas rotas do sistema, o seed leva cerca de um minuto
@@ -155,7 +159,8 @@ de desenvolvimento permanecem isolados. Não use `--env=mysql` para a suíte.
 
 O seed só deixa o histórico de códigos antigos, já usados; nenhum vale para um
 novo login. Depois de selecionar um usuário no frontend e solicitar um código, o desenvolvimento usa `MAIL_MAILER=log`; o código aparece em
-`backend/storage/logs/laravel.log`:
+`backend/storage/logs/laravel.log` (no [Docker](#desenvolvimento-com-docker), o padrão
+é o Mailpit em `http://localhost:8025`):
 
 ```powershell
 Get-Content .\storage\logs\laravel.log -Wait
@@ -276,6 +281,113 @@ biblioteca podem não fornecer detalhes HTTP; não inventar diagnósticos.
 A suíte contém um teste funcional com `8.8.8.8`: ele usa os arquivos reais
 quando estão instalados e é marcado como skipped em ambientes, como o CI, que
 não possuem as bases privadas.
+
+## Desenvolvimento com Docker
+
+Alternativa ao PHP local: o contêiner traz PHP 8.3, Composer, as extensões
+listadas em [requisitos de hospedagem](../docs/backend-hosting-requirements.md)
+e o Xdebug. É um ambiente de desenvolvimento; a produção (DreamHost) não usa
+contêineres. Requer Docker com Compose 2.20 ou superior (`docker compose`).
+
+```sh
+cd backend
+docker compose up
+```
+
+Na primeira execução o contêiner cria o `.env` a partir do `.env.example`
+(se ele não existir), roda `composer install`, gera a `APP_KEY`, aplica as
+migrations e o seed e inicia `php artisan serve`. A API fica em
+`http://localhost:8000`; confira com `http://localhost:8000/ping`. O código é
+um bind mount de `backend/`, então `vendor/`, `.env` e `database/database.sqlite`
+ficam na sua pasta e as edições valem sem rebuild. Para subir também o frontend
+em contêiner, rode `docker compose up` na raiz do repositório (veja o
+[README do frontend](../frontend/README.md)); ou use `npm run dev` na máquina, pois
+o proxy do Vite já aponta para `localhost:8000`.
+
+- **SQLite (padrão):** o mesmo banco do desenvolvimento local, com
+  `MAIL_MAILER=log`.
+- **MySQL 8.4:** `docker compose --profile mysql up` sobe também o serviço
+  `mysql`; o contêiner `app` o detecta, usa-o e roda as migrations e o seed nele.
+  Os dados ficam no volume `mysql-data` (`docker compose down -v` apaga). O
+  banco é publicado só em `127.0.0.1:3306` (mude com `MYSQL_PORT`) com credenciais
+  de desenvolvimento descartáveis (`MYSQL_DATABASE`, `MYSQL_USER` e
+  `MYSQL_PASSWORD`, padrão `gaydevs`).
+- **Scheduler:** `docker compose --profile scheduler up` acrescenta
+  `schedule:work`, equivalente ao cron de um minuto da produção. Os profiles
+  combinam (`--profile mysql --profile scheduler`).
+- **OTP e e-mail:** dentro do Docker o padrão é o **Mailpit**: os e-mails do app
+  chegam a ele por SMTP e aparecem em `http://localhost:8025` (ou
+  `http://<ip-da-máquina>:8025` de outro aparelho). Peça o código no frontend,
+  abra essa página e leia o e-mail. Fora do Docker o padrão continua `log`, com o
+  código em `storage/logs/laravel.log`. A escolha é feita quando o contêiner
+  `app` inicia: sem o serviço `mailpit` no ar, ele cai para `log` (se o Mailpit
+  cair depois, o envio falha até reiniciar o `app`), e o log vai para a saída do contêiner
+  (`docker compose logs -f app`). `MAIL_FROM_ADDRESS` usa `dev@gaydevs.test`
+  quando o `.env` o deixa vazio.
+- **Comandos:** `docker compose exec app php artisan ...` e
+  `docker compose exec app composer test`. Eles leem o `.env` (SQLite), não o
+  MySQL do profile; a suíte usa seu próprio banco em memória e não toca nos dados
+  de desenvolvimento. Para a suíte em MySQL, siga a seção de teste isolado acima.
+- **Rede (HTTP):** as portas 8000 (API) e 5173 (frontend) ficam em todas as
+  interfaces, sem HTTPS, então outros aparelhos da rede abrem
+  `http://<ip-ou-nome-da-máquina>:5173/gaydevs/platform/`. A página abre por IP, mas o login (cookie de sessão) exige o IP ou o nome em `LAN_HOSTS`.
+  Para abrir por **nome de máquina**, informe-o em `LAN_HOSTS`, separado por
+  vírgulas: `LAN_HOSTS=minha-maquina,192.168.0.10 docker compose up -d --build`.
+  A variável libera o nome no Vite (`allowedHosts`) e inclui cada host, com e sem
+  `:5173`, no `SANCTUM_STATEFUL_DOMAINS`, para o login por cookie funcionar. O
+  aparelho precisa resolver o nome (DNS ou mDNS); senão use o IP. O MySQL
+  continua só em `127.0.0.1`. Libere as portas 5173 e 8000 no firewall, se houver.
+- **Candidatura:** a tela `/gdevs/apply` só abre com um WhatsApp de suporte
+  válido (`WHATSAPP_SUPPORT`, vazio no `.env.example`); o contêiner usa um número
+  fictício (`+5511900000000`), que o `.env` pode substituir. Fora do Docker, defina
+  essa variável para a tela carregar. O cookie da candidatura é `Secure` por padrão
+  e o navegador o descarta em HTTP fora de `localhost`; o contêiner define
+  `APPLICATION_COOKIE_SECURE=false` (só para o servidor, e o `.env` prevalece), e
+  em produção esse valor deixa o cadastro indisponível.
+- **Administrador e candidaturas de teste:** o seed cria o administrador
+  `admin.gdev@admin.test` (login por OTP, lido no Mailpit) para revisar candidaturas em
+  `/applicants`. Para ter candidaturas em todos os estados, rode
+  `docker compose exec app php artisan db:seed --class=ApplicantDemoSeeder` (só em
+  ambiente local; repetir substitui os dados de demonstração). Com o profile `mysql`,
+  o `exec` lê o `.env` (SQLite); aponte para o MySQL com
+  `docker compose exec -e DB_CONNECTION=mysql -e DB_HOST=mysql -e DB_PORT=3306 -e DB_DATABASE=gaydevs -e DB_USERNAME=gaydevs -e DB_PASSWORD=gaydevs app php artisan db:seed --class=ApplicantDemoSeeder`.
+- **Página de endereços:** `http://localhost:8088` (`LINKS_PORT`) lista API, frontend, Mailpit e Adminer com as portas do grupo, usando o nome ou IP com que foi aberta, e mostra se cada serviço está no ar.
+- **Interface do banco (Adminer):** `http://localhost:8080` (`ADMINER_PORT`). SQLite:
+  abra `http://localhost:8080/?sqlite=&username=&db=/app/database/database.sqlite` e clique
+  em Login, sem senha. MySQL (profile `mysql`): `http://localhost:8080/?server=mysql&username=gaydevs&db=gaydevs`,
+  senha `gaydevs` (as credenciais descartáveis do compose). Aceita edição direta dos dados. Fica em todas as interfaces, como o resto do grupo, e o SQLite abre
+  sem senha: use só em rede de confiança (decisão registrada na spec).
+- **Grupos paralelos (várias issues ao mesmo tempo):** cada pasta é um projeto Compose
+  isolado (o nome do projeto é o da pasta), então use um worktree por issue
+  (`git worktree add`) e portas diferentes: `API_PORT`, `FRONTEND_PORT`,
+  `MAILPIT_PORT`, `MYSQL_PORT`, `ADMINER_PORT`, `LINKS_PORT` e `XDEBUG_PORT`
+  (por exemplo `API_PORT=8001 FRONTEND_PORT=5174 MAILPIT_PORT=8026 ADMINER_PORT=8081
+  LINKS_PORT=8089 XDEBUG_PORT=9004 docker compose up -d`). Rodando de dentro de
+  `backend/`, todo worktree tem a pasta `backend` e o mesmo nome de projeto padrão:
+  defina um nome único (`COMPOSE_PROJECT_NAME=issue-39` ou `docker compose -p issue-39`)
+  e use o mesmo nos comandos `exec` e `down`. Em cada grupo, `LAN_HOSTS` usa a `FRONTEND_PORT` dele, e o
+  perfil do VS Code precisa da `XDEBUG_PORT` correspondente. Os comandos dos agentes
+  (`docker compose exec app php artisan test`, `composer test`, `composer lint`) valem
+  dentro do contêiner, sem PHP no host.
+- **Banco compartilhado:** o SQLite fica em `backend/database/database.sqlite`, no
+  bind mount. Dois ambientes apontando para a mesma pasta (por exemplo, dois
+  projetos Compose) usam o mesmo arquivo e podem dar `database is locked`; suba
+  um só ou defina `SQLITE_DATABASE` (caminho dentro do contêiner) em um deles.
+- **Permissões:** a imagem usa UID/GID 1000 por padrão. Em Linux com outro
+  usuário, defina `HOST_UID` e `HOST_GID` (por exemplo
+  `HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up --build`).
+  Se o arquivo `.env` contiver variáveis com esses nomes, o Compose as usa.
+
+### Depurar com Xdebug no Docker
+
+O Xdebug está sempre carregado, mas com `xdebug.start_with_request=trigger`:
+só depura requisições com `XDEBUG_TRIGGER` (query string, cookie ou extensão do
+navegador), por exemplo `http://localhost:8000/ping?XDEBUG_TRIGGER=1`. Abra o
+VS Code, instale a extensão recomendada (`xdebug.php-debug`) e inicie o perfil
+**Listen for Xdebug (Docker)** de `.vscode/launch.json`, que mapeia `/app` do
+contêiner para `backend/`. O contêiner conecta em `host.docker.internal:9003`
+(mapeado para o host também em Linux). O perfil **Listen for Xdebug** continua
+valendo para o PHP local.
 
 ## Verificações
 

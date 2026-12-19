@@ -30,8 +30,8 @@ class DevelopmentUserSeeder extends Seeder
         ['Otávio Freitas', 'otavio.inativo@legado.test', User::STATUS_INACTIVE, MemberType::MEMBER],
         ['Pedro Lopes', 'pedro.sec@appsec.test', User::STATUS_ACTIVE, MemberType::MEMBER],
         // Começa com "admin" no nome e no e-mail: a busca do login casa pelo começo, então digitar "admin" o encontra.
-        ['Admin Dev', 'admin@local.test', User::STATUS_ACTIVE, MemberType::ADMIN],
-        ['Marcelo Duarte', 'marcelo.admin@admin.test', User::STATUS_ACTIVE, MemberType::ADMIN],
+        ['Admin Gdev', 'admin.gdev@admin.test', User::STATUS_ACTIVE, MemberType::ADMIN],
+        ['Marcelo Duarte', 'marcelo.admin@diretoria.test', User::STATUS_ACTIVE, MemberType::ADMIN],
         ['Ricardo Almeida', 'ricardo.admin@gestao.test', User::STATUS_ACTIVE, MemberType::ADMIN],
         ['Sérgio Tavares', 'sergio.admin@comunidade.test', User::STATUS_INACTIVE, MemberType::ADMIN],
     ];
@@ -44,7 +44,16 @@ class DevelopmentUserSeeder extends Seeder
         }
 
         foreach (self::USERS as [$name, $email, $status, $type]) {
-            User::query()->updateOrCreate(['email' => $email], ['name' => $name, 'status' => $status, 'member_type' => $type]);
+            User::query()->updateOrCreate(
+                ['email' => $email],
+                [
+                    'name' => $name,
+                    'status' => $status,
+                    // Só os administradores fixam o papel; os demais mantêm o que já tiverem
+                    // (um usuário promovido para testar autorização não perde o papel ao reiniciar).
+                    ...($type === MemberType::ADMIN ? ['member_type' => $type] : []),
+                ],
+            );
         }
     }
 }

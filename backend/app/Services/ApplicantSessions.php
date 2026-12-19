@@ -150,7 +150,7 @@ class ApplicantSessions
             $expired ? now()->subDay() : now()->addDays($this->absoluteDays()),
             config('session.path', '/'),
             config('session.domain'),
-            true,
+            (bool) config('applications.session.secure', true),
             true,
             false,
             Cookie::SAMESITE_LAX,

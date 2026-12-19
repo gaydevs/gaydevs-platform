@@ -74,7 +74,7 @@ test('the default seed builds the whole local environment, fills every table, an
         // People of every kind: administrators and members, active or not, and the ones that came from an application.
         $people = function () {
 
-            $admin = User::query()->where('email', 'marcelo.admin@admin.test')->sole();
+            $admin = User::query()->where('email', 'marcelo.admin@diretoria.test')->sole();
             expect($admin->name)->toBe('Marcelo Duarte')->and($admin->member_type)->toBe(MemberType::ADMIN)->and($admin->status)->toBe(User::STATUS_ACTIVE);
             foreach ([MemberType::ADMIN, MemberType::MEMBER] as $type) {
                 foreach ([User::STATUS_ACTIVE, User::STATUS_INACTIVE] as $status) {
@@ -95,7 +95,7 @@ test('the default seed builds the whole local environment, fills every table, an
             foreach (ApplicantStatus::cases() as $status) {
                 expect(Applicant::query()->where('status', $status)->count())->toBeGreaterThan(0, $status->value);
             }
-            $admin = User::query()->where('email', 'marcelo.admin@admin.test')->sole();
+            $admin = User::query()->where('email', 'marcelo.admin@diretoria.test')->sole();
             $this->actingAs($admin);
             $counts = $this->getJson('/applications')->json('counts');
             foreach (['pending', 'draft', 'approved', 'rejected', 'minors', 'others'] as $tab) {
@@ -183,7 +183,7 @@ test('the fixed fictitious administrators carry the base, with one of them inact
         $this->seed(DevelopmentUserSeeder::class);
 
         expect(User::query()->where('member_type', MemberType::ADMIN)->where('status', User::STATUS_ACTIVE)->pluck('email')->sort()->values()->all())
-            ->toBe(['admin@local.test', 'marcelo.admin@admin.test', 'ricardo.admin@gestao.test'])
+            ->toBe(['admin.gdev@admin.test', 'marcelo.admin@diretoria.test', 'ricardo.admin@gestao.test'])
             ->and(User::query()->where('email', 'sergio.admin@comunidade.test')->sole()->status)->toBe(User::STATUS_INACTIVE);
     });
 });
@@ -191,7 +191,7 @@ test('the fixed fictitious administrators carry the base, with one of them inact
 test('seeding polls again replaces only the seed polls and keeps any other', function () {
     asLocalEnvironment(function () {
         $this->seed(DevelopmentUserSeeder::class);
-        $admin = User::query()->where('email', 'marcelo.admin@admin.test')->sole();
+        $admin = User::query()->where('email', 'marcelo.admin@diretoria.test')->sole();
         $other = Poll::query()->create(['created_by_user_id' => $admin->id, 'question' => 'enquete manual', 'slug' => 'enquete-manual']);
 
         $this->seed(DevelopmentPollSeeder::class);
@@ -204,7 +204,7 @@ test('seeding polls again replaces only the seed polls and keeps any other', fun
 test('the legacy poll gets another slug when a poll made by hand already holds its own', function () {
     asLocalEnvironment(function () {
         $this->seed(DevelopmentUserSeeder::class);
-        $admin = User::query()->where('email', 'marcelo.admin@admin.test')->sole();
+        $admin = User::query()->where('email', 'marcelo.admin@diretoria.test')->sole();
         $manual = Poll::query()->create(['created_by_user_id' => $admin->id, 'question' => 'outra enquete', 'slug' => 'qual-linguagem-de-programacao-voce-mais-usa']);
 
         $this->seed(DevelopmentPollSeeder::class);

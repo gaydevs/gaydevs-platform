@@ -19,7 +19,7 @@ test('the local database seeder creates deterministic development users idempote
 
     expect(User::query()->count())->toBe(20)
         ->and($domains)->toHaveCount(20)
-        ->and(User::query()->where('member_type', 'admin')->pluck('email')->sort()->values()->all())->toBe(['admin@local.test', 'marcelo.admin@admin.test', 'ricardo.admin@gestao.test', 'sergio.admin@comunidade.test'])
+        ->and(User::query()->where('member_type', 'admin')->pluck('email')->sort()->values()->all())->toBe(['admin.gdev@admin.test', 'marcelo.admin@diretoria.test', 'ricardo.admin@gestao.test', 'sergio.admin@comunidade.test'])
         ->and(User::query()->where('email', 'alex.dev@frontend.test')->sole()->status)
         ->toBe(User::STATUS_ACTIVE)
         ->and(User::query()->where('email', 'bruno.backend@backend.test')->sole()->status)
