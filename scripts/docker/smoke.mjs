@@ -8,7 +8,7 @@
 // ao lado de um `docker compose up` em uso. Exige Docker com Compose 2.20+ e Node 20+; não é
 // executado no CI. A porta 9003 do host precisa estar livre (o teste do Xdebug escuta nela).
 import { spawnSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
@@ -34,13 +34,18 @@ const env = {
   LINKS_PORT: String(ports.links),
   LAN_HOSTS: lanHost,
   // SQLite próprio dentro do contêiner: o bind mount de backend/ é compartilhado com o ambiente em uso,
-  // e dois servidores no mesmo arquivo travam o banco ("database is locked").
-  SQLITE_DATABASE: '/tmp/gaydevs-smoke.sqlite',
+  // e dois servidores no mesmo arquivo travam o banco ("database is locked"). O arquivo fica em
+  // backend/database (ignorado pelo Git) e é removido no fim.
+  SQLITE_DATABASE: '/app/database/gaydevs-smoke.sqlite',
   ...(typeof process.getuid === 'function' ? { HOST_UID: String(process.getuid()), HOST_GID: String(process.getgid()) } : {}),
 };
 
+// Caminho absoluto do Docker, em diretórios fixos, em vez de depender do PATH.
+const dockerBin = ['/usr/bin/docker', '/usr/local/bin/docker'].find(candidate => existsSync(candidate));
+if (!dockerBin) throw new Error('docker não encontrado em /usr/bin nem em /usr/local/bin');
+
 function docker(argv, { allowFailure = false } = {}) {
-  const result = spawnSync('docker', ['compose', '-p', project, ...argv], { cwd: root, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnSync(dockerBin, ['compose', '-p', project, ...argv], { cwd: root, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (result.error) throw result.error;
   if (result.status !== 0 && !allowFailure) {
     throw new Error(`docker compose ${argv.join(' ')} falhou (${result.status}):\n${result.stderr}${result.stdout}`);
@@ -89,7 +94,7 @@ function request(port, { method = 'GET', pathname = '/', headers = {}, body } = 
 const json = response => JSON.parse(response.body);
 
 before(async () => {
-  const version = spawnSync('docker', ['compose', 'version'], { encoding: 'utf8' });
+  const version = spawnSync(dockerBin, ['compose', 'version'], { encoding: 'utf8' });
   assert.equal(version.status, 0, 'docker compose não está disponível');
   const subcommand = withMysql ? ['--profile', 'mysql', 'up', '-d', '--build'] : ['up', '-d', '--build'];
   docker(subcommand);
@@ -103,6 +108,7 @@ after(() => {
     return;
   }
   docker(['--profile', 'mysql', '--profile', 'scheduler', 'down', '-v'], { allowFailure: true });
+  rmSync(path.join(root, 'backend/database/gaydevs-smoke.sqlite'), { force: true });
 });
 
 test('a API responde direto e pelo proxy do Vite', async () => {

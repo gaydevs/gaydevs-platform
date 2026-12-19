@@ -31,7 +31,7 @@ Aprovação do plan: luvittor, 2026-12-19, nesta sessão ("Aprovado, seguir").
 - [x] REQ-008: `docker compose up` isolado em `frontend/` com `VITE_API_PROXY_TARGET` serve `/gaydevs/platform/` (200).
 - [x] REQ-012: IP da LAN e nome de máquina (`LAN_HOSTS`) abrem o frontend e o pedido de OTP retorna 202 por esses hosts; API responde em `<ip>:8000`.
 - [x] REQ-013/015: 55 testes de candidatura passam no contêiner (`ApplicationAuthTest`, `ApplicationPlatformTest`).
-- [ ] REQ-013: candidatura completa por IP/hostname em HTTP no navegador (verificação do gdev).
+- [x] Fluxos principais testados por luvittor no ambiente Docker em 2026-12-19: candidatura, aprovação de candidatura e enquetes (criar, votar e encerrar), todos funcionando (relato do gdev; sem detalhes adicionais registrados).
 - [ ] REQ-014: smoke test `scripts/docker/smoke.mjs` executado ao lado de um ambiente em uso.
 - [ ] Perfil "Listen for Xdebug (Docker)" conectando ao VS Code (verificação do gdev).
 - [ ] Criar o PR para `develop` e obter a revisão de outro gdev.
