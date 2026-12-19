@@ -1,7 +1,7 @@
 # 00031 — Criar comando `/sdd-review` para revisão automatizada e contínua do fluxo SDD
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
-Estado: rascunho — aprovação humana pendente.
+Estado: spec aprovada no gate humano em 2026-12-19.
 Risk: High
 Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
 
@@ -465,4 +465,4 @@ Questões para o plan:
 
 ## Aprovação humana
 
-Pendente. Registrar gdev, data e referência da aprovação antes do plan.
+Aprovada por `luvittor` em 2026-12-19, na sessão de trabalho com agente que elaborou a spec. Registro na Issue #31: COMMENT_URL
