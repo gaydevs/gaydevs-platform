@@ -648,6 +648,22 @@ describe('poll presentation', () => {
     expect(screen.queryByRole('heading', { name: 'enquete não encontrada' })).not.toBeInTheDocument()
   })
 
+  it('does not keep an old 404 when the same address is opened again and the poll now exists', async () => {
+    vi.mocked(getPoll)
+      .mockRejectedValueOnce(new ApiError('No query results for model [App\\Models\\Poll].', 404))
+      .mockResolvedValueOnce(poll())
+      .mockResolvedValueOnce(poll({ slug: 'nao-existe-essa', question: 'Agora existe?' }))
+    const view = render(<PollsPage identifier="nao-existe-essa" user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+    await screen.findByRole('heading', { name: 'enquete não encontrada' })
+
+    view.rerender(<PollsPage identifier="qual-jogo" user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+    await screen.findByText('Qual jogo?')
+    view.rerender(<PollsPage identifier="nao-existe-essa" user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+
+    expect(await screen.findByText('Agora existe?')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'enquete não encontrada' })).not.toBeInTheDocument()
+  })
+
   it('forgets the previous error after the session ends, so signing in again starts from the skeleton', async () => {
     vi.mocked(listPolls).mockRejectedValueOnce(new ApiError('Não autenticado.', 401)).mockReturnValue(new Promise(() => undefined))
     const view = render(<PollsPage identifier={null} user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)

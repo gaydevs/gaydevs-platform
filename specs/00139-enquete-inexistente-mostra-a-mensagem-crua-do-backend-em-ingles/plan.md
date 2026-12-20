@@ -7,7 +7,7 @@ Fast-track risk: Low
 
 Seguir o precedente da ficha de candidatura (`ApplicationNotFound`, #113):
 
-- `usePollList` guarda o identificador para o qual a API respondeu `404` (`ApiError` com `status === 404`) e expõe `notFound`, verdadeiro só enquanto o identificador atual é esse. Não precisa de reset: trocar de rota ou carregar com sucesso o desativa.
+- `usePollList` guarda o identificador para o qual a API respondeu `404` (`ApiError` com `status === 404`) e expõe `notFound`, verdadeiro só enquanto o identificador atual é esse. Toda resposta de um novo carregamento (sucesso ou falha que não seja 404) limpa esse estado; sem isso, voltar a uma enquete que passou a existir (ou falhar de outro jeito) manteria o 404 antigo.
 - Novo `PollNotFound` (eyebrow `404`, título "enquete não encontrada", link "voltar para as enquetes" para `pollsBase()`), no mesmo formato do `NotFoundPage`.
 - `PollsPage` renderiza `PollNotFound` antes do ramo de erro genérico.
 

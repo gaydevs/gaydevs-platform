@@ -115,6 +115,8 @@ export function usePollList({ identifier, create, userId, sessionRestoring, requ
     Promise.resolve(load).then((value) => {
       if (!active || version !== listVersion.current) return
       setError('')
+      // Every answer replaces an earlier 404: going back to a poll that now exists must not keep the old one.
+      setMissing(null)
       setListLoadError('')
       if (Array.isArray(value)) {
         setPolls(value)
@@ -133,7 +135,7 @@ export function usePollList({ identifier, create, userId, sessionRestoring, requ
     }).catch((reason) => {
       if (!active || version !== listVersion.current) return
       if (identifier && reason instanceof ApiError && reason.status === 404) setMissing(identifier)
-      else setError(pollErrorMessage(reason))
+      else { setMissing(null); setError(pollErrorMessage(reason)) }
     }).finally(() => { if (active && version === listVersion.current) { setLoading(false); setLoadedRequestKey(requestKey) } })
     return () => { active = false }
   }, [identifier, create, requestKey, unauthenticatedLanding, waitingForSession])
