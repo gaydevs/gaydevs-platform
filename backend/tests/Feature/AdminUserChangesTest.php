@@ -333,9 +333,10 @@ function requestWithWebSession(User $user, ?int $authenticatedSessionId): Reques
 {
     $request = Request::create('/_test/guarded');
     $request->setLaravelSession(app('session')->driver('array'));
-    if ($authenticatedSessionId !== null) {
-        $request->session()->put(AuthenticatedSession::SESSION_KEY, $authenticatedSessionId);
-    }
+    // The array store is shared between calls: a request without a record must not inherit the previous one's.
+    $authenticatedSessionId === null
+        ? $request->session()->forget(AuthenticatedSession::SESSION_KEY)
+        : $request->session()->put(AuthenticatedSession::SESSION_KEY, $authenticatedSessionId);
     $request->setUserResolver(fn () => $user);
 
     return $request;
@@ -364,4 +365,16 @@ test('a stale request that saw the account inactive does not end the sessions of
     $user->forceFill(['status' => User::STATUS_INACTIVE])->save();
     app(AuthenticatedSessionManager::class)->terminateForInactiveUser(requestWithWebSession($user, $fresh->id), $user);
     expect($fresh->fresh()->end_reason)->toBe('user_not_active');
+});
+
+test('deactivating deletes personal access tokens, so reactivation does not bring them back', function () {
+    adminActing();
+    $target = User::factory()->create();
+    $target->createToken('api');
+
+    patchUser($this, $target)->assertOk();
+    expect($target->tokens()->count())->toBe(0);
+
+    patchUser($this, $target->fresh(), ['changes' => ['status' => 'active']])->assertOk();
+    expect($target->tokens()->count())->toBe(0);
 });

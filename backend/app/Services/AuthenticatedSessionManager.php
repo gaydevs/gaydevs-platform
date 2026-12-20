@@ -121,6 +121,9 @@ class AuthenticatedSessionManager
     public function endSessionsFor(User $user, string $reason): void
     {
         $this->endAllWebSessions($user, $reason);
+        // Personal access tokens are only refused while the account is inactive; deleting them is what keeps
+        // reactivation from bringing back an access that was issued before.
+        $user->tokens()->delete();
     }
 
     private function endAllWebSessions(User $user, string $reason): void
