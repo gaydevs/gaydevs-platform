@@ -6,6 +6,7 @@ use App\Enums\MemberType;
 use App\Models\User;
 use App\Models\UserChangeLog;
 use App\Services\AuthenticatedSessionManager;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -26,9 +27,9 @@ class UserChangeService
      * @param  array<string, mixed>  $changes  field name => new value (already validated against the field rules)
      * @return array{user: User, changed: bool, replayed: bool}
      */
-    public function apply(User $target, User $actor, array $changes, int $expectedVersion, string $eventKey, ?string $reason = null): array
+    public function apply(User $target, User $actor, array $changes, int $expectedVersion, string $eventKey, ?string $reason = null, ?Closure $credentialValid = null): array
     {
-        return DB::transaction(function () use ($target, $actor, $changes, $expectedVersion, $eventKey, $reason): array {
+        return DB::transaction(function () use ($target, $actor, $changes, $expectedVersion, $eventKey, $reason, $credentialValid): array {
             // Lock order is fixed (active admins by id, then the target) so concurrent changes cannot deadlock.
             $admins = User::query()->where('status', User::STATUS_ACTIVE)->where('member_type', MemberType::ADMIN)
                 ->orderBy('id')->lockForUpdate()->get(['id']);
@@ -36,6 +37,11 @@ class UserChangeService
             $author = User::query()->find($actor->getKey());
             if ($author?->status !== User::STATUS_ACTIVE || $author->member_type !== MemberType::ADMIN
                 || ! $admins->contains('id', $author->id)) {
+                throw new AccessDeniedHttpException;
+            }
+            // The credential that authorized the request must still be the same one: an account deactivated and
+            // reactivated since the route guards ran has its session/token ended, and this request dies with it.
+            if ($credentialValid !== null && ! $credentialValid($author)) {
                 throw new AccessDeniedHttpException;
             }
 

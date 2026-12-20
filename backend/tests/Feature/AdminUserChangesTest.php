@@ -16,6 +16,7 @@ use App\Services\UserChanges\EditableUserFields;
 use App\Services\UserChanges\StatusField;
 use App\Services\UserChanges\UserChangeService;
 use App\Services\UserChanges\UserField;
+use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 uses(RefreshDatabase::class);
 
@@ -382,4 +384,31 @@ test('deactivating expires personal access tokens, keeping their request history
 
     patchUser($this, $target->fresh(), ['changes' => ['status' => 'active']])->assertOk();
     expect($token->fresh()->expires_at->lte(now()))->toBeTrue();
+});
+
+test('a write whose authorizing credential ended after the route guards is refused inside the transaction', function () {
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
+    $target = User::factory()->create();
+    $service = app(UserChangeService::class);
+    $apply = fn (Closure $credentialValid) => $service->apply(
+        $target, $admin, ['status' => User::STATUS_INACTIVE], $target->fresh()->row_version, (string) Str::uuid(), null, $credentialValid,
+    );
+
+    expect(fn () => $apply(fn () => false))->toThrow(AccessDeniedHttpException::class);
+    expect($target->fresh()->status)->toBe(User::STATUS_ACTIVE);
+
+    expect($apply(fn () => true)['changed'])->toBeTrue();
+});
+
+test('an admin bearer token is checked inside the write and still works while valid', function () {
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
+    $target = User::factory()->create();
+    $plain = $admin->createToken('api')->plainTextToken;
+
+    $this->withToken($plain)->patchJson('/admin/users/'.$target->id, [
+        'changes' => ['status' => User::STATUS_INACTIVE],
+        'expected_version' => $target->fresh()->row_version,
+        'event_key' => (string) Str::uuid(),
+    ])->assertOk();
+    expect($target->fresh()->status)->toBe(User::STATUS_INACTIVE);
 });
