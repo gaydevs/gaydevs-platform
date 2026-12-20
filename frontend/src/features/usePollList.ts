@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useSectionBrandVisibility } from '../components/useSectionBrandVisibility'
+import { ApiError } from './auth/api'
 import { getPoll, listPolls, pollErrorMessage, type Poll, type PollListResponse } from './pollsApi'
 import { animatePollCardReorder } from './pollPresentation'
 import { mergePolls, normalizePollList, POLL_PAGE_SIZE, POLL_REFRESH_INTERVAL_MS } from './pollRoutes'
@@ -19,6 +20,8 @@ export interface PollListState {
   setPoll: (poll: Poll | null) => void
   loading: boolean
   error: string
+  /** The server answered 404 for the poll in the address: the page says so instead of showing the raw message. */
+  notFound: boolean
   listPage: { next_cursor: string | null; has_more: boolean }
   loadingMore: boolean
   listLoadError: string
@@ -36,6 +39,7 @@ export function usePollList({ identifier, create, userId, sessionRestoring, requ
   const [poll, setPoll] = useState<Poll | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [missing, setMissing] = useState<string | null>(null)
   const [listPage, setListPage] = useState({ next_cursor: null as string | null, has_more: false })
   const [loadingMore, setLoadingMore] = useState(false)
   const [listLoadError, setListLoadError] = useState('')
@@ -126,7 +130,11 @@ export function usePollList({ identifier, create, userId, sessionRestoring, requ
         setListPage(listPageRef.current)
         listSyncAt.current = page.synced_at
       }
-    }).catch((reason) => { if (active && version === listVersion.current) setError(pollErrorMessage(reason)) }).finally(() => { if (active && version === listVersion.current) { setLoading(false); setLoadedRequestKey(requestKey) } })
+    }).catch((reason) => {
+      if (!active || version !== listVersion.current) return
+      if (identifier && reason instanceof ApiError && reason.status === 404) setMissing(identifier)
+      else setError(pollErrorMessage(reason))
+    }).finally(() => { if (active && version === listVersion.current) { setLoading(false); setLoadedRequestKey(requestKey) } })
     return () => { active = false }
   }, [identifier, create, requestKey, unauthenticatedLanding, waitingForSession])
 
@@ -175,5 +183,5 @@ export function usePollList({ identifier, create, userId, sessionRestoring, requ
     onVisibilityChange: onBrandVisibilityChange,
   })
 
-  return { polls, poll, setPoll, loading, error, listPage, loadingMore, listLoadError, routeLoading, unauthenticatedLanding, transitioningToDetail, hasDisplayedLanding, brandIcon, pollListSentinel, registerPollCard }
+  return { polls, poll, setPoll, loading, error, notFound: Boolean(identifier) && missing === identifier, listPage, loadingMore, listLoadError, routeLoading, unauthenticatedLanding, transitioningToDetail, hasDisplayedLanding, brandIcon, pollListSentinel, registerPollCard }
 }
