@@ -44,7 +44,17 @@ isolado da sua pasta (o Docker deixa um `node_modules/` vazio, de dono root, em
 `frontend/`; ele é ignorado pelo Git). Os profiles `mysql` e `scheduler` da API
 valem aqui também (`docker compose --profile mysql up`). Para abrir o frontend
 por nome de máquina na rede, use `LAN_HOSTS`, descrito no
-[README do backend](../backend/README.md); por IP não é preciso nada.
+[README do backend](../backend/README.md), de preferência no `.env` da raiz
+(`cp .env.example .env`); por IP o frontend abre sem nada, mas o login também exige o IP em
+`LAN_HOSTS`. Ele vale para todos os serviços do mesmo `up`: suba API e frontend juntos
+(`docker compose up -d`), pois recriar só o frontend com `LAN_HOSTS` deixa a API sem o host
+e o login falha. Fora do Docker, o equivalente do Vite é `VITE_ALLOWED_HOSTS`.
+
+Para rodar vários trabalhos ao mesmo tempo, cada worktree tem o próprio `.env` (nome de projeto e
+portas). Quando a pasta indicada reúne vários worktrees, cada trabalho novo começa em um worktree novo,
+criado da `origin/develop` recém-baixada; quando é um único worktree, pergunte antes se pode continuar
+nele, atualizá-lo e criar ou trocar de branch. Veja "Grupos paralelos" no
+[README do backend](../backend/README.md).
 
 Dentro do contêiner, `localhost` é o próprio frontend. Por isso o proxy do Vite
 lê `VITE_API_PROXY_TARGET`, cujo padrão no compose é `http://app:8000` (o serviço

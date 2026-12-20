@@ -11,3 +11,6 @@ frontend/.stryker-tmp/
 backend/.env
 backend/.env.*
 !backend/.env.example
+
+# Configuração local do ambiente Docker (modelo: .env.example)
+/.env

@@ -73,6 +73,16 @@ for host in "${lan_hosts[@]}"; do
 done
 export SANCTUM_STATEFUL_DOMAINS="$stateful"
 
+# Só o serviço principal (que o usuário acompanha em `docker compose logs app`) informa o resultado.
+if [[ "${APP_BOOTSTRAP:-0}" = "1" ]]; then
+    echo "[docker] Sanctum (cookies de sessão) aceita: ${SANCTUM_STATEFUL_DOMAINS}"
+    if [[ -z "${LAN_HOSTS//[[:space:],]/}" ]]; then
+        echo "[docker] LAN_HOSTS vazio: o login só funciona abrindo o frontend por localhost ou 127.0.0.1 (porta ${FRONTEND_PORT:-5173})."
+        echo "[docker] Para abrir por nome de máquina ou IP da rede, defina LAN_HOSTS (ex.: LAN_HOSTS=minha-maquina,192.168.0.10) no .env da raiz"
+        echo "[docker] e recrie TODOS os serviços juntos (docker compose up -d), pois ele vale para o app e para o frontend."
+    fi
+fi
+
 # Só o serviço principal prepara o projeto; os demais apenas herdam o resultado.
 if [[ "${APP_BOOTSTRAP:-0}" = "1" ]]; then
     [[ -f .env ]] || cp .env.example .env
