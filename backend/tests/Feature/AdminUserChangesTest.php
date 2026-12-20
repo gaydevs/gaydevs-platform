@@ -16,7 +16,6 @@ use App\Services\UserChanges\EditableUserFields;
 use App\Services\UserChanges\StatusField;
 use App\Services\UserChanges\UserChangeService;
 use App\Services\UserChanges\UserField;
-use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
