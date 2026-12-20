@@ -59,9 +59,12 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
     entre na task e a rodada não revise o próprio registro. Sem diff, a task
     não altera arquivos e o comando recusa;
   - `--staged`: `{ headCommit, diffHash }` do `git diff --cached`.
-- Na Fase 2, `context/<revisor>.md` usa o prompt da árvore de trabalho, se
-  existir, e grava `bootstrap: false` e `touchesReviewer: false`. A leitura de
-  `origin/develop` chega com a T021.
+- `context/<revisor>.md` usa o prompt da árvore de trabalho nos modos de
+  documento, `--task` e `--staged`, com `bootstrap: false` e
+  `touchesReviewer: false`. Em `--branch` e `--pr`, usa o de `origin/develop`; um
+  prompt que `develop` ainda não tem vem da árvore de trabalho e marca
+  `bootstrap: true`. `touchesReviewer` é `true` quando o diff altera
+  `.agents/skills/sdd-review/` ou `.claude/skills/sdd-review/`.
 
 #### Pasta da rodada
 

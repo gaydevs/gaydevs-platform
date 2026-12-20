@@ -61,6 +61,19 @@ export function currentScopes(target) {
 
 export const headCommit = () => git('rev-parse', 'HEAD');
 
+// The reviewers' own rules. In --branch and --pr they are read from develop, so a
+// change under review cannot loosen the review of itself (D4).
+export const reviewerPromptDirectory = '.agents/skills/sdd-review/reviewers';
+export const reviewerPaths = ['.agents/skills/sdd-review/', '.claude/skills/sdd-review/'];
+export const touchesReviewer = files => files.some(file => reviewerPaths.some(prefix => file.startsWith(prefix)));
+export function developPrompt(id) {
+  try {
+    return git('cat-file', '-p', `${baseRef()}:${reviewerPromptDirectory}/${id}.md`);
+  } catch {
+    return null;
+  }
+}
+
 // Uncommitted changes, ignoring the review records the flow writes itself. git() trims
 // the output, so the first line may have lost its leading status space.
 export function uncommittedFiles() {

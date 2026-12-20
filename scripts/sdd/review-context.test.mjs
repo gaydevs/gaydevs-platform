@@ -144,3 +144,52 @@ test('review-context: modo desconhecido ou repetido é recusado', t => {
   assert.equal(s.cli('review-context', ['--deploy']).status, 1);
   assert.equal(s.cli('review-context', ['--spec', '--plan']).status, 1);
 });
+
+const promptFile = id => `.agents/skills/sdd-review/reviewers/${id}.md`;
+const readContext = (manifest, id) => readFileSync(path.join(manifest.runDir, 'context', `${id}.md`), 'utf8');
+
+test('review-context --branch lê os prompts de origin/develop, não da branch', t => {
+  const s = setup(t, { risk: 'Low' });
+  for (const id of ['general', 'verifier']) s.write(promptFile(id), `REGRAS DA DEVELOP ${id}\n`);
+  s.commit('prompts on develop', promptFile('general'), promptFile('verifier'));
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.write(promptFile('general'), 'REGRAS AFROUXADAS PELA BRANCH\n');
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('loosen the reviewer', promptFile('general'), 'src/app.mjs');
+  const manifest = s.json('review-context', ['--branch']);
+  assert.match(readContext(manifest, 'general'), /REGRAS DA DEVELOP general/);
+  assert.doesNotMatch(readContext(manifest, 'general'), /AFROUXADAS/);
+  assert.equal(manifest.bootstrap, false);
+  assert.equal(manifest.touchesReviewer, true, 'o diff altera a skill');
+  assert.equal(JSON.parse(readFileSync(path.join(manifest.runDir, 'manifest.json'), 'utf8')).touchesReviewer, true);
+});
+
+test('review-context --branch sem os prompts em develop usa a branch e marca bootstrap', t => {
+  const s = setup(t, { risk: 'Low' });
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  for (const id of ['general', 'verifier']) s.write(promptFile(id), `REGRAS DA BRANCH ${id}\n`);
+  s.commit('introduce the reviewer', promptFile('general'), promptFile('verifier'));
+  const manifest = s.json('review-context', ['--branch']);
+  assert.equal(manifest.bootstrap, true);
+  assert.equal(manifest.touchesReviewer, true);
+  assert.match(readContext(manifest, 'general'), /REGRAS DA BRANCH general/);
+});
+
+test('review-context --branch sem alterar a skill não sinaliza touchesReviewer', t => {
+  const s = setup(t, { risk: 'Low' });
+  for (const id of ['general', 'verifier']) s.write(promptFile(id), `REGRAS ${id}\n`);
+  s.commit('prompts on develop', promptFile('general'), promptFile('verifier'));
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('app', 'src/app.mjs');
+  const manifest = s.json('review-context', ['--branch']);
+  assert.equal(manifest.bootstrap, false);
+  assert.equal(manifest.touchesReviewer, false);
+});
+
+test('review-context nos modos locais usa a árvore de trabalho e não marca bootstrap', t => {
+  const s = setup(t);
+  const manifest = s.json('review-context', ['--spec']);
+  assert.equal(manifest.bootstrap, false);
+  assert.equal(manifest.touchesReviewer, false);
+});

@@ -118,6 +118,18 @@ test('review-record recusa a 4ª rodada com achado aberto até uma decisão de g
   assert.deepEqual(s.reviews(), ['001-spec-r1.json', '002-spec-r2.json', '003-spec-r3.json', '004-decision.json', '005-spec-r1.json']);
 });
 
+test('review-record grava a 4ª rodada quando a etapa não tem achado aberto', t => {
+  const s = setup(t);
+  s.round('--spec', { findings: [proposal('spec-quality')] });
+  const id = s.reviewJson('001-spec-r1.json').findings[0].fingerprint;
+  const second = s.round('--spec', { verifications: [{ fingerprint: id, result: 'fixed' }] });
+  assert.equal(second.result.status, 0, second.result.stderr);
+  s.round('--spec');
+  const fourth = s.round('--spec');
+  assert.equal(fourth.result.status, 0, fourth.result.stderr);
+  assert.deepEqual(s.reviews(), ['001-spec-r1.json', '002-spec-r2.json', '003-spec-r3.json', '004-spec-r4.json']);
+});
+
 test('review-record em código: trecho alterado pela branch nunca é pré-existente', t => {
   const s = setup(t, { risk: 'Low' });
   s.write('src/app.mjs', 'export const keep = 1;\n');

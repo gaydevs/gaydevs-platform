@@ -7,8 +7,8 @@ import path from 'node:path';
 import { main, root } from './core.mjs';
 import { deriveFindings, loadRecords, reviewersFor } from './review-core.mjs';
 import {
-  assertCommitted, branchDiff, branchFiles, branchScope, documentModes, documentScope, reviewTarget,
-  stagedScope, taskBase, taskScope,
+  assertCommitted, branchDiff, branchFiles, branchScope, developPrompt, documentModes, documentScope,
+  reviewerPromptDirectory, reviewTarget, stagedScope, taskBase, taskScope, touchesReviewer,
 } from './review-scope.mjs';
 
 const modes = ['spec', 'plan', 'tasks', 'task', 'staged', 'branch', 'pr'];
@@ -33,15 +33,26 @@ function parseArguments(args) {
 const changedFiles = diff => [...new Set([...diff.matchAll(/^diff --git a\/.+ b\/(.+)$/gm)].map(match => match[1]))];
 const documentFiles = { spec: ['spec'], plan: ['spec', 'plan'], tasks: ['spec', 'plan', 'tasks'] };
 
-function reviewerContext(id, manifest) {
-  const prompt = path.join(root, '.agents/skills/sdd-review/reviewers', `${id}.md`);
+// The prompt of one reviewer. --branch and --pr read it from develop; a prompt that
+// develop does not have yet comes from the working tree and marks the round bootstrap.
+const fromDevelop = mode => ['branch', 'pr'].includes(mode);
+function reviewerPrompt(id, mode) {
+  if (fromDevelop(mode)) {
+    const text = developPrompt(id);
+    if (text !== null) return { text: text.trim(), bootstrap: false };
+  }
+  const file = path.join(root, reviewerPromptDirectory, `${id}.md`);
+  return { text: existsSync(file) ? readFileSync(file, 'utf8').trim() : '_Prompt do revisor ainda não instalado na skill._', bootstrap: fromDevelop(mode) };
+}
+
+function reviewerContext(id, manifest, prompt) {
   const material = manifest.mode in documentFiles
     ? manifest.files.map(file => `- \`artifacts/${file}\``)
     : ['- `diff.patch` (alterações revisadas)', `- arquivos alterados: ${manifest.files.map(file => `\`${file}\``).join(', ') || 'nenhum'}`];
   return [
     `# Revisor \`${id}\` — /sdd-review --${manifest.mode}`,
     '',
-    existsSync(prompt) ? readFileSync(prompt, 'utf8').trim() : '_Prompt do revisor ainda não instalado na skill._',
+    prompt,
     '',
     '## Rodada',
     '',
@@ -118,7 +129,10 @@ main(() => {
     category: entry.finding.category, title: entry.finding.title, location: entry.finding.location, quote: entry.finding.quote,
   }));
   writeFileSync(path.join(runDir, 'findings.json'), `${JSON.stringify(existing, null, 2)}\n`);
-  for (const id of reviewers) writeFileSync(path.join(runDir, 'context', `${id}.md`), reviewerContext(id, manifest));
+  const prompts = Object.fromEntries(reviewers.map(id => [id, reviewerPrompt(id, options.mode)]));
+  manifest.bootstrap = Object.values(prompts).some(prompt => prompt.bootstrap);
+  manifest.touchesReviewer = fromDevelop(options.mode) && touchesReviewer(files);
+  for (const id of reviewers) writeFileSync(path.join(runDir, 'context', `${id}.md`), reviewerContext(id, manifest, prompts[id].text));
   writeFileSync(path.join(runDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(JSON.stringify(manifest, null, 2));
 });

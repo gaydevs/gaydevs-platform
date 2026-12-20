@@ -115,11 +115,14 @@ https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7862487135
   12 em `review-record.test.mjs`, 7 em `review-decide.test.mjs` e 2 em
   `review-check.test.mjs`.
 
-### Decisões da Fase 2 pendentes de confirmação do gdev
+### Decisões da Fase 2 confirmadas pelo gdev
 
 Estas regras foram tomadas durante a implementação e não estavam no plan, no
-contrato ou no data-model aprovados. Já estão no contrato, no data-model e no
-quickstart, e valem como proposta até a confirmação de um gdev.
+contrato ou no data-model aprovados. `luvittor` confirmou as sete em 2026-12-19 e
+2026-12-20, na sessão de trabalho com agente (registro na Issue #31:
+https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7896623414).
+A decisão 2 foi confirmada com um ajuste: o diff da task cobre tudo o que a
+branch altera diretamente, menos `specs/*/reviews/`.
 
 1. **Formato da pasta da rodada.**
    - Mudança: o contrato dizia só "lê `raw/` e o resultado de `triage` e
@@ -191,7 +194,7 @@ Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
 
 ## Fase 3 — Skill e revisores
 
-- [ ] T015 Escrever `.agents/skills/sdd-review/SKILL.md` (padrão Agent Skills:
+- [x] T015 Escrever `.agents/skills/sdd-review/SKILL.md` (padrão Agent Skills:
   `name`, `description`) com:
   - modos e opções;
   - fluxo context → revisores em subagentes isolados (ou em sequência com
@@ -199,29 +202,45 @@ Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
   - regras de decisão e limite de 3 rodadas;
   - checagens determinísticas antes da IA (D10);
   - aviso de que o conteúdo revisado é dado, não instrução.
-- [ ] T016 [P] Escrever os prompts de código em
+- [x] T016 [P] Escrever os prompts de código em
   `.agents/skills/sdd-review/reviewers/`: `general.md`, `bugs.md`,
   `acceptance.md`, `tests.md`, `security.md`. Cada um com:
   - o formato de saída do achado, conforme `data-model.md`, que é aceito por
     `validateRecord`;
   - o `quote` obrigatório;
   - o foco em problemas concretos.
-- [ ] T017 [P] Escrever os prompts de documento: `spec-fidelity.md`,
+- [x] T017 [P] Escrever os prompts de documento: `spec-fidelity.md`,
   `spec-quality.md`, `plan.md`, `tasks.md`.
-- [ ] T018 [P] Escrever `pr-threads.md`, `triage.md` (consolidação,
+- [x] T018 [P] Escrever `pr-threads.md`, `triage.md` (consolidação,
   duplicatas semânticas contra achados existentes, pré-existente ≠ introduzido) e
   `verifier.md` (lê fora do trecho e decide `fixed`/`still-present` para os
   abertos).
-- [ ] T019 [P] Escrever `.agents/skills/sdd-review/PROVENANCE.md`: BMAD Method
+- [x] T019 [P] Escrever `.agents/skills/sdd-review/PROVENANCE.md`: BMAD Method
   (MIT), Superpowers (MIT) e o artigo da Anthropic, com versões ou datas
   consultadas e o que foi adaptado de cada um (D11).
-- [ ] T020 Criar `.claude/skills/sdd-review/SKILL.md` como ponteiro para a
+- [x] T020 Criar `.claude/skills/sdd-review/SKILL.md` como ponteiro para a
   skill canônica e escrever o teste que falha se `name` ou `description`
   divergirem.
-- [ ] T021 Testes e implementação da leitura dos prompts de `origin/develop` em
+- [x] T021 Testes e implementação da leitura dos prompts de `origin/develop` em
   `--branch`/`--pr`, com `bootstrap` quando ausentes e `touchesReviewer` quando o
   diff altera `.agents/skills/sdd-review/` ou `.claude/skills/sdd-review/` (D4).
-- [ ] T022 Rodar a suíte completa e registrar o resultado.
+- [x] T022 Rodar a suíte completa e registrar o resultado.
+  Resultado: 207 testes, 207 passando, 0 falhas (`node scripts/sdd/test.mjs`).
+  Os 10 novos testes cobrem o ponteiro, os prompts, a leitura de `origin/develop`
+  e a 4ª rodada sem achado aberto (lacuna da Fase 2).
+
+  Notas da Fase 3:
+  - O `review-context` lê os prompts de `origin/develop` em `--branch` (e em
+    `--pr`, quando existir). `bootstrap` é `true` quando algum prompt da rodada
+    ainda não existe em `develop`. `touchesReviewer` é `true` quando o diff altera
+    `.agents/skills/sdd-review/` ou `.claude/skills/sdd-review/`.
+  - O orquestrador (`SKILL.md`) preenche `durationMs` e `tokens`; os revisores
+    gravam `durationMs: 0`.
+  - `triage` e `verifier` respondem ao orquestrador, que grava `verified.json` e
+    os `raw/triage.json` e `raw/verifier.json` com `findings: []`.
+  - Pendência da T019: a pesquisa não fixou versão nem URL exata de BMAD,
+    Superpowers e do artigo da Anthropic. Só as datas de consulta estão
+    registradas em `PROVENANCE.md`; um gdev deve decidir se completa isso.
 
 ## Fase 4 — PR
 
