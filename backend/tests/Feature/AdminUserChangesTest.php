@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\MemberType;
+use App\Enums\OtpRequestStatus;
 use App\Exceptions\UserChangeRefusedException;
+use App\Mail\LoginOtpMail;
 use App\Models\Applicant;
 use App\Models\AuthenticatedSession;
 use App\Models\OtpRequest;
@@ -115,12 +117,12 @@ test('asking for the current status or repeating a request changes and logs noth
     $target = User::factory()->create();
 
     patchUser($this, $target, ['changes' => ['status' => 'active']])
-        ->assertOk()->assertJsonPath('changed', false)->assertJsonPath('user.row_version', 1);
+        ->assertOk()->assertJsonPath('changed', false)->assertJsonPath('replayed', false)->assertJsonPath('user.row_version', 1);
     expect(UserChangeLog::query()->count())->toBe(0);
 
     $body = ['event_key' => 'same-request', 'expected_version' => 1];
     patchUser($this, $target, $body)->assertOk()->assertJsonPath('changed', true);
-    patchUser($this, $target, $body)->assertOk()->assertJsonPath('changed', false)->assertJsonPath('user.row_version', 2);
+    patchUser($this, $target, $body)->assertOk()->assertJsonPath('changed', false)->assertJsonPath('replayed', true)->assertJsonPath('user.row_version', 2);
 
     expect(UserChangeLog::query()->count())->toBe(1);
 });
@@ -228,11 +230,15 @@ test('a deactivated user cannot sign in until reactivated', function () {
     $target = User::factory()->create();
     $this->postJson('/auth/otp', ['user_id' => $target->id])->assertAccepted();
     $pending = OtpRequest::query()->sole();
+    $code = Mail::sent(LoginOtpMail::class)->last()->code;
 
     patchUser($this, $target)->assertOk();
     $this->postJson('/auth/otp', ['user_id' => $target->id])->assertForbidden()->assertJsonPath('reason', 'user_not_active');
-    $this->postJson('/auth/verify', ['otp_request_id' => $pending->id, 'code' => '000000'])->assertStatus(422);
-    expect(AuthenticatedSession::query()->where('user_id', $target->id)->count())->toBe(0);
+    // The code issued before the deactivation is the right one: only the inactive account stops it.
+    $this->withHeaders(['Origin' => 'http://127.0.0.1:5173', 'Referer' => 'http://127.0.0.1:5173/gaydevs/platform/'])
+        ->postJson('/auth/verify', ['otp_request_id' => $pending->id, 'code' => $code])->assertStatus(422);
+    expect(AuthenticatedSession::query()->where('user_id', $target->id)->count())->toBe(0)
+        ->and($pending->fresh()->status)->toBe(OtpRequestStatus::Locked);
 
     patchUser($this, $target->fresh(), ['changes' => ['status' => 'active']])->assertOk();
     $this->postJson('/auth/otp', ['user_id' => $target->id])->assertAccepted();
@@ -304,5 +310,17 @@ test('a member who never signed in, has no application and is active has an almo
 
     expect($profile['applicant_id'])->toBeNull()->and($profile['last_seen_at'])->toBeNull()->and($profile['deactivated_at'])->toBeNull();
     $row = collect($this->getJson('/admin/users')->json('data'))->firstWhere('id', $target->id);
-    expect(array_keys($row))->toBe(['id', 'name', 'status', 'member_type', 'row_version']);
+    expect(array_keys($row))->toBe(['id', 'name', 'status', 'member_type', 'row_version', 'last_seen_at'])
+        ->and($row['last_seen_at'])->toBeNull();
+});
+
+test('the list carries each member\'s last access, from the most recent session', function () {
+    adminActing();
+    $target = User::factory()->create();
+    AuthenticatedSession::factory()->for($target)->create(['last_seen_at' => now()->subDays(9)]);
+    AuthenticatedSession::factory()->for($target)->create(['last_seen_at' => now()->subDays(2)]);
+
+    $row = collect($this->getJson('/admin/users')->json('data'))->firstWhere('id', $target->id);
+
+    expect(Carbon::parse($row['last_seen_at'])->diffInDays(now(), true))->toBeGreaterThan(1.9)->toBeLessThan(2.1);
 });

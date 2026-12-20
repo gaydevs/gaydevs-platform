@@ -12,7 +12,7 @@ imutável de cada alteração, com base extensível para editar outros dados do 
 
 ## Escopo
 
-- Área administrativa de membros (`/gdevs/members`; todo gdev admitido é membro, admin é um papel), restrita a admin ativo, com seleção de gdevs em
+- Área administrativa de membros (`/gaydevs/platform/members`, wordmark `/gdevs/members`; todo gdev admitido é membro, admin é um papel), restrita a admin ativo, com seleção de gdevs em
   **componente compartilhado** (cards alfabéticos com nome e iniciais, esqueletos,
   atualização silenciosa, login obrigatório, "Área restrita" para não admin, mobile e desktop).
   A listagem inclui usuários inativos e indica o status de cada um.

@@ -176,6 +176,8 @@ class AdminApplicationController extends Controller
             'reviewed_at' => $a->reviewed_at?->toIso8601String(),
             'reviewed_by' => $a->reviewed_by,
             'reviewed_by_name' => $a->reviewer?->name,
+            // The member this application became, so the admin can go from one to the other.
+            'member_id' => $a->member()->value('id'),
             'notification_status' => DB::table('application_notifications')->where('applicant_id', $a->id)->value('status'),
         ];
     }

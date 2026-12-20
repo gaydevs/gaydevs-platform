@@ -30,7 +30,7 @@ Tasks permanecem neste arquivo; não gerar Issues automaticamente.
 
 - [x] T017 Área renomeada para membros (`/gdevs/members`, ícone próprio); componentes compartilhados
   (`MemberAvatar`, `MemberCard`, `ChangeHistory`, `Tag`/`TagList`, `FilterTabs`); tags da ficha
-  (admin, veio de candidatura, desde, inativo desde, último acesso, com `profile` na API);
+  (admin, desde, inativo desde, último acesso, com `profile` na API);
   filtro ativos/inativos na lista, igual ao das candidaturas.
 
 ## Testes das áreas afetadas pelos componentes compartilhados
@@ -49,21 +49,21 @@ Tasks permanecem neste arquivo; não gerar Issues automaticamente.
 - [ ] T015 Testes automatizados com navegador e capturas de tela (Playwright). O repositório
   ainda não tem Playwright: antes de começar, um gdev decide se entra como devDependency do
   frontend. Cenários, no stack Docker com o seed de desenvolvimento e um admin:
-  - `/members` (ativos), `/members?status=inactive` e a aba "inativos" sumindo quando não há inativos;
-  - `/members/:id` de um admin e de um inativo (tags, histórico, confirmação de status);
-  - `/applicants` com as abas (contagens, troca de aba, esqueleto);
-  - `/polls/:slug` (tags da enquete) e o menu da conta aberto (link "membros");
+  - `/gaydevs/platform/members` (ativos), `/gaydevs/platform/members?status=inactive` e a aba "inativos" sumindo quando não há inativos;
+  - `/gaydevs/platform/members/:id` de um admin e de um inativo (tags, histórico, confirmação de status);
+  - `/gaydevs/platform/applicants` com as abas (contagens, troca de aba, esqueleto);
+  - `/gaydevs/platform/polls/:slug` (tags da enquete) e o menu da conta aberto (link "membros");
   - capturas em 390×844 (mobile) e 1280×800 (desktop), comparadas com as de antes da mudança
     quando existirem; capturas ficam fora do git, salvo decisão em contrário.
 - [ ] T016 Roteiro humano simplificado (10 minutos, num admin, em celular e computador):
   1. Menu da conta: aparece "membros" ao lado de "candidaturas"; some para quem não é admin.
-  2. `/members`: lista em ordem alfabética, avatar com iniciais legíveis, abas "ativos" e
+  2. `/gaydevs/platform/members`: lista em ordem alfabética, avatar com iniciais legíveis, abas "ativos" e
      "inativos" com contagem; sem inativos, a aba "inativos" não aparece.
-  3. Abrir um membro: tags ("admin", "veio de candidatura", "desde mm/aaaa", "inativo desde",
-     "último acesso") fazem sentido; "veio de candidatura" abre a candidatura.
+  3. Abrir um membro: tags ("admin", "desde mm/aaaa", "inativo desde", "último acesso") fazem sentido;
+     o botão "ver candidatura" na lateral (só para quem veio de uma candidatura) abre a candidatura.
   4. Desativar e reativar um membro (com motivo): o histórico ganha as entradas, a aba muda
      de contagem e a pessoa desativada é deslogada.
-  5. `/applicants`: as abas continuam iguais (cores, contagem, troca de aba).
+  5. `/gaydevs/platform/applicants`: as abas continuam iguais (cores, contagem, troca de aba).
   6. Abrir uma enquete: as tags continuam com o mesmo visual.
   7. Conferir que nada quebra em tela estreita (menu, abas quebrando linha, título da ficha).
 

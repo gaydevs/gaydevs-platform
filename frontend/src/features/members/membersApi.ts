@@ -2,7 +2,9 @@ import { request } from '../auth/api'
 
 export type MemberStatus = 'active' | 'inactive'
 
-export interface AdminMember { id: string; name: string; status: MemberStatus; member_type: 'member' | 'admin'; row_version: number }
+export interface AdminMember { id: string; name: string; status: MemberStatus; member_type: 'member' | 'admin'; row_version: number
+  /** Só vem na lista; null quando a pessoa nunca entrou. */
+  last_seen_at?: string | null }
 
 /** Um campo alterado numa operação; `description` é a mudança em linguagem legível. */
 export interface MemberChange {
@@ -21,7 +23,13 @@ export const getMember = (id: string, signal?: AbortSignal) => request<MemberDet
 
 /** Uma chave por ação da pessoa: repetir a mesma confirmação (ex.: rede caiu) não duplica o registro. */
 export function newEventKey(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
+  // Fora de contexto seguro (ex.: http na rede local) não há randomUUID, mas getRandomValues existe.
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
 /** A versão enviada é a que a tela mostra: se outra pessoa alterou antes, o servidor recusa (409). */

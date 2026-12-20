@@ -2,12 +2,16 @@ import { useState, type ReactNode, type Ref } from 'react'
 import { ActionLink } from '../../components/ActionLink'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FilterTabs } from '../../components/FilterTabs'
+import { dateTime } from '../../components/formatDateTime'
+import { CrossAreaLink } from '../../components/CrossAreaLink'
 import { ListCard } from '../../components/ListCard'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
 import { SectionHero } from '../../components/SectionHero'
 import { StatusLabel, type StatusTone } from '../../components/StatusLabel'
+import { Tag, TagList } from '../../components/Tag'
+import { Timeline, TimelineSkeleton } from '../../components/Timeline'
 import { SectionDetailSkeleton, SectionListSkeleton, Shine, SkeletonText } from '../../components/SectionSkeletons'
-import { messageForApiError } from '../auth/api'
+import { messageForApiError, type AuthenticatedUser } from '../auth/api'
 import { elapsedPollTime } from '../pollPresentation'
 import { ApplicationReviewCard } from './ApplicationReviewCard'
 import type { AdminTab, ApplicationEvent, Consent, Decision, Detail, OtherStatus, Status, Summary } from './api'
@@ -49,11 +53,6 @@ const notificationLabels: Record<string, string> = {
 }
 
 const fullName = (first: string | null | undefined, last: string | null | undefined) => [first, last].filter(Boolean).join(' ')
-/** "28/11/2026 06:42" in the viewer's time zone. */
-const dateTime = (value: string) => {
-  const date = new Date(value)
-  return `${date.toLocaleDateString('pt-BR')} ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-}
 const elapsed = (at: string | null | undefined, verb: string) => elapsedPollTime(at ?? null, null, verb)
 
 /** The time line of a card or page heading: what happened last, and when. */
@@ -158,12 +157,7 @@ function ApplicationRecord({ detail }: { detail: Detail }) {
     <h2 id="application-record-title">registro</h2>
     {entries.length === 0
       ? <p className="poll-empty">Nada registrado para esta candidatura.</p>
-      : <ol className="timeline">{entries.map((entry, index) => <li className={`timeline-entry commit-${entry.kind}`} key={`${entry.at}-${index}`}>
-        <div className="commit-meta"><time dateTime={entry.at}>{dateTime(entry.at)}</time><span className="commit-badge">{entry.badge}</span></div>
-        {entry.lines.length === 1
-          ? <><h3>{entry.lines[0].text}</h3>{entry.lines[0].note && <p>{entry.lines[0].note}</p>}</>
-          : <ul className="application-record__lines">{entry.lines.map((line, lineIndex) => <li key={`${line.text}-${lineIndex}`}><h3>{line.text}</h3>{line.note && <p>{line.note}</p>}</li>)}</ul>}
-      </li>)}</ol>}
+      : <Timeline items={entries.map((entry, index) => ({ id: `${entry.at}-${index}`, at: entry.at, kind: entry.kind, badge: entry.badge, lines: entry.lines.map(line => ({ text: line.text, notes: [line.note] })) }))} />}
   </section>
 }
 
@@ -203,6 +197,9 @@ const decisionCopy: Record<Decision, { eyebrow: string; title: string; effect: s
 }
 
 interface PanelProps extends Pick<DecisionProps, 'detail' | 'busy'> {
+  /** Who is looking and how to navigate, for the link to the member this application became. */
+  viewer?: AuthenticatedUser | null
+  onNavigate?: (path: string) => void
   draft: NotesDraft
   onDraft: (draft: NotesDraft) => void
   onAsk: (decision: Decision) => void
@@ -214,7 +211,7 @@ interface PanelProps extends Pick<DecisionProps, 'detail' | 'busy'> {
  * Side panel: talk to the candidate, keep internal notes and ask for a decision.
  * While nobody types, the notes follow the live refresh.
  */
-function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSave }: PanelProps) {
+function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSave, viewer, onNavigate }: PanelProps) {
   const [saving, setSaving] = useState(false)
   const { notes, changed, typedOn } = notesState(detail, draft)
   const whatsapp = detail.whatsapp_url && <ActionLink link={{ label: 'conversar no WhatsApp', href: detail.whatsapp_url }} secondary />
@@ -233,6 +230,7 @@ function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSave }: PanelPro
     <p className="application-decision__info">A pessoa {otherStatusInfo[detail.status]}. Não dá para aprovar nem recusar: a candidatura nunca foi enviada.</p>
   </aside>
   if (detail.status !== 'pending') return <aside className="application-decision" aria-label="decisão">
+    {detail.member_id && <CrossAreaLink viewer={viewer} area="members" id={detail.member_id} onNavigate={onNavigate}>ver membro</CrossAreaLink>}
     {whatsapp}
     <p className={`application-decision__result status-label--${statusTones[detail.status]}`}>{statusLabels[detail.status]}{detail.reviewed_by_name && ` por ${detail.reviewed_by_name}`}{detail.reviewed_at && ` em ${dateTime(detail.reviewed_at)}`}</p>
     {detail.admin_notes && <div className="application-decision__notes"><span>observações internas</span><p>{detail.admin_notes}</p></div>}
@@ -259,7 +257,7 @@ function DecisionPanel({ detail, busy, draft, onDraft, onAsk, onSave }: PanelPro
 }
 
 /** One application: status, name and latest event; the candidate's form next to the decision panel; the record below. */
-export function ApplicationDetail({ detail, busy, error, onSaveNotes, onDecide, onError }: DecisionProps & { error: ReactNode }) {
+export function ApplicationDetail({ detail, busy, error, onSaveNotes, onDecide, onError, viewer, onNavigate }: DecisionProps & { error: ReactNode; viewer?: AuthenticatedUser | null; onNavigate?: (path: string) => void }) {
   const [draft, setDraft] = useState<NotesDraft>(null)
   const [asking, setAsking] = useState<Decision | null>(null)
   // Our own confirmation keeps the dialog while it closes, after the status has already changed.
@@ -322,14 +320,17 @@ export function ApplicationDetail({ detail, busy, error, onSaveNotes, onDecide, 
     <div className="section-heading">
       <StatusEyebrow status={detail.status} />
       <h1 id="application-title">{name}</h1>
-      <p className="poll-date-meta">{detail.status === 'draft' ? elapsed(detail.email_verified_at, 'começou') : timeLine(detail)}</p>
+      <TagList label="informações da candidatura">
+        <Tag>{detail.status === 'draft' ? elapsed(detail.email_verified_at, 'começou') : timeLine(detail)}</Tag>
+        {detail.status === 'draft' && <Tag>parou em {stepLabels[detail.current_step ?? ''] ?? detail.current_step ?? '—'}</Tag>}
+      </TagList>
     </div>
     {error}
     {/* Mobile: form, decision, record. Desktop: form and record on the left, decision sticky on the right. */}
     <div className="application-admin-layout">
       <ApplicationReviewCard label="ficha do candidato" listLabel="dados do candidato" items={adminReviewItems(detail.fields, detail.whatsapp_url)} />
       {/* Restarts only when the application or its status changes; saving notes keeps the "salvas" feedback. */}
-      <DecisionPanel key={`${detail.id}:${detail.status}`} detail={detail} busy={busy} draft={draft} onDraft={setDraft} onAsk={ask} onSave={saveNotes} />
+      <DecisionPanel key={`${detail.id}:${detail.status}`} detail={detail} busy={busy} draft={draft} onDraft={setDraft} onAsk={ask} onSave={saveNotes} viewer={viewer} onNavigate={onNavigate} />
       <ApplicationRecord detail={detail} />
     </div>
     {asking && copy && dialogOpen && <ConfirmDialog section="applicants" wordmark={`/gdevs/applicants/${asking}`} eyebrow={copy.eyebrow} title={copy.title} subject={name}
@@ -368,7 +369,7 @@ export function AdminDetailLoading() {
     <div className="section-heading" aria-hidden="true">
       <span className="status-label"><SkeletonText width="6em" /></span>
       <h1><SkeletonText width="7ch" /></h1>
-      <p className="poll-date-meta"><SkeletonText width="14em" /></p>
+      <div className="tag-list"><span className="tag"><SkeletonText width="9em" /></span></div>
     </div>
     <div className="application-admin-layout" aria-hidden="true">
       <section className="application-review">
@@ -383,6 +384,10 @@ export function AdminDetailLoading() {
         <Shine className="skeleton__button" />
         <div className="application-decision__verdict"><Shine className="skeleton__button" /><Shine className="skeleton__button" /></div>
       </aside>
+      <section className="application-record">
+        <h2><SkeletonText width="6em" /></h2>
+        <TimelineSkeleton />
+      </section>
     </div>
   </SectionDetailSkeleton>
 }

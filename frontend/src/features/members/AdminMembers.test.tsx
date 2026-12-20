@@ -59,18 +59,18 @@ test('the server refusing the list (403) also shows the restricted area', async 
   expect(await screen.findByText(/Área restrita/)).toBeVisible()
 })
 
-test('the admin sees the members alphabetically with their status, each linking to its sheet; inactive ones sit in their own tab', async () => {
+test('the admin sees the members alphabetically with each linking to its sheet; the status is the open tab, not repeated on the cards', async () => {
   vi.mocked(api.listMembers).mockResolvedValue([bruno, ana, { ...ana, id: 'caio', name: 'Caio Alves' }])
   const onNavigate = vi.fn()
   renderList(admin, vi.fn(), onNavigate)
 
   const cards = await screen.findAllByRole('listitem')
   expect(cards.map(card => within(card).getByRole('heading').textContent)).toEqual(['Ana Souza', 'Caio Alves'])
-  expect(within(cards[0]).getByText('ativo')).toBeInTheDocument()
+  expect(within(cards[0]).queryByText('ativo')).not.toBeInTheDocument()
   expect(within(cards[0]).getByText('AS')).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('tab', { name: /inativos/ }))
-  expect(within(screen.getByRole('listitem')).getByText('inativo')).toBeInTheDocument()
+  expect(within(screen.getByRole('listitem')).queryByText('inativo')).not.toBeInTheDocument()
   const link = screen.getByRole('link', { name: 'Bruno Lima' })
   expect(link).toHaveAttribute('href', '/platform/members/bruno')
   fireEvent.click(link)
@@ -83,9 +83,23 @@ test('only the admin role is highlighted; a regular gdev is just a member, never
   vi.mocked(api.listMembers).mockResolvedValue([ana, dani])
   renderList()
   const cards = await screen.findAllByRole('listitem')
-  expect(within(cards[1]).getByText(/admin$/)).toBeInTheDocument()
+  expect(within(cards[1]).getByText(/^admin · /)).toBeInTheDocument()
   expect(screen.queryByText(/membro$/)).not.toBeInTheDocument()
   expect(cards[0]).not.toHaveTextContent('admin')
+})
+
+test('each card shows the last access, beside the admin role when there is one; never signed in says so', async () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+  vi.mocked(api.listMembers).mockResolvedValue([
+    { ...ana, last_seen_at: daysAgo(3) },
+    { id: 'dani', name: 'Dani Admin', status: 'active', member_type: 'admin', row_version: 1, last_seen_at: daysAgo(1) },
+    { ...ana, id: 'zeca', name: 'Zeca Novo', last_seen_at: null },
+  ])
+  renderList()
+  const cards = await screen.findAllByRole('listitem')
+  expect(within(cards[0]).getByText('último acesso há 3 dias')).toBeInTheDocument()
+  expect(within(cards[1]).getByText('admin · último acesso há 1 dia')).toBeInTheDocument()
+  expect(within(cards[2]).getByText('nunca acessou')).toBeInTheDocument()
 })
 
 test('a failure loading the list is shown with a way to try again', async () => {
@@ -101,19 +115,20 @@ test('the sheet shows the status, the history most recent first and the action',
   renderSheet()
 
   expect(await screen.findByRole('heading', { level: 1, name: /Ana Souza/ })).toBeVisible()
-  const items = within(screen.getByRole('region', { name: 'histórico de alterações' })).getAllByRole('listitem')
-  expect(items.map(item => item.querySelector('p')?.textContent)).toEqual(['Status: Inativo → Ativo', 'Status: Ativo → Inativo'])
-  expect(items[0]).toHaveTextContent('por Dani Admin em')
+  const items = within(screen.getByRole('region', { name: 'histórico' })).getAllByRole('listitem')
+  expect(items.map(item => item.querySelector('h3')?.textContent)).toEqual(['Status: Inativo → Ativo', 'Status: Ativo → Inativo', 'Entrou como membro'])
+  expect(items[0]).toHaveTextContent('por Dani Admin')
   expect(items[1]).toHaveTextContent('motivo: Pediu para sair')
   expect(screen.getByRole('button', { name: 'desativar membro' })).toBeEnabled()
 })
 
-test('the sheet tags: admin role, origin, since when and last access; a regular member has no admin tag', async () => {
+test('the sheet tags: admin role, since when and last access; a regular member has no admin tag', async () => {
   vi.mocked(api.getMember).mockResolvedValueOnce(detailOf({ ...ana, id: 'dani', name: 'Dani Admin', member_type: 'admin' }, [], { applicant_id: 'app-1', last_seen_at: new Date(Date.now() - 3 * 86_400_000).toISOString() }))
   const { unmount } = renderSheet('dani')
   const tags = await screen.findByRole('group', { name: 'informações do membro' })
   expect(within(tags).getByText('admin')).toHaveClass('tag', 'tag--info')
-  expect(within(tags).getByText('veio de candidatura')).toHaveAttribute('href', '/applicants/app-1')
+  expect(screen.getByRole('link', { name: 'ver candidatura' })).toHaveAttribute('href', '/applicants/app-1')
+  expect(within(tags).queryByText('veio de candidatura')).not.toBeInTheDocument()
   expect(within(tags).getByText('desde 03/2026')).toBeInTheDocument()
   expect(within(tags).getByText('último acesso há 3 dias')).toBeInTheDocument()
   expect(within(tags).queryByText(/inativo desde/)).not.toBeInTheDocument()
@@ -123,7 +138,7 @@ test('the sheet tags: admin role, origin, since when and last access; a regular 
   renderSheet()
   const memberTags = await screen.findByRole('group', { name: 'informações do membro' })
   expect(within(memberTags).queryByText('admin')).not.toBeInTheDocument()
-  expect(within(memberTags).queryByText('veio de candidatura')).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'ver candidatura' })).not.toBeInTheDocument()
   expect(within(memberTags).getByText('nunca acessou')).toBeInTheDocument()
 })
 
@@ -164,10 +179,11 @@ test('without inactive members there is no inactive tab, and an address asking f
   expect(window.location.search).toBe('')
 })
 
-test('a user with no changes yet says so; an unknown id says it was not found', async () => {
+test('a member with no changes yet only has the join entry; an unknown id says it was not found', async () => {
   vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(ana))
   renderSheet()
-  expect(await screen.findByText('Nenhuma alteração registrada.')).toBeVisible()
+  expect(await screen.findByText('Entrou como membro')).toBeVisible()
+  expect(screen.queryByText('Nenhuma alteração registrada.')).not.toBeInTheDocument()
   cleanup()
 
   vi.mocked(api.getMember).mockRejectedValue(new ApiError('Não encontrado', 404))
@@ -256,8 +272,12 @@ test('an admin cannot deactivate themselves from the sheet', async () => {
   vi.mocked(api.getMember).mockResolvedValue(detailOf({ ...ana, id: 'admin', name: 'Dani Admin', member_type: 'admin' }))
   renderSheet('admin')
 
-  expect(await screen.findByText('Você não pode desativar a si mesmo.')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'desativar membro' })).not.toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: 'desativar membro' }))
+  const dialog = screen.getByRole('dialog')
+  expect(within(dialog).getByText('Você não pode desativar a si mesmo.')).toBeVisible()
+  expect(api.changeMemberStatus).not.toHaveBeenCalled()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Entendi' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 })
 
 test('a failure loading the sheet can be retried', async () => {
@@ -267,4 +287,59 @@ test('a failure loading the sheet can be retried', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno.')
   await userEvent.click(screen.getByRole('button', { name: 'tentar novamente' }))
   expect(await screen.findByRole('heading', { level: 1, name: /Ana Souza/ })).toBeVisible()
+})
+
+test('after a failed attempt the reason is fixed and the retry sends the reason and version of the first one', async () => {
+  vi.mocked(api.getMember).mockResolvedValue(detailOf(ana))
+  vi.mocked(api.changeMemberStatus).mockRejectedValueOnce(new ApiError('Erro', 500)).mockResolvedValue(detailOf({ ...ana, status: 'inactive', row_version: 2 }))
+  renderSheet()
+
+  await userEvent.click(await screen.findByRole('button', { name: 'desativar membro' }))
+  const dialog = screen.getByRole('dialog')
+  await userEvent.type(within(dialog).getByLabelText('motivo (opcional)'), 'Pediu para sair')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'desativar' }))
+  await within(dialog).findByRole('alert')
+  expect(within(dialog).getByLabelText('motivo (opcional)')).toHaveAttribute('readonly')
+
+  await userEvent.click(within(dialog).getByRole('button', { name: 'desativar' }))
+  await waitFor(() => expect(api.changeMemberStatus).toHaveBeenCalledTimes(2))
+  expect(vi.mocked(api.changeMemberStatus).mock.calls.map(call => [call[0], call[3]])).toEqual([[ana, 'Pediu para sair'], [ana, 'Pediu para sair']])
+})
+
+test('a refresh refused with 403 replaces the sheet with the restricted area notice', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    vi.mocked(api.getMember).mockResolvedValue(detailOf(ana))
+    renderSheet()
+    expect(await screen.findByRole('button', { name: 'desativar membro' })).toBeVisible()
+    vi.mocked(api.getMember).mockRejectedValue(new ApiError('Proibido', 403))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(await screen.findByText(/Área restrita/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'desativar membro' })).not.toBeInTheDocument()
+  } finally { vi.useRealTimers() }
+})
+
+test('the history ends with when the person became a member, and where from', async () => {
+  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(ana, [change(1, 'Status: Ativo → Inativo')], { applicant_id: 'app-1' }))
+  const { unmount } = renderSheet()
+  const items = within(await screen.findByRole('region', { name: 'histórico' })).getAllByRole('listitem')
+  expect(items.map(item => item.querySelector('h3')?.textContent)).toEqual(['Status: Ativo → Inativo', 'Entrou como membro, a partir de uma candidatura'])
+  expect(items[1].querySelector('time')).toHaveAttribute('datetime', '2026-03-10T12:00:00Z')
+  expect(items[1]).not.toHaveTextContent('por ')
+  unmount()
+
+  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(ana))
+  renderSheet()
+  expect(await screen.findByText('Entrou como membro')).toBeVisible()
+})
+
+test('the timeline colours and badges follow the change: deactivation red, reactivation green, the join marker last', async () => {
+  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(ana, [
+    { ...change(2, 'Status: Inativo → Ativo'), new_value: 'active' },
+    change(1, 'Status: Ativo → Inativo'),
+  ]))
+  renderSheet()
+  const items = within(await screen.findByRole('region', { name: 'histórico' })).getAllByRole('listitem')
+  expect(items.map(item => item.className)).toEqual(['timeline-entry commit-approved', 'timeline-entry commit-rejected', 'timeline-entry commit-created'])
+  expect(items.map(item => item.querySelector('.commit-badge')?.textContent)).toEqual(['status', 'status', 'entrada'])
 })

@@ -30,10 +30,11 @@ export function MemberDetailLoading() {
     <div className="section-heading" aria-hidden="true">
       <span className="status-label"><SkeletonText width="5em" /></span>
       <h1 className="member-admin-detail__title"><Shine className="member-avatar skeleton__avatar" /><SkeletonText width="9ch" /></h1>
+      <div className="tag-list"><span className="tag"><SkeletonText width="6em" /></span><span className="tag"><SkeletonText width="8em" /></span></div>
     </div>
     <div className="member-admin-layout" aria-hidden="true">
       <ChangeHistorySkeleton />
-      <aside className="member-action"><Shine className="skeleton__button" /></aside>
+      <aside className="member-action"><Shine className="skeleton__button" /><Shine className="skeleton__button" /></aside>
     </div>
   </SectionDetailSkeleton>
 }

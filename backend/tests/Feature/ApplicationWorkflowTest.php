@@ -305,6 +305,9 @@ test('admin notes use revision and approval and rejection remain atomic', functi
     expect(User::where('applicant_id', $a->id)->count())->toBe(1)
         ->and($a->refresh()->reviewed_by)->toBe($admin->id);
     // The decided application names who decided it, also in its record of events.
+    // Once approved it points at the member it became; a pending or rejected one has none.
+    $this->getJson('/applications/'.$a->id)->assertJsonPath('member_id', User::where('applicant_id', $a->id)->value('id'));
+    $this->getJson('/applications/'.$b->id)->assertJsonPath('member_id', null);
     $events = collect($this->getJson('/applications/'.$a->id)->assertJsonPath('reviewed_by_name', $admin->name)->json('events'));
     expect($events->pluck('type')->all())->toContain('notes_updated', 'approved')
         ->and($events->firstWhere('type', 'approved')['actor_name'])->toBe($admin->name);

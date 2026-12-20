@@ -5,7 +5,7 @@ import { getMember, type MemberDetail } from './membersApi'
 
 /** Ficha de um membro: carrega ao abrir e atualiza sem piscar, exceto enquanto uma ação está em andamento (`paused`). */
 export function useMemberDetail({ enabled, id, paused }: { enabled: boolean; id?: string; paused: boolean }) {
-  const [state, setState] = useState<{ id: string; detail: MemberDetail | null; error: string; notFound: boolean } | null>(null)
+  const [state, setState] = useState<{ id: string; detail: MemberDetail | null; error: string; notFound: boolean; forbidden: boolean } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const pausedRef = useRef(paused)
   useEffect(() => { pausedRef.current = paused })
@@ -24,11 +24,13 @@ export function useMemberDetail({ enabled, id, paused }: { enabled: boolean; id?
       try {
         const detail = await getMember(id, controller.signal)
         if (!active || controller.signal.aborted || started !== generation.current) return
-        setState({ id, detail, error: '', notFound: false })
+        setState({ id, detail, error: '', notFound: false, forbidden: false })
       } catch (reason) {
         if (!active || controller.signal.aborted) return
-        if (reason instanceof ApiError && reason.status === 404) setState({ id, detail: null, error: '', notFound: true })
-        else setState(previous => previous?.id === id && previous.detail ? previous : { id, detail: null, error: messageForApiError(reason), notFound: false })
+        if (reason instanceof ApiError && reason.status === 404) setState({ id, detail: null, error: '', notFound: true, forbidden: false })
+        // Perdeu a permissão (ex.: outra pessoa desativou quem está olhando): a ficha some em vez de ficar com ações que não valem mais.
+        else if (reason instanceof ApiError && reason.status === 403) setState({ id, detail: null, error: '', notFound: false, forbidden: true })
+        else setState(previous => previous?.id === id && previous.detail ? previous : { id, detail: null, error: messageForApiError(reason), notFound: false, forbidden: false })
       } finally {
         if (current === controller) current = null
       }
@@ -47,9 +49,9 @@ export function useMemberDetail({ enabled, id, paused }: { enabled: boolean; id?
 
   const setDetail = useCallback((detail: MemberDetail) => {
     generation.current += 1
-    setState(previous => ({ id: previous?.id ?? detail.user.id, detail, error: '', notFound: false }))
+    setState(previous => ({ id: previous?.id ?? detail.user.id, detail, error: '', notFound: false, forbidden: false }))
   }, [])
   const retry = useCallback(() => { setState(null); setAttempt(count => count + 1) }, [])
   const own = enabled && id && state?.id === id ? state : null
-  return { detail: own?.detail ?? null, error: own?.error ?? '', notFound: own?.notFound ?? false, setDetail, retry }
+  return { detail: own?.detail ?? null, error: own?.error ?? '', notFound: own?.notFound ?? false, forbidden: own?.forbidden ?? false, setDetail, retry }
 }

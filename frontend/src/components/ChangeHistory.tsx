@@ -1,6 +1,6 @@
 import { useId } from 'react'
-import { dateTime } from './formatDateTime'
 import { SkeletonText } from './SectionSkeletons'
+import { Timeline, TimelineSkeleton } from './Timeline'
 
 export interface ChangeEntry {
   id: string | number
@@ -10,20 +10,26 @@ export interface ChangeEntry {
   /** ISO 8601. */
   occurred_at: string
   reason?: string | null
+  /** Selo ao lado da data (ex.: "status"); sem ele, "alteração". */
+  badge?: string
+  /** Cor do marcador, a mesma família `commit-*` da linha do tempo da candidatura (approved, rejected, created, other...). */
+  kind?: string
 }
 
-/** Registro de alterações em ordem recebida (o mais recente primeiro): o que mudou, quem, quando e o motivo. Estilo em change-history.css. */
-export function ChangeHistory({ history, title = 'histórico de alterações', emptyMessage = 'Nenhuma alteração registrada.' }: { history: ChangeEntry[]; title?: string; emptyMessage?: string }) {
+/**
+ * Registro de alterações em ordem recebida (o mais recente primeiro), na linha do tempo compartilhada (`Timeline`):
+ * quando, selo, o que mudou, quem e o motivo. Estilo do título em change-history.css.
+ */
+export function ChangeHistory({ history, title = 'histórico', emptyMessage = 'Nenhuma alteração registrada.' }: { history: ChangeEntry[]; title?: string; emptyMessage?: string }) {
   const titleId = useId()
   return <section className="change-history" aria-labelledby={titleId}>
     <h2 id={titleId}>{title}</h2>
     {history.length === 0
       ? <p className="poll-empty">{emptyMessage}</p>
-      : <ol className="change-history__list">{history.map(change => <li className="change-history__item" key={change.id}>
-        <p>{change.description}</p>
-        <small>{change.actor_name ? `por ${change.actor_name} em ` : 'em '}<time dateTime={change.occurred_at}>{dateTime(change.occurred_at)}</time></small>
-        {change.reason && <small className="change-history__reason">motivo: {change.reason}</small>}
-      </li>)}</ol>}
+      : <Timeline items={history.map(change => ({
+        id: change.id, at: change.occurred_at, kind: change.kind, badge: change.badge ?? 'alteração',
+        lines: [{ text: change.description, notes: [change.actor_name && `por ${change.actor_name}`, change.reason && `motivo: ${change.reason}`] }],
+      }))} />}
   </section>
 }
 
@@ -31,6 +37,6 @@ export function ChangeHistory({ history, title = 'histórico de alterações', e
 export function ChangeHistorySkeleton({ count = 2 }: { count?: number }) {
   return <section className="change-history">
     <h2><SkeletonText width="12em" /></h2>
-    <ol className="change-history__list">{Array.from({ length: count }, (_, index) => <li className="change-history__item" key={index}><p><SkeletonText width="14em" /></p><small><SkeletonText width="18em" /></small></li>)}</ol>
+    <TimelineSkeleton widths={Array.from({ length: count }, () => '14em')} />
   </section>
 }

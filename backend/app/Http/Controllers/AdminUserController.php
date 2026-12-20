@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateUserRequest;
+use App\Http\Resources\MemberListItemResource;
 use App\Http\Resources\MemberProfileResource;
 use App\Http\Resources\MemberSummaryResource;
 use App\Http\Resources\UserChangeLogResource;
@@ -18,9 +19,9 @@ class AdminUserController extends Controller
     public function index(): JsonResponse
     {
         // Every user, inactive ones included; e-mail is not returned.
-        $users = User::query()->orderBy('name')->orderBy('id')->get();
+        $users = User::query()->withMax('authenticatedSessions', 'last_seen_at')->orderBy('name')->orderBy('id')->get();
 
-        return $this->respond(['data' => MemberSummaryResource::collection($users)->resolve()]);
+        return $this->respond(['data' => MemberListItemResource::collection($users)->resolve()]);
     }
 
     public function show(string $id): JsonResponse
@@ -37,7 +38,7 @@ class AdminUserController extends Controller
             $input['event_key'], $input['reason'] ?? null,
         );
 
-        return $this->respond([...$this->detail($result['user']), 'changed' => $result['changed']]);
+        return $this->respond([...$this->detail($result['user']), 'changed' => $result['changed'], 'replayed' => $result['replayed']]);
     }
 
     private function detail(User $user): array

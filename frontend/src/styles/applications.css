@@ -131,7 +131,6 @@
 .skeleton__tab--draft { width: 142px; }
 .skeleton__tab--approved { width: 118px; }
 .skeleton__tab--others { width: 84px; }
-.commit-verify { --commit-color: var(--violet); }
 .application-decision__info { color: var(--text-muted); }
 .application-pagination { justify-content: space-between; margin-top: 24px; color: var(--text-muted); font: .8125rem var(--font-mono); }
 .application-admin-error { margin-bottom: 24px; }
@@ -160,13 +159,6 @@
   .application-decision { position: sticky; top: 132px; }
 }
 .application-record > h2 { margin-bottom: 24px; font-size: clamp(1.4rem, 3vw, 2rem); }
-.application-record .timeline-entry::before { box-shadow: 0 0 0 5px var(--bg); }
-.application-record .timeline-entry h3 { font-family: var(--font-sans); font-size: 1rem; letter-spacing: 0; }
-.application-record__lines { display: grid; gap: 14px; padding: 0; list-style: none; }
-.commit-consent { --commit-color: var(--cyan); }
-.commit-submit { --commit-color: var(--yellow); }
-.commit-approved { --commit-color: var(--green); }
-.commit-rejected { --commit-color: var(--status-closed); }
 /* Wider label column than the candidate's dialog, so labels stay on one line. */
 .application-admin-layout .application-review__row { grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); }
 @media (max-width: 520px) { .application-admin-layout .application-review__row { grid-template-columns: 1fr; } }

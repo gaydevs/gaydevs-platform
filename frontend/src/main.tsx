@@ -7,6 +7,7 @@ import './styles/landing.css'
 import './styles/applications.css'
 import './styles/filter-tabs.css'
 import './styles/member-picker.css'
+import './styles/timeline.css'
 import './styles/change-history.css'
 import './styles/members.css'
 
