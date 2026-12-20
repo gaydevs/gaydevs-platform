@@ -2,6 +2,7 @@
 
 use App\Enums\MemberType;
 use App\Exceptions\UserChangeRefusedException;
+use App\Models\Applicant;
 use App\Models\AuthenticatedSession;
 use App\Models\OtpRequest;
 use App\Models\User;
@@ -12,6 +13,7 @@ use App\Services\UserChanges\UserChangeService;
 use App\Services\UserChanges\UserField;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -271,4 +273,36 @@ test('registering a new editable field logs it in the same format with no schema
         ->and($logs[0]->actor_user_id)->toBe($admin->id)
         ->and($target->fresh()->name)->toBe('Novo')
         ->and(collect($response->json('history'))->pluck('description')->all())->toContain('Nome: Antigo → Novo');
+});
+
+test('the sheet carries the profile behind the tags: origin, since when, deactivation and last access', function () {
+    adminActing();
+    $applicant = Applicant::factory()->create();
+    $target = User::factory()->create(['applicant_id' => $applicant->id, 'created_at' => '2026-03-10 12:00:00']);
+    AuthenticatedSession::factory()->for($target)->create(['last_seen_at' => now()->subDays(9)]);
+    AuthenticatedSession::factory()->for($target)->create(['last_seen_at' => now()->subDays(3), 'ended_at' => now()->subDays(3)]);
+
+    $profile = $this->getJson('/admin/users/'.$target->id)->assertOk()->json('profile');
+
+    expect($profile['applicant_id'])->toBe($applicant->id)
+        ->and($profile['member_since'])->toStartWith('2026-03-10')
+        ->and($profile['deactivated_at'])->toBeNull()
+        ->and(Carbon::parse($profile['last_seen_at'])->diffInDays(now(), true))->toBeGreaterThan(2.9)->toBeLessThan(3.1);
+
+    $this->travelTo(now()->subDay());
+    patchUser($this, $target)->assertOk();
+    $this->travelBack();
+    $afterwards = $this->getJson('/admin/users/'.$target->id)->json('profile');
+
+    expect(Carbon::parse($afterwards['deactivated_at'])->diffInHours(now(), true))->toBeGreaterThan(23)->toBeLessThan(25);
+});
+
+test('a member who never signed in, has no application and is active has an almost empty profile; the list stays lean', function () {
+    adminActing();
+    $target = User::factory()->create();
+    $profile = $this->getJson('/admin/users/'.$target->id)->assertOk()->json('profile');
+
+    expect($profile['applicant_id'])->toBeNull()->and($profile['last_seen_at'])->toBeNull()->and($profile['deactivated_at'])->toBeNull();
+    $row = collect($this->getJson('/admin/users')->json('data'))->firstWhere('id', $target->id);
+    expect(array_keys($row))->toBe(['id', 'name', 'status', 'member_type', 'row_version']);
 });

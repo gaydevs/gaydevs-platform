@@ -9,12 +9,13 @@ import * as api from './membersApi'
 import type { AdminMember, MemberDetail } from './membersApi'
 
 vi.mock('./membersApi', () => ({ listMembers: vi.fn(), getMember: vi.fn(), changeMemberStatus: vi.fn(), newEventKey: vi.fn(() => 'key-1') }))
-afterEach(() => { cleanup(); vi.resetAllMocks(); vi.mocked(api.newEventKey).mockReturnValue('key-1') })
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); vi.resetAllMocks(); vi.mocked(api.newEventKey).mockReturnValue('key-1') })
 
 const admin = { id: 'admin', name: 'Dani Admin', member_type: 'admin' }
 const ana: AdminMember = { id: 'ana', name: 'Ana Souza', status: 'active', member_type: 'member', row_version: 1 }
 const bruno: AdminMember = { id: 'bruno', name: 'Bruno Lima', status: 'inactive', member_type: 'member', row_version: 3 }
-const detailOf = (user: AdminMember, history: MemberDetail['history'] = []): MemberDetail => ({ user, history })
+const profile: MemberDetail['profile'] = { applicant_id: null, member_since: '2026-03-10T12:00:00Z', deactivated_at: null, last_seen_at: null }
+const detailOf = (user: AdminMember, history: MemberDetail['history'] = [], extra: Partial<MemberDetail['profile']> = {}): MemberDetail => ({ user, profile: { ...profile, ...extra }, history })
 const change = (id: number, description: string, reason: string | null = null) => ({
   id, operation_id: `op-${id}`, field: 'status', label: 'Status', old_value: 'active', new_value: 'inactive', description, reason,
   actor_name: 'Dani Admin', occurred_at: '2026-12-19T12:30:00Z',
@@ -58,16 +59,18 @@ test('the server refusing the list (403) also shows the restricted area', async 
   expect(await screen.findByText(/Área restrita/)).toBeVisible()
 })
 
-test('the admin sees every user alphabetically, inactive ones marked, each linking to its sheet', async () => {
-  vi.mocked(api.listMembers).mockResolvedValue([bruno, ana])
+test('the admin sees the members alphabetically with their status, each linking to its sheet; inactive ones sit in their own tab', async () => {
+  vi.mocked(api.listMembers).mockResolvedValue([bruno, ana, { ...ana, id: 'caio', name: 'Caio Alves' }])
   const onNavigate = vi.fn()
   renderList(admin, vi.fn(), onNavigate)
 
   const cards = await screen.findAllByRole('listitem')
-  expect(cards.map(card => within(card).getByRole('heading').textContent)).toEqual(['Ana Souza', 'Bruno Lima'])
+  expect(cards.map(card => within(card).getByRole('heading').textContent)).toEqual(['Ana Souza', 'Caio Alves'])
   expect(within(cards[0]).getByText('ativo')).toBeInTheDocument()
-  expect(within(cards[1]).getByText('inativo')).toBeInTheDocument()
   expect(within(cards[0]).getByText('AS')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('tab', { name: /inativos/ }))
+  expect(within(screen.getByRole('listitem')).getByText('inativo')).toBeInTheDocument()
   const link = screen.getByRole('link', { name: 'Bruno Lima' })
   expect(link).toHaveAttribute('href', '/platform/members/bruno')
   fireEvent.click(link)
@@ -105,17 +108,60 @@ test('the sheet shows the status, the history most recent first and the action',
   expect(screen.getByRole('button', { name: 'desativar membro' })).toBeEnabled()
 })
 
-test('the sheet marks an admin with a tag and shows no tag for a regular member', async () => {
-  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf({ ...ana, id: 'dani', name: 'Dani Admin', member_type: 'admin' }))
+test('the sheet tags: admin role, origin, since when and last access; a regular member has no admin tag', async () => {
+  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf({ ...ana, id: 'dani', name: 'Dani Admin', member_type: 'admin' }, [], { applicant_id: 'app-1', last_seen_at: new Date(Date.now() - 3 * 86_400_000).toISOString() }))
   const { unmount } = renderSheet('dani')
   const tags = await screen.findByRole('group', { name: 'informações do membro' })
   expect(within(tags).getByText('admin')).toHaveClass('tag', 'tag--info')
+  expect(within(tags).getByText('veio de candidatura')).toHaveAttribute('href', '/applicants/app-1')
+  expect(within(tags).getByText('desde 03/2026')).toBeInTheDocument()
+  expect(within(tags).getByText('último acesso há 3 dias')).toBeInTheDocument()
+  expect(within(tags).queryByText(/inativo desde/)).not.toBeInTheDocument()
   unmount()
 
   vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(ana))
   renderSheet()
-  await screen.findByRole('heading', { level: 1, name: /Ana Souza/ })
-  expect(screen.queryByRole('group', { name: 'informações do membro' })).not.toBeInTheDocument()
+  const memberTags = await screen.findByRole('group', { name: 'informações do membro' })
+  expect(within(memberTags).queryByText('admin')).not.toBeInTheDocument()
+  expect(within(memberTags).queryByText('veio de candidatura')).not.toBeInTheDocument()
+  expect(within(memberTags).getByText('nunca acessou')).toBeInTheDocument()
+})
+
+test('an inactive member shows since when, and no date when the deactivation was never logged', async () => {
+  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(bruno, [], { deactivated_at: '2026-12-12T12:00:00Z' }))
+  const { unmount } = renderSheet('bruno')
+  expect(await screen.findByText('inativo desde 12/12/2026')).toHaveClass('tag--negative')
+  unmount()
+  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(bruno))
+  renderSheet('bruno')
+  await screen.findByRole('group', { name: 'informações do membro' })
+  expect(screen.queryByText(/inativo desde/)).not.toBeInTheDocument()
+})
+
+test('the list filters by status; the inactive tab only exists while someone is inactive, and the address remembers it', async () => {
+  window.history.replaceState(null, '', '/platform/members')
+  vi.mocked(api.listMembers).mockResolvedValue([ana, bruno])
+  renderList()
+  expect(await screen.findByRole('tab', { name: /^ativos 1$/ })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tab', { name: /^ativos 1$/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Ana Souza' })).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Bruno Lima' })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('tab', { name: /^inativos 1$/ }))
+  expect(screen.getByRole('link', { name: 'Bruno Lima' })).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Ana Souza' })).not.toBeInTheDocument()
+  expect(window.location.search).toBe('?status=inactive')
+  fireEvent.click(screen.getByRole('tab', { name: /^ativos 1$/ }))
+  expect(window.location.search).toBe('')
+})
+
+test('without inactive members there is no inactive tab, and an address asking for it falls back to the active one', async () => {
+  window.history.replaceState(null, '', '/platform/members?status=inactive')
+  vi.mocked(api.listMembers).mockResolvedValue([ana])
+  renderList()
+  expect(await screen.findByRole('link', { name: 'Ana Souza' })).toBeVisible()
+  expect(screen.queryByRole('tab', { name: /inativos/ })).not.toBeInTheDocument()
+  expect(window.location.search).toBe('')
 })
 
 test('a user with no changes yet says so; an unknown id says it was not found', async () => {

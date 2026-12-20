@@ -37,7 +37,7 @@ test('without a session the login dialog opens over the queue skeleton, like the
   expect(onLogin).toHaveBeenCalledTimes(1)
   expect(screen.getByText('Carregando candidaturas…')).toBeInTheDocument()
   expect(screen.getByText('/gdevs/applicants')).toBeVisible()
-  expect(document.querySelectorAll('.skeleton-list .application-tabs .skeleton__tab')).toHaveLength(5)
+  expect(document.querySelectorAll('.skeleton-list .filter-tabs .skeleton__tab')).toHaveLength(5)
   expect(screen.queryByRole('button',{name:'entrar'})).not.toBeInTheDocument()
   expect(api.listApplications).not.toHaveBeenCalled()
 })

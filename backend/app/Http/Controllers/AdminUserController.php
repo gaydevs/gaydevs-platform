@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateUserRequest;
+use App\Http\Resources\MemberProfileResource;
 use App\Http\Resources\MemberSummaryResource;
 use App\Http\Resources\UserChangeLogResource;
 use App\Models\User;
@@ -46,6 +47,7 @@ class AdminUserController extends Controller
 
         return [
             'user' => MemberSummaryResource::make($user)->resolve(),
+            'profile' => (new MemberProfileResource($user, $history))->resolve(),
             'history' => UserChangeLogResource::collection($history)->resolve(),
         ];
     }

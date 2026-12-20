@@ -124,6 +124,9 @@ section, article, div, li { min-width: 0; }
 .tag--negative, .poll-tag--closed { border-color: #ff687580; background: #ff4f6418; color: #ff8493; }
 .tag--info, .poll-tag--open { border-color: #20d7ff80; background: #20d7ff18; color: var(--cyan); }
 .tag--strong, .poll-tag--creator { color: var(--text); }
+.tag--link { text-decoration: none; cursor: pointer; }
+.tag--link:hover { border-color: var(--cyan); color: var(--text); }
+.tag--link:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .poll-close-action { margin-left: auto; border-color: #ff687580; background: #ff4f6418; color: #ff8493; cursor: pointer; }
 .poll-close-action:hover { border-color: #ff8493; background: #ff4f6428; color: #ffb0ba; }
 .poll-option { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; }

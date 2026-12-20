@@ -25,3 +25,45 @@ Issue: https://github.com/gaydevs/gaydevs-platform/issues/165 · Plano: [plan.md
 - [ ] T013 `php artisan test`, `npm test`, `tsc`, eslint, build e `node scripts/sdd/test.mjs`; conferir a interface em mobile e desktop.
 
 Tasks permanecem neste arquivo; não gerar Issues automaticamente.
+
+## Complementos pedidos na revisão
+
+- [x] T017 Área renomeada para membros (`/gdevs/members`, ícone próprio); componentes compartilhados
+  (`MemberAvatar`, `MemberCard`, `ChangeHistory`, `Tag`/`TagList`, `FilterTabs`); tags da ficha
+  (admin, veio de candidatura, desde, inativo desde, último acesso, com `profile` na API);
+  filtro ativos/inativos na lista, igual ao das candidaturas.
+
+## Testes das áreas afetadas pelos componentes compartilhados
+
+Áreas tocadas: **membros** (lista, abas, ficha, tags, avatar, histórico, ícone), **candidaturas**
+(abas agora em `FilterTabs`), **enquetes** (seletores `.tag`/`.poll-tag` em `global.css`) e o
+**menu da conta** (link "membros").
+
+- [x] T014 Testes automatizados sem navegador (Vitest e Pest):
+  - Vitest: `components/` (`ChangeHistory`, `MemberCard`, `Tag`, `FilterTabs`, `MemberPicker`,
+    `AccountHeader`), `features/members/`, `features/applications/` (abas, contagens, esqueleto,
+    troca de aba), `PollsPage`/`PollDetail` (tags de múltipla escolha, opções abertas e criador),
+    `App.test.tsx` e `routes.test.ts`.
+  - Pest: `AdminUserChangesTest` (perfil da ficha, lista enxuta, permissões) e `DevelopmentSeedTest`.
+  - Rodar com `--maxWorkers=2 --testTimeout=30000` quando a máquina estiver cheia.
+- [ ] T015 Testes automatizados com navegador e capturas de tela (Playwright). O repositório
+  ainda não tem Playwright: antes de começar, um gdev decide se entra como devDependency do
+  frontend. Cenários, no stack Docker com o seed de desenvolvimento e um admin:
+  - `/members` (ativos), `/members?status=inactive` e a aba "inativos" sumindo quando não há inativos;
+  - `/members/:id` de um admin e de um inativo (tags, histórico, confirmação de status);
+  - `/applicants` com as abas (contagens, troca de aba, esqueleto);
+  - `/polls/:slug` (tags da enquete) e o menu da conta aberto (link "membros");
+  - capturas em 390×844 (mobile) e 1280×800 (desktop), comparadas com as de antes da mudança
+    quando existirem; capturas ficam fora do git, salvo decisão em contrário.
+- [ ] T016 Roteiro humano simplificado (10 minutos, num admin, em celular e computador):
+  1. Menu da conta: aparece "membros" ao lado de "candidaturas"; some para quem não é admin.
+  2. `/members`: lista em ordem alfabética, avatar com iniciais legíveis, abas "ativos" e
+     "inativos" com contagem; sem inativos, a aba "inativos" não aparece.
+  3. Abrir um membro: tags ("admin", "veio de candidatura", "desde mm/aaaa", "inativo desde",
+     "último acesso") fazem sentido; "veio de candidatura" abre a candidatura.
+  4. Desativar e reativar um membro (com motivo): o histórico ganha as entradas, a aba muda
+     de contagem e a pessoa desativada é deslogada.
+  5. `/applicants`: as abas continuam iguais (cores, contagem, troca de aba).
+  6. Abrir uma enquete: as tags continuam com o mesmo visual.
+  7. Conferir que nada quebra em tela estreita (menu, abas quebrando linha, título da ficha).
+

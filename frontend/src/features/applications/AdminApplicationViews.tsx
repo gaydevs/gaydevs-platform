@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { ActionLink } from '../../components/ActionLink'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { FilterTabs } from '../../components/FilterTabs'
 import { ListCard } from '../../components/ListCard'
 import { LoadingSpinner } from '../../components/LoadingSpinner'
 import { SectionHero } from '../../components/SectionHero'
@@ -74,12 +75,8 @@ export function StatusEyebrow({ status }: { status: AnyStatus }) {
 
 /** Tabs with at least one application (the current one always shows), each with how many it holds. */
 export function ApplicationTabs({ current, counts, onSelect }: { current: AdminTab; counts?: Partial<Record<AdminTab, number>>; onSelect: (tab: AdminTab) => void }) {
-  const visible = adminTabs.filter(tab => tab === current || (counts?.[tab] ?? 0) > 0)
-  return <div className="application-tabs" role="tablist" aria-label="candidaturas por situação">{visible.map(tab => <button
-    key={tab} type="button" role="tab" aria-selected={tab === current} aria-controls="applications-panel"
-    className={`poll-tag application-tab${tab === current ? ' application-tab--active' : ''}`} onClick={() => onSelect(tab)}>
-    {tabLabels[tab]} <span className="application-tab__count">{counts?.[tab] ?? 0}</span>
-  </button>)}</div>
+  return <FilterTabs label="candidaturas por situação" panelId="applications-panel" current={current} onSelect={onSelect}
+    tabs={adminTabs.map(tab => ({ key: tab, label: tabLabels[tab], count: counts?.[tab] ?? 0 }))} />
 }
 
 export function EmptyTab({ tab }: { tab: AdminTab }) {
@@ -356,7 +353,7 @@ export function ApplicationDetail({ detail, busy, error, onSaveNotes, onDecide, 
 /** Placeholder pills with the size of the real tabs. */
 function TabsSkeleton() {
   // The minors tab is rare, so the loading tabs leave it out.
-  return <div className="application-tabs" aria-hidden="true">{adminTabs.filter(tab => tab !== 'minors').map(tab =><Shine className={`skeleton__tab skeleton__tab--${tab}`} key={tab} />)}</div>
+  return <div className="filter-tabs" aria-hidden="true">{adminTabs.filter(tab => tab !== 'minors').map(tab =><Shine className={`skeleton__tab skeleton__tab--${tab}`} key={tab} />)}</div>
 }
 
 /** List skeleton: the section hero, the tabs and list cards. */

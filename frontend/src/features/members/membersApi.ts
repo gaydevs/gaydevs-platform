@@ -10,7 +10,10 @@ export interface MemberChange {
   description: string; reason: string | null; actor_name: string | null; occurred_at: string
 }
 
-export interface MemberDetail { user: AdminMember; history: MemberChange[]; changed?: boolean }
+/** O que as tags da ficha mostram; datas em ISO 8601, nulas quando não há registro. */
+export interface MemberProfile { applicant_id: string | null; member_since: string | null; deactivated_at: string | null; last_seen_at: string | null }
+
+export interface MemberDetail { user: AdminMember; profile: MemberProfile; history: MemberChange[]; changed?: boolean }
 
 export const listMembers = (signal?: AbortSignal) => request<{ data: AdminMember[] }>('admin/users', { signal, cache: 'no-store' }).then(result => result.data)
 

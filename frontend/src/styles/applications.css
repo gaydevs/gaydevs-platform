@@ -126,13 +126,7 @@
 .application-actions--stack > .action-link { flex: none; width: 100%; }
 
 /* Admin area (/applicants): queue cards like the poll cards; detail = candidate form + sticky decision panel + git-log record. */
-/* Tabs by situation: the poll tag pills, the current one highlighted like the account menu. */
-.application-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: -12px 0 24px; }
-.application-tab { cursor: pointer; font: inherit; font-size: .875rem; transition: border-color var(--motion-fast), color var(--motion-fast), background var(--motion-fast); }
-.application-tab:hover { border-color: var(--cyan); color: var(--text); }
-.application-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-.application-tab--active { border-color: var(--cyan); background: #20d7ff18; color: var(--cyan); }
-.application-tab__count { margin-left: 6px; font-family: var(--font-mono); font-size: .75rem; }
+/* Tabs by situation use FilterTabs (filter-tabs.css); only their skeleton is sized here. */
 .skeleton__tab { width: 112px; min-height: 34px; border-radius: var(--radius-pill); }
 .skeleton__tab--draft { width: 142px; }
 .skeleton__tab--approved { width: 118px; }
