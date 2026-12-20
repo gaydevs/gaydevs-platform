@@ -3,18 +3,22 @@
 use App\Enums\MemberType;
 use App\Enums\OtpRequestStatus;
 use App\Exceptions\UserChangeRefusedException;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Mail\LoginOtpMail;
 use App\Models\Applicant;
 use App\Models\AuthenticatedSession;
 use App\Models\OtpRequest;
 use App\Models\User;
 use App\Models\UserChangeLog;
+use App\Services\AuthenticatedSessionManager;
 use App\Services\UserChanges\EditableUserFields;
 use App\Services\UserChanges\StatusField;
 use App\Services\UserChanges\UserChangeService;
 use App\Services\UserChanges\UserField;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -323,4 +327,41 @@ test('the list carries each member\'s last access, from the most recent session'
     $row = collect($this->getJson('/admin/users')->json('data'))->firstWhere('id', $target->id);
 
     expect(Carbon::parse($row['last_seen_at'])->diffInDays(now(), true))->toBeGreaterThan(1.9)->toBeLessThan(2.1);
+});
+
+function requestWithWebSession(User $user, ?int $authenticatedSessionId): Request
+{
+    $request = Request::create('/_test/guarded');
+    $request->setLaravelSession(app('session')->driver('array'));
+    if ($authenticatedSessionId !== null) {
+        $request->session()->put(AuthenticatedSession::SESSION_KEY, $authenticatedSessionId);
+    }
+    $request->setUserResolver(fn () => $user);
+
+    return $request;
+}
+
+test('a web session whose authentication record was ended stays dead after reactivation, even if it was established late', function () {
+    $guard = app(EnsureUserIsActive::class);
+    $user = User::factory()->create();
+    $ended = AuthenticatedSession::factory()->for($user)->create(['ended_at' => now(), 'end_reason' => 'user_deactivated']);
+    $open = AuthenticatedSession::factory()->for($user)->create();
+
+    expect(fn () => $guard->handle(requestWithWebSession($user, $ended->id), fn () => response('ok')))->toThrow(AuthenticationException::class);
+    expect($guard->handle(requestWithWebSession($user, $open->id), fn () => response('ok'))->getContent())->toBe('ok')
+        // Without a record (tokens, tests) nothing is judged here.
+        ->and($guard->handle(requestWithWebSession($user, null), fn () => response('ok'))->getContent())->toBe('ok');
+});
+
+test('a stale request that saw the account inactive does not end the sessions of a later sign-in', function () {
+    $user = User::factory()->create();
+    $fresh = AuthenticatedSession::factory()->for($user)->create();
+
+    // The account was reactivated (and the member signed in) before this request's cleanup ran.
+    app(AuthenticatedSessionManager::class)->terminateForInactiveUser(requestWithWebSession($user, $fresh->id), $user);
+    expect($fresh->fresh()->ended_at)->toBeNull();
+
+    $user->forceFill(['status' => User::STATUS_INACTIVE])->save();
+    app(AuthenticatedSessionManager::class)->terminateForInactiveUser(requestWithWebSession($user, $fresh->id), $user);
+    expect($fresh->fresh()->end_reason)->toBe('user_not_active');
 });

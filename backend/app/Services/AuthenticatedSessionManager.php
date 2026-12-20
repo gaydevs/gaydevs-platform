@@ -72,13 +72,49 @@ class AuthenticatedSessionManager
     {
         $authenticatedSession = $this->current($request);
         $this->attributeObservation($request, authenticatedSession: $authenticatedSession);
-        $this->endAllWebSessions($user, 'user_not_active');
+        // The request saw the account inactive, but an administrator may have reactivated it, and the member signed
+        // in again, before this runs: the sweep only goes ahead while the account is still inactive (row locked, like
+        // the deactivation), so it never ends the sessions of a later sign-in.
+        DB::transaction(function () use ($user): void {
+            $status = User::query()->whereKey($user->getKey())->lockForUpdate()->value('status');
+            if ($status !== User::STATUS_ACTIVE) {
+                $this->endAllWebSessions($user, 'user_not_active');
+            }
+        });
 
         if ($request->hasSession()) {
             $this->invalidateWebSession($request);
         } else {
             Auth::forgetGuards();
         }
+    }
+
+    /**
+     * Whether the authentication record this web session was established with has ended (an administrator
+     * deactivated the account, the user signed out, it expired). A session established late, after that sweep,
+     * is then dead even if the account was reactivated meanwhile: reactivation never restores sessions.
+     * A web session without a record (tokens, tests) is not judged here.
+     */
+    public function wasEnded(Request $request, User $user): bool
+    {
+        if (! $request->hasSession()) {
+            return false;
+        }
+        $id = $request->session()->get(AuthenticatedSession::SESSION_KEY);
+        if ($id === null) {
+            return false;
+        }
+        if (! is_int($id) && ! ctype_digit((string) $id)) {
+            return true;
+        }
+
+        return ! AuthenticatedSession::query()->whereKey((int) $id)->where('user_id', $user->getKey())->whereNull('ended_at')->exists();
+    }
+
+    /** Drops only this request's web session, leaving the user's other sessions alone. */
+    public function dropWebSession(Request $request): void
+    {
+        $this->invalidateWebSession($request);
     }
 
     /** Ends every web session of the user, e.g. after an administrator deactivates the account. */
