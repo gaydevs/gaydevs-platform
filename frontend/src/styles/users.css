@@ -7,13 +7,13 @@
 .member-card h2 { margin-top: 0; font-size: clamp(1.15rem, 2.4vw, 1.4rem); line-height: 1.25; }
 .member-card__body { display: grid; gap: 6px; min-width: 0; flex: 1; }
 .member-card__meta { color: var(--text-muted); font-size: .875rem; overflow-wrap: anywhere; }
-.member-avatar { display: grid; place-items: center; flex: 0 0 var(--member-avatar-size, 48px); width: var(--member-avatar-size, 48px); height: var(--member-avatar-size, 48px); border: 1px solid var(--border); border-radius: 50%; background: var(--bg); color: var(--cyan); font: 600 1rem var(--font-mono); }
+.member-avatar { display: grid; place-items: center; flex: 0 0 var(--member-avatar-size, 48px); width: var(--member-avatar-size, 48px); height: var(--member-avatar-size, 48px); border: 1px solid var(--border); border-radius: 50%; background: var(--bg); color: var(--cyan); font: 600 1rem/1 var(--font-mono); letter-spacing: 0; text-transform: none; }
 .skeleton__avatar { border-color: transparent; }
 .skeleton__member-name { width: min(220px, 80%); height: 1.25em; border-radius: var(--radius-sm); }
 .skeleton__member-meta { width: min(140px, 55%); height: .9em; border-radius: var(--radius-pill); }
 
 .user-admin-detail__title { display: flex; align-items: center; gap: 16px; max-width: none; font-size: clamp(2rem, 6vw, 3.5rem); overflow-wrap: anywhere; }
-.user-admin-detail__title .member-avatar { --member-avatar-size: clamp(48px, 9vw, 72px); }
+.user-admin-detail__title .member-avatar { --member-avatar-size: clamp(48px, 9vw, 72px); font-size: clamp(1rem, 3vw, 1.5rem); }
 .user-admin-layout { display: grid; grid-template-areas: 'action' 'history'; gap: 32px; }
 .user-admin-layout > .user-action { grid-area: action; }
 .user-admin-layout > .user-history { grid-area: history; min-width: 0; }
