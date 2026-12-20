@@ -72,7 +72,7 @@ describe('AccountHeader', () => {
     await user.click(screen.getByRole('button', { name: 'abrir menu' }))
     expect(screen.getByRole('link', { name: 'home' })).toBeInTheDocument()
     // Admin-only pages stay out of a regular member's menu.
-    expect(screen.queryByRole('link', { name: 'usuários' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'membros' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'candidaturas' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'enquetes' }))
     expect(onNavigate).toHaveBeenCalledWith('/polls')
@@ -89,7 +89,7 @@ describe('AccountHeader', () => {
     render(<AccountHeader user={{ id: 'admin', name: 'Admin', member_type: 'admin' }} restoring={false} brandVisible onLogin={vi.fn()} onLogout={vi.fn()} onNavigate={onNavigate} />)
     await user.click(screen.getByRole('button', { name: 'abrir menu' }))
 
-    const pages = { home: '/gaydevs/platform/', enquetes: '/gaydevs/platform/polls', candidaturas: '/gaydevs/platform/applicants', usuários: '/gaydevs/platform/users' }
+    const pages = { home: '/gaydevs/platform/', enquetes: '/gaydevs/platform/polls', candidaturas: '/gaydevs/platform/applicants', membros: '/gaydevs/platform/members' }
     expect(screen.queryByRole('link', { name: 'onboarding' })).not.toBeInTheDocument()
     for (const [name, href] of Object.entries(pages)) expect(screen.getByRole('link', { name })).toHaveAttribute('href', href)
     for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { changeUserStatus, getUser, listUsers, newEventKey, type AdminUser } from './usersApi'
+import { changeMemberStatus, getMember, listMembers, newEventKey, type AdminMember } from './membersApi'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-const user: AdminUser = { id: 'u 1', name: 'Ana', status: 'active', member_type: 'member', row_version: 4 }
+const user: AdminMember = { id: 'u 1', name: 'Ana', status: 'active', member_type: 'member', row_version: 4 }
 let fetchMock: ReturnType<typeof vi.fn>
 const apiCalls = () => fetchMock.mock.calls.filter(([url]) => !String(url).includes('sanctum/csrf-cookie')).map(([url, init]) => ({ url: new URL(String(url)), init: init as RequestInit }))
 
@@ -14,9 +14,9 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals(); document.cookie = 'XSRF-TOKEN=; Max-Age=0' })
 
-test('lists and reads users without caching and without the CSRF cookie', async () => {
-  await expect(listUsers()).resolves.toEqual([user])
-  await getUser('u 1')
+test('lists and reads members without caching and without the CSRF cookie', async () => {
+  await expect(listMembers()).resolves.toEqual([user])
+  await getMember('u 1')
   const [list, one] = apiCalls()
   expect(list.url.pathname.endsWith('/admin/users')).toBe(true)
   expect(one.url.pathname.endsWith('/admin/users/u%201')).toBe(true)
@@ -25,7 +25,7 @@ test('lists and reads users without caching and without the CSRF cookie', async 
 })
 
 test('changing the status sends the version on screen, the event key and the trimmed reason, with CSRF', async () => {
-  await changeUserStatus(user, 'inactive', 'key-1', '  pediu para sair ')
+  await changeMemberStatus(user, 'inactive', 'key-1', '  pediu para sair ')
   const [call] = apiCalls()
   expect(call.init.method).toBe('PATCH')
   expect(JSON.parse(String(call.init.body))).toEqual({ changes: { status: 'inactive' }, expected_version: 4, event_key: 'key-1', reason: 'pediu para sair' })
@@ -33,7 +33,7 @@ test('changing the status sends the version on screen, the event key and the tri
 })
 
 test('a blank reason is left out, and the author is never sent', async () => {
-  await changeUserStatus(user, 'active', 'key-2', '   ')
+  await changeMemberStatus(user, 'active', 'key-2', '   ')
   const body = JSON.parse(String(apiCalls()[0].init.body))
   expect(body).not.toHaveProperty('reason')
   expect(body).not.toHaveProperty('actor_user_id')

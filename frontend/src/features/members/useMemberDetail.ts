@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, messageForApiError } from '../auth/api'
 import { MEMBER_LIST_REFRESH_MS } from '../../components/useMemberList'
-import { getUser, type UserDetail } from './usersApi'
+import { getMember, type MemberDetail } from './membersApi'
 
-/** Ficha de um usuário: carrega ao abrir e atualiza sem piscar, exceto enquanto uma ação está em andamento (`paused`). */
-export function useUserDetail({ enabled, id, paused }: { enabled: boolean; id?: string; paused: boolean }) {
-  const [state, setState] = useState<{ id: string; detail: UserDetail | null; error: string; notFound: boolean } | null>(null)
+/** Ficha de um membro: carrega ao abrir e atualiza sem piscar, exceto enquanto uma ação está em andamento (`paused`). */
+export function useMemberDetail({ enabled, id, paused }: { enabled: boolean; id?: string; paused: boolean }) {
+  const [state, setState] = useState<{ id: string; detail: MemberDetail | null; error: string; notFound: boolean } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const pausedRef = useRef(paused)
   useEffect(() => { pausedRef.current = paused })
@@ -22,7 +22,7 @@ export function useUserDetail({ enabled, id, paused }: { enabled: boolean; id?: 
       current = controller
       const started = generation.current
       try {
-        const detail = await getUser(id, controller.signal)
+        const detail = await getMember(id, controller.signal)
         if (!active || controller.signal.aborted || started !== generation.current) return
         setState({ id, detail, error: '', notFound: false })
       } catch (reason) {
@@ -45,7 +45,7 @@ export function useUserDetail({ enabled, id, paused }: { enabled: boolean; id?: 
     }
   }, [enabled, id, attempt])
 
-  const setDetail = useCallback((detail: UserDetail) => {
+  const setDetail = useCallback((detail: MemberDetail) => {
     generation.current += 1
     setState(previous => ({ id: previous?.id ?? detail.user.id, detail, error: '', notFound: false }))
   }, [])

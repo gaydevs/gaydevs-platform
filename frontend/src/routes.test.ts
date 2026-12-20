@@ -11,8 +11,8 @@ describe('platformRoute', () => {
     ['/gaydevs/platform/polls/qual-jogo', { name: 'polls', identifier: 'qual-jogo' }],
     ['/gaydevs/platform/applicants', { name: 'applicants', id: null }],
     ['/gaydevs/platform/applicants/01a22142-5d37-7064-a0de-1c8bb152c5c5', { name: 'applicants', id: '01a22142-5d37-7064-a0de-1c8bb152c5c5' }],
-    ['/gaydevs/platform/users', { name: 'users', id: null }],
-    ['/gaydevs/platform/users/01a22142-5d37-7064-a0de-1c8bb152c5c5', { name: 'users', id: '01a22142-5d37-7064-a0de-1c8bb152c5c5' }],
+    ['/gaydevs/platform/members', { name: 'members', id: null }],
+    ['/gaydevs/platform/members/01a22142-5d37-7064-a0de-1c8bb152c5c5', { name: 'members', id: '01a22142-5d37-7064-a0de-1c8bb152c5c5' }],
   ])('%s is a platform page', (path, page) => {
     expect(platformRoute(path).page).toEqual(page)
   })
@@ -24,8 +24,8 @@ describe('platformRoute', () => {
     '/gaydevs/platform/xxxx/apply',
     '/gaydevs/platform/polls/a/b',
     '/gaydevs/platform/applicants/a/b',
-    '/gaydevs/platform/users/a/b',
-    '/gaydevs/platform/xxxx/users',
+    '/gaydevs/platform/members/a/b',
+    '/gaydevs/platform/xxxx/members',
     '/gaydevs/platform/admin/applications',
     '/gaydevs/platform/qualquer-coisa',
   ])('%s is not found: sections only exist directly under the platform base', (path) => {

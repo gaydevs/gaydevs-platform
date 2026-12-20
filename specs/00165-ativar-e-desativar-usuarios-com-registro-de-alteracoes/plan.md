@@ -50,11 +50,11 @@ Migração única (`down()` recusa apagar histórico, como em `applicant_events`
 
 ## Frontend
 
-- `routes.ts` (`users`, com `id` opcional) e `public/.htaccess`; `App.tsx` renderiza `AdminUsers`.
+- `routes.ts` (`members`, com `id` opcional) e `public/.htaccess`; `App.tsx` renderiza `AdminMembers`. A API e o model seguem `users` (`/admin/users`).
 - `components/MemberPicker.tsx`: cards (iniciais, nome, texto/badge secundário opcional),
   esqueleto, vazio e erro; `useMemberList` com refresh a cada 15s e ao voltar à aba, como a
   lista das Anotações. As Anotações (#115) adotam o componente quando forem retomadas.
-- `features/users/`: `usersApi.ts`, `AdminUsers.tsx` (gate de login/restrito como
+- `features/members/`: `membersApi.ts`, `AdminMembers.tsx` (gate de login/restrito como
   `AdminApplications`), ficha com `ConfirmDialog` para ativar/desativar, histórico, estados de
   carregamento/erro e tratamento de 409 (recarregar). `event_key` gerado por ação do usuário.
 

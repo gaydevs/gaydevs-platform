@@ -69,10 +69,10 @@ describe('applicants area authentication', () => {
   })
 })
 
-describe('users area authentication', () => {
+describe('members area authentication', () => {
   it.each([
-    ['/gaydevs/platform/users', 'Carregando usuários…', false],
-    ['/gaydevs/platform/users/someone', 'Carregando usuário…', true],
+    ['/gaydevs/platform/members', 'Carregando membros…', false],
+    ['/gaydevs/platform/members/someone', 'Carregando membro…', true],
   ])('%s keeps its own skeleton behind automatic login and goes home when canceled', async (path, skeleton, sectionBar) => {
     window.history.replaceState(null, '', path)
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
@@ -91,7 +91,7 @@ describe('users area authentication', () => {
     expect(screen.getByText(skeleton)).toBeInTheDocument()
     const bar = document.querySelector('.section-submenu-bar')
     expect(bar?.classList.contains('section-submenu-bar--visible')).toBe(sectionBar)
-    expect(bar?.querySelector('a')).toHaveAttribute('href', '/gaydevs/platform/users')
+    expect(bar?.querySelector('a')).toHaveAttribute('href', '/gaydevs/platform/members')
     await ui.click(screen.getByRole('button', { name: 'fechar login' }))
     await waitFor(() => expect(window.location.pathname).toBe('/gaydevs/platform'))
     expect(screen.queryByText(skeleton)).not.toBeInTheDocument()

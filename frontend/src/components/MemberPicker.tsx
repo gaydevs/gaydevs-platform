@@ -39,7 +39,7 @@ function MemberCard<T extends PickerMember>({ member, path, onNavigate, secondar
 }
 
 /**
- * Seleção de gdevs em cards alfabéticos com iniciais e nome (admin de usuários; as Anotações adotam o mesmo
+ * Seleção de gdevs em cards alfabéticos com iniciais e nome (admin de membros; as Anotações adotam o mesmo
  * componente quando forem retomadas). Cuida da lista, do vazio e do esqueleto; carregar e atualizar é do useMemberList.
  */
 export function MemberPicker<T extends PickerMember>({ members, path, onNavigate, secondary, label, emptyMessage = 'Nenhum gdev encontrado.' }: MemberPickerProps<T>) {
