@@ -2,8 +2,10 @@
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/170 · Plano: [plan.md](plan.md)
 
-- [x] T001 Implementar: Facilitar o uso de LAN_HOSTS e das portas dos grupos paralelos no ambiente Docker.
-- [x] T001a Documentar nos READMEs ("Grupos paralelos" e frontend): com vários worktrees na pasta indicada, cada trabalho novo começa em um worktree novo, criado da `origin/develop` recém-baixada; com um único worktree, perguntar antes se pode continuar nele, atualizá-lo e criar ou trocar de branch. Só texto dos READMEs; `AGENTS.md` e os scripts SDD não mudam.
-- [ ] T002 Validar a mudança com os testes/verificações relevantes.
+- [x] T001 Parte A: `.env.example`, `/.env` no `.gitignore`, log do entrypoint, dica do Vite e READMEs (commit `3b7ce9f`).
+- [x] T001a Parte A: regra de worktrees nos READMEs.
+- [ ] T002 Parte B: liberar qualquer host no Vite e no `SANCTUM_STATEFUL_DOMAINS` do contêiner (após o checkpoint e a decisão 1).
+- [ ] T003 Parte B: documentar a opção e o aviso de segurança.
+- [ ] T004 Validar: compose com e sem `.env`, login por OTP em host fora da lista, `node scripts/sdd/test.mjs`, lint do frontend.
 
 Tasks permanecem neste arquivo; não gerar Issues automaticamente.

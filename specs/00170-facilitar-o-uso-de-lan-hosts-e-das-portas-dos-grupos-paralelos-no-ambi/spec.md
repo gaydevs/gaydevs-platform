@@ -1,8 +1,8 @@
 # 00170 — Facilitar o uso de LAN_HOSTS e das portas dos grupos paralelos no ambiente Docker
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/170
-Estado: High Risk; fast-track interrompido e SDD normal obrigatório. Spec aguardando aprovação humana.
-Fast-track risk: High
+Estado: fast-track Medium Risk aguardando checkpoint humano.
+Fast-track risk: Medium
 
 ## Objetivo
 
@@ -21,17 +21,17 @@ Um segundo stack aberto por nome de máquina falhou no login ("Não foi possíve
 - RA3. A página de host bloqueado do Vite mantém a mensagem original e aponta para `LAN_HOSTS`, sem alterar o `allowedHosts`.
 - RA4. Os READMEs dizem que `LAN_HOSTS` vale para todos os serviços do mesmo `up`, explicam o `.env` da raiz, como agrupar contêineres por projeto e a regra de worktrees (vários worktrees na pasta indicada: worktree novo da `origin/develop` recém-baixada; um único: perguntar antes de continuar nele, atualizá-lo e criar ou trocar de branch).
 
-### Parte B — a aprovar (High Risk: segurança do servidor de desenvolvimento)
+### Parte B — a aprovar (Medium Risk; toca a proteção `allowedHosts` do servidor de desenvolvimento)
 
 - RB1. No ambiente Docker de desenvolvimento, o Vite aceita qualquer nome de host (`server.allowedHosts: true`), sem listar cada máquina no repositório ou no `.env`.
 - RB2. O comportamento fora do Docker (`npm run dev` local) não muda: continua valendo `VITE_ALLOWED_HOSTS`.
-- RB3. O login por cookie com um host qualquer exige o Sanctum aceitar esse host. A spec exige que o plano verifique se `SANCTUM_STATEFUL_DOMAINS` aceita um padrão equivalente (hoje a lista é exata, e o host precisa constar); sem isso, liberar o Vite só troca o erro do Vite pelo de sessão, e o log do RA2 continua sendo a orientação.
+- RB3. O login por cookie com um host qualquer exige o Sanctum aceitar esse host. O `EnsureFrontendRequestsAreStateful` compara com `Str::is`, que aceita `*` (lido em `backend/vendor`; ainda não exercitado): o contêiner de desenvolvimento pode incluir `*:<FRONTEND_PORT>` no `SANCTUM_STATEFUL_DOMAINS` quando a liberação estiver ativa. A validação precisa provar o login por OTP com um host fora de qualquer lista.
 - RB4. A documentação avisa que a opção desativa a proteção contra DNS rebinding do Vite e que o Adminer do mesmo ambiente abre o SQLite sem senha: uso só em rede de confiança, com dados fictícios do seed.
 
 ## Decisões em aberto (para o gdev)
 
 1. **Padrão ou opt-in.** Preferência do solicitante: aceitar qualquer host por padrão no Docker de desenvolvimento, por ser uma máquina com dados fictícios. Alternativa: opt-in explícito (ex.: `LAN_HOSTS=*`), que preserva o comportamento atual sem a opção.
-2. **Sanctum.** Aceitar curinga no `SANCTUM_STATEFUL_DOMAINS` só no contêiner de desenvolvimento, ou manter a lista exata e depender de `LAN_HOSTS` para o login.
+2. **Sanctum.** Aceitar o curinga só no contêiner de desenvolvimento (recomendado, com a mesma chave da decisão 1) ou manter a lista exata e depender de `LAN_HOSTS` para o login.
 
 ## Fora do escopo
 
@@ -45,4 +45,5 @@ Imagens de produção, CI e deploy, qualquer mudança de autenticação ou Sanct
 ## Aprovação
 
 - Parte A: classificada e aprovada como Low Risk por um gdev (luvittor) nesta sessão, antes da implementação. Não cobre a Parte B.
-- Parte B e este documento: aprovação de um gdev pendente. Nenhuma implementação da Parte B começa antes dela; depois, plan e tasks.
+- Reclassificação: o risco foi escalado para High pelo agente (regra "segurança" da Constitution) e reclassificado para Medium por decisão do gdev luvittor nesta sessão (2026-12-20), por ser só ambiente de desenvolvimento, com dados fictícios e sem caminho para produção.
+- Parte B: aguarda o checkpoint humano do Medium (`fast-track.mjs 170 checkpoint --human-approved`) sobre esta spec e o plano. Nenhuma implementação da Parte B começa antes dele.
