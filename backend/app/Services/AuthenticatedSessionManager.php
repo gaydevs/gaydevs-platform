@@ -121,9 +121,11 @@ class AuthenticatedSessionManager
     public function endSessionsFor(User $user, string $reason): void
     {
         $this->endAllWebSessions($user, $reason);
-        // Personal access tokens are only refused while the account is inactive; deleting them is what keeps
-        // reactivation from bringing back an access that was issued before.
-        $user->tokens()->delete();
+        // Personal access tokens are only refused while the account is inactive; expiring them is what keeps
+        // reactivation from bringing back an access that was issued before. They are not deleted: request history
+        // (visitor_observations) points at them, and a request in flight may still attribute itself to one.
+        $user->tokens()->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->update(['expires_at' => now()]);
     }
 
     private function endAllWebSessions(User $user, string $reason): void

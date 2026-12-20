@@ -10,6 +10,7 @@ use App\Models\AuthenticatedSession;
 use App\Models\OtpRequest;
 use App\Models\User;
 use App\Models\UserChangeLog;
+use App\Models\VisitorObservation;
 use App\Services\AuthenticatedSessionManager;
 use App\Services\UserChanges\EditableUserFields;
 use App\Services\UserChanges\StatusField;
@@ -367,14 +368,18 @@ test('a stale request that saw the account inactive does not end the sessions of
     expect($fresh->fresh()->end_reason)->toBe('user_not_active');
 });
 
-test('deactivating deletes personal access tokens, so reactivation does not bring them back', function () {
+test('deactivating expires personal access tokens, keeping their request history, so reactivation does not bring them back', function () {
     adminActing();
     $target = User::factory()->create();
-    $target->createToken('api');
+    $token = $target->createToken('api')->accessToken;
+    // The token was used before: request history points at it, which must not block the deactivation.
+    VisitorObservation::factory()->create(['personal_access_token_id' => $token->id]);
 
     patchUser($this, $target)->assertOk();
-    expect($target->tokens()->count())->toBe(0);
+    expect($target->tokens()->count())->toBe(1)
+        ->and($token->fresh()->expires_at)->not->toBeNull()
+        ->and($token->fresh()->expires_at->lte(now()))->toBeTrue();
 
     patchUser($this, $target->fresh(), ['changes' => ['status' => 'active']])->assertOk();
-    expect($target->tokens()->count())->toBe(0);
+    expect($token->fresh()->expires_at->lte(now()))->toBeTrue();
 });
