@@ -1,10 +1,11 @@
 import type { Ref } from 'react'
+import { ChangeHistorySkeleton } from '../../components/ChangeHistory'
 import { MemberPickerSkeleton } from '../../components/MemberPicker'
 import { SectionDetailSkeleton, Shine, SkeletonText } from '../../components/SectionSkeletons'
 import { SectionHero } from '../../components/SectionHero'
 import { StatusLabel } from '../../components/StatusLabel'
-import { dateTime, statusLabels } from './presentation'
-import type { AdminMember, MemberChange } from './membersApi'
+import { statusLabels } from './presentation'
+import type { AdminMember } from './membersApi'
 
 export function MemberStatusLabel({ status, as }: { status: AdminMember['status']; as?: 'span' | 'p' }) {
   return <StatusLabel as={as} tone={status === 'active' ? 'positive' : 'neutral'}>{statusLabels[status]}</StatusLabel>
@@ -32,23 +33,8 @@ export function MemberDetailLoading() {
       <p className="poll-date-meta"><SkeletonText width="8em" /></p>
     </div>
     <div className="member-admin-layout" aria-hidden="true">
-      <section className="user-history"><h2><SkeletonText width="12em" /></h2>
-        <ol className="user-history__list">{[0, 1].map(index => <li className="user-history__item" key={index}><p><SkeletonText width="14em" /></p><small><SkeletonText width="18em" /></small></li>)}</ol>
-      </section>
-      <aside className="user-action"><Shine className="skeleton__button" /></aside>
+      <ChangeHistorySkeleton />
+      <aside className="member-action"><Shine className="skeleton__button" /></aside>
     </div>
   </SectionDetailSkeleton>
-}
-
-export function MemberHistory({ history }: { history: MemberChange[] }) {
-  return <section className="user-history" aria-labelledby="user-history-title">
-    <h2 id="user-history-title">histórico de alterações</h2>
-    {history.length === 0
-      ? <p className="poll-empty">Nenhuma alteração registrada.</p>
-      : <ol className="user-history__list">{history.map(change => <li className="user-history__item" key={change.id}>
-        <p>{change.description}</p>
-        <small>{change.actor_name ? `por ${change.actor_name} em ` : 'em '}<time dateTime={change.occurred_at}>{dateTime(change.occurred_at)}</time></small>
-        {change.reason && <small className="user-history__reason">motivo: {change.reason}</small>}
-      </li>)}</ol>}
-  </section>
 }

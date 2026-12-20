@@ -1,0 +1,6 @@
+/* Registro de alterações (components/ChangeHistory). */
+.change-history > h2 { margin-bottom: 20px; font-size: clamp(1.4rem, 3vw, 2rem); }
+.change-history__list { display: grid; gap: 14px; padding: 0; list-style: none; }
+.change-history__item { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--cyan); border-radius: var(--radius-md); background: var(--surface); }
+.change-history__item p { color: var(--text); overflow-wrap: anywhere; }
+.change-history__item small, .change-history__reason { color: var(--text-muted); overflow-wrap: anywhere; }

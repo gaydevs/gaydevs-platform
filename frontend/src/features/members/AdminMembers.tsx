@@ -1,13 +1,15 @@
 import { useCallback, useRef, useState } from 'react'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { followInternalLink } from '../../components/internalLink'
-import { MemberAvatar, MemberPicker, MemberPickerSkeleton } from '../../components/MemberPicker'
+import { ChangeHistory } from '../../components/ChangeHistory'
+import { MemberAvatar } from '../../components/MemberAvatar'
+import { MemberPicker, MemberPickerSkeleton } from '../../components/MemberPicker'
 import { SectionAuthGate } from '../../components/SectionAuthGate'
 import { useMemberList } from '../../components/useMemberList'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
 import { ApiError, messageForApiError, type AuthenticatedUser } from '../auth/api'
 import { adminBadge } from './presentation'
-import { MemberDetailLoading, MemberHistory, MemberStatusLabel, MembersHero, MembersLoading } from './AdminMembersViews'
+import { MemberDetailLoading, MemberStatusLabel, MembersHero, MembersLoading } from './AdminMembersViews'
 import { changeMemberStatus, getMember, listMembers, newEventKey, type MemberDetail, type MemberStatus } from './membersApi'
 import { useMemberDetail } from './useMemberDetail'
 
@@ -53,18 +55,18 @@ function UserSheet({ detail, selfId, busy, onConfirmStatus }: { detail: MemberDe
       {adminBadge(user.member_type) && <p className="poll-date-meta">{adminBadge(user.member_type)}</p>}
     </div>
     <div className="member-admin-layout">
-      <MemberHistory history={history} />
-      <aside className="user-action" aria-label="ações">
+      <ChangeHistory history={history} />
+      <aside className="member-action" aria-label="ações">
         {own
-          ? <p className="user-action__info">Você não pode desativar a si mesmo.</p>
+          ? <p className="member-action__info">Você não pode desativar a si mesmo.</p>
           : <button className={`action-link${target === 'inactive' ? ' action-link--secondary' : ''}`} type="button" disabled={busy} onClick={ask}>{text.button}</button>}
       </aside>
     </div>
     {asking && <ConfirmDialog section="members" wordmark={`/gdevs/members/${asking === 'inactive' ? 'deactivate' : 'activate'}`} eyebrow={copy[asking].eyebrow} title={copy[asking].title} subject={user.name}
       confirmLabel={copy[asking].confirm} tone={copy[asking].tone} onConfirm={() => onConfirmStatus(asking, eventKey.current, reason)} errorMessage={messageForApiError} onClose={() => setAsking(null)}>
       <p>{copy[asking].effect}</p>
-      <label className="user-reason"><span>motivo (opcional)</span>
-        <input className="user-reason__input" type="text" maxLength={255} value={reason} onChange={event => setReason(event.target.value)} />
+      <label className="member-reason"><span>motivo (opcional)</span>
+        <input className="member-reason__input" type="text" maxLength={255} value={reason} onChange={event => setReason(event.target.value)} />
       </label>
     </ConfirmDialog>}
   </section>

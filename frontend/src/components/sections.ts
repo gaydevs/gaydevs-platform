@@ -5,7 +5,7 @@
 export const sections = {
   polls: { icon: 'polls-icon.svg', wordmark: '/gdevs/polls', label: 'abrir enquetes' },
   apply: { icon: 'apply-icon.svg', wordmark: '/gdevs/apply', label: 'abrir candidatura', modifier: 'section-brand--apply' },
-  members: { icon: 'apply-icon.svg', wordmark: '/gdevs/members', label: 'abrir membros', modifier: 'section-brand--apply' },
+  members: { icon: 'members-icon.svg', wordmark: '/gdevs/members', label: 'abrir membros', modifier: 'section-brand--members' },
   applicants: { icon: 'apply-icon.svg', wordmark: '/gdevs/applicants', label: 'abrir candidaturas', modifier: 'section-brand--apply' },
 } as const
 

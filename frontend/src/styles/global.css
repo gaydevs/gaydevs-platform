@@ -230,7 +230,7 @@ section, article, div, li { min-width: 0; }
 .brand-logo > span > span { color: var(--cyan); font-weight: 400; }
 /* The apply icon is thin strokes, so the shared glow barely shows; a tighter, stronger glow matches the halo of the brand icon in the dialogs. */
 /* Apply icon has a softer glow than the polls icon. */
-.section-brand--apply img { filter: drop-shadow(0 0 9px #20d7ffa8) drop-shadow(0 0 20px #ff3ac878); }
+.section-brand--apply img, .section-brand--members img { filter: drop-shadow(0 0 9px #20d7ffa8) drop-shadow(0 0 20px #ff3ac878); }
 .account-header__brand { display: none; margin-right: auto; }
 .account-header--scrolled { top: 0; right: 0; left: 0; max-width: none; border-radius: 0; padding-inline: max(16px, calc((100vw - 1180px) / 2 + 32px)); }
 .account-header--scrolled .account-header__brand { display: inline-flex; }
