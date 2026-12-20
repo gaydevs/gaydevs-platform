@@ -74,8 +74,8 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
 | `context/<revisor>.md` | `review-context` | prompt, escopo, material e formato de saída |
 | `artifacts/<caminho>` ou `diff.patch` | `review-context` | documentos copiados ou o diff revisado |
 | `findings.json` | `review-context` | achados registrados: `fingerprint`, `state`, `stage`, `reviewer`, `severity`, `category`, `title`, `location`, `quote` |
-| `raw/<revisor>.json` | cada revisor, inclusive `triage` e `verifier` | `{ reviewer, durationMs, tokens?, findings }`. Cada achado tem `severity`, `category`, `title`, `location` (`{ path, startLine, endLine }` ou `{ path, section }`), `quote`, `evidence`, `suggestion`, `preExisting`, sem `fingerprint` nem `reviewer`. `triage` e `verifier` gravam `findings: []` |
-| `verified.json` | agente, depois de `triage` e `verifier` | `{ independence, checks, findings, dropped, verifications }`. `findings` traz os achados confirmados, cada um com `reviewer`; `dropped` traz `{ reviewer, title, reason }`; `verifications` traz `{ fingerprint, result: fixed \| still-present }` só de achados abertos |
+| `raw/<revisor>.json` | cada revisor, inclusive `triage` e `verifier` | `{ reviewer, durationMs, tokens?, agent?, model?, effort?, findings }`, com `agent`, `model` e `effort` em texto, informados pelo orquestrador (autodeclarados). Cada achado tem `severity`, `category`, `title`, `location` (`{ path, startLine, endLine }` ou `{ path, section }`), `quote`, `evidence`, `suggestion`, `preExisting`, sem `fingerprint` nem `reviewer`. `triage` e `verifier` gravam `findings: []` |
+| `verified.json` | agente, depois de `triage` e `verifier` | `{ independence, checks, findings, dropped, verifications }`. `findings` traz os achados confirmados, cada um com `reviewer`; `dropped` traz `{ reviewer, title, reason, by? }`, com `by` igual a `triage` ou `verifier` (sem `by`, vale `verifier`); `verifications` traz `{ fingerprint, result: fixed \| still-present }` só de achados abertos |
 | `record.json` | `review-record` | cópia do registro gravado, ou o registro não versionado |
 
 Os arquivos dos revisores são validados de forma estrita: campo desconhecido,
@@ -91,6 +91,8 @@ não está aberto recusam a gravação inteira.
 - Confere cada `quote` no conteúdo revisado (árvore de trabalho para documentos,
   `headCommit` para código, índice para `--staged`) e descarta, registrando o
   motivo, o que não confere.
+- Copia `tokens`, `agent`, `model` e `effort` de cada `raw/<revisor>.json` para o registro e
+  calcula, por revisor, `droppedByTriage`, `droppedByVerifier`, `droppedByQuote` e `duplicates`.
 - Calcula as impressões digitais, remove duplicatas contra o estado derivado,
   aplica as verificações, calcula a sequência e o `rN` e valida o registro.
 - Um achado cujo trecho contém linha adicionada pelo diff nunca é gravado como

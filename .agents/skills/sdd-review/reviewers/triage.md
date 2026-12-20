@@ -37,9 +37,9 @@ Responda ao orquestrador com este JSON (ele monta o `verified.json`; você não 
 {
   "findings": [ { "reviewer": "bugs", "severity": "...", "category": "...", "title": "...",
                    "location": { }, "quote": "...", "evidence": "...", "suggestion": "...", "preExisting": false } ],
-  "dropped": [ { "reviewer": "general", "title": "título do achado", "reason": "motivo do descarte" } ]
+  "dropped": [ { "reviewer": "general", "title": "título do achado", "reason": "motivo do descarte", "by": "triage" } ]
 }
 ```
 
-- Cada achado mantém o `reviewer` de origem e os campos do formato dos revisores, sem `fingerprint`.
+- Cada descarte leva `by: "triage"` (campo obrigatório para você). Cada achado mantém o `reviewer` de origem e os campos do formato dos revisores, sem `fingerprint`.
 - Todo achado bruto aparece em `findings` ou em `dropped`. Não invente achados novos.

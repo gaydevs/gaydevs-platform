@@ -238,6 +238,13 @@ Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
     gravam `durationMs: 0`.
   - `triage` e `verifier` respondem ao orquestrador, que grava `verified.json` e
     os `raw/triage.json` e `raw/verifier.json` com `findings: []`.
+  - Métricas (pedido do gdev na sessão, depois da Fase 3): cada revisor da rodada
+    ganhou `droppedByTriage`, `droppedByQuote`, `duplicates`, `agent`, `model` e
+    `effort`, todos opcionais; `droppedByVerifier` continua e passa a contar só os
+    descartes do `verifier`. O descarte ganhou `by` (`triage`, `verifier` ou
+    `quote`). `agent`, `model` e `effort` são autodeclarados. Exemplos de `jq` no
+    `quickstart.md`. A spec aprovada (linha "métricas por revisor") não proibia
+    campos a mais; a mudança fica registrada aqui para a revisão do gdev.
   - Pendência da T019: a pesquisa não fixou versão nem URL exata de BMAD,
     Superpowers e do artigo da Anthropic. Só as datas de consulta estão
     registradas em `PROVENANCE.md`; um gdev deve decidir se completa isso.

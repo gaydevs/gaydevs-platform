@@ -118,6 +118,40 @@ test('review-record recusa a 4ª rodada com achado aberto até uma decisão de g
   assert.deepEqual(s.reviews(), ['001-spec-r1.json', '002-spec-r2.json', '003-spec-r3.json', '004-decision.json', '005-spec-r1.json']);
 });
 
+test('review-record registra o funil por revisor e o agente, o modelo e o esforço', t => {
+  const s = setup(t);
+  const meta = { agent: 'claude-code', model: 'modelo-teste', effort: 'high', tokens: 1200 };
+  const dropped = [
+    { reviewer: 'spec-fidelity', title: 'ruído', reason: 'sem impacto', by: 'triage' },
+    { reviewer: 'spec-quality', title: 'não confirmado', reason: 'o verifier refutou', by: 'verifier' },
+    { reviewer: 'spec-quality', title: 'sem origem', reason: 'formato anterior ao campo by' },
+  ];
+  const first = s.round('--spec', { meta, dropped, findings: [proposal('spec-quality'), proposal('spec-quality', { quote: 'trecho que não existe', title: 'Inventado' })] });
+  assert.equal(first.result.status, 0, first.result.stderr);
+  const quality = s.reviewJson('001-spec-r1.json').reviewers.find(item => item.id === 'spec-quality');
+  assert.deepEqual({ ...quality, id: undefined, independent: undefined, durationMs: undefined },
+    { id: undefined, ran: true, independent: undefined, rawFindings: 2, droppedByTriage: 0, droppedByVerifier: 2, droppedByQuote: 1, duplicates: 0, durationMs: undefined, ...meta });
+  const fidelity = s.reviewJson('001-spec-r1.json').reviewers.find(item => item.id === 'spec-fidelity');
+  assert.equal(fidelity.droppedByTriage, 1);
+  assert.equal(fidelity.droppedByVerifier, 0);
+  assert.equal(s.reviewJson('001-spec-r1.json').dropped.find(item => item.title === 'Inventado').by, 'quote');
+  const second = s.round('--spec', { findings: [proposal('spec-quality')] });
+  assert.equal(second.result.status, 0, second.result.stderr);
+  const again = s.reviewJson('002-spec-r2.json').reviewers.find(item => item.id === 'spec-quality');
+  assert.equal(again.duplicates, 1, 'o mesmo achado já registrado conta como duplicado');
+  assert.equal(again.agent, undefined, 'sem informar, o agente não é inventado');
+});
+
+test('review-record recusa agente, modelo ou esforço inválidos e descarte com origem desconhecida', t => {
+  const s = setup(t);
+  assert.equal(s.round('--spec', { meta: { model: '' } }).result.status, 1);
+  assert.equal(s.round('--spec', { meta: { effort: 3 } }).result.status, 1);
+  const bad = s.round('--spec', { dropped: [{ reviewer: 'spec-quality', title: 'x', reason: 'y', by: 'alguem' }] });
+  assert.equal(bad.result.status, 1);
+  assert.match(bad.result.stderr, /by: triage ou verifier/);
+  assert.deepEqual(s.reviews(), []);
+});
+
 test('review-record grava a 4ª rodada quando a etapa não tem achado aberto', t => {
   const s = setup(t);
   s.round('--spec', { findings: [proposal('spec-quality')] });

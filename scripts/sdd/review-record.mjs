@@ -61,16 +61,23 @@ main(() => {
   const added = existsSync(diffFile) ? addedLines(readFileSync(diffFile, 'utf8')) : new Map();
   const findings = [];
   const dropped = [...verified.dropped];
+  const byQuote = new Map();
+  const duplicates = new Map();
+  const count = (map, id) => map.set(id, (map.get(id) ?? 0) + 1);
   const seen = new Set();
   for (const item of verified.findings) {
     const file = item.location.path.replaceAll('\\', '/');
     const content = reviewedContent(manifest.mode, manifest.scope, file);
     if (content === null || !quoteFound(content, item.quote)) {
-      dropped.push({ reviewer: item.reviewer, title: item.title, reason: `trecho não encontrado em ${file} no conteúdo revisado` });
+      dropped.push({ reviewer: item.reviewer, title: item.title, reason: `trecho não encontrado em ${file} no conteúdo revisado`, by: 'quote' });
+      count(byQuote, item.reviewer);
       continue;
     }
     const id = fingerprint({ path: file, section: item.location.section ?? '', category: item.category, quote: item.quote });
-    if (derived.findings.has(id) || seen.has(id)) continue;
+    if (derived.findings.has(id) || seen.has(id)) {
+      count(duplicates, item.reviewer);
+      continue;
+    }
     seen.add(id);
     findings.push({
       fingerprint: id, reviewer: item.reviewer, severity: item.severity, category: item.category, title: item.title,
@@ -95,8 +102,12 @@ main(() => {
       const output = raw.get(id);
       return {
         id, ran: true, independent: verified.independence === 'isolated', rawFindings: output.findings.length,
-        droppedByVerifier: verified.dropped.filter(item => item.reviewer === id).length, durationMs: output.durationMs,
+        droppedByTriage: verified.dropped.filter(item => item.reviewer === id && item.by === 'triage').length,
+        // A drop without "by" is the verifier's, as before this field existed.
+        droppedByVerifier: verified.dropped.filter(item => item.reviewer === id && item.by !== 'triage').length,
+        droppedByQuote: byQuote.get(id) ?? 0, duplicates: duplicates.get(id) ?? 0, durationMs: output.durationMs,
         ...(output.tokens !== undefined && { tokens: output.tokens }),
+        ...Object.fromEntries(['agent', 'model', 'effort'].filter(key => output[key] !== undefined).map(key => [key, output[key]])),
       };
     }),
     independence: verified.independence, bootstrap: manifest.bootstrap === true, touchesReviewer: manifest.touchesReviewer === true,

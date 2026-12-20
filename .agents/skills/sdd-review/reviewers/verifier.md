@@ -38,11 +38,12 @@ Responda ao orquestrador com este JSON (ele monta o `verified.json`; você não 
 {
   "findings": [ { "reviewer": "bugs", "severity": "...", "category": "...", "title": "...",
                    "location": { }, "quote": "...", "evidence": "...", "suggestion": "...", "preExisting": false } ],
-  "dropped": [ { "reviewer": "bugs", "title": "título do achado", "reason": "por que não se confirma" } ],
+  "dropped": [ { "reviewer": "bugs", "title": "título do achado", "reason": "por que não se confirma", "by": "verifier" } ],
   "verifications": [ { "fingerprint": "20 caracteres hexadecimais do findings.json", "result": "fixed | still-present" } ]
 }
 ```
 
 - `findings` traz só os achados confirmados, com os campos originais. Todo achado novo está em `findings` ou
   em `dropped`.
+- Cada descarte leva `by: "verifier"`.
 - `verifications` usa a `fingerprint` de `findings.json` e só de achados `open`.

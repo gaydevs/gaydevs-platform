@@ -44,7 +44,7 @@ Grave `raw/spec-fidelity.json` (JSON UTF-8, sem comentários) com exatamente:
 }
 ```
 
-- `durationMs`: escreva `0`. O orquestrador substitui pelo tempo medido (e acrescenta `tokens`, se souber).
+- `durationMs`: escreva `0`. O orquestrador substitui pelo tempo medido e acrescenta `tokens`, `agent`, `model` e `effort`, se souber.
 - Não escreva `fingerprint` nem `reviewer` dentro dos achados: o script calcula a impressão digital.
 - `quote` é obrigatório e literal. O script confere o trecho no conteúdo revisado e **descarta** o achado
   que não bater. Copie poucas linhas, as que mostram o problema.

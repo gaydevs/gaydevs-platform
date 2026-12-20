@@ -53,16 +53,19 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
    - **Sem subagentes:** rode os revisores em sequência, relendo apenas `context/<revisor>.md` em cada um, sem
      olhar `raw/` dos anteriores. Registre `independence: reduced`.
    - Cada revisor grava `raw/<revisor>.json`. **Meça o tempo** de cada revisor e escreva em `durationMs`
-     (milissegundos), e em `tokens` se souber. O revisor não mede o próprio tempo.
+     (milissegundos). O revisor não mede o próprio tempo.
+   - Registre também, em cada `raw/<revisor>.json`, o que você souber da execução dele: `tokens` (número),
+     `agent` (`claude-code`, `codex`...), `model` e `effort` (texto). São opcionais e **autodeclarados**: informe só
+     o que sabe, sem inventar. Servem às estatísticas por agente, modelo e esforço.
 4. **Consolidação.** Rode `triage` (quando o manifesto o lista) sobre `raw/*.json` e `findings.json`, e depois
    `verifier` sobre a saída do `triage` (ou sobre `raw/*.json`, sem `triage`). Os dois respondem em JSON na própria
    resposta; eles não gravam `raw/`.
 5. **Arquivos da rodada.** Grave:
-   - `raw/triage.json` e `raw/verifier.json` com `{ "reviewer": "<id>", "durationMs": N, "findings": [] }`,
-     para os revisores que o manifesto lista;
+   - `raw/triage.json` e `raw/verifier.json` com `{ "reviewer": "<id>", "durationMs": N, "findings": [] }`
+     (mais `tokens`, `agent`, `model` e `effort`, como nos outros), para os revisores que o manifesto lista;
    - `verified.json` com `{ independence, checks, findings, dropped, verifications }`: `findings` são os
      confirmados pelo `verifier`, cada um com `reviewer`; `dropped` reúne os descartes do `triage` e do `verifier`
-     (`{ reviewer, title, reason }`); `verifications` traz `{ fingerprint, result }` só de achados abertos.
+     (`{ reviewer, title, reason, by }`, com `by` igual a `triage` ou `verifier`); `verifications` traz `{ fingerprint, result }` só de achados abertos.
    - A validação é estrita: campo desconhecido, revisor fora da rodada ou verificação de achado que não está
      aberto recusam a gravação inteira. Corrija o arquivo em `/.tmp/` e rode de novo, sem refazer os revisores.
 6. **Registro.** `node scripts/sdd/review-record.mjs --run <runDir>`. O script confere cada `quote`, descarta o que

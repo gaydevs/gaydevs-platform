@@ -35,6 +35,35 @@ A sandbox passa a cobrir, com Git real, gh simulado e rede bloqueada:
 | `review-context --branch` com prompts em `develop` | contexto usa a versão de `develop`; `touchesReviewer` quando o diff altera prompts; `bootstrap` sem a versão de `develop` |
 | Ponteiro `.claude/skills/sdd-review/SKILL.md` | mesmo `name`/`description` da canônica |
 
+## Estatísticas dos registros (`jq`)
+
+Os registros em `specs/NNNNN-*/reviews/` já trazem as métricas por revisor; não há relatório agregado. Exemplos,
+na raiz do repositório (o filtro `select` ignora decisões e dispensas):
+
+```sh
+# Funil e custo por revisor, somando todas as rodadas da spec
+jq -s '[.[] | select(.schema == "sdd-review/round@1") | .reviewers[]]
+  | group_by(.id) | map({ revisor: .[0].id, rodadas: length,
+      brutos: (map(.rawFindings) | add), triagem: (map(.droppedByTriage // 0) | add),
+      verifier: (map(.droppedByVerifier) | add), trecho: (map(.droppedByQuote // 0) | add),
+      duplicados: (map(.duplicates // 0) | add), ms: (map(.durationMs) | add),
+      tokens: (map(.tokens // 0) | add) })' specs/NNNNN-*/reviews/*.json
+
+# Tempo, tokens e achados por agente, modelo e esforço (autodeclarados)
+jq -s '[.[] | select(.schema == "sdd-review/round@1") | .reviewers[]]
+  | group_by([.agent, .model, .effort])
+  | map({ agent: .[0].agent, model: .[0].model, effort: .[0].effort, execucoes: length,
+      ms: (map(.durationMs) | add), tokens: (map(.tokens // 0) | add),
+      brutos: (map(.rawFindings) | add) })' specs/NNNNN-*/reviews/*.json
+
+# Achados novos que cada rodada gravou
+jq -s '[.[] | select(.schema == "sdd-review/round@1") | { stage, round, novos: (.findings | length) }]' \
+  specs/NNNNN-*/reviews/*.json
+```
+
+`agent`, `model` e `effort` só aparecem quando o orquestrador os informou; sem eles, o grupo aparece como `null`.
+Os exemplos foram executados com `jq` sobre registros de teste.
+
 ## Manual (dogfood nesta Issue)
 
 1. Com o Claude Code, na branch desta Issue: `/sdd-review --branch`. Conferir o

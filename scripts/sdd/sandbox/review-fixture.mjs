@@ -39,11 +39,11 @@ export function setup(t, { risk = 'High', marker = true, branchName = branch } =
   s.reviews = () => existsSync(path.join(s.repo, dir, 'reviews')) ? readdirSync(path.join(s.repo, dir, 'reviews')).sort() : [];
   s.reviewJson = name => JSON.parse(s.read(`${dir}/reviews/${name}`));
   // Plays the agent: one raw file per reviewer and the verified result.
-  s.fill = (manifest, { findings = [], dropped = [], verifications = [], independence = 'isolated', skip = [] } = {}) => {
+  s.fill = (manifest, { findings = [], dropped = [], verifications = [], independence = 'isolated', skip = [], meta = {} } = {}) => {
     const run = manifest.runDir;
     for (const id of manifest.reviewers.filter(id => !skip.includes(id))) {
       const own = ['triage', 'verifier'].includes(id) ? [] : findings.filter(item => item.reviewer === id).map(({ reviewer, ...rest }) => rest);
-      writeFileSync(path.join(run, 'raw', `${id}.json`), JSON.stringify({ reviewer: id, durationMs: 7, findings: own }));
+      writeFileSync(path.join(run, 'raw', `${id}.json`), JSON.stringify({ reviewer: id, durationMs: 7, ...meta, findings: own }));
     }
     writeFileSync(path.join(run, 'verified.json'), JSON.stringify({ independence, checks: {}, findings, dropped, verifications }));
     return run;

@@ -54,6 +54,7 @@ export function parseRecordName(name) {
 }
 
 const severities = ['low', 'medium', 'high'];
+const droppedBy = ['triage', 'verifier', 'quote'];
 const categories = ['bug', 'acceptance', 'tests', 'quality', 'security', 'spec', 'plan', 'tasks', 'thread'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isText = value => typeof value === 'string' && value.trim().length > 0;
@@ -96,10 +97,12 @@ function validateRound(record, where) {
   record.reviewers.forEach((reviewer, i) => {
     const at = `${where}: reviewers[${i}]`;
     check(isObject(reviewer), `${at} deve ser objeto`);
-    onlyFields(reviewer, ['id', 'ran', 'independent', 'rawFindings', 'droppedByVerifier', 'durationMs', 'tokens'], at);
+    onlyFields(reviewer, ['id', 'ran', 'independent', 'rawFindings', 'droppedByTriage', 'droppedByVerifier', 'droppedByQuote', 'duplicates', 'durationMs', 'tokens', 'agent', 'model', 'effort'], at);
     check(isText(reviewer.id) && typeof reviewer.ran === 'boolean' && typeof reviewer.independent === 'boolean', `${at}: id, ran e independent obrigatórios`);
     check(isCount(reviewer.rawFindings) && isCount(reviewer.droppedByVerifier) && isCount(reviewer.durationMs), `${at}: contagens inválidas`);
     check(reviewer.tokens === undefined || isCount(reviewer.tokens), `${at}: tokens inválido`);
+    for (const key of ['droppedByTriage', 'droppedByQuote', 'duplicates']) check(reviewer[key] === undefined || isCount(reviewer[key]), `${at}: ${key} inválido`);
+    for (const key of ['agent', 'model', 'effort']) check(reviewer[key] === undefined || isText(reviewer[key]), `${at}: ${key} inválido`);
   });
   check(['isolated', 'reduced'].includes(record.independence), `${where}: independence deve ser isolated ou reduced`);
   check(typeof record.bootstrap === 'boolean' && typeof record.touchesReviewer === 'boolean', `${where}: bootstrap e touchesReviewer devem ser booleanos`);
@@ -109,7 +112,7 @@ function validateRound(record, where) {
   check(Array.isArray(record.verifications), `${where}: verifications deve ser lista`);
   record.verifications.forEach((item, i) => check(isObject(item) && isFingerprint(item.fingerprint) && ['fixed', 'still-present'].includes(item.result) && Object.keys(item).length === 2, `${where}: verifications[${i}] inválida`));
   check(Array.isArray(record.dropped), `${where}: dropped deve ser lista`);
-  record.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason), `${where}: dropped[${i}] inválido`));
+  record.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason) && (item.by === undefined || droppedBy.includes(item.by)) && Object.keys(item).every(key => ['reviewer', 'title', 'reason', 'by'].includes(key)), `${where}: dropped[${i}] inválido`));
 }
 
 function validateHuman(record, where) {
@@ -319,10 +322,11 @@ function validateProposal(item, where, extra = []) {
 export function validateReviewerOutput(output, reviewer) {
   const where = `raw/${reviewer}.json`;
   check(isObject(output), `${where}: deve ser objeto JSON`);
-  onlyFields(output, ['reviewer', 'durationMs', 'tokens', 'findings'], where);
+  onlyFields(output, ['reviewer', 'durationMs', 'tokens', 'agent', 'model', 'effort', 'findings'], where);
   check(output.reviewer === reviewer, `${where}: reviewer deve ser ${reviewer}`);
   check(isCount(output.durationMs), `${where}: durationMs obrigatório`);
   check(output.tokens === undefined || isCount(output.tokens), `${where}: tokens inválido`);
+  for (const key of ['agent', 'model', 'effort']) check(output[key] === undefined || isText(output[key]), `${where}: ${key} inválido`);
   check(Array.isArray(output.findings), `${where}: findings deve ser lista`);
   output.findings.forEach((item, i) => validateProposal(item, `${where}: findings[${i}]`));
   return output;
@@ -339,7 +343,7 @@ export function validateVerified(output) {
     validateProposal(item, `${where}: findings[${i}]`, ['reviewer']);
   });
   check(Array.isArray(output.dropped), `${where}: dropped deve ser lista`);
-  output.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason) && Object.keys(item).length === 3, `${where}: dropped[${i}] inválido`));
+  output.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason) && (item.by === undefined || ['triage', 'verifier'].includes(item.by)) && Object.keys(item).every(key => ['reviewer', 'title', 'reason', 'by'].includes(key)), `${where}: dropped[${i}] inválido (by: triage ou verifier)`));
   check(Array.isArray(output.verifications), `${where}: verifications deve ser lista`);
   output.verifications.forEach((item, i) => check(isObject(item) && isFingerprint(item.fingerprint) && ['fixed', 'still-present'].includes(item.result) && Object.keys(item).length === 2, `${where}: verifications[${i}] inválida`));
   return output;

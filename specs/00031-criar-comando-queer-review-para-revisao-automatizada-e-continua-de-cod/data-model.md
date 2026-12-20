@@ -29,14 +29,24 @@ NNN-waiver.json          dispensa de revisão faltante ou vencida
 | `createdAt` | ISO-8601 | |
 | `risk` | `low` \| `medium` \| `high` | risco aplicado |
 | `scope` | objeto | ver abaixo |
-| `reviewers` | lista | `{ id, ran, independent, rawFindings, droppedByVerifier, durationMs, tokens? }` |
+| `reviewers` | lista | `{ id, ran, independent, rawFindings, droppedByVerifier, durationMs, droppedByTriage?, droppedByQuote?, duplicates?, tokens?, agent?, model?, effort? }` (ver abaixo) |
 | `independence` | `isolated` \| `reduced` | informado pelo agente |
 | `bootstrap` | bool | prompts vindos da branch porque `develop` ainda não os tem |
 | `touchesReviewer` | bool | o diff altera arquivos do `/sdd-review` |
 | `checks` | objeto | estado de lint, testes e CI informado ou lido |
 | `findings` | lista de Finding | apenas os achados novos |
 | `verifications` | lista | `{ fingerprint, result: fixed \| still-present }` para achados abertos que esta rodada conferiu |
-| `dropped` | lista | `{ reviewer, title, reason }` descartados pelo `verifier` ou pela conferência do trecho |
+| `dropped` | lista | `{ reviewer, title, reason, by? }` descartados, com `by` igual a `triage`, `verifier` ou `quote` (conferência do trecho, definido pelo script). Sem `by`, vale `verifier` |
+
+Métricas de `reviewers[]` (por revisor, inclusive `triage` e `verifier`):
+
+- Funil de uma rodada: `rawFindings` (propostos) → `droppedByTriage` → `droppedByVerifier` →
+  `droppedByQuote` (trecho que não bate) → `duplicates` (já registrados) → o que sobra em
+  `findings` (filtre por `reviewer`). `droppedByTriage`, `droppedByQuote` e `duplicates` são
+  calculados pelo script; ausentes em registros antigos, valem 0.
+- `durationMs` é medido pelo orquestrador. `tokens`, `agent`, `model` e `effort` são opcionais e
+  **autodeclarados**, como `independence`: o script não os comprova. Servem às estatísticas por agente,
+  modelo e esforço (exemplos de `jq` no quickstart).
 
 `scope`:
 
