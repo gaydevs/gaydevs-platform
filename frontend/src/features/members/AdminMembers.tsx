@@ -5,6 +5,7 @@ import { ChangeHistory } from '../../components/ChangeHistory'
 import { MemberAvatar } from '../../components/MemberAvatar'
 import { MemberPicker, MemberPickerSkeleton } from '../../components/MemberPicker'
 import { SectionAuthGate } from '../../components/SectionAuthGate'
+import { Tag, TagList } from '../../components/Tag'
 import { useMemberList } from '../../components/useMemberList'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
 import { ApiError, messageForApiError, type AuthenticatedUser } from '../auth/api'
@@ -52,7 +53,7 @@ function UserSheet({ detail, selfId, busy, onConfirmStatus }: { detail: MemberDe
     <div className="section-heading">
       <MemberStatusLabel status={user.status} as="p" />
       <h1 id="member-title" className="member-admin-detail__title"><MemberAvatar name={user.name} /><span>{user.name}</span></h1>
-      {adminBadge(user.member_type) && <p className="poll-date-meta">{adminBadge(user.member_type)}</p>}
+      {adminBadge(user.member_type) && <TagList label="informações do membro"><Tag tone="info">{adminBadge(user.member_type)}</Tag></TagList>}
     </div>
     <div className="member-admin-layout">
       <ChangeHistory history={history} />

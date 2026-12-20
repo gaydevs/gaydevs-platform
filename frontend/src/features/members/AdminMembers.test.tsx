@@ -105,6 +105,19 @@ test('the sheet shows the status, the history most recent first and the action',
   expect(screen.getByRole('button', { name: 'desativar membro' })).toBeEnabled()
 })
 
+test('the sheet marks an admin with a tag and shows no tag for a regular member', async () => {
+  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf({ ...ana, id: 'dani', name: 'Dani Admin', member_type: 'admin' }))
+  const { unmount } = renderSheet('dani')
+  const tags = await screen.findByRole('group', { name: 'informações do membro' })
+  expect(within(tags).getByText('admin')).toHaveClass('tag', 'tag--info')
+  unmount()
+
+  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(ana))
+  renderSheet()
+  await screen.findByRole('heading', { level: 1, name: /Ana Souza/ })
+  expect(screen.queryByRole('group', { name: 'informações do membro' })).not.toBeInTheDocument()
+})
+
 test('a user with no changes yet says so; an unknown id says it was not found', async () => {
   vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(ana))
   renderSheet()

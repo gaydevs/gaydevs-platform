@@ -30,7 +30,6 @@ export function MemberDetailLoading() {
     <div className="section-heading" aria-hidden="true">
       <span className="status-label"><SkeletonText width="5em" /></span>
       <h1 className="member-admin-detail__title"><Shine className="member-avatar skeleton__avatar" /><SkeletonText width="9ch" /></h1>
-      <p className="poll-date-meta"><SkeletonText width="8em" /></p>
     </div>
     <div className="member-admin-layout" aria-hidden="true">
       <ChangeHistorySkeleton />
