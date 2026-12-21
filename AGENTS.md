@@ -79,11 +79,13 @@ Não interpretar falha de rede como credencial inválida sem verificar a causa.
   `specs/NNNNN-*`. Não use ponteiros ou snapshots locais como contexto. Releia
   Issue, comentários, Priority e dependências via `issue.mjs` quando necessários.
   `SPECIFY_FEATURE_DIRECTORY` só pode ser fornecido ao processo da execução;
-  nunca persista esse override. `SPECIFY_FEATURE` é recusado. Para um único
-  trabalho, use o checkout existente. Use worktrees separados somente quando
-  agentes/features simultâneos exigirem checkouts distintos; procure e retome
-  branch/spec existentes antes de criar outro. Após merge ou abandono, verifique
-  alterações locais e remova o worktree que não for mais necessário.
+  nunca persista esse override. `SPECIFY_FEATURE` é recusado. Se a pasta indicada
+  pelo gdev reúne vários worktrees, cada trabalho novo começa em um worktree novo,
+  criado da `origin/develop` recém-baixada. Se a pasta indicada é um único
+  worktree, pergunte antes se pode continuar nele, atualizá-lo e criar ou trocar
+  de branch. Procure e retome branch/spec existentes antes de criar outro. Após
+  merge ou abandono, verifique alterações locais e remova o worktree que não for
+  mais necessário.
 
 ## Validação
 
