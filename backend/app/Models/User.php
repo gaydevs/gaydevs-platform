@@ -30,6 +30,11 @@ class User extends Authenticatable
 
     protected $hidden = ['email', 'applicant_id'];
 
+    public function isActiveAdmin(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE && $this->member_type === MemberType::ADMIN;
+    }
+
     public function applicant(): BelongsTo
     {
         return $this->belongsTo(Applicant::class);

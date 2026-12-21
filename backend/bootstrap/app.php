@@ -2,6 +2,7 @@
 
 use App\Exceptions\OperationalException;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\DropEndedWebSession;
 use App\Http\Middleware\ExpireAuthenticatedSessions;
 use App\Http\Middleware\TrackVisitor;
 use App\Services\ApplicationNotifications;
@@ -30,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToGroup('api', AssignRequestId::class);
         $middleware->appendToGroup('api', ExpireAuthenticatedSessions::class);
         $middleware->appendToGroup('api', TrackVisitor::class);
+        // After ExpireAuthenticatedSessions and inside TrackVisitor; see the class.
+        $middleware->appendToGroup('api', DropEndedWebSession::class);
         $middleware->alias([
             'track.visitor' => TrackVisitor::class,
         ]);

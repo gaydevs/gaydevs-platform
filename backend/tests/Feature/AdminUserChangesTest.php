@@ -3,7 +3,6 @@
 use App\Enums\MemberType;
 use App\Enums\OtpRequestStatus;
 use App\Exceptions\UserChangeRefusedException;
-use App\Http\Middleware\EnsureUserIsActive;
 use App\Mail\LoginOtpMail;
 use App\Models\Applicant;
 use App\Models\AuthenticatedSession;
@@ -16,13 +15,14 @@ use App\Services\UserChanges\EditableUserFields;
 use App\Services\UserChanges\StatusField;
 use App\Services\UserChanges\UserChangeService;
 use App\Services\UserChanges\UserField;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -345,15 +345,36 @@ function requestWithWebSession(User $user, ?int $authenticatedSessionId): Reques
 }
 
 test('a web session whose authentication record was ended stays dead after reactivation, even if it was established late', function () {
-    $guard = app(EnsureUserIsActive::class);
     $user = User::factory()->create();
     $ended = AuthenticatedSession::factory()->for($user)->create(['ended_at' => now(), 'end_reason' => 'user_deactivated']);
     $open = AuthenticatedSession::factory()->for($user)->create();
+    $this->withHeaders(['Origin' => 'http://127.0.0.1:5173', 'Referer' => 'http://127.0.0.1:5173/gaydevs/platform/']);
+    $as = fn (?int $record) => $this->flushSession()->actingAs($user, 'web')
+        ->withSession($record === null ? [] : [AuthenticatedSession::SESSION_KEY => $record]);
 
-    expect(fn () => $guard->handle(requestWithWebSession($user, $ended->id), fn () => response('ok')))->toThrow(AuthenticationException::class);
-    expect($guard->handle(requestWithWebSession($user, $open->id), fn () => response('ok'))->getContent())->toBe('ok')
-        // Without a record (tokens, tests) nothing is judged here.
-        ->and($guard->handle(requestWithWebSession($user, null), fn () => response('ok'))->getContent())->toBe('ok');
+    $as($ended->id)->getJson('/auth/session')->assertUnauthorized();
+    Auth::forgetGuards();
+    $as($open->id)->getJson('/auth/session')->assertOk();
+    // Without a record (tokens, tests) nothing is judged here.
+    $as(null)->getJson('/auth/session')->assertOk();
+});
+
+test('a public route treats an ended session as an anonymous visitor', function () {
+    // Any public route: the rule is applied by the api group, not by the route or its controller.
+    Route::middleware('api')->get('/testing/public-viewer', fn (Request $request) => [
+        'viewer' => $request->user('sanctum')?->getAuthIdentifier(),
+    ]);
+    $user = User::factory()->create();
+    $record = AuthenticatedSession::factory()->for($user)->create();
+    $this->withHeaders(['Origin' => 'http://127.0.0.1:5173', 'Referer' => 'http://127.0.0.1:5173/gaydevs/platform/']);
+    $visit = fn () => $this->actingAs($user, 'web')->withSession([AuthenticatedSession::SESSION_KEY => $record->id])
+        ->getJson('/testing/public-viewer')->assertOk();
+
+    $visit()->assertJsonPath('viewer', $user->id);
+
+    $record->forceFill(['ended_at' => now(), 'end_reason' => 'user_deactivated'])->save();
+    Auth::forgetGuards();
+    $visit()->assertJsonPath('viewer', null);
 });
 
 test('a stale request that saw the account inactive does not end the sessions of a later sign-in', function () {

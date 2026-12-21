@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class AuthenticatedSessionManager
 {
@@ -112,7 +113,6 @@ class AuthenticatedSessionManager
         return ! AuthenticatedSession::query()->whereKey((int) $id)->where('user_id', $user->getKey())->whereNull('ended_at')->exists();
     }
 
-    /** Drops only this request's web session, leaving the user's other sessions alone. */
     /**
      * Re-checks, inside a write transaction, that the session or token that authorized the request is still the
      * same valid credential. An account deactivated and reactivated after the route guards ran has had it ended.
@@ -139,6 +139,21 @@ class AuthenticatedSessionManager
         };
     }
 
+    /**
+     * The single write rule for administrator actions: locks the acting user's row and requires an active
+     * administrator whose credential (see credentialCheck) is still valid. Call it inside the write transaction.
+     */
+    public function lockActiveAdmin(User $user, ?Closure $credentialValid = null, string $message = ''): User
+    {
+        $actor = User::query()->lockForUpdate()->find($user->getKey());
+        if (! $actor?->isActiveAdmin() || ($credentialValid !== null && ! $credentialValid($actor))) {
+            throw new AccessDeniedHttpException($message);
+        }
+
+        return $actor;
+    }
+
+    /** Drops only this request's web session, leaving the user's other sessions alone. */
     public function dropWebSession(Request $request): void
     {
         $this->invalidateWebSession($request);

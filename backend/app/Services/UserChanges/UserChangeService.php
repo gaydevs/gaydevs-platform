@@ -34,14 +34,9 @@ class UserChangeService
             $admins = User::query()->where('status', User::STATUS_ACTIVE)->where('member_type', MemberType::ADMIN)
                 ->orderBy('id')->lockForUpdate()->get(['id']);
             $locked = User::query()->lockForUpdate()->findOrFail($target->getKey());
-            $author = User::query()->find($actor->getKey());
-            if ($author?->status !== User::STATUS_ACTIVE || $author->member_type !== MemberType::ADMIN
-                || ! $admins->contains('id', $author->id)) {
-                throw new AccessDeniedHttpException;
-            }
-            // The credential that authorized the request must still be the same one: an account deactivated and
-            // reactivated since the route guards ran has its session/token ended, and this request dies with it.
-            if ($credentialValid !== null && ! $credentialValid($author)) {
+            // An active admin's row is already locked by the query above, so this adds no new lock for them.
+            $author = $this->sessions->lockActiveAdmin($actor, $credentialValid);
+            if (! $admins->contains('id', $author->id)) {
                 throw new AccessDeniedHttpException;
             }
 

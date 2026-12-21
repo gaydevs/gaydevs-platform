@@ -3,10 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ApplicantStatus;
-use App\Enums\MemberType;
 use App\Models\Applicant;
 use App\Models\TermsDocumentVersion;
-use App\Models\User;
 use App\Services\ApplicantLifecycle;
 use App\Services\ApplicationData;
 use App\Services\ApplicationTerms;
@@ -106,8 +104,7 @@ class AdminApplicationController extends Controller
         $credentialValid = $this->sessions->credentialCheck($request);
         $current = $this->lifecycle->withEmailLock($applicant->email, fn () => DB::transaction(function () use ($request, $id, $data, $credentialValid): Applicant {
             $current = Applicant::query()->lockForUpdate()->findOrFail($id);
-            $actor = User::query()->lockForUpdate()->find($request->user()->id);
-            abort_unless($actor?->status === User::STATUS_ACTIVE && $actor->member_type === MemberType::ADMIN && $credentialValid($actor), 403);
+            $actor = $this->sessions->lockActiveAdmin($request->user(), $credentialValid);
             if ($current->status !== ApplicantStatus::Pending || $current->revision !== (int) $data['revision']) {
                 throw new ConflictHttpException('Candidatura alterada. Atualize a página.');
             }
