@@ -11,3 +11,6 @@ frontend/.stryker-tmp/
 backend/.env
 backend/.env.*
 !backend/.env.example
+frontend/test-results/
+frontend/test-results-auth/
+frontend/e2e/screenshots/

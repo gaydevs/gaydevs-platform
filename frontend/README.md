@@ -104,3 +104,13 @@ Antes de migrar a API para outro path, origem ou hospedagem, consulte
 [`docs/backend-hosting-requirements.md`](../docs/backend-hosting-requirements.md):
 revise o caminho relativo usado pelo React, as URLs absolutas do `.htaccess` e
 o proxy local do Vite.
+
+## Testes no navegador (Playwright)
+
+`npm run test:e2e` roda `e2e/*.e2e.ts` em 390×844 e 1280×800 contra o stack de desenvolvimento **já no ar**, com o seed de
+desenvolvimento. Não faz parte do CI. Os cenários só leem dados (a confirmação de status é sempre cancelada); o login do
+admin é feito pela tela, com o código lido no Mailpit. As capturas saem em `e2e/screenshots/`, fora do git.
+
+Na primeira vez: `npx playwright install chromium` (no Linux, `npx playwright install-deps chromium` instala as bibliotecas
+do sistema). Para outros endereços, use `E2E_BASE_URL` (padrão `http://localhost:5173/gaydevs/platform/`) e
+`E2E_MAILPIT_URL` (padrão `http://localhost:8025`).

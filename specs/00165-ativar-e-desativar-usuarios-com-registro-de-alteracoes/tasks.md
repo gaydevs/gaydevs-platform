@@ -46,7 +46,7 @@ Tasks permanecem neste arquivo; não gerar Issues automaticamente.
     `App.test.tsx` e `routes.test.ts`.
   - Pest: `AdminUserChangesTest` (perfil da ficha, lista enxuta, permissões) e `DevelopmentSeedTest`.
   - Rodar com `--maxWorkers=2 --testTimeout=30000` quando a máquina estiver cheia.
-- [ ] T015 Testes automatizados com navegador e capturas de tela (Playwright). O repositório
+- [x] T015 Testes automatizados com navegador e capturas de tela (Playwright). O repositório
   ainda não tem Playwright: antes de começar, um gdev decide se entra como devDependency do
   frontend. Cenários, no stack Docker com o seed de desenvolvimento e um admin:
   - `/gaydevs/platform/members` (ativos), `/gaydevs/platform/members?status=inactive` e a aba "inativos" sumindo quando não há inativos;
