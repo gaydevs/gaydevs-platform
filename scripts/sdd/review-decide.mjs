@@ -4,10 +4,11 @@
 // --gdev LOGIN --human-approved given on explicit human instruction.
 import path from 'node:path';
 import { main } from './core.mjs';
+import { currentPullRequestScope } from './review-github.mjs';
 import { blocksAsHuman, deriveFindings, loadRecords, riskReduced, writeRecord } from './review-core.mjs';
 import { currentScopes, initialRisk, repoPath, reviewTarget } from './review-scope.mjs';
 
-const valued = ['--fingerprint', '--outcome', '--reason', '--gdev', '--waive', '--kind'];
+const valued = ['--fingerprint', '--outcome', '--reason', '--gdev', '--waive', '--kind', '--pr'];
 function parseArguments(args) {
   const options = {};
   for (let i = 0; i < args.length; i += 1) {
@@ -61,9 +62,12 @@ function waive(options, target, records) {
     if (!riskReduced(initial, target.risk)) throw new Error(`O risco não foi reduzido na branch (inicial ${initial}, atual ${target.risk}).`);
     coversScope = `${initial}->${target.risk}`;
   } else {
-    if (!['spec', 'plan', 'tasks', 'branch'].includes(stage)) throw new Error(`Dispensa disponível para spec, plan, tasks, branch e risk, não para ${stage}.`);
+    if (!['spec', 'plan', 'tasks', 'branch', 'pr'].includes(stage)) throw new Error(`Dispensa disponível para spec, plan, tasks, branch, pr e risk, não para ${stage}.`);
+    if (stage === 'pr' && !options['--pr']) throw new Error('A dispensa de pr precisa do número do PR: --pr N.');
+    if (stage !== 'pr' && options['--pr']) throw new Error('--pr só vale com --waive pr.');
     if (!['missing', 'stale'].includes(kind)) throw new Error('--kind deve ser missing ou stale (risk-reduction é só para --waive risk).');
-    coversScope = currentScopes(target)[stage];
+    // The PR scope is the patch hash the PR check computes from the API, not a local hash.
+    coversScope = stage === 'pr' ? currentPullRequestScope(Number(options['--pr'])).patchHash : currentScopes(target)[stage];
     if (!coversScope) throw new Error(`${stage}.md não existe: não há o que dispensar.`);
     const latest = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === stage).at(-1);
     if (kind === 'missing' && latest) throw new Error(`Já existe revisão de ${stage}; use --kind stale se ela venceu.`);

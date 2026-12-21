@@ -34,7 +34,10 @@ function readRecords(directory, ref) {
 function initialMarked(specPath, pr, commits) {
   for (const sha of [pr.base.sha, ...commits.map(commit => commit.sha)]) {
     const text = fileAt(specPath, sha);
-    if (text && specMarker(text)) return { sha, risk: specRisk(text) ?? 'high' };
+    if (text && specMarker(text)) {
+      // A risk line that does not parse counts as High, never as a crash of the check.
+      try { return { sha, risk: specRisk(text) ?? 'high' }; } catch { return { sha, risk: 'high' }; }
+    }
   }
   return null;
 }
@@ -75,6 +78,11 @@ export function remoteReviewCheck(pr, number, specId) {
       if (changed) current.branch = branchRound.scope.diffHash;
     } catch { /* stale */ }
   }
+  // The git diff hash a branch waiver covers cannot be recomputed from the API, so a gdev's
+  // branch waiver counts when it is newer than the last branch round (like the local
+  // check, it covers what the branch looked like when the gdev recorded it).
+  const branchWaiver = records.filter(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'branch').at(-1);
+  if (branchWaiver && branchWaiver.sequence > (branchRound?.sequence ?? 0) && current.branch !== branchRound?.scope?.diffHash) current.branch = branchWaiver.coversScope;
   const result = evaluateStages({ records, risk, current, until: 'merge', errors });
   if (initial && riskReduced(initial.risk, risk)) {
     const scope = `${initial.risk}->${risk}`;

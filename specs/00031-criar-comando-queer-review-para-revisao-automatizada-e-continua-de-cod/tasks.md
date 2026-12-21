@@ -188,7 +188,7 @@ branch altera diretamente, menos `specs/*/reviews/`.
 Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
 - `--spec`, `--plan` e `--tasks` são recusados em Low, porque a matriz não tem
   revisão de documento nesse risco.
-- A dispensa de `pr` chega com a Fase 4.
+- A dispensa de `pr` (`--waive pr --pr N`) veio na Fase 6, a partir do dogfood.
 - O aviso de task do `review-check` aparece no `--stage pr`.
 - O escopo é calculado em `review-scope.mjs`, compartilhado pelos scripts.
 

@@ -115,7 +115,10 @@ não está aberto recusam a gravação inteira.
 ### `review-decide.mjs --waive ETAPA --kind missing|stale --reason TEXTO --gdev LOGIN --human-approved`
 
 - Grava `NNN-waiver.json`, cobrindo o escopo atual. Vale para `spec`, `plan`,
-  `tasks` e `branch`. A dispensa de `pr` chega com a Fase 4.
+  `tasks` e `branch`. Para `pr`, use `--waive pr --pr N`: o `coversScope` é o
+  `patchHash` do PR lido pela API, o mesmo valor que o `sdd-pr-check` compara.
+  No check remoto, a dispensa de `branch` vale quando é mais nova que a última
+  rodada de branch (o hash de diff do git não é reproduzível pela API).
 - `missing` exige que a etapa não tenha rodada; `stale`, que a última rodada
   esteja vencida.
 

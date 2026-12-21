@@ -117,3 +117,36 @@ test('pr-check: spec que nunca foi marcada é isenta', t => {
   publish(s, { records: {}, spec: specText({ marker: false }) });
   assert.match(ok(s.cli('pr-check', [101])), /isenta das regras do \/sdd-review/);
 });
+
+test('pr-check: dispensa de gdev da etapa branch é reconhecida pelo check remoto', t => {
+  const s = setup(t);
+  const records = fresh();
+  delete records['004-branch-r1.json'];
+  records['004-waiver.json'] = waiver(4, 'branch', 'missing', 'e'.repeat(64));
+  publish(s, { records });
+  assert.match(ok(s.cli('pr-check', [101])), /em dia/);
+});
+
+test('pr-check: dispensa do PR vencido, gravada pelo review-decide, libera o check', t => {
+  const s = setup(t);
+  const records = fresh();
+  records['005-pr-r1.json'].scope.patchHash = 'f'.repeat(64);
+  publish(s, { records });
+  fail(s.cli('pr-check', [101]), /pr: revisão vencida/);
+  const agent = s.cli('review-decide', ['--waive', 'pr', '--pr', '101', '--kind', 'stale', '--reason', 'Só texto.']);
+  assert.equal(agent.status, 1, 'sem gdev não grava');
+  assert.equal(s.cli('review-decide', ['--waive', 'pr', '--kind', 'stale', '--reason', 'x', '--gdev', 'luvittor', '--human-approved']).status, 1, 'sem --pr não grava');
+  const done = s.cli('review-decide', ['--waive', 'pr', '--pr', '101', '--kind', 'missing', '--reason', 'Só texto.', '--gdev', 'luvittor', '--human-approved']);
+  assert.equal(done.status, 0, done.stderr);
+  const written = s.reviews().find(name => name.endsWith('-waiver.json'));
+  const record = s.reviewJson(written);
+  assert.equal(record.coversScope, patchHash([appFile]));
+  publish(s, { records: { ...records, '006-waiver.json': { ...record, sequence: 6 } } });
+  assert.match(ok(s.cli('pr-check', [101])), /em dia/);
+});
+
+test('pr-check: Risk inválido no primeiro commit marcado não derruba o check', t => {
+  const s = setup(t);
+  publish(s, { records: fresh(), commits: [{ sha: 'c1', spec: specText().replace('Risk: High', 'Risk: Hgih') }] });
+  assert.match(ok(s.cli('pr-check', [101])), /em dia/);
+});

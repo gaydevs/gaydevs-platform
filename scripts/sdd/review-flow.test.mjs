@@ -2,7 +2,7 @@
 // header, kept in sync when the risk escalates.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { sandbox, issue, ok } from './sandbox/index.mjs';
 
@@ -56,4 +56,17 @@ test('pr-create: spec marcada sem as revisões não cria o PR e orienta rodar ou
 test('pr-create: spec sem a marcação é isenta e o PR é criado', t => {
   const s = setup(t, { marker: false });
   assert.match(ok(s.cli('pr-create')), /PR #\d+ criado/);
+});
+
+test('fast-track escalate só reescreve o cabeçalho: uma linha Risk: no corpo é conteúdo', t => {
+  const s = sandbox(t); s.change(v => { v.issues[27] = issue(27, 'Feature'); });
+  const work = JSON.parse(ok(start(s, '--fast-track', '--risk', 'low', '--human-approved')));
+  const spec = path.join(s.repo, work.directory, 'spec.md');
+  const body = '\n## Riscos\n\nRisk: Low\n';
+  writeFileSync(spec, readFileSync(spec, 'utf8') + body);
+  s.git('add', '-A'); s.git('commit', '-m', 'risco no corpo');
+  ok(s.cli('fast-track', [27, 'escalate', 'high']));
+  const text = readFileSync(spec, 'utf8');
+  assert.match(header(text), /^Risk: High$/m);
+  assert.ok(text.endsWith(body), 'a linha do corpo continua Risk: Low');
 });

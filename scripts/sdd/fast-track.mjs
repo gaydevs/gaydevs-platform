@@ -6,20 +6,24 @@ const riskRank = { low: 0, medium: 1, high: 2 };
 const label = risk => risk[0].toUpperCase() + risk.slice(1);
 const mediumCheckpointMarker = '<!-- gaydevs-sdd:fast-track-checkpoint:medium -->';
 
+const headerOf = text => text.split(/^## /m)[0];
+
 function readRisk(number) {
   const directory = localSpecDirectory(number);
   if (!directory) throw new Error('Spec local da Issue não encontrada neste checkout.');
   const specPath = path.join(directory, 'spec.md');
   const content = readFileSync(specPath, 'utf8');
   // Fast-track risk: is the original line; Risk: is the one /sdd-review reads. Both are kept equal.
-  const match = /^(?:Fast-track risk|Risk):\s*(Low|Medium|High)\s*$/mi.exec(content);
+  const match = /^(?:Fast-track risk|Risk):\s*(Low|Medium|High)\s*$/mi.exec(headerOf(content));
   if (!match) throw new Error('A spec não contém marcador Fast-track risk rastreável.');
   return { directory, specPath, content, risk: match[1].toLowerCase() };
 }
 
 function replaceRisk(file, to) {
   const before = readFileSync(file, 'utf8');
-  const content = before.replace(/^(Fast-track risk|Risk):\s*(Low|Medium|High)\s*$/gmi, (_, name) => `${name}: ${label(to)}`);
+  // Only the header counts, as in specRisk: a "Risk:" line in the body is content.
+  const head = headerOf(before);
+  const content = head.replace(/^(Fast-track risk|Risk):[ \t]*(Low|Medium|High)[ \t]*$/gmi, (_, name) => `${name}: ${label(to)}`) + before.slice(head.length);
   if (content !== before) writeFileSync(file, content);
 }
 

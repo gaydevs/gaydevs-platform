@@ -23,7 +23,13 @@ function readJson(file, label) {
 
 // Model output and records are data: they must not be able to write a marker or break
 // out of the comment.
-const safe = text => String(text).replace(/<!--|-->/g, '').replace(/[ \t]+/g, ' ').trim();
+function stripMarkers(text) {
+  let previous;
+  let current = String(text);
+  do { previous = current; current = current.replace(/<!--|-->/g, ''); } while (current !== previous);
+  return current;
+}
+const safe = text => stripMarkers(text).replace(/[ \t]+/g, ' ').trim();
 const pad = sequence => String(sequence).padStart(3, '0');
 const sentence = finding => `${finding.severity}/${finding.category}`;
 

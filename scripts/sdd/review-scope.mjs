@@ -39,7 +39,9 @@ export function initialRisk(target) {
   const commits = git('log', '--reverse', '--format=%H', '--', relativeSpec).split('\n').filter(Boolean);
   for (const commit of commits) {
     const text = git('cat-file', '-p', `${commit}:${relativeSpec}`);
-    if (specMarker(text)) return specRisk(text);
+    if (specMarker(text)) {
+      try { return specRisk(text); } catch { return 'high'; }
+    }
   }
   return target.risk;
 }
