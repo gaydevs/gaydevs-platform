@@ -210,7 +210,9 @@ Cada achado tem, no mínimo:
   - achado numa linha alterada → comentário na linha;
   - achado em arquivo do PR, fora das linhas alteradas → comentário no arquivo;
   - achado fora dos arquivos do PR → item no comentário de resumo, sem thread.
-    Nesse caso, um achado alto ou de segurança só é barrado pelo check de CI.
+    Nesse caso, um achado alto ou de segurança é barrado pelo check de CI assim que
+    está num registro de `reviews/` (rodada versionada); enquanto só existe como item
+    do resumo de uma rodada fora da branch (REQ-042), o CI não o conta.
 - O agente responde e resolve as threads de achados baixos e médios que corrigiu
   (depois que a rodada seguinte confirma) ou recusou (com a justificativa na
   resposta). Threads de achados altos ou de segurança só são resolvidas por um
@@ -565,6 +567,12 @@ conjunto de artefatos, não cabe no contexto de um revisor, ainda não há regra
 (dividir por arquivo e registrar a cobertura, ou recusar a rodada e pedir decisão de
 gdev). Até lá o orquestrador relata ao gdev que o contexto não coube, em vez de
 tratar a rodada como revisão completa.
+
+Questão aberta (decisão de gdev): um achado alto ou de segurança fora dos arquivos do
+PR, postado por rodada de `--pr` fora da branch, só passa a bloquear o CI quando a
+rodada versionada seguinte o incorpora. Falta decidir se o check de CI deve também
+falhar diante de marcador de autor confiável sem registro correspondente. Até lá, o
+resumo do PR lista o item para o gdev que aprova o PR.
 
 Questões para o plan:
 
