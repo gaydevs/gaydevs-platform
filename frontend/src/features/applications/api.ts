@@ -38,7 +38,7 @@ export interface Summary {
   /** List only: under 18 today (the date itself is on the detail). */
   minor?: boolean
 }
-export interface Detail extends Summary { revision: number; fields: Fields; consents: Consent[]; admin_notes: string | null; whatsapp_url: string | null; reviewed_at: string | null; reviewed_by: string | null; reviewed_by_name?: string | null; notification_status: string | null; events?: ApplicationEvent[] }
+export interface Detail extends Summary { revision: number; fields: Fields; consents: Consent[]; admin_notes: string | null; whatsapp_url: string | null; reviewed_at: string | null; reviewed_by: string | null; reviewed_by_name?: string | null; member_id?: string | null; notification_status: string | null; events?: ApplicationEvent[] }
 /** Lifecycle event of an application (created, email_verified, submitted, notes_updated, approved, rejected, abandoned, rate_limited...). */
 export interface ApplicationEvent { type: string; step: string | null; occurred_at: string; actor_name: string | null }
 export interface Page { data: Summary[]; current_page: number; last_page: number; total?: number; status?: AdminTab; counts?: Record<AdminTab, number> }

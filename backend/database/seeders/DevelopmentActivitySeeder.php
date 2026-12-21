@@ -9,6 +9,7 @@ use Database\Seeders\Support\Clock;
 use Database\Seeders\Support\LocalBrowser;
 use Database\Seeders\Support\LogDevelopmentSeedJob;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -26,10 +27,13 @@ class DevelopmentActivitySeeder extends Seeder
 {
     use RefusesOutsideLocal;
 
+    /** Prefix of the change log events of the seed, which tells them apart when running again. */
+    private const EVENT_PREFIX = 'dev-seed:';
+
     public function run(): void
     {
         $this->refuseOutsideLocal();
-        LocalBrowser::withCheapHashing(fn () => $this->seed());
+        LocalBrowser::duringSeed(fn () => $this->seed());
     }
 
     private function seed(): void
@@ -77,7 +81,28 @@ class DevelopmentActivitySeeder extends Seeder
             }
         });
 
+        $this->changeMemberStatus($start->addDays(10));
         $this->framework($users->first());
+    }
+
+    /**
+     * An administrator reactivates an inactive member and deactivates them again through the admin API, which leaves
+     * two records in the change log and the member as before. The events are keyed so running again can replace them.
+     */
+    private function changeMemberStatus(Carbon $when): void
+    {
+        $admin = User::query()->where('email', 'marcelo.admin@diretoria.test')->sole();
+        $member = User::query()->where('email', 'caio.inativo@qa.test')->sole();
+        Clock::during($when, function () use ($admin, $member): void {
+            $browser = LocalBrowser::as($admin);
+            foreach ([[User::STATUS_ACTIVE, 'Reativado a pedido'], [User::STATUS_INACTIVE, 'Desativado de novo']] as $step => [$status, $reason]) {
+                $version = $browser->get('/admin/users/'.$member->id)['user']['row_version'];
+                $browser->patch('/admin/users/'.$member->id, [
+                    'changes' => ['status' => $status], 'expected_version' => $version,
+                    'event_key' => self::EVENT_PREFIX.$step, 'reason' => $reason,
+                ]);
+            }
+        });
     }
 
     /** Queue, cache, tokens and mail state: written by the framework's and the application's own services. */
@@ -87,6 +112,7 @@ class DevelopmentActivitySeeder extends Seeder
         dispatch(new LogDevelopmentSeedJob)->onConnection('database');
         Bus::batch([new LogDevelopmentSeedJob])->name('dev-seed')->onConnection('database')->dispatch();
         app('queue.failer')->log('database', 'default', json_encode(['uuid' => (string) Str::uuid(), 'displayName' => LogDevelopmentSeedJob::class, 'job' => 'Illuminate\\Queue\\CallQueuedHandler@call', 'data' => ['commandName' => LogDevelopmentSeedJob::class]], JSON_THROW_ON_ERROR), new RuntimeException('Example of a failed job from the development seed.'));
+        Cache::put('dev-seed-example', 'example', 60 * 60 * 24 * 30);
         Cache::lock('dev-seed-example-lock', 60 * 60 * 24 * 30)->get();
 
         $user->createToken('dev-seed');
@@ -112,6 +138,8 @@ class DevelopmentActivitySeeder extends Seeder
     private function purge(): void
     {
         DB::transaction(function (): void {
+            // The change log points to the requests below; the query builder is how a seed removes its own records.
+            DB::table('user_change_logs')->where('event_key', 'like', self::EVENT_PREFIX.'%')->delete();
             // The seed browser is told apart by its user agent; the candidate pages record none, so a visit counts as the
             // seed's when any of its requests carries it, and then all of its requests go.
             $seedVisits = DB::table('visitor_observations')->where('user_agent', 'like', '%gdev-dev-seed%')->pluck('visit_id')->unique();
@@ -127,7 +155,8 @@ class DevelopmentActivitySeeder extends Seeder
                 DB::table('otp_attempts')->whereIn('visitor_observation_id', $chunk)->delete();
             }
             DB::table('otp_attempts')->whereIn('otp_request_id', $codes)->orWhereIn('matched_otp_request_id', $codes)->delete();
-            DB::table('otp_requests')->whereIn('id', $codes)->update(['superseded_by_id' => null]);
+            // Also codes asked by hand that a seed code replaced: they point to a row about to be removed.
+            DB::table('otp_requests')->whereIn('id', $codes)->orWhereIn('superseded_by_id', $codes)->update(['superseded_by_id' => null]);
             DB::table('otp_requests')->whereIn('id', $codes)->delete();
             DB::table('visitor_observations')->whereIn('id', $observations)->delete();
             DB::table('authenticated_sessions')->whereIn('id', $sessions)->delete();

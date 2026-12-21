@@ -8,6 +8,7 @@ use App\Models\ApplicantConsent;
 use App\Models\Poll;
 use App\Models\PollVote;
 use App\Models\User;
+use App\Models\UserChangeLog;
 use App\Services\ApplicationTerms;
 use Database\Seeders\ApplicantDemoSeeder;
 use Database\Seeders\DatabaseSeeder;
@@ -18,6 +19,7 @@ use Database\Seeders\Support\LocalBrowser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
@@ -88,6 +90,13 @@ test('the default seed builds the whole local environment, fills every table, an
             // Every active person signed in at least once, through the e-mailed code.
             expect(User::query()->where('status', User::STATUS_ACTIVE)->whereDoesntHave('authenticatedSessions')->count())->toBe(0)
                 ->and(DB::table('otp_attempts')->where('result', 'accepted')->count())->toBeGreaterThanOrEqual(User::query()->where('status', User::STATUS_ACTIVE)->count());
+        };
+        // An administrator reactivated an inactive member and deactivated them again, through the admin API.
+        $changes = function () {
+            $member = User::query()->where('email', 'caio.inativo@qa.test')->sole();
+            expect($member->status)->toBe(User::STATUS_INACTIVE)
+                ->and(UserChangeLog::query()->where('user_id', $member->id)->orderBy('id')->pluck('new_value')->all())->toBe(['active', 'inactive'])
+                ->and(UserChangeLog::query()->where('actor_user_id', User::query()->where('email', 'marcelo.admin@diretoria.test')->value('id'))->count())->toBe(2);
         };
         // Applications in every state, and data in every tab for the administrator.
         $applications = function () {
@@ -170,9 +179,9 @@ test('the default seed builds the whole local environment, fills every table, an
         $second = tableCounts();
         // Nothing grows: people, applications, polls, votes, sessions, codes and visits are replaced, not added.
         $replaced = ['users', 'applicants', 'applicant_consents', 'applicant_events', 'applicant_sessions', 'polls', 'poll_options', 'poll_votes', 'authenticated_sessions',
-            'otp_requests', 'otp_attempts', 'visitor_observations', 'visits', 'visitors', 'ip_addresses', 'jobs', 'job_batches', 'failed_jobs', 'personal_access_tokens', 'smtp_transport_states'];
+            'otp_requests', 'otp_attempts', 'user_change_logs', 'visitor_observations', 'visits', 'visitors', 'ip_addresses', 'jobs', 'job_batches', 'failed_jobs', 'personal_access_tokens', 'smtp_transport_states'];
         expect(Arr::only($second, $replaced))->toBe(Arr::only($first, $replaced));
-        foreach ([$people, $applications, $terms, $polls] as $check) {
+        foreach ([$people, $changes, $applications, $terms, $polls] as $check) {
             $check();
         }
     });
@@ -185,6 +194,57 @@ test('the fixed fictitious administrators carry the base, with one of them inact
         expect(User::query()->where('member_type', MemberType::ADMIN)->where('status', User::STATUS_ACTIVE)->pluck('email')->sort()->values()->all())
             ->toBe(['admin.gdev@admin.test', 'marcelo.admin@diretoria.test', 'ricardo.admin@gestao.test'])
             ->and(User::query()->where('email', 'sergio.admin@comunidade.test')->sole()->status)->toBe(User::STATUS_INACTIVE);
+    });
+});
+
+test('the seed signs in even with the real rate limits used up, and leaves their counters as they were', function () {
+    asLocalEnvironment(function () {
+        $this->seed(DevelopmentUserSeeder::class);
+        // What restarts and manual sign-ins leave behind: the quotas of a person, of a seed address and of everyone, all used up.
+        $keys = [
+            'otp-request:user:'.User::query()->where('email', 'marcelo.admin@diretoria.test')->value('id'),
+            'otp-request:ip:203.0.113.11',
+            'otp-request:global',
+        ];
+        foreach ($keys as $key) {
+            RateLimiter::increment($key, 3600, 1000);
+        }
+        $limiter = app(Illuminate\Cache\RateLimiter::class);
+
+        $this->seed(DevelopmentActivitySeeder::class);
+        $this->seed(DevelopmentPollSeeder::class);
+
+        expect(app(Illuminate\Cache\RateLimiter::class))->toBe($limiter)
+            ->and(array_map(RateLimiter::attempts(...), $keys))->toBe([1000, 1000, 1000]);
+    });
+});
+
+test('the seed hands no code to the configured mailer', function () {
+    asLocalEnvironment(function () {
+        $this->seed(DevelopmentUserSeeder::class);
+        // A mail server that refuses every connection: a single real send would stop the seed.
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+
+        $this->seed(DevelopmentActivitySeeder::class);
+        $this->seed(DevelopmentPollSeeder::class);
+
+        expect(config('mail.default'))->toBe('smtp');
+    });
+});
+
+test('seeding again works after someone asked for a code that the seed then replaced', function () {
+    asLocalEnvironment(function () {
+        $this->seed(DevelopmentUserSeeder::class);
+        $user = User::query()->where('email', 'marcelo.admin@diretoria.test')->sole();
+        // A code asked by hand and never typed: the next seed supersedes it with one of its own.
+        $browser = new LocalBrowser('198.51.100.7', 'a person');
+        $browser->get('/sanctum/csrf-cookie');
+        $manual = $browser->post('/auth/otp', ['user_id' => $user->id])['otp_request_id'];
+
+        $this->seed(DevelopmentActivitySeeder::class);
+        $this->seed(DevelopmentActivitySeeder::class);
+
+        expect(DB::table('otp_requests')->where('id', $manual)->exists())->toBeTrue();
     });
 });
 

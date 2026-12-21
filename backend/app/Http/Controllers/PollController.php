@@ -12,6 +12,7 @@ use App\Http\Requests\CreatePollRequest;
 use App\Http\Requests\SubmitPollResponseRequest;
 use App\Models\PollOption;
 use App\Models\User;
+use App\Services\AuthenticatedSessionManager;
 use App\Services\Polls\PollAuditPayloadBuilder;
 use App\Services\Polls\PollPayloadBuilder;
 use App\Services\Polls\PollReadService;
@@ -30,6 +31,7 @@ class PollController extends Controller
         private readonly AddPollOption $addPollOption,
         private readonly HidePollOption $hidePollOption,
         private readonly PollAuditPayloadBuilder $auditPayloads,
+        private readonly AuthenticatedSessionManager $sessions,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -52,7 +54,7 @@ class PollController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $poll = $this->createPoll->handle($user, $request->validated());
+        $poll = $this->createPoll->handle($user, $request->validated(), $this->sessions->credentialCheck($request));
 
         return response()->json(['poll' => $this->payloads->build($this->pollReads->resolve($poll->slug, $user), $user)], 201);
     }
@@ -62,7 +64,7 @@ class PollController extends Controller
         /** @var User $user */
         $user = $request->user();
         $poll = $this->pollReads->resolve($identifier, $user);
-        $closedPoll = $this->closePoll->handle($poll, $user);
+        $closedPoll = $this->closePoll->handle($poll, $user, $this->sessions->credentialCheck($request));
 
         return response()->json(['poll' => $this->payloads->build($this->pollReads->resolve($closedPoll->slug, $user), $user)]);
     }
@@ -87,7 +89,7 @@ class PollController extends Controller
         /** @var User $user */
         $user = $request->user();
         $poll = $this->pollReads->resolve($identifier, $user);
-        $this->submitResponse->handle($poll, $user, $request->validated());
+        $this->submitResponse->handle($poll, $user, $request->validated(), $this->sessions->credentialCheck($request));
 
         $updatedPoll = $this->pollReads->resolve($poll->slug, $user);
 
@@ -102,7 +104,7 @@ class PollController extends Controller
         /** @var User $user */
         $user = $request->user();
         $poll = $this->pollReads->resolve($identifier, $user);
-        $option = $this->addPollOption->handle($poll, $user, $request->validated('label'));
+        $option = $this->addPollOption->handle($poll, $user, $request->validated('label'), $this->sessions->credentialCheck($request));
 
         return response()->json(['option' => ['id' => $option->id, 'label' => $option->label]], 201);
     }
@@ -113,7 +115,7 @@ class PollController extends Controller
         $user = $request->user();
         $poll = $this->pollReads->resolve($identifier, $user);
         $pollOption = PollOption::query()->findOrFail($option);
-        $this->hidePollOption->handle($poll, $pollOption, $user);
+        $this->hidePollOption->handle($poll, $pollOption, $user, false, $this->sessions->credentialCheck($request));
 
         return response()->json([], 204);
     }
@@ -124,7 +126,7 @@ class PollController extends Controller
         $user = $request->user();
         $poll = $this->pollReads->resolve($identifier, $user);
         $pollOption = PollOption::query()->findOrFail($option);
-        $this->hidePollOption->handle($poll, $pollOption, $user, true);
+        $this->hidePollOption->handle($poll, $pollOption, $user, true, $this->sessions->credentialCheck($request));
 
         return response()->json(['poll' => $this->payloads->build($this->pollReads->resolve($poll->slug, $user), $user)]);
     }

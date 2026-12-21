@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { AuthenticatedUser } from '../features/auth/api'
+import { canAccessArea } from '../features/auth/areaAccess'
 import { BrandLogo } from './BrandLogo'
 import { followInternalLink } from './internalLink'
 import { platformRoute } from '../routes'
@@ -49,7 +50,8 @@ export function AccountHeader({ user, restoring, brandVisible, onLogin, onLogout
               {menuOpen && <nav className="account-header__menu-popover" aria-label="menu do gdev">
                 {menuLink('home', homePath)}
                 {menuLink('enquetes', pollsPath)}
-                {user.member_type === 'admin' && menuLink('candidaturas', route.path('applicants'))}
+                {canAccessArea(user, 'applicants') && menuLink('candidaturas', route.path('applicants'))}
+                {canAccessArea(user, 'members') && menuLink('membros', route.path('members'))}
                 <button type="button" onClick={() => { setMenuOpen(false); void onLogout() }}>sair</button>
               </nav>}
             </div>

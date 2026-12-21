@@ -5,7 +5,9 @@ namespace App\Actions\Polls;
 use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\User;
+use App\Services\AuthenticatedSessionManager;
 use App\Services\Polls\PollOptionLabelRules;
+use Closure;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
 
@@ -13,13 +15,17 @@ class AddPollOption
 {
     public function __construct(
         private readonly DatabaseManager $database,
+        private readonly AuthenticatedSessionManager $sessions,
         private readonly PollOptionLabelRules $optionLabels,
     ) {}
 
-    public function handle(Poll $poll, User $user, string $label): PollOption
+    public function handle(Poll $poll, User $user, string $label, ?Closure $credentialValid = null): PollOption
     {
-        return $this->database->transaction(function () use ($poll, $user, $label): PollOption {
+        return $this->database->transaction(function () use ($poll, $user, $label, $credentialValid): PollOption {
             $lockedPoll = Poll::query()->whereKey($poll->id)->lockForUpdate()->firstOrFail();
+            if ($credentialValid !== null) {
+                $this->sessions->lockActiveUser($user, $credentialValid);
+            }
             if ($lockedPoll->isClosed()) {
                 throw ValidationException::withMessages(['poll' => 'Esta enquete está encerrada.']);
             }

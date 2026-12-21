@@ -5,17 +5,20 @@ use App\Enums\MemberType;
 use App\Mail\ApplicationSubmittedMail;
 use App\Models\Applicant;
 use App\Models\User;
+use App\Services\ApplicantLifecycle;
 use App\Services\ApplicantSessions;
 use App\Services\ApplicationData;
 use App\Services\ApplicationNotifications;
 use App\Services\ApplicationRateLimiter;
 use App\Services\ApplicationTerms;
+use App\Services\AuthenticatedSessionManager;
 use App\Services\EmailSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 uses(RefreshDatabase::class);
 
@@ -305,6 +308,9 @@ test('admin notes use revision and approval and rejection remain atomic', functi
     expect(User::where('applicant_id', $a->id)->count())->toBe(1)
         ->and($a->refresh()->reviewed_by)->toBe($admin->id);
     // The decided application names who decided it, also in its record of events.
+    // Once approved it points at the member it became; a pending or rejected one has none.
+    $this->getJson('/applications/'.$a->id)->assertJsonPath('member_id', User::where('applicant_id', $a->id)->value('id'));
+    $this->getJson('/applications/'.$b->id)->assertJsonPath('member_id', null);
     $events = collect($this->getJson('/applications/'.$a->id)->assertJsonPath('reviewed_by_name', $admin->name)->json('events'));
     expect($events->pluck('type')->all())->toContain('notes_updated', 'approved')
         ->and($events->firstWhere('type', 'approved')['actor_name'])->toBe($admin->name);
@@ -463,3 +469,29 @@ test('whatsapp numbers are validated per country with libphonenumber and stored 
     'brazilian number missing digits' => ['11 99988', null],
     'letters' => ['abc', null],
 ]);
+
+test('an application decision whose reviewing credential ended is refused inside the transaction', function () {
+    $a = workflowPending();
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
+    $lifecycle = app(ApplicantLifecycle::class);
+
+    expect(fn () => $lifecycle->approve($a, $admin, fn () => false))->toThrow(AccessDeniedHttpException::class)
+        ->and(fn () => $lifecycle->reject($a, $admin, fn () => false))->toThrow(AccessDeniedHttpException::class);
+    expect($a->fresh()->status)->toBe(ApplicantStatus::Pending);
+
+    expect($lifecycle->approve($a, $admin, fn () => true))->toBeInstanceOf(User::class);
+});
+
+test('notes are refused when the credential ended after the route guards, and nothing is written', function () {
+    $a = workflowPending();
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
+    // The route guards are the real ones: only the check made inside the write transaction sees an ended credential.
+    $this->partialMock(AuthenticatedSessionManager::class, fn ($mock) => $mock->shouldReceive('credentialCheck')->once()->andReturn(fn () => false));
+    $revision = $a->fresh()->revision;
+
+    $this->actingAs($admin)->patchJson('/applications/'.$a->id.'/notes', ['revision' => $revision, 'admin_notes' => 'Internal note'])->assertForbidden();
+
+    expect($a->fresh()->admin_notes)->toBeNull()
+        ->and($a->fresh()->revision)->toBe($revision)
+        ->and($a->events()->where('event_type', 'notes_updated')->count())->toBe(0);
+});

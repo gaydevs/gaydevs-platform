@@ -117,6 +117,11 @@ as enquetes desse seed são recriados, e o restante é atualizado por e-mail. O 
 executa seeders. Como tudo passa pelas rotas do sistema, o seed leva cerca de um minuto
 (menos sem Xdebug).
 
+Os logins do seed contam o rate limit em memória, só no processo do seed: repetir o seed (ou
+reiniciar o `app` no Docker) depois de vários logins não falha com 429, e os contadores das
+requisições reais não são consumidos nem zerados. Os códigos desses logins ficam na memória: o
+seed não manda e-mail pelo `MAIL_MAILER` configurado, nem para o Mailpit.
+
 O `.env.example` já traz tudo o que o OTP e a candidatura exigem, com valores fictícios:
 `MAIL_FROM_ADDRESS` (remetente `no-reply@gaydevs.test`), `WHATSAPP_SUPPORT` (número da
 faixa 555-01xx, reservada para ficção) e as chaves de teste do Turnstile
