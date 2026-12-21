@@ -59,6 +59,13 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
 
 ### Revisores
 
+O orquestrador (o agente que roda o comando) executa os revisores e depois fecha a
+rodada com `review-run.mjs`: o script monta `raw/` e `verified.json` a partir do
+`meta.json` que o agente grava (tempos, `triage` e `verifier`), valida o formato e
+chama o `review-record`. Os scripts, e não o modelo, calculam impressão digital,
+hash, sequência e estado. Esta descrição do `review-run.mjs` é proposta, pendente de
+gdev (T051).
+
 | Revisor | Responsabilidade | Modos |
 |---|---|---|
 | `spec-fidelity` | a spec é fiel à Issue e aos comentários vigentes | `--spec` |
@@ -105,10 +112,15 @@ O risco da Issue (Low, Medium, High) define a profundidade:
   escalada. Specs com o formato antigo `Fast-track risk:` continuam sendo lidas.
   Sem a linha, vale High.
 - Uma redução do risco na branch em relação ao valor registrado no início exige
-  decisão de gdev, como uma dispensa.
+  decisão de gdev, como uma dispensa. O valor inicial é o da linha `Risk:` no
+  primeiro commit da branch em que a spec tem a marcação ; a
+  verificação o compara com a linha atual, e a decisão é um registro
+  `risk-reduction` de gdev (REQ-031).
 - `--task ID` só é exigido para tasks que alteram arquivos. Cada revisão de task
   registra o intervalo de commits revisado, que vai do commit da revisão de task
-  anterior até o commit atual. Isso dispensa convenção de mensagem de commit.
+  anterior até o commit atual. A primeira revisão de task, e a seguinte a uma
+  revisão cujo commit deixou de ser ancestral do atual, partem de `origin/develop`.
+  Isso dispensa convenção de mensagem de commit.
 
 ### Achados
 
@@ -171,12 +183,22 @@ Cada achado tem, no mínimo:
   achados existentes, para filtrar o mesmo problema descrito com outras
   palavras.
 - Um achado recusado ou decidido só volta se o código ou documento mudar de modo
-  a invalidar a decisão. Nesse caso, a rodada registra a reabertura e o motivo.
+  a invalidar a decisão. O gatilho é objetivo: a decisão deixa de valer quando o
+  trecho citado (`quote`) muda a ponto de a impressão digital não bater mais com o
+  achado decidido, ou quando um gdev a revoga. Nesse caso, a rodada registra a
+  reabertura e o motivo.
+- Um achado já corrigido (`fixed`) que reaparece em rodada posterior é reaberto e
+  registrado de novo, com o motivo; a regra de não repetir vale para os demais
+  estados.
 
 ### Revisão de PR
 
 - O `--pr` revisa os commits novos desde o último commit revisado, registrado no
   comentário de resumo do comando. `--full` revisa o PR inteiro.
+- Sem uma base confiável, o `--pr` revisa o PR inteiro e registra o motivo: na
+  primeira rodada, quando o comentário de resumo não existe ou foi apagado ou
+  editado, e quando o último commit revisado deixou de existir no histórico do PR
+  (rebase ou force-push). Nunca trata como revisado o que não foi.
 - Cada achado novo vira um comentário no PR com um marcador oculto contendo a
   impressão digital. O comando mantém um único comentário de resumo por PR,
   atualizado a cada rodada.
@@ -215,7 +237,10 @@ Cada achado tem, no mínimo:
 
 - As instruções do fluxo (AGENTS.md, documentação para gdevs e comandos do Spec
   Kit) determinam que o agente rode cada gatilho sozinho, de acordo com o risco.
-- `--staged` não tem gatilho e roda quando alguém quiser.
+- `--staged` não tem gatilho e roda quando alguém quiser. Numa branch SDD usa o risco
+  da spec com os revisores de código de `--branch` (a coluna do risco) e grava um
+  registro de etapa `staged`, com o hash do diff do índice; fora de branch SDD não
+  grava (REQ-039).
 
 ### Verificação das etapas
 
@@ -224,8 +249,11 @@ Cada achado tem, no mínimo:
   revisão vence quando o artefato ou o código revisado mudou depois dela.
 - Não contam como mudança: a linha `Estado:`, a seção de aprovação humana, as
   caixas de marcação de `tasks.md` e os registros em `reviews/`.
-- Para seguir de etapa, basta que as revisões anteriores tenham rodado. Uma
-  revisão anterior vencida aparece como aviso. Só a revisão do PR precisa estar
+- Para seguir de etapa, as revisões anteriores precisam ter rodado e não podem ter
+  achado bloqueante aberto (alto, médio ou de segurança): a verificação recusa, com
+  código de saída 2, a revisão faltante e o achado bloqueante aberto, e o
+  `pr-create` recusa o PR nas mesmas condições. Uma revisão anterior vencida
+  aparece como aviso. Só a revisão do PR precisa estar
   atual para o merge.
 - No CI, as revisões de task aparecem apenas como aviso. As demais revisões
   exigidas pelo risco são obrigatórias.
@@ -322,8 +350,11 @@ Cada achado tem, no mínimo:
 - REQ-014: Uma rodada não deve reportar de novo um achado já registrado ou já
   comentado no PR, salvo reabertura registrada com motivo.
 - REQ-015: O `--pr` deve revisar por padrão só os commits novos desde o último
-  revisado, e o PR inteiro com `--full`.
-- REQ-016: O `--pr` deve postar cada achado novo como comentário com marcador
+  revisado, e o PR inteiro com `--full` ou quando não houver base confiável
+  (primeira rodada, resumo ausente ou alterado, último commit revisado fora do
+  histórico), registrando o motivo.
+- REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
+  arquivos do PR, como item do resumo, REQ-041) com marcador
   oculto de impressão digital e manter um único comentário de resumo por PR.
 - REQ-017: O `--pr` não deve repostar achados já comentados nem achados com
   thread resolvida, e não deve comentar em PR fechado ou mergeado.
@@ -369,6 +400,20 @@ Cada achado tem, no mínimo:
   de `tasks.md` e os registros em `reviews/` não devem tornar uma revisão vencida.
   Revisões anteriores vencidas devem gerar aviso, e só a revisão do PR precisa
   estar atual para o merge.
+- REQ-040: O texto gravado nos registros e nos comentários do PR (`quote`,
+  `evidence`, `suggestion`) não deve conter o valor de um segredo nem dado pessoal:
+  o revisor cita só o trecho que antecede o valor e descreve o problema, e um achado que só se prova com o
+  valor é reportado pela localização. Se um valor vazar para um registro versionado,
+  o gdev o expurga com um commit que remove o valor do registro e, quando o valor
+  for um segredo, o revoga; o histórico imutável é uma exceção que só um gdev
+  autoriza.
+- REQ-041: Um item do resumo do PR (achado fora dos arquivos do PR) deve levar o
+  marcador oculto de impressão digital dentro do resumo e é deduplicado por ele; se o
+  resumo for apagado, o item é reportado de novo.
+- REQ-042: O check de CI lê os registros de `reviews/`, não os comentários do PR.
+  Achado postado por rodada de `--pr` fora da branch só passa a contar no CI quando
+  a rodada versionada seguinte o incorpora; até lá vale a regra de `develop` de
+  resolver as conversas antes do merge.
 - REQ-034: Cada revisão de task deve registrar o intervalo de commits revisado,
   encadeado com a revisão de task anterior, e só deve ser exigida para tasks que
   alteram arquivos.
@@ -385,6 +430,8 @@ Cada achado tem, no mínimo:
   Threads de achados altos ou de segurança só podem ser resolvidas por um gdev.
 - REQ-038: Ao final da implantação, o check de contrato SDD deve estar entre os
   checks obrigatórios de `develop`, com a configuração relida via gh.
+- REQ-039: Fora de uma branch SDD, só `--staged` e `--pr` devem rodar, sem versionar o
+  resultado e com o risco High por padrão; os demais modos devem ser recusados.
 
 ## Critérios de aceite
 
@@ -436,8 +483,26 @@ Cada achado tem, no mínimo:
 - Dado um achado de severidade baixa recusado pelo agente no PR, quando ele
   resolve a thread, então a resposta contém a justificativa. Uma thread de achado
   alto continua aberta até um gdev resolvê-la.
-- Dado um PR criado manualmente sem revisões, quando o check de contrato SDD roda,
-  então ele falha e aponta as revisões faltantes.
+- Dado um PR criado manualmente, de spec com a linha `SDD review: v1`, sem as
+  revisões exigidas, quando o check de contrato SDD roda, então ele falha e aponta
+  as revisões faltantes. Um PR sem spec, ou de spec sem a marcação, fica isento
+  (REQ-035).
+- Dado um achado corrigido que reaparece em rodada posterior, quando a rodada é
+  gravada, então o achado é reaberto com o motivo registrado.
+- Dado um valor de segredo no código, quando o `security` o reporta, então o
+  registro e o comentário citam a localização sem o valor (REQ-040).
+- Dado um achado de `--pr` postado fora da branch e ainda não incorporado, quando o
+  check de CI roda, então ele não o conta (REQ-042) e a rodada versionada seguinte o
+  incorpora.
+- Dado um achado alto, médio ou de segurança aberto, quando o `pr-create` ou a
+  verificação da etapa roda, então é recusado, e um achado baixo só aparece como
+  aviso.
+- Dado um comando fora de uma branch SDD, quando roda `--spec`, então é recusado;
+  quando roda `--staged`, então usa a profundidade High e não grava registro
+  (REQ-039).
+- Dado um `--pr` cujo último commit revisado não existe mais no PR, ou sem comentário
+  de resumo, quando o comando roda, então revisa o PR inteiro e registra o motivo
+  (REQ-015).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
@@ -516,4 +581,8 @@ informativo; válvula de 10 rodadas), confirmada por `luvittor` em sessão de tr
 com agente e registrada na Issue #31:
 https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7923462072.
 Os ajustes de texto do REQ-024, do `--pr` em outra máquina e do risco fora de branch SDD,
-e a inclusão do `review-run.mjs`, seguem pendentes de gdev (T051).
+e a inclusão do `review-run.mjs` (script que monta `raw/` e `verified.json` a partir de
+`meta.json` e grava a rodada), estão no corpo desta spec como **proposta**, **pendente de
+gdev** (T051): valem como descrição do que foi implementado, mas só passam a ser parte
+da spec aprovada quando um gdev os confirmar. Se um gdev recusar algum, o trecho e o
+código correspondente são revistos antes do merge.
