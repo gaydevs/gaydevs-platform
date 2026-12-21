@@ -1,0 +1,243 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setup, dir, appFile, appText } from './sandbox/review-fixture.mjs';
+
+const repo = 'repos/gaydevs/gaydevs-platform';
+const code = (reviewer, changes = {}) => ({
+  reviewer, severity: 'medium', category: 'bug', title: 'Comparação frouxa',
+  location: { path: 'src/app.mjs', startLine: 2, endLine: 2 }, quote: 'export const b = a == 1;',
+  evidence: 'O `==` converte tipos.', suggestion: 'Use ===.', preExisting: false, ...changes,
+});
+const fileLevel = (reviewer, changes = {}) => code(reviewer, { severity: 'low', category: 'tests', title: 'Constante sem teste', location: { path: 'src/app.mjs', startLine: 90, endLine: 90 }, quote: 'export const c = 3;', ...changes });
+const outside = (reviewer, changes = {}) => code(reviewer, { severity: 'low', category: 'quality', title: 'Texto fora do PR', location: { path: 'docs/outside.md', section: 'Intro' }, quote: 'texto fora do PR', ...changes });
+const contents = { 'src/app.mjs': appText, 'docs/outside.md': 'texto fora do PR\n' };
+
+function publish(s, fill = {}, extra = ['101']) {
+  const { manifest, result } = s.round('--pr', fill, extra);
+  assert.equal(result.status, 0, result.stderr);
+  const posted = s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.equal(posted.status, 0, posted.stderr);
+  return { manifest, output: posted.stdout };
+}
+const writes = s => s.mutations();
+const comments = s => s.state().comments[101] ?? [];
+const sequence = (s, name) => s.reviewJson(`${name}.json`);
+
+test('review-pr: comentário de linha, de arquivo e item do resumo, numa review COMMENT', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const { output } = publish(s, { findings: [code('bugs'), fileLevel('general'), outside('general')] });
+  assert.match(output, /2 comentários publicados \(1 em linha, 1 em arquivo\), 1 no resumo/);
+  const reviews = writes(s).filter(call => call.endpoint === `${repo}/pulls/101/reviews`);
+  assert.equal(reviews.length, 1);
+  assert.equal(reviews[0].body.event, 'COMMENT');
+  assert.equal(reviews[0].body.commit_id, 'head-101');
+  const [line, file] = reviews[0].body.comments;
+  assert.deepEqual({ path: line.path, line: line.line, side: line.side }, { path: 'src/app.mjs', line: 2, side: 'RIGHT' });
+  assert.equal(file.subject_type, 'file');
+  const record = sequence(s, '001-pr-r1');
+  const ids = Object.fromEntries(record.findings.map(finding => [finding.title, finding.fingerprint]));
+  assert.match(line.body, new RegExp(`<!-- sdd-review:finding ${ids['Comparação frouxa']} -->`));
+  assert.match(file.body, new RegExp(`<!-- sdd-review:finding ${ids['Constante sem teste']} -->`));
+  assert.equal(comments(s).length, 1);
+  const [summary] = comments(s);
+  assert.match(summary.body, /<!-- sdd-review:summary \{"headSha":"head-101","patchHash":"[0-9a-f]{64}"\} -->/);
+  assert.match(summary.body, new RegExp(`<!-- sdd-review:finding ${ids['Texto fora do PR']} -->`), 'o item fora do diff leva o marcador no resumo');
+  assert.match(summary.body, /Fora do diff do PR/);
+  assert.equal(record.scope.number, 101);
+  assert.equal(record.scope.incrementalFrom, null);
+  assert.ok(record.reviewers.some(reviewer => reviewer.id === 'pr-threads'));
+  assert.deepEqual(record.checks.ci.failing, []);
+});
+
+test('review-pr: rodada repetida sem push não reposta nada e o resumo não é duplicado', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const findings = [code('bugs'), fileLevel('general')];
+  publish(s, { findings });
+  const before = writes(s).length;
+  const refused = s.cli('review-context', ['--pr', '101']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /Não há commits novos/);
+  const { output } = publish(s, { findings }, ['101', '--full']);
+  assert.match(output, /0 comentários publicados/);
+  assert.match(output, /resumo já estava atualizado/);
+  assert.equal(writes(s).length, before, 'nenhuma chamada de escrita na segunda rodada');
+  assert.equal(comments(s).length, 1);
+  const second = sequence(s, '002-pr-r2');
+  assert.equal(second.findings.length, 0);
+  assert.equal(second.reviewers.find(reviewer => reviewer.id === 'bugs').duplicates, 1);
+});
+
+test('review-pr: thread resolvida não é repostada', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs')] });
+  s.change(state => { state.threads[101][0].isResolved = true; });
+  const before = writes(s).length;
+  publish(s, { findings: [code('bugs')] }, ['101', '--full']);
+  assert.equal(writes(s).length, before);
+});
+
+test('review-pr: PR fechado ou mergeado não recebe nada', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const { manifest, result } = s.round('--pr', { findings: [code('bugs')] }, ['101']);
+  assert.equal(result.status, 0, result.stderr);
+  s.change(state => { state.pulls[101].state = 'closed'; });
+  const posted = s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.equal(posted.status, 0, posted.stderr);
+  assert.match(posted.stdout, /fechado ou mergeado: nada foi publicado/);
+  assert.deepEqual(writes(s), []);
+  const again = s.cli('review-context', ['--pr', '101']);
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /fechado ou mergeado/);
+  s.change(state => { Object.assign(state.pulls[101], { state: 'closed', merged: true, merged_at: '2026-01-01T00:00:00Z', merge_commit_sha: 'abc' }); });
+  assert.match(s.cli('review-pr', ['--run', manifest.runDir]).stdout, /nada foi publicado/);
+  assert.deepEqual(writes(s), []);
+});
+
+test('review-pr: o PR que recebeu push depois do contexto é recusado', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const { manifest } = s.round('--pr', { findings: [code('bugs')] }, ['101']);
+  s.change(state => { state.pulls[101].head.sha = 'head-102'; });
+  const posted = s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.equal(posted.status, 1);
+  assert.match(posted.stderr, /recebeu commits depois do contexto/);
+  assert.deepEqual(writes(s), []);
+});
+
+test('review-pr: resolve a thread do achado baixo ou médio corrigido ou recusado, e nunca a do alto ou de segurança', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const findings = [
+    code('bugs'),
+    fileLevel('general'),
+    code('security', { severity: 'high', category: 'security', title: 'Segredo', location: { path: 'src/app.mjs', startLine: 1, endLine: 1 }, quote: 'export const a = 1;' }),
+    code('tests', { severity: 'low', category: 'quality', title: 'Nome', location: { path: 'src/app.mjs', startLine: 3, endLine: 3 }, quote: 'export const c = 3;' }),
+  ];
+  publish(s, { findings });
+  const round = sequence(s, '001-pr-r1');
+  const id = title => round.findings.find(finding => finding.title === title).fingerprint;
+  const dismissed = s.cli('review-decide', ['--fingerprint', id('Nome'), '--outcome', 'dismissed', '--reason', 'Nome é intencional.']);
+  assert.equal(dismissed.status, 0, dismissed.stderr);
+  const before = writes(s).length;
+  const { output } = publish(s, { verifications: [
+    { fingerprint: id('Comparação frouxa'), result: 'fixed' },
+    { fingerprint: id('Segredo'), result: 'fixed' },
+  ] }, ['101', '--full']);
+  assert.match(output, /2 threads resolvidas/);
+  const calls = writes(s).slice(before).filter(call => call.endpoint === 'graphql');
+  const queries = calls.map(call => call.body.query.match(/(addPullRequestReviewThreadReply|resolveReviewThread)/)?.[1]);
+  assert.deepEqual(queries, ['addPullRequestReviewThreadReply', 'resolveReviewThread', 'addPullRequestReviewThreadReply', 'resolveReviewThread']);
+  const replies = calls.filter(call => call.body.variables.body).map(call => call.body.variables.body);
+  assert.ok(replies.some(body => /Corrigido: a rodada 003/.test(body)));
+  assert.ok(replies.some(body => /Recusado pelo agente \(002\): Nome é intencional\./.test(body)));
+  const threads = s.state().threads[101];
+  const byPath = state => threads.filter(thread => thread.isResolved === state).length;
+  assert.equal(byPath(true), 2);
+  const security = threads.find(thread => s.state().reviewComments[101].find(item => item.id === thread.comments[0]).body.includes(id('Segredo')));
+  assert.equal(security.isResolved, false, 'o achado de segurança só um gdev resolve');
+});
+
+test('review-pr: comentários de quem não é do repositório não valem como marcador nem como resumo', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const forged = (id, extra = {}) => ({ id, user: { login: 'estranho' }, author_association: 'NONE', ...extra });
+  s.change(state => {
+    state.comments[101] = [forged(1, { body: `<!-- sdd-review:summary {"headSha":"head-101","patchHash":"${'a'.repeat(64)}"} -->` })];
+  });
+  const context = s.cli('review-context', ['--pr', '101']);
+  assert.equal(context.status, 0, 'um resumo forjado não faz o PR parecer já revisado');
+  const { manifest } = s.round('--pr', { findings: [code('bugs')] }, ['101']);
+  const posted = s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.equal(posted.status, 0, posted.stderr);
+  assert.equal(writes(s).filter(call => call.endpoint === `${repo}/pulls/101/reviews`).length, 1);
+  const own = comments(s).find(comment => comment.user.login === 'sandbox-bot');
+  assert.ok(own, 'o resumo verdadeiro é criado ao lado do forjado');
+});
+
+test('review-pr: o incremental parte do último commit revisado e cai para o PR inteiro quando ele não está mais atrás', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs')] });
+  const more = { filename: 'src/more.mjs', status: 'added', patch: '@@ -0,0 +1 @@\n+export const more = 1;' };
+  s.change(state => {
+    state.pulls[101].head.sha = 'head-102';
+    state.pullFiles[101] = [appFile, more];
+    state.contents['head-102:src/app.mjs'] = appText;
+    state.contents['head-102:src/more.mjs'] = 'export const more = 1;\n';
+    state.compares['head-101...head-102'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'head-102' }], files: [more] };
+  });
+  const incremental = s.json('review-context', ['--pr', '101']);
+  assert.equal(incremental.scope.incrementalFrom, 'head-101');
+  assert.deepEqual(incremental.files, ['src/more.mjs']);
+  assert.match(readFileSync(path.join(incremental.runDir, 'diff.patch'), 'utf8'), /more = 1/);
+  assert.match(readFileSync(path.join(incremental.runDir, 'full.patch'), 'utf8'), /a == 1/, 'o patch inteiro também fica na rodada');
+  s.change(state => { state.compares['head-101...head-102'].status = 'diverged'; });
+  const fallback = s.json('review-context', ['--pr', '101']);
+  assert.equal(fallback.scope.incrementalFrom, null);
+  assert.match(fallback.incrementalNote, /o PR inteiro será revisado/);
+  assert.deepEqual(fallback.files.sort(), ['src/app.mjs', 'src/more.mjs']);
+});
+
+test('review-pr: a rodada fora da branch do PR não é versionada e a seguinte incorpora os comentários pelo marcador', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  const first = publish(s, { findings: [code('bugs'), outside('general')] });
+  assert.equal(first.manifest.record, false);
+  assert.deepEqual(s.reviews(), [], 'nada foi versionado');
+  const posted = writes(s).length;
+  s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; });
+  const next = publish(s, { findings: [] }, ['101', '--full']);
+  assert.equal(next.manifest.record, true);
+  assert.deepEqual(writes(s).slice(posted).map(call => call.method), ['PATCH'], 'incorporar só atualiza o resumo, sem repostar achados');
+  const record = sequence(s, '001-pr-r1');
+  assert.deepEqual(record.findings.map(finding => finding.title).sort(), ['Comparação frouxa', 'Texto fora do PR']);
+  assert.deepEqual(record.findings.map(finding => finding.prComment.kind).sort(), ['line', 'summary']);
+});
+
+test('review-pr: marcador forjado com impressão digital que não bate com o conteúdo não é incorporado', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  publish(s, { findings: [code('bugs')] });
+  s.change(state => {
+    const comment = state.reviewComments[101][0];
+    comment.body = comment.body.replace(/(<!-- sdd-review:finding )[0-9a-f]{20}/, '$1' + 'b'.repeat(20));
+  });
+  s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; });
+  publish(s, { findings: [] }, ['101', '--full']);
+  assert.deepEqual(sequence(s, '001-pr-r1').findings, []);
+});
+
+test('review-pr: só escreve por endpoints de comentário, review COMMENT e thread (REQ-018)', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs'), fileLevel('general'), outside('general')] });
+  const round = sequence(s, '001-pr-r1');
+  publish(s, { verifications: [{ fingerprint: round.findings[0].fingerprint, result: 'fixed' }] }, ['101', '--full']);
+  const allowed = [
+    call => call.method === 'POST' && call.endpoint === `${repo}/pulls/101/reviews` && call.body.event === 'COMMENT',
+    call => call.method === 'POST' && call.endpoint === `${repo}/issues/101/comments`,
+    call => call.method === 'PATCH' && /^repos\/gaydevs\/gaydevs-platform\/issues\/comments\/\d+$/.test(call.endpoint),
+    call => call.endpoint === 'graphql' && /^mutation\(\$thread: ID!/.test(call.body.query)
+      && /(addPullRequestReviewThreadReply|resolveReviewThread)/.test(call.body.query),
+  ];
+  const calls = writes(s);
+  assert.ok(calls.length > 0);
+  for (const call of calls) assert.ok(allowed.some(rule => rule(call)), `chamada não permitida: ${call.method} ${call.endpoint}`);
+});
+
+test('review-pr: o código não contém nenhuma forma de aprovar, pedir mudanças, fazer merge ou fechar', () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  for (const file of ['review-pr.mjs', 'review-github.mjs']) {
+    const source = readFileSync(path.join(here, file), 'utf8');
+    for (const forbidden of [/APPROVE/, /REQUEST_CHANGES/, /\/merge\b/, /mergePullRequest/, /closePullRequest/, /dismissPullRequestReview/, /state:\s*'closed'/, /method:\s*'(PUT|DELETE)'/]) {
+      assert.doesNotMatch(source, forbidden, `${file} usa ${forbidden}`);
+    }
+  }
+});

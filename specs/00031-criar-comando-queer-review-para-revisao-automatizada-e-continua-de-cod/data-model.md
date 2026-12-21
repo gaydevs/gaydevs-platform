@@ -69,7 +69,7 @@ Métricas de `reviewers[]` (por revisor, inclusive `triage` e `verifier`):
 | `evidence` | string | por que é um problema |
 | `suggestion` | string | correção sugerida |
 | `preExisting` | bool | nunca `true` se a linha foi alterada pela mudança |
-| `prComment` | objeto? | `{ kind: line \| file \| summary, url? }`, preenchido no `--pr` |
+| `prComment` | objeto? | `{ kind: line \| file \| summary, url? }`, preenchido só quando uma rodada versionada incorpora um comentário de PR (registros são imutáveis) |
 
 Normalização do trecho: espaços em branco colapsados, fins de linha
 uniformizados e sem número de linha. Mover o código não muda a impressão digital.

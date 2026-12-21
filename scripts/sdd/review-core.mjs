@@ -312,7 +312,7 @@ export function reviewersFor(mode, risk) {
 // Paths come from model output: keep them relative and inside the repository.
 const isRepoPath = value => isText(value) && !path.isAbsolute(value) && !/^[a-zA-Z]:/.test(value) && !value.replaceAll('\\', '/').split('/').includes('..');
 const proposalFields = ['severity', 'category', 'title', 'location', 'quote', 'evidence', 'suggestion', 'preExisting'];
-function validateProposal(item, where, extra = []) {
+export function validateProposal(item, where, extra = []) {
   check(isObject(item), `${where}: achado deve ser objeto`);
   onlyFields(item, [...proposalFields, ...extra], where);
   check(isObject(item.location) && isRepoPath(item.location.path), `${where}: location.path deve ser um caminho relativo do repositório`);

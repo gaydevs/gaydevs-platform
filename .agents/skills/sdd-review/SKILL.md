@@ -73,7 +73,7 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
    `specs/NNNNN-*/reviews/NNN-<etapa>-rN.json` quando `record` é verdadeiro. Leia o resumo: novos, abertos,
    descartados, bloqueantes. Os registros são imutáveis; nunca os edite.
 7. **PR.** Em `--pr`, depois do registro, `node scripts/sdd/review-pr.mjs --run <runDir>` publica os comentários e o
-   resumo (disponível a partir da Fase 4 da #31).
+   resumo.
 8. **Tratar os achados.** Veja abaixo.
 
 ## Decisões sobre achados

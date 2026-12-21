@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { main } from './core.mjs';
+import { currentPullRequestScope, fileAt } from './review-github.mjs';
 import {
   addedLines, blocksAsHuman, deriveFindings, fingerprint, loadRecords, nextRound, quoteFound, touchedByChange,
   validateRecord, validateReviewerOutput, validateVerified, writeRecord,
@@ -24,6 +25,7 @@ function readJson(file, label) {
 
 // The reviewed content must still be what review-context captured.
 function currentScope(manifest, target) {
+  if (manifest.mode === 'pr') return currentPullRequestScope(manifest.scope.number, manifest.scope.incrementalFrom);
   if (documentModes.includes(manifest.mode)) return documentScope(target, manifest.mode);
   if (manifest.mode === 'staged') return stagedScope().scope;
   assertCommitted();
@@ -57,7 +59,12 @@ main(() => {
   }
 
   const derived = deriveFindings(records);
-  const diffFile = path.join(run, 'diff.patch');
+  // In a PR round, a quote lives at the PR head, which may not be checked out here, and
+  // "touched by the change" is about the whole PR, not only the commits reviewed now.
+  const contentOf = file => manifest.mode === 'pr' ? fileAt(file, manifest.scope.headSha) : reviewedContent(manifest.mode, manifest.scope, file);
+  const pullContext = manifest.mode === 'pr' ? readJson(path.join(run, 'pr-context.json'), 'pr-context.json') : { existing: [], incorporate: [] };
+  const known = new Set(pullContext.existing);
+  const diffFile = path.join(run, existsSync(path.join(run, 'full.patch')) ? 'full.patch' : 'diff.patch');
   const added = existsSync(diffFile) ? addedLines(readFileSync(diffFile, 'utf8')) : new Map();
   const findings = [];
   const dropped = [...verified.dropped];
@@ -67,14 +74,14 @@ main(() => {
   const seen = new Set();
   for (const item of verified.findings) {
     const file = item.location.path.replaceAll('\\', '/');
-    const content = reviewedContent(manifest.mode, manifest.scope, file);
+    const content = contentOf(file);
     if (content === null || !quoteFound(content, item.quote)) {
       dropped.push({ reviewer: item.reviewer, title: item.title, reason: `trecho não encontrado em ${file} no conteúdo revisado`, by: 'quote' });
       count(byQuote, item.reviewer);
       continue;
     }
     const id = fingerprint({ path: file, section: item.location.section ?? '', category: item.category, quote: item.quote });
-    if (derived.findings.has(id) || seen.has(id)) {
+    if (derived.findings.has(id) || seen.has(id) || known.has(id)) {
       count(duplicates, item.reviewer);
       continue;
     }
@@ -85,6 +92,19 @@ main(() => {
       // A passage the change touched is never pre-existing.
       preExisting: item.preExisting && !touchedByChange(added, file, item.quote),
     });
+  }
+  // Findings posted by earlier, unversioned PR rounds: the registry takes them over if
+  // their quote is still at the head. They were verified when they were posted.
+  if (manifest.record) {
+    for (const item of pullContext.incorporate) {
+      const content = contentOf(item.location.path);
+      if (derived.findings.has(item.fingerprint) || seen.has(item.fingerprint)) continue;
+      if (content === null || !quoteFound(content, item.quote)) continue;
+      seen.add(item.fingerprint);
+      findings.push({ fingerprint: item.fingerprint, reviewer: item.reviewer, severity: item.severity, category: item.category, title: item.title,
+        location: item.location, quote: item.quote, evidence: item.evidence, suggestion: item.suggestion,
+        preExisting: item.preExisting && !touchedByChange(added, item.location.path, item.quote), prComment: item.prComment });
+    }
   }
   for (const { fingerprint: id } of verified.verifications) {
     const state = derived.findings.get(id)?.state;
@@ -111,7 +131,7 @@ main(() => {
       };
     }),
     independence: verified.independence, bootstrap: manifest.bootstrap === true, touchesReviewer: manifest.touchesReviewer === true,
-    checks: verified.checks, findings, verifications: verified.verifications, dropped,
+    checks: { ...(manifest.checks ?? {}), ...verified.checks }, findings, verifications: verified.verifications, dropped,
   };
 
   let where;

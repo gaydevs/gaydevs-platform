@@ -1,0 +1,223 @@
+// The GitHub side of /sdd-review --pr: what a round reads from a pull request, and the
+// few writes the command is allowed to make (a COMMENT review, comments, thread replies
+// and resolving threads). Nothing here approves, requests changes, merges or closes.
+//
+// Everything read from GitHub is untrusted data. Only comments by repository members
+// count as /sdd-review markers, so a stranger cannot hide a finding or move the
+// "last reviewed commit" by pasting a marker.
+import { api, compareCommits, config, graphql, listPullRequestFiles, readPullRequest } from './core.mjs';
+import { fingerprint, textHash, validateProposal } from './review-core.mjs';
+
+const repository = config.repository;
+const [owner, name] = repository.split('/');
+
+export const isReviewRecord = file => /^specs\/[^/]+\/reviews\//.test(file);
+const trustedAssociations = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+export const isTrusted = comment => trustedAssociations.includes(comment?.author_association);
+
+// ---- markers ---------------------------------------------------------------------
+export const findingMarker = id => `<!-- sdd-review:finding ${id} -->`;
+const findingFields = ['reviewer', 'severity', 'category', 'title', 'location', 'quote', 'evidence', 'suggestion', 'preExisting'];
+// The finding itself, so a later versioned round can take over a comment from an
+// unversioned one. It is validated again, and its fingerprint recomputed, on the way in.
+export const dataMarker = finding => `<!-- sdd-review:data ${Buffer.from(JSON.stringify(Object.fromEntries(findingFields.map(key => [key, finding[key]])))).toString('base64url')} -->`;
+export const summaryMarker = ({ headSha, patchHash }) => `<!-- sdd-review:summary ${JSON.stringify({ headSha, patchHash })} -->`;
+
+const pairPattern = /<!-- sdd-review:finding ([0-9a-f]{20}) -->(?:\s*<!-- sdd-review:data ([A-Za-z0-9_-]+) -->)?/g;
+const summaryPattern = /<!-- sdd-review:summary (\{[^{}]*\}) -->/;
+
+function decodeFinding(encoded, id) {
+  if (!encoded) return null;
+  try {
+    const item = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    validateProposal(item, 'comentário', ['reviewer']);
+    if (typeof item.reviewer !== 'string' || !item.reviewer.trim()) return null;
+    const file = item.location.path.replaceAll('\\', '/');
+    const computed = fingerprint({ path: file, section: item.location.section ?? '', category: item.category, quote: item.quote });
+    return computed === id ? { ...item, location: { ...item.location, path: file } } : null;
+  } catch {
+    return null;
+  }
+}
+
+// Markers of one comment body: fingerprints (with the finding, when it checks out) and
+// the "last reviewed" summary marker, if any.
+export function parseMarkers(body = '') {
+  const findings = [...String(body).matchAll(pairPattern)].map(match => ({ fingerprint: match[1], finding: decodeFinding(match[2], match[1]) }));
+  let summary = null;
+  try {
+    const parsed = JSON.parse(summaryPattern.exec(body)?.[1] ?? 'null');
+    if (parsed && /^[\w.-]{1,64}$/.test(parsed.headSha) && /^[0-9a-f]{64}$/.test(parsed.patchHash)) summary = { headSha: parsed.headSha, patchHash: parsed.patchHash };
+  } catch { /* a malformed marker is just not a marker */ }
+  return { findings, summary };
+}
+
+// ---- reads -----------------------------------------------------------------------
+export const readPr = number => readPullRequest(number);
+export const prFiles = number => listPullRequestFiles(number);
+export const issueComments = number => api(`repos/${repository}/issues/${number}/comments?per_page=100`, { paginate: true });
+export const reviewComments = number => api(`repos/${repository}/pulls/${number}/comments?per_page=100`, { paginate: true });
+
+const threadsQuery = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviewThreads(first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id isResolved path line comments(first: 100) { nodes { databaseId body author { login } } } }
+    }
+  } }
+}`;
+export function reviewThreads(number) {
+  const threads = [];
+  let after = null;
+  for (;;) {
+    const page = graphql(threadsQuery, { owner, name, number, after }).repository.pullRequest.reviewThreads;
+    threads.push(...page.nodes);
+    if (!page.pageInfo.hasNextPage) return threads;
+    after = page.pageInfo.endCursor;
+  }
+}
+
+export function checkSummary(number, sha) {
+  const runs = api(`repos/${repository}/commits/${sha}/check-runs?per_page=100`, { paginate: true }).flatMap(page => page.check_runs ?? []);
+  const failed = ['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale'];
+  const done = runs.filter(run => run.status === 'completed');
+  return {
+    pr: number, sha, total: runs.length,
+    success: done.filter(run => !failed.includes(run.conclusion)).length,
+    failing: done.filter(run => failed.includes(run.conclusion)).map(run => run.name),
+    pending: runs.filter(run => run.status !== 'completed').map(run => run.name),
+  };
+}
+
+// The content of a file at a commit, or null when it is not there.
+export function fileAt(file, ref) {
+  try {
+    const answer = api(`repos/${repository}/contents/${encodeURI(file)}?ref=${encodeURIComponent(ref)}`);
+    return answer?.encoding === 'base64' ? Buffer.from(answer.content, 'base64').toString('utf8') : null;
+  } catch (error) {
+    if (/404|Not Found/.test(error.message)) return null;
+    throw error;
+  }
+}
+
+// ---- diffs -----------------------------------------------------------------------
+export function unifiedDiff(files) {
+  return files.map(file => {
+    const before = file.previous_filename ?? file.filename;
+    return [
+      `diff --git a/${before} b/${file.filename}`,
+      file.status === 'added' ? '--- /dev/null' : `--- a/${before}`,
+      file.status === 'removed' ? '+++ /dev/null' : `+++ b/${file.filename}`,
+      file.patch ?? '',
+    ].join('\n');
+  }).join('\n');
+}
+// Same hash for the same PR changes, whatever else develop did: only the PR's own
+// files count, and the records the flow writes are left out.
+export function patchHash(files) {
+  const own = files.filter(file => !isReviewRecord(file.filename))
+    .map(file => ({ file: file.filename, from: file.previous_filename ?? null, status: file.status, patch: file.patch ?? '' }))
+    .sort((a, b) => a.file.localeCompare(b.file));
+  return textHash(JSON.stringify(own));
+}
+// Lines of the new side that the PR diff shows, which are the only ones GitHub lets a
+// review comment point at.
+export function visibleLines(patch = '') {
+  const lines = new Set();
+  let line = 0;
+  for (const text of String(patch).split('\n')) {
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(text);
+    if (hunk) { line = Number(hunk[1]); continue; }
+    if (!line || text.startsWith('-') || text.startsWith('\\')) continue;
+    lines.add(line);
+    line += 1;
+  }
+  return lines;
+}
+// Where a finding can be posted: on its line, on its file, or only in the summary.
+export function place(finding, files) {
+  const file = files.find(item => item.filename === finding.location.path);
+  if (!file) return { kind: 'summary' };
+  const { startLine, endLine } = finding.location;
+  if (endLine === undefined) return { kind: 'file', path: file.filename };
+  const visible = visibleLines(file.patch);
+  if (!visible.has(endLine)) return { kind: 'file', path: file.filename };
+  let multiline = startLine < endLine;
+  for (let line = startLine; multiline && line <= endLine; line += 1) multiline = visible.has(line);
+  return { kind: 'line', path: file.filename, line: endLine, ...(multiline && { startLine }) };
+}
+
+// ---- what the PR already says ----------------------------------------------------
+// Finding comments, their threads and the single summary, from trusted authors only.
+export function readMarked(number) {
+  const threads = reviewThreads(number);
+  const byComment = new Map(threads.flatMap(thread => thread.comments.nodes[0] ? [[thread.comments.nodes[0].databaseId, thread]] : []));
+  const found = new Map();
+  for (const comment of reviewComments(number)) {
+    if (!isTrusted(comment) || comment.in_reply_to_id) continue;
+    for (const { fingerprint: id, finding } of parseMarkers(comment.body).findings) {
+      if (found.has(id)) continue;
+      const thread = byComment.get(comment.id);
+      found.set(id, { fingerprint: id, kind: comment.subject_type === 'file' || comment.line == null ? 'file' : 'line', url: comment.html_url, thread: thread?.id ?? null, resolved: thread?.isResolved === true, finding });
+    }
+  }
+  const summaries = issueComments(number).filter(comment => isTrusted(comment) && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
+  const summary = summaries[0] ? { id: summaries[0].id, body: summaries[0].body, ...parseMarkers(summaries[0].body).summary } : null;
+  if (summary) {
+    for (const { fingerprint: id, finding } of parseMarkers(summary.body).findings) {
+      if (!found.has(id)) found.set(id, { fingerprint: id, kind: 'summary', url: null, thread: null, resolved: false, finding });
+    }
+  }
+  return { found, summary, threads };
+}
+
+// The PR as a round sees it. `incrementalFrom` is the last reviewed head from the
+// summary, unless the whole PR is asked for or that commit is no longer behind the head.
+export function loadPullRequest(number, { full = false } = {}) {
+  const pr = readPr(number);
+  if (pr.state !== 'open' || pr.merged) throw new Error(`O PR #${number} está fechado ou mergeado: nada a revisar nem a publicar.`);
+  const files = prFiles(number);
+  const marked = readMarked(number);
+  const headSha = pr.head.sha;
+  let incrementalFrom = full ? null : marked.summary?.headSha ?? null;
+  let note = null;
+  let reviewed = files;
+  if (incrementalFrom === headSha) throw new Error(`Não há commits novos desde a última revisão (${headSha}). Use --full para revisar o PR inteiro.`);
+  if (incrementalFrom) {
+    try {
+      const comparison = compareCommits(incrementalFrom, headSha);
+      if (comparison.status !== 'ahead') throw new Error(`o commit ${incrementalFrom} não está mais atrás do head (${comparison.status})`);
+      reviewed = comparison.files ?? [];
+    } catch (error) {
+      note = `Revisão incremental indisponível (${error.message}); o PR inteiro será revisado.`;
+      incrementalFrom = null;
+    }
+  }
+  const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patchHash(files), incrementalFrom };
+  return {
+    pr, files, marked, scope, note,
+    reviewedFiles: reviewed.filter(file => !isReviewRecord(file.filename)),
+    reviewFiles: files.filter(file => !isReviewRecord(file.filename)),
+  };
+}
+// The scope as it is now, for review-record to compare with the one review-context saw.
+export function currentPullRequestScope(number, incrementalFrom) {
+  const pr = readPr(number);
+  if (pr.state !== 'open' || pr.merged) throw new Error(`O PR #${number} está fechado ou mergeado.`);
+  return { number: pr.number, baseSha: pr.base.sha, headSha: pr.head.sha, patchHash: patchHash(prFiles(number)), incrementalFrom };
+}
+
+// ---- writes (the only ones the command makes) -------------------------------------
+export const postReview = (number, { commitId, body, comments }) => api(`repos/${repository}/pulls/${number}/reviews`, {
+  method: 'POST', body: { commit_id: commitId, event: 'COMMENT', body, comments },
+});
+export const postComment = (number, body) => api(`repos/${repository}/issues/${number}/comments`, { method: 'POST', body: { body } });
+export const editComment = (id, body) => api(`repos/${repository}/issues/comments/${id}`, { method: 'PATCH', body: { body } });
+export const replyToThread = (thread, body) => graphql(
+  'mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $thread, body: $body }) { comment { id databaseId } } }',
+  { thread, body },
+);
+export const resolveThread = thread => graphql(
+  'mutation($thread: ID!) { resolveReviewThread(input: { threadId: $thread }) { thread { id isResolved } } }',
+  { thread },
+);

@@ -3,12 +3,15 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { sandbox, ok } from './index.mjs';
+import { sandbox, ok, pullRequest } from './index.mjs';
 
 export const branch = 'feat/00027-technical-fixture-27';
 export const dir = 'specs/00027-technical-fixture-27';
 export const specText = ({ risk = 'High', body = 'O comando revisa a spec.', estado = 'Estado: rascunho.', marker = true } = {}) =>
   `# 00027 — Fixture\n\nIssue: https://example.invalid/27\n${estado}\n${marker ? 'SDD review: v1\n' : ''}${risk ? `Risk: ${risk}\n` : ''}\n## Escopo\n\n${body}\n\n## Aprovação humana\n\nPendente.\n`;
+
+export const appText = 'export const a = 1;\nexport const b = a == 1;\nexport const c = 3;\n';
+export const appFile = { filename: 'src/app.mjs', status: 'added', patch: '@@ -0,0 +1,3 @@\n+export const a = 1;\n+export const b = a == 1;\n+export const c = 3;' };
 
 export function setup(t, { risk = 'High', marker = true, branchName = branch } = {}) {
   const s = sandbox(t, { branch: branchName, specs: ['00027-technical-fixture-27'] });
@@ -23,6 +26,14 @@ export function setup(t, { risk = 'High', marker = true, branchName = branch } =
   s.write(`${dir}/plan.md`, '# Plano\n\nUsar Node sem dependências.\n');
   s.write(`${dir}/tasks.md`, '# Tasks\n\n- [ ] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n');
   s.commit('start work', dir);
+  // A PR for the fixture's branch, with the files GitHub would list and their contents
+  // at its head. headRef decides whether a round on this checkout is versioned.
+  s.pull = ({ number = 101, headRef = branch, headSha = 'head-101', files = [appFile], contents = { 'src/app.mjs': appText } } = {}) => s.change(state => {
+    state.pulls[number] = pullRequest(number, 27, { head: { ref: headRef, sha: headSha }, title: 'Fixture PR' });
+    state.pullFiles ||= {}; state.contents ||= {};
+    state.pullFiles[number] = files;
+    for (const [file, text] of Object.entries(contents)) state.contents[`${headSha}:${file}`] = text;
+  });
   s.json = (script, args = []) => {
     const result = s.cli(script, args);
     assert.ifError(result.error);

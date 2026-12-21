@@ -254,7 +254,7 @@ Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
 
 ## Fase 4 — PR
 
-- [ ] T023 Estender o gh simulado (`scripts/sdd/sandbox/fake-gh.cjs` e
+- [x] T023 Estender o gh simulado (`scripts/sdd/sandbox/fake-gh.cjs` e
   `scripts/sdd/sandbox/index.mjs`) com:
   - criação de review `COMMENT` com comentários de linha e de arquivo;
   - comentários de issue (criar e editar);
@@ -262,27 +262,49 @@ Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
     via GraphQL;
   - conteúdo de arquivo por ref;
   - estado dos checks do PR.
-- [ ] T024 Testes e implementação do `--pr` em `review-context.mjs`:
+- [x] T024 Testes e implementação do `--pr` em `review-context.mjs`:
   - leitura do PR, dos comentários com marcador e das threads;
   - incremental a partir do resumo, ou `--full`;
   - `patchHash` pela API, excluindo `reviews/`;
   - estado dos checks.
-- [ ] T025 Testes e implementação de `scripts/sdd/review-pr.mjs`:
+- [x] T025 Testes e implementação de `scripts/sdd/review-pr.mjs`:
   - comentário de linha, de arquivo ou item do resumo (D6);
   - marcadores e resumo único editado, com decisões de gdev, dispensas,
     `bootstrap` e `touchesReviewer`;
   - nada é publicado em PR fechado ou mergeado.
-- [ ] T026 Testes e implementação da resolução de threads: resposta e
+- [x] T026 Testes e implementação da resolução de threads: resposta e
   `resolveReviewThread` só para achados baixos e médios corrigidos (verificados)
   ou recusados pelo agente. Os altos e os de segurança nunca são resolvidos pelo
   script.
-- [ ] T027 Teste de que o `review-pr.mjs` só chama endpoints de comentário,
+- [x] T027 Teste de que o `review-pr.mjs` só chama endpoints de comentário,
   review `COMMENT` e thread: nunca aprova, pede mudanças, faz merge nem fecha
   (REQ-018).
-- [ ] T028 Testes de deduplicação no PR: rodada repetida sem push não reposta;
+- [x] T028 Testes de deduplicação no PR: rodada repetida sem push não reposta;
   thread resolvida não é repostada; comentários de rodadas não versionadas são
   incorporados pelo marcador (REQ-036).
-- [ ] T029 Rodar a suíte completa e registrar o resultado.
+- [x] T029 Rodar a suíte completa e registrar o resultado.
+  - Resultado: `node scripts/sdd/test.mjs` com 232 testes, 232 passando (12 novos
+    em `review-pr.test.mjs`).
+
+### Decisões da Fase 4 pendentes de confirmação do gdev
+
+Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
+
+1. Só comentários de autores confiáveis (`author_association` OWNER, MEMBER ou
+   COLLABORATOR) valem como marcador ou resumo.
+2. O achado vai embutido no comentário (`<!-- sdd-review:data BASE64 -->`) para que
+   uma rodada versionada incorpore comentários de rodadas não versionadas
+   (REQ-036); o dado é revalidado e a impressão digital recalculada.
+3. `prComment` só é preenchido na incorporação, porque os registros são imutáveis.
+4. `--pr` em PR fechado ou mergeado é recusado; `review-pr` não publica nada.
+5. Sem commits novos desde o último resumo é erro (use `--full`).
+6. Se o último commit revisado não está atrás do head, cai para o PR inteiro.
+7. `full.patch` é usado para "tocado pela mudança".
+8. O estado dos checks de CI entra em `manifest.checks` e é mesclado ao `checks`
+   do registro.
+9. `review-pr` recusa quando o head do PR andou depois do contexto.
+10. A rodada só é versionada quando a branch local é a `head.ref` do PR.
+11. Ao incorporar comentários, o resumo pode ser editado (PATCH), sem repostar achados.
 
 ## Fase 5 — Integração com o fluxo
 
