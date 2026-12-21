@@ -1,0 +1,2 @@
+/* Registro de alterações (components/ChangeHistory): só o título; a linha do tempo é a de timeline.css. */
+.change-history > h2 { margin-bottom: 24px; font-size: clamp(1.4rem, 3vw, 2rem); }

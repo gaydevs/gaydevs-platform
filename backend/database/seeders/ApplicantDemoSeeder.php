@@ -207,6 +207,9 @@ class ApplicantDemoSeeder extends Seeder
             $memberSessions = DB::table('authenticated_sessions')->whereIn('user_id', $members)->pluck('id');
             DB::table('visitor_observations')->whereIn('authenticated_session_id', $memberSessions)->update(['authenticated_session_id' => null]);
             DB::table('authenticated_sessions')->whereIn('id', $memberSessions)->delete();
+            // Status changes made in QA leave audit records that point at the demo members (as target or as author);
+            // this local fixture cleanup, through the query builder, is how they go before their members do.
+            DB::table('user_change_logs')->whereIn('user_id', $members)->orWhereIn('actor_user_id', $members)->delete();
             foreach (['sessions', 'user_preferences'] as $table) {
                 DB::table($table)->whereIn('user_id', $members)->delete();
             }

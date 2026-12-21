@@ -1,0 +1,15 @@
+/* Área de membros (features/members). */
+.member-admin-detail__title { display: flex; align-items: center; gap: 16px; max-width: none; font-size: clamp(2rem, 6vw, 3.5rem); overflow-wrap: anywhere; }
+.member-admin-detail__title .member-avatar { --member-avatar-size: clamp(48px, 9vw, 72px); font-size: clamp(1rem, 3vw, 1.5rem); }
+.member-admin-layout { display: grid; grid-template-areas: 'action' 'history'; gap: 32px; }
+.member-admin-layout > .member-action { grid-area: action; }
+.member-admin-layout > .change-history { grid-area: history; min-width: 0; }
+.member-action { display: grid; gap: 12px; align-content: start; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.member-action .action-link { width: 100%; }
+.member-reason { display: grid; gap: 6px; }
+.member-reason__input { min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--text); font: inherit; }
+.member-reason__input:focus { border-color: var(--cyan); outline: none; }
+@media (min-width: 900px) {
+  .member-admin-layout { grid-template-areas: 'history action'; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); align-items: start; column-gap: 32px; }
+  .member-action { position: sticky; top: 132px; }
+}

@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\MemberType;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -14,7 +13,7 @@ class EnsureUserIsAdmin
     {
         $id = $request->user()?->getAuthIdentifier();
         $user = $id ? User::query()->find($id) : null;
-        abort_unless($user?->status === User::STATUS_ACTIVE && $user->member_type === MemberType::ADMIN, 403);
+        abort_unless((bool) $user?->isActiveAdmin(), 403);
 
         return $next($request);
     }

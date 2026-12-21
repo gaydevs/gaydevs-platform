@@ -1,0 +1,12 @@
+/* Linha do tempo compartilhada (components/Timeline). A base (.timeline, .timeline-entry, .commit-*) está em landing.css. */
+.timeline--record .timeline-entry::before { box-shadow: 0 0 0 5px var(--bg); }
+.timeline--record .timeline-entry h3 { font-family: var(--font-sans); font-size: 1rem; letter-spacing: 0; }
+.timeline__lines { display: grid; gap: 14px; padding: 0; list-style: none; }
+/* Cores dos tipos de entrada do registro (candidatura e histórico do membro). */
+.commit-verify { --commit-color: var(--violet); }
+.commit-consent { --commit-color: var(--cyan); }
+.commit-submit { --commit-color: var(--yellow); }
+.commit-approved { --commit-color: var(--green); }
+.commit-rejected { --commit-color: var(--status-closed); }
+/* Esqueleto: o marcador é um cinza opaco (um translúcido deixaria a linha vertical aparecer por baixo dele), nunca a cor de um tipo de entrada. */
+.timeline-entry--skeleton { --commit-color: #3a4a5f; }

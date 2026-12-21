@@ -1,0 +1,7 @@
+/* Filtros em abas (components/FilterTabs): a pílula da tag, a atual em destaque como o menu da conta. */
+.filter-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: -12px 0 24px; }
+.filter-tab { cursor: pointer; font: inherit; font-size: .875rem; transition: border-color var(--motion-fast), color var(--motion-fast), background var(--motion-fast); }
+.filter-tab:hover { border-color: var(--cyan); color: var(--text); }
+.filter-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.filter-tab--active { border-color: var(--cyan); background: #20d7ff18; color: var(--cyan); }
+.filter-tab__count { margin-left: 6px; font-family: var(--font-mono); font-size: .75rem; }

@@ -4,6 +4,7 @@ import { SectionAuthGate } from '../../components/SectionAuthGate'
 import { SkeletonCards } from '../../components/SectionSkeletons'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
 import { messageForApiError, type AuthenticatedUser } from '../auth/api'
+import { canAccessArea } from '../auth/areaAccess'
 import * as api from './api'
 import type { AdminTab } from './api'
 import { adminTabs, isConflict } from './presentation'
@@ -26,7 +27,7 @@ export function AdminApplications({ id, user, restoring, base, onNavigate, onLog
   const [tab, setTab] = useState<AdminTab>(tabFromAddress)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
-  const allowed = user?.member_type === 'admin'
+  const allowed = canAccessArea(user, 'applicants')
   const heroIcon = useRef<HTMLImageElement>(null)
   const selectTab = useCallback((next: AdminTab) => {
     setTab(next); setActionError('')
@@ -55,7 +56,7 @@ export function AdminApplications({ id, user, restoring, base, onNavigate, onLog
       : <section className="section-page section-page--landing container" aria-labelledby="admin-applications-title"><ListHero iconRef={heroIcon} /><p className="poll-empty">você não tem permissão para acessar esta área.</p></section>
   } else if (id) {
     content = current
-      ? <ApplicationDetail key={current.id} detail={current} busy={busy} error={notice(actionError, () => { setActionError(''); application.retry() })}
+      ? <ApplicationDetail key={current.id} detail={current} busy={busy} viewer={user} onNavigate={onNavigate} error={notice(actionError, () => { setActionError(''); application.retry() })}
         onSaveNotes={(notes, revision) => run(async () => {
           try { application.setDetail(await api.saveNotes(id, revision, notes)) } catch (reason) {
             // Another admin saved first: reload now, so the panel shows both notes; a failed reload offers "tentar novamente".

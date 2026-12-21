@@ -27,6 +27,7 @@ import type { Poll } from './features/pollsApi'
 import { ApplicationPage } from './features/applications/ApplicationPage'
 import type { Terms } from './features/applications/api'
 import { AdminApplications } from './features/applications/AdminApplications'
+import { AdminMembers } from './features/members/AdminMembers'
 import { PrivacyPage } from './features/applications/PrivacyPage'
 import { platformRoute } from './routes'
 import { NotFoundPage } from './features/NotFoundPage'
@@ -91,16 +92,19 @@ export default function App() {
   const isPollsSection = page.name === 'polls'
   const isApply = page.name === 'apply'
   const isAdmin = page.name === 'applicants'
+  const isMembers = page.name === 'members'
   const isLandingPage = page.name === 'home'
   const applicationLink = {label: 'quero ser um gdev', href: route.path('apply')}
   const isPollsLanding = isPollsSection && pollIdentifier === null
   const pollsPath = route.path('polls')
   const homePath = route.base || '/'
   const applicantId = page.name === 'applicants' ? page.id ?? undefined : undefined
+  const memberId = page.name === 'members' ? page.id ?? undefined : undefined
   // Section being browsed: its brand goes in the second header line (SectionNavBar).
   const currentSection: { key: SectionKey; path: string; atHome: boolean } | null = isPollsSection
     ? { key: 'polls', path: pollsPath, atHome: isPollsLanding }
-    : isAdmin ? { key: 'applicants', path: route.path('applicants'), atHome: !applicantId } : null
+    : isAdmin ? { key: 'applicants', path: route.path('applicants'), atHome: !applicantId }
+    : isMembers ? { key: 'members', path: route.path('members'), atHome: !memberId } : null
   const openAudit = useCallback((poll: Poll) => {
     if (auth.user) setAuditPoll(poll)
     else openLogin()
@@ -116,6 +120,7 @@ export default function App() {
     loginCompleted.current = false
     openLogin()
   }, [homePath, openLogin])
+  // Same exit as the applicants area: closing the required login without signing in goes home.
   const openApplicantsLogin = useCallback(() => {
     requiredLoginExit.current = route.base || '/'
     loginCompleted.current = false
@@ -143,6 +148,7 @@ export default function App() {
     <main id="conteudo">
       {isApply ? <ApplicationPage home={route.base || '/'} onLogin={login.open} onMemberRefresh={refreshAuth} onBrandVisibilityChange={setBrandVisible} onPrivacyClick={(terms, onScrollToEnd) => setApplicationPrivacy({terms, onScrollToEnd})} /> :
       isAdmin ? <AdminApplications key={`${pathname}:${auth.user?.id ?? ''}`} id={applicantId} user={auth.user} restoring={auth.restoring} base={route.path('applicants')} onNavigate={navigate} onLogin={openApplicantsLogin} onBrandVisibilityChange={setBrandVisible} /> :
+      isMembers ? <AdminMembers key={`${pathname}:${auth.user?.id ?? ''}`} id={memberId} user={auth.user} restoring={auth.restoring} base={route.path('members')} onNavigate={navigate} onLogin={openApplicantsLogin} onBrandVisibilityChange={setBrandVisible} /> :
       page.name === 'not-found' ? <NotFoundPage home={homePath} onNavigate={navigate} /> :
       isPollsSection ? <PollsPage identifier={createPoll ? null : pollIdentifier} create={createPoll} user={auth.user} sessionRestoring={auth.restoring} onLogin={isPollsLanding ? openPollsLogin : login.open} onNavigate={navigate} onAudit={openAudit} onError={showPollError} onBrandVisibilityChange={setBrandVisible} /> : <>
       <Hero content={hero} mobile={images.heroMobile} desktop={images.heroDesktop} applicationLink={applicationLink} onBrandVisibilityChange={setBrandVisible} />

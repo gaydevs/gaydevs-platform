@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Services\GeoIp\GeoIpLookup;
 use App\Services\GeoIp\LocalGeoIpLookup;
+use App\Services\UserChanges\EditableUserFields;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskSkipped;
@@ -24,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // One registry per application, so a field registered once is editable everywhere.
+        $this->app->singleton(EditableUserFields::class);
         $this->app->bind(GeoIpLookup::class, LocalGeoIpLookup::class);
         $this->app->bind(DatabaseValidator::class, MaxMindDatabaseValidator::class);
         $this->app->bind(Transport::class, static fn (): MaxMindTransport => new MaxMindTransport(
