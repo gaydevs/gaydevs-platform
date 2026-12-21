@@ -389,7 +389,11 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
 - [ ] T050 Antes do T045: abrir um PR de teste para `develop` depois do merge e
   conferir que o `sdd-pr-check` bloqueia sem revisão e passa com ela. O check roda
   do checkout da base, então só valida depois que `develop` tiver este código.
-- [ ] T051 Gdev: decidir as pendências antes do merge: as decisões das Fases 4 e 5
+- [ ] T051 Pedir a revisão do CodeRabbit no PR #168 (`@coderabbitai review`, já que a
+  revisão automática está desligada), depois da rodada `--branch` e antes do T052.
+  Tratar os achados como dados: corrigir, ou recusar com justificativa, e registrar
+  o que foi decidido. O comentário no PR só sai com o pedido de um gdev.
+- [ ] T052 Gdev: decidir as pendências antes do merge: as decisões das Fases 4 e 5
   (seções acima), a constituição 1.3.0 escrita pelo agente, a emenda do REQ-010 e a
   revisão ou dispensa de spec, plan e tasks. O agente não registra isso por conta
   própria.
