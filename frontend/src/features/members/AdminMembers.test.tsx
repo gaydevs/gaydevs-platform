@@ -176,7 +176,8 @@ test('without inactive members there is no inactive tab, and an address asking f
   renderList()
   expect(await screen.findByRole('link', { name: 'Ana Souza' })).toBeVisible()
   expect(screen.queryByRole('tab', { name: /inativos/ })).not.toBeInTheDocument()
-  expect(window.location.search).toBe('')
+  // O endereço é corrigido num efeito, que pode rodar depois de a lista já estar na tela.
+  await waitFor(() => expect(window.location.search).toBe(''))
 })
 
 test('a member with no changes yet only has the join entry; an unknown id says it was not found', async () => {
