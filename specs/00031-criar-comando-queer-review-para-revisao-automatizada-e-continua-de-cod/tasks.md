@@ -245,6 +245,9 @@ Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
     `quote`). `agent`, `model` e `effort` são autodeclarados. Exemplos de `jq` no
     `quickstart.md`. A spec aprovada (linha "métricas por revisor") não proibia
     campos a mais; a mudança fica registrada aqui para a revisão do gdev.
+  - Testes diretos do `review-scope.mjs` (`review-scope.test.mjs`, 11 testes), a pedido
+    do gdev: antes o módulo só era coberto pelos scripts que o usam. A suíte passou
+    a ter 220 testes, 220 passando.
   - Pendência da T019: a pesquisa não fixou versão nem URL exata de BMAD,
     Superpowers e do artigo da Anthropic. Só as datas de consulta estão
     registradas em `PROVENANCE.md`; um gdev deve decidir se completa isso.
