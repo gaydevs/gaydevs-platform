@@ -6,6 +6,9 @@
 # backend/compose.yaml (API) e frontend/compose.yaml. Este só junta os dois, e no
 # mesmo projeto o serviço `app` da API fica visível ao frontend por esse nome.
 # Veja a seção "Docker" dos READMEs do backend e do frontend.
+#
+# Opcional: copie .env.example para .env (não versionado) para fixar o nome do projeto, as portas
+# e LAN_HOSTS sem repeti-los em cada comando. Vale só para comandos executados nesta pasta.
 
 include:
   - backend/compose.yaml

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { followInternalLink } from '../../components/internalLink'
+import { NotFound } from '../../components/NotFound'
 import { SectionAuthGate } from '../../components/SectionAuthGate'
 import { SkeletonCards } from '../../components/SectionSkeletons'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
@@ -17,15 +17,9 @@ function tabFromAddress(): AdminTab {
   return adminTabs.includes(status as AdminTab) ? status as AdminTab : 'pending'
 }
 
-/** Unknown or malformed id: same shape as the platform 404, with the way back to the list instead of a retry. */
+/** Unknown or malformed id: the platform 404, with the way back to the list instead of a retry. */
 function ApplicationNotFound({ list, onNavigate }: { list: string; onNavigate: (p: string) => void }) {
-  return <section className="section-page container" aria-labelledby="application-not-found-title">
-    <div className="section-heading">
-      <p className="section-eyebrow">404</p>
-      <h1 id="application-not-found-title">candidatura não encontrada</h1>
-    </div>
-    <a className="action-link" href={list} onClick={event => followInternalLink(event, list, onNavigate)}>voltar para a lista</a>
-  </section>
+  return <NotFound titleId="application-not-found-title" title="candidatura não encontrada" href={list} linkLabel="voltar para a lista" onNavigate={onNavigate} />
 }
 
 /** Admin area (/applicants): applications by situation (tabs, lazy loaded) and the review of one application, both kept up to date. */
