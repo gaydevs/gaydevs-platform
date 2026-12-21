@@ -100,7 +100,7 @@ O risco da Issue (Low, Medium, High) define a profundidade:
 
 | Etapa | Low | Medium | High |
 |---|---|---|---|
-| `--spec`, `--plan`, `--tasks` | não roda | uma passada única antes do checkpoint, com os revisores de documento | antes de cada gate, com os revisores do modo |
+| `--spec`, `--plan`, `--tasks` | não roda | uma rodada obrigatória antes do checkpoint, com os revisores de documento; uma rodada de confirmação é permitida e confirma a correção de achado bloqueante (REQ-032) | antes de cada gate, com os revisores do modo |
 | `--task ID` | não roda | `general` + `verifier` | `general` + `verifier` |
 | `--branch` e `--pr` | `general` + `verifier` | `general`, `bugs`, `acceptance`, `tests` + `triage` + `verifier` | todos os revisores de código, incluindo `security` |
 
@@ -400,6 +400,11 @@ Cada achado tem, no mínimo:
   de `tasks.md` e os registros em `reviews/` não devem tornar uma revisão vencida.
   Revisões anteriores vencidas devem gerar aviso, e só a revisão do PR precisa
   estar atual para o merge.
+- REQ-043: Uma rodada com revisor exigido ausente, saída inválida do revisor, do
+  `triage` ou do `verifier`, ou falha de leitura ou postagem via gh, não deve ser
+  gravada como válida nem satisfazer a verificação das etapas; a operação é
+  interrompida sem estado parcial e a rodada não gravada não conta para o teto de
+  10 rodadas.
 - REQ-040: O texto gravado nos registros e nos comentários do PR (`quote`,
   `evidence`, `suggestion`) não deve conter o valor de um segredo nem dado pessoal:
   o revisor cita só o trecho que antecede o valor e descreve o problema, e um achado que só se prova com o
@@ -545,6 +550,12 @@ sessão de trabalho:
 - Abordagens descartadas: orquestrador Node chamando CLIs dos agentes (fica para
   depois, sobre os mesmos contratos) e adoção de BMAD ou de extensões da
   comunidade do Spec Kit (cobrem pouco do escopo, ver #166).
+
+Questão aberta (decisão de gdev): quando o diff de `--branch` ou `--pr --full`, ou o
+conjunto de artefatos, não cabe no contexto de um revisor, ainda não há regra
+(dividir por arquivo e registrar a cobertura, ou recusar a rodada e pedir decisão de
+gdev). Até lá o orquestrador relata ao gdev que o contexto não coube, em vez de
+tratar a rodada como revisão completa.
 
 Questões para o plan:
 
