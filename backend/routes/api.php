@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminApplicationController;
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\ApplicationAuthController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\CurrentSessionController;
@@ -47,6 +48,11 @@ Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function (
         Route::patch('/{id}/notes', [AdminApplicationController::class, 'notes'])->whereUuid('id');
         Route::post('/{id}/approve', [AdminApplicationController::class, 'approve'])->whereUuid('id');
         Route::post('/{id}/reject', [AdminApplicationController::class, 'reject'])->whereUuid('id');
+    });
+    Route::prefix('admin/users')->middleware(EnsureUserIsAdmin::class)->group(function (): void {
+        Route::get('/', [AdminUserController::class, 'index']);
+        Route::get('/{id}', [AdminUserController::class, 'show'])->whereUuid('id');
+        Route::patch('/{id}', [AdminUserController::class, 'update'])->whereUuid('id');
     });
     Route::get('/auth/session', CurrentSessionController::class);
     Route::get('/me/preferences', [UserPreferenceController::class, 'show']);

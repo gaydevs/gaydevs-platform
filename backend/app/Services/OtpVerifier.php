@@ -8,6 +8,7 @@ use App\Enums\OtpPurpose;
 use App\Enums\OtpRequestStatus;
 use App\Models\AuthenticatedSession;
 use App\Models\OtpRequest;
+use App\Models\User;
 use App\Models\VisitorObservation;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -94,7 +95,10 @@ class OtpVerifier
                 return $this->record($otpRequest, $observation, OtpAttemptResult::Locked);
             }
 
-            if ($otpRequest->user->status !== $otpRequest->user::STATUS_ACTIVE) {
+            // The user row is locked while the code is accepted: an administrator deactivating the account at the same
+            // moment (which locks it too) either runs first, and the login is refused, or after, and ends this session.
+            $user = User::query()->lockForUpdate()->find($otpRequest->user_id);
+            if ($user?->status !== User::STATUS_ACTIVE) {
                 $otpRequest->update(['status' => OtpRequestStatus::Locked]);
 
                 return $this->record($otpRequest, $observation, OtpAttemptResult::Locked);

@@ -13,11 +13,12 @@ use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class ApplicantLifecycle
 {
+    public function __construct(private readonly AuthenticatedSessionManager $sessions) {}
+
     // A rejected record is returned only as the subject of an OTP challenge.
     // The caller must not disclose this distinction before proof of possession.
     public function start(string $email): Applicant|User
@@ -186,10 +187,10 @@ class ApplicantLifecycle
         });
     }
 
-    public function approve(Applicant $applicant, User $reviewer): User
+    public function approve(Applicant $applicant, User $reviewer, ?Closure $credentialValid = null): User
     {
-        return $this->mutate($applicant, function (Applicant $current) use ($reviewer): User {
-            $actor = $this->admin($reviewer);
+        return $this->mutate($applicant, function (Applicant $current) use ($reviewer, $credentialValid): User {
+            $actor = $this->sessions->lockActiveAdmin($reviewer, $credentialValid, 'Administrator required.');
             $member = $this->member($current->email);
             if ($current->status === ApplicantStatus::Approved && $member?->applicant_id === $current->id) {
                 return $member;
@@ -217,10 +218,10 @@ class ApplicantLifecycle
         });
     }
 
-    public function reject(Applicant $applicant, User $reviewer): Applicant
+    public function reject(Applicant $applicant, User $reviewer, ?Closure $credentialValid = null): Applicant
     {
-        return $this->mutate($applicant, function (Applicant $current) use ($reviewer): Applicant {
-            $actor = $this->admin($reviewer);
+        return $this->mutate($applicant, function (Applicant $current) use ($reviewer, $credentialValid): Applicant {
+            $actor = $this->sessions->lockActiveAdmin($reviewer, $credentialValid, 'Administrator required.');
             if ($current->status === ApplicantStatus::Rejected) {
                 return $current;
             }
@@ -266,16 +267,6 @@ class ApplicantLifecycle
         $this->event($applicant, 'status:unverified', 'created', 'email');
 
         return $applicant;
-    }
-
-    private function admin(User $reviewer): User
-    {
-        $actor = User::query()->lockForUpdate()->find($reviewer->id);
-        if ($actor?->status !== User::STATUS_ACTIVE || $actor->member_type !== MemberType::ADMIN) {
-            throw new AccessDeniedHttpException('Administrator required.');
-        }
-
-        return $actor;
     }
 
     private function requirePending(Applicant $applicant): void

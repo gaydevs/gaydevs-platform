@@ -6,17 +6,25 @@ use App\Enums\PollVoteCancellationReason;
 use App\Models\Poll;
 use App\Models\PollVote;
 use App\Models\User;
+use App\Services\AuthenticatedSessionManager;
+use Closure;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Validation\ValidationException;
 
 class SubmitPollResponse
 {
-    public function __construct(private readonly DatabaseManager $database) {}
+    public function __construct(
+        private readonly DatabaseManager $database,
+        private readonly AuthenticatedSessionManager $sessions,
+    ) {}
 
-    public function handle(Poll $poll, User $user, array $changes): void
+    public function handle(Poll $poll, User $user, array $changes, ?Closure $credentialValid = null): void
     {
-        $this->database->transaction(function () use ($poll, $user, $changes): void {
+        $this->database->transaction(function () use ($poll, $user, $changes, $credentialValid): void {
             $lockedPoll = Poll::query()->whereKey($poll->id)->lockForUpdate()->firstOrFail();
+            if ($credentialValid !== null) {
+                $this->sessions->lockActiveUser($user, $credentialValid);
+            }
             if ($lockedPoll->isClosed()) {
                 throw ValidationException::withMessages(['poll' => 'Esta enquete está encerrada.']);
             }

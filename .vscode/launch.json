@@ -6,6 +6,15 @@
       "type": "php",
       "request": "launch",
       "port": 9003
+    },
+    {
+      "name": "Listen for Xdebug (Docker)",
+      "type": "php",
+      "request": "launch",
+      "port": 9003,
+      "pathMappings": {
+        "/app": "${workspaceFolder}/backend"
+      }
     }
   ]
 }

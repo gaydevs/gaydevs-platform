@@ -9,6 +9,7 @@ export type PlatformPage =
   /** `identifier` é o slug da enquete, 'new' para criar, ou null na lista. */
   | { name: 'polls'; identifier: string | null }
   | { name: 'applicants'; id: string | null }
+  | { name: 'members'; id: string | null }
   | { name: 'not-found' }
 
 /** Tira as barras do fim (e do começo, com `start`) sem regex, que retrocederia em sequências longas de barras. */
@@ -29,6 +30,8 @@ function matchPage(relative: string): PlatformPage {
   if (polls) return { name: 'polls', identifier: polls[1] ?? null }
   const applicants = relative.match(/^applicants(?:\/([^/]+))?$/)
   if (applicants) return { name: 'applicants', id: applicants[1] ?? null }
+  const members = relative.match(/^members(?:\/([^/]+))?$/)
+  if (members) return { name: 'members', id: members[1] ?? null }
   return { name: 'not-found' }
 }
 

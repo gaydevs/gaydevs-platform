@@ -1,0 +1,134 @@
+# Ambiente de desenvolvimento do backend. Execute a partir de backend/:
+#   docker compose up                          # API com SQLite e Mailpit (e-mails em :8025)
+#   docker compose --profile mysql up          # API com MySQL 8.4
+#   docker compose --profile scheduler up      # acrescenta o scheduler
+# Veja a seção "Docker" do README do backend.
+
+x-backend: &backend
+  build:
+    context: .
+    args:
+      UID: ${HOST_UID:-1000}
+      GID: ${HOST_GID:-1000}
+  image: gaydevs-backend-dev
+  volumes:
+    - .:/app
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment: &backend-env
+    # Nomes e IPs da máquina usados para abrir o frontend pela rede, separados por vírgulas
+    # (ex.: LAN_HOSTS=minha-maquina,192.168.0.10). Entram no SANCTUM_STATEFUL_DOMAINS, com a
+    # porta do frontend (FRONTEND_PORT). Vazio ou `*` aceita qualquer host (só desenvolvimento).
+    LAN_HOSTS: ${LAN_HOSTS:-}
+    FRONTEND_PORT: ${FRONTEND_PORT:-5173}
+    # Porta do Mailpit no host, só para o endereço informado no log do app.
+    MAILPIT_PORT: ${MAILPIT_PORT:-8025}
+    # Caminho de um SQLite alternativo (dentro do contêiner); vazio usa database/database.sqlite.
+    SQLITE_DATABASE: ${SQLITE_DATABASE:-}
+    # O Xdebug conecta ao IDE nesta porta do host; mude para rodar grupos em paralelo.
+    XDEBUG_CONFIG: client_port=${XDEBUG_PORT:-9003}
+    # As variáveis de desenvolvimento do servidor (APP_ENV, e-mail, log, candidatura) são
+    # exportadas só pelo entrypoint: comandos `docker compose exec` (testes) não as herdam e
+    # seguem o phpunit.xml.
+    # Credenciais descartáveis do MySQL de desenvolvimento (porta só no loopback).
+    MYSQL_DATABASE: ${MYSQL_DATABASE:-gaydevs}
+    MYSQL_USER: ${MYSQL_USER:-gaydevs}
+    MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gaydevs}
+
+services:
+  app:
+    <<: *backend
+    ports:
+      # Em todas as interfaces, como o Vite, para acessar a API pela rede (HTTP, sem TLS).
+      - "${API_PORT:-8000}:8000"
+    environment:
+      <<: *backend-env
+      APP_BOOTSTRAP: "1"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/ping') === 'pong' ? 0 : 1);"]
+      interval: 10s
+      timeout: 10s
+      retries: 60
+      start_period: 5s
+    depends_on:
+      # Com o profile `mysql` inativo, a dependência é ignorada.
+      mysql:
+        condition: service_healthy
+        required: false
+      mailpit:
+        condition: service_started
+
+  # Caixa de entrada de desenvolvimento: recebe os e-mails do app por SMTP (porta 1025, só na
+  # rede dos contêineres) e os mostra em http://localhost:8025, onde se lê o OTP.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+
+  # Interface web do banco (como o Mailpit é a do e-mail): http://localhost:8080.
+  # SQLite: abra http://localhost:8080/?sqlite=&username=&db=/app/database/database.sqlite
+  # MySQL (profile `mysql`): servidor `mysql`, usuário, senha e banco `gaydevs` (ver README).
+  adminer:
+    image: adminer:5
+    # Mesmo usuário do host, para gravar no arquivo SQLite do bind mount.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    ports:
+      - "${ADMINER_PORT:-8080}:8080"
+    volumes:
+      - ./database:/app/database
+      - ./docker/adminer/sqlite-sem-senha.php:/var/www/html/plugins-enabled/sqlite-sem-senha.php:ro
+    environment:
+      ADMINER_DEFAULT_SERVER: mysql
+      ADMINER_DESIGN: pepa-linha
+
+  # Página com os endereços do grupo (API, frontend, Mailpit e banco) em http://localhost:8088.
+  # Os links usam o nome ou IP com que a página foi aberta e as portas deste grupo.
+  links:
+    image: nginx:alpine
+    ports:
+      - "${LINKS_PORT:-8088}:80"
+    volumes:
+      - ./docker/links/index.html.template:/etc/nginx/templates/index.html.template:ro
+      - ./docker/links/escape-html.envsh:/docker-entrypoint.d/16-escape-html.envsh:ro
+    environment:
+      NGINX_ENVSUBST_OUTPUT_DIR: /usr/share/nginx/html
+      NGINX_ENVSUBST_FILTER: ^(API_PORT|FRONTEND_PORT|MAILPIT_PORT|ADMINER_PORT|SQLITE_DATABASE|MYSQL_DATABASE|MYSQL_USER|MYSQL_PASSWORD)$$
+      API_PORT: ${API_PORT:-8000}
+      FRONTEND_PORT: ${FRONTEND_PORT:-5173}
+      MAILPIT_PORT: ${MAILPIT_PORT:-8025}
+      ADMINER_PORT: ${ADMINER_PORT:-8080}
+      # Os links do banco seguem a configuração do grupo.
+      SQLITE_DATABASE: ${SQLITE_DATABASE:-/app/database/database.sqlite}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-gaydevs}
+      MYSQL_USER: ${MYSQL_USER:-gaydevs}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gaydevs}
+
+  mysql:
+    profiles: ["mysql"]
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-gaydevs}
+      MYSQL_USER: ${MYSQL_USER:-gaydevs}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gaydevs}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Equivale ao cron da produção (`schedule:run` a cada minuto).
+  scheduler:
+    <<: *backend
+    profiles: ["scheduler"]
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  mysql-data:

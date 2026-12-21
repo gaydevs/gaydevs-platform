@@ -1,11 +1,14 @@
 <?php
 
+use App\Actions\Polls\CreatePoll;
 use App\Enums\MemberType;
 use App\Enums\PollVoteCancellationReason;
+use App\Models\AuthenticatedSession;
 use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\PollVote;
 use App\Models\User;
+use App\Services\AuthenticatedSessionManager;
 use App\Services\PollSlugger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -1072,4 +1075,50 @@ test('hiding an option cannot break the poll minimum', function () {
         ->assertUnprocessable()
         ->assertJsonPath('errors.options.0', 'A enquete precisa manter pelo menos 2 opções.');
     expect($first->fresh()->hidden_at)->toBeNull();
+});
+
+test('a viewer whose authentication record ended reads the public poll as an anonymous visitor', function () {
+    $creator = User::factory()->create();
+    $poll = Poll::create(['created_by_user_id' => $creator->id, 'question' => 'Escolha', 'slug' => 'escolha-sessao', 'allow_multiple' => true]);
+    $option = PollOption::create(['poll_id' => $poll->id, 'label' => 'A']);
+    $member = User::factory()->create(['name' => 'Gdev Um']);
+    $poll->votes()->create(['poll_option_id' => $option->id, 'user_id' => $member->id]);
+    $record = AuthenticatedSession::factory()->for($member)->create();
+    // Stateful frontend headers: the public route only starts a web session for them, as in the browser.
+    $this->withHeaders(['Origin' => 'http://127.0.0.1:5173', 'Referer' => 'http://127.0.0.1:5173/gaydevs/platform/']);
+
+    $this->actingAs($member)->withSession([AuthenticatedSession::SESSION_KEY => $record->id])
+        ->getJson('/polls/escolha-sessao')->assertOk()
+        ->assertJsonPath('poll.options.0.voters.0.name', 'Gdev Um');
+
+    $record->forceFill(['ended_at' => now()])->save();
+    $this->actingAs($member)->withSession([AuthenticatedSession::SESSION_KEY => $record->id])
+        ->getJson('/polls/escolha-sessao')->assertOk()
+        ->assertJsonPath('poll.total_votes', 1)
+        ->assertJsonMissingPath('poll.options.0.voters');
+});
+
+test('poll writes are refused when the credential ended after the route guards, and nothing is written', function () {
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
+    Sanctum::actingAs($admin);
+    // Direct action call: a first request would leave the route's controller built without the mock below.
+    $poll = app(CreatePoll::class)->handle($admin, ['question' => 'Qual linguagem usar?', 'allow_new_options' => true, 'options' => ['PHP', 'Go', 'Rust']]);
+    $slug = $poll->slug;
+    $option = $poll->options()->firstOrFail();
+
+    // The route guards are the real ones: only the check made inside each write transaction sees an ended credential.
+    $this->partialMock(AuthenticatedSessionManager::class, fn ($mock) => $mock->shouldReceive('credentialCheck')->andReturn(fn () => false));
+
+    $this->postJson('/polls', ['question' => 'Qual banco usar?', 'options' => ['MySQL', 'SQLite']])->assertForbidden();
+    $this->postJson("/polls/{$slug}/responses", ['added_options' => [$option->id], 'removed_options' => []])->assertForbidden();
+    $this->postJson("/polls/{$slug}/options", ['label' => 'Elixir'])->assertForbidden();
+    $this->deleteJson("/polls/{$slug}/options/{$option->id}")->assertForbidden();
+    $this->postJson("/polls/{$slug}/options/{$option->id}/hide")->assertForbidden();
+    $this->postJson("/polls/{$slug}/close")->assertForbidden();
+
+    expect(Poll::query()->count())->toBe(1)
+        ->and(PollVote::query()->count())->toBe(0)
+        ->and($poll->options()->count())->toBe(3)
+        ->and($poll->options()->whereNotNull('hidden_at')->count())->toBe(0)
+        ->and($poll->fresh()->closed_at)->toBeNull();
 });

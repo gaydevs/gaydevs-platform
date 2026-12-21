@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from 'react'
-import { followInternalLink } from '../../components/internalLink'
+import { NotFound } from '../../components/NotFound'
 import { SectionAuthGate } from '../../components/SectionAuthGate'
 import { SkeletonCards } from '../../components/SectionSkeletons'
 import { useSectionBrandVisibility } from '../../components/useSectionBrandVisibility'
 import { messageForApiError, type AuthenticatedUser } from '../auth/api'
+import { canAccessArea } from '../auth/areaAccess'
 import * as api from './api'
 import type { AdminTab } from './api'
 import { adminTabs, isConflict } from './presentation'
@@ -16,15 +17,9 @@ function tabFromAddress(): AdminTab {
   return adminTabs.includes(status as AdminTab) ? status as AdminTab : 'pending'
 }
 
-/** Unknown or malformed id: same shape as the platform 404, with the way back to the list instead of a retry. */
+/** Unknown or malformed id: the platform 404, with the way back to the list instead of a retry. */
 function ApplicationNotFound({ list, onNavigate }: { list: string; onNavigate: (p: string) => void }) {
-  return <section className="section-page container" aria-labelledby="application-not-found-title">
-    <div className="section-heading">
-      <p className="section-eyebrow">404</p>
-      <h1 id="application-not-found-title">candidatura não encontrada</h1>
-    </div>
-    <a className="action-link" href={list} onClick={event => followInternalLink(event, list, onNavigate)}>voltar para a lista</a>
-  </section>
+  return <NotFound titleId="application-not-found-title" title="candidatura não encontrada" href={list} linkLabel="voltar para a lista" onNavigate={onNavigate} />
 }
 
 /** Admin area (/applicants): applications by situation (tabs, lazy loaded) and the review of one application, both kept up to date. */
@@ -32,7 +27,7 @@ export function AdminApplications({ id, user, restoring, base, onNavigate, onLog
   const [tab, setTab] = useState<AdminTab>(tabFromAddress)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
-  const allowed = user?.member_type === 'admin'
+  const allowed = canAccessArea(user, 'applicants')
   const heroIcon = useRef<HTMLImageElement>(null)
   const selectTab = useCallback((next: AdminTab) => {
     setTab(next); setActionError('')
@@ -61,7 +56,7 @@ export function AdminApplications({ id, user, restoring, base, onNavigate, onLog
       : <section className="section-page section-page--landing container" aria-labelledby="admin-applications-title"><ListHero iconRef={heroIcon} /><p className="poll-empty">você não tem permissão para acessar esta área.</p></section>
   } else if (id) {
     content = current
-      ? <ApplicationDetail key={current.id} detail={current} busy={busy} error={notice(actionError, () => { setActionError(''); application.retry() })}
+      ? <ApplicationDetail key={current.id} detail={current} busy={busy} viewer={user} onNavigate={onNavigate} error={notice(actionError, () => { setActionError(''); application.retry() })}
         onSaveNotes={(notes, revision) => run(async () => {
           try { application.setDetail(await api.saveNotes(id, revision, notes)) } catch (reason) {
             // Another admin saved first: reload now, so the panel shows both notes; a failed reload offers "tentar novamente".

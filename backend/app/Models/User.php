@@ -25,10 +25,15 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['member_type' => MemberType::class];
+        return ['member_type' => MemberType::class, 'row_version' => 'integer'];
     }
 
     protected $hidden = ['email', 'applicant_id'];
+
+    public function isActiveAdmin(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE && $this->member_type === MemberType::ADMIN;
+    }
 
     public function applicant(): BelongsTo
     {
@@ -43,6 +48,11 @@ class User extends Authenticatable
     public function authenticatedSessions(): HasMany
     {
         return $this->hasMany(AuthenticatedSession::class);
+    }
+
+    public function changeLogs(): HasMany
+    {
+        return $this->hasMany(UserChangeLog::class);
     }
 
     public function preference(): HasOne
