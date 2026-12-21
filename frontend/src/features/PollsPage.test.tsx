@@ -664,6 +664,19 @@ describe('poll presentation', () => {
     expect(screen.queryByRole('heading', { name: 'enquete não encontrada' })).not.toBeInTheDocument()
   })
 
+  it('shows the skeleton, not the old 404, when coming back before the other poll finished loading', async () => {
+    vi.mocked(getPoll)
+      .mockRejectedValueOnce(new ApiError('No query results for model [App\\Models\\Poll].', 404))
+      .mockReturnValue(new Promise(() => undefined))
+    const view = render(<PollsPage identifier="nao-existe-essa" user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+    await screen.findByRole('heading', { name: 'enquete não encontrada' })
+
+    view.rerender(<PollsPage identifier="qual-jogo" user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+    view.rerender(<PollsPage identifier="nao-existe-essa" user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)
+
+    expect(screen.queryByRole('heading', { name: 'enquete não encontrada' })).not.toBeInTheDocument()
+  })
+
   it('forgets the previous error after the session ends, so signing in again starts from the skeleton', async () => {
     vi.mocked(listPolls).mockRejectedValueOnce(new ApiError('Não autenticado.', 401)).mockReturnValue(new Promise(() => undefined))
     const view = render(<PollsPage identifier={null} user={user} onLogin={vi.fn()} onNavigate={vi.fn()} />)

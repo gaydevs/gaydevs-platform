@@ -54,6 +54,11 @@ export function usePollList({ identifier, create, userId, sessionRestoring, requ
     setLoadedRequestKey(null)
     setError('')
   }
+  // Longe do endereço que deu 404, a resposta deixa de valer: voltar a ele começa pelo esqueleto, mesmo que o carregamento do meio não tenha terminado.
+  if (missing !== null && missing !== identifier) {
+    setMissing(null)
+    setLoadedRequestKey(null)
+  }
   const pollCardNodes = useRef(new Map<string, HTMLElement>())
   const pollCardPositionsBeforeUpdate = useRef<Map<string, DOMRect> | null>(null)
   const pollListSentinel = useRef<HTMLDivElement | null>(null)
