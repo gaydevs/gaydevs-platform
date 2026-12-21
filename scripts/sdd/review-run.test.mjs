@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { setup, proposal } from './sandbox/review-fixture.mjs';
+
+const strip = ({ reviewer, ...rest }) => rest;
+
+// What the agent has after the reviewers ran: raw/ written by them (no timings) and the answers of triage and verifier.
+function prepare(s, proposals = [], meta = {}) {
+  const manifest = s.json('review-context', ['--spec']);
+  mkdirSync(path.join(manifest.runDir, 'raw'), { recursive: true });
+  for (const id of manifest.reviewers.filter(id => !['triage', 'verifier'].includes(id))) {
+    const own = proposals.filter(item => item.reviewer === id).map(strip);
+    writeFileSync(path.join(manifest.runDir, 'raw', `${id}.json`), JSON.stringify({ reviewer: id, findings: own }));
+  }
+  const timings = Object.fromEntries(manifest.reviewers.map((id, i) => [id, { durationMs: 100 + i, tokens: 1000 + i, agent: 'claude-code' }]));
+  writeFileSync(path.join(manifest.runDir, 'meta.json'), JSON.stringify({
+    independence: 'isolated', checks: { tests: 'ok' }, timings, triage: { findings: proposals, dropped: [] },
+    verifier: { findings: proposals, dropped: [], verifications: [] }, ...meta,
+  }));
+  return manifest;
+}
+
+test('review-run monta raw/ e verified.json e grava a rodada, com tempos, tokens e a origem de cada achado', t => {
+  const s = setup(t);
+  const proposed = proposal('spec-quality');
+  // The verifier answered with another reviewer name: the origin is the raw output that proposed it.
+  const manifest = prepare(s, [proposed], { verifier: { findings: [{ ...proposed, reviewer: 'spec-fidelity' }], dropped: [{ reviewer: 'spec-quality', title: 'Ruído', reason: 'sem evidência' }], verifications: [] } });
+  const result = s.cli('review-run', ['--run', manifest.runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /1 achado novo/);
+  const round = s.reviewJson('001-spec-r1.json');
+  assert.equal(round.findings[0].reviewer, 'spec-quality');
+  assert.deepEqual(round.checks, { tests: 'ok' });
+  const quality = round.reviewers.find(item => item.id === 'spec-quality');
+  assert.deepEqual([quality.durationMs > 0, quality.tokens > 0, quality.agent], [true, true, 'claude-code']);
+  assert.equal(round.reviewers.find(item => item.id === 'verifier').durationMs > 0, true);
+  assert.equal(round.dropped[0].by, 'verifier');
+});
+
+test('review-run: o descarte do triage vem marcado como do triage', t => {
+  const s = setup(t);
+  const manifest = prepare(s, [], { triage: { findings: [], dropped: [{ reviewer: 'spec-quality', title: 'Ruído', reason: 'duplicado' }] }, verifier: { findings: [], dropped: [], verifications: [] } });
+  const result = s.cli('review-run', ['--run', manifest.runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(s.reviewJson('001-spec-r1.json').reviewers.find(item => item.id === 'spec-quality').droppedByTriage, 1);
+});
+
+test('review-run recusa quando falta o tempo de um revisor ou a resposta do verifier, sem gravar nada', t => {
+  const s = setup(t);
+  const manifest = prepare(s);
+  const meta = JSON.parse(s.read(path.relative(s.repo, path.join(manifest.runDir, 'meta.json'))));
+  delete meta.timings['spec-quality'];
+  writeFileSync(path.join(manifest.runDir, 'meta.json'), JSON.stringify(meta));
+  const noTiming = s.cli('review-run', ['--run', manifest.runDir]);
+  assert.equal(noTiming.status, 1);
+  assert.match(noTiming.stderr, /timings\.spec-quality\.durationMs/);
+  delete meta.verifier;
+  meta.timings['spec-quality'] = { durationMs: 5 };
+  writeFileSync(path.join(manifest.runDir, 'meta.json'), JSON.stringify(meta));
+  const noVerifier = s.cli('review-run', ['--run', manifest.runDir]);
+  assert.equal(noVerifier.status, 1);
+  assert.match(noVerifier.stderr, /falta a resposta do verifier/);
+  assert.deepEqual(s.reviews(), []);
+});
+
+test('review-run --assemble-only monta os arquivos sem gravar o registro', t => {
+  const s = setup(t);
+  const manifest = prepare(s, [proposal('spec-quality')]);
+  const result = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(existsSync(path.join(manifest.runDir, 'verified.json')), true);
+  assert.deepEqual(s.reviews(), []);
+});
+
+test('review-run repassa a recusa do review-record e o status de erro', t => {
+  const s = setup(t);
+  const manifest = prepare(s, [proposal('spec-quality', { quote: 'Texto que não está na spec.' })]);
+  s.write('specs/00027-technical-fixture-27/spec.md', 'mudou depois do contexto\n');
+  s.git('add', '-A'); s.git('commit', '-m', 'muda');
+  const result = s.cli('review-run', ['--run', manifest.runDir]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /mudou depois do contexto/);
+});

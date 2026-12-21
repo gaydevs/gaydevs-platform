@@ -1,0 +1,92 @@
+// Closes a /sdd-review round mechanically. The agent runs the reviewers, the triage and the
+// verifier and writes their answers plus the timings it measured into DIR/meta.json; this
+// script builds raw/ and verified.json from them, checks the shape and records the round.
+//
+// meta.json: { independence, checks?, timings: { <id>: { durationMs, tokens?, agent?, model?, effort? } },
+//              triage?: { findings, dropped? }, verifier?: { findings, dropped?, verifications? } }
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { main } from './core.mjs';
+import { normalizeQuote, validateReviewerOutput, validateVerified } from './review-core.mjs';
+
+const usage = 'Use: review-run.mjs --run DIR [--assemble-only]';
+const timingKeys = ['durationMs', 'tokens', 'agent', 'model', 'effort'];
+
+function parseArguments(args) {
+  const rest = [...args];
+  const assembleOnly = rest.includes('--assemble-only');
+  if (assembleOnly) rest.splice(rest.indexOf('--assemble-only'), 1);
+  if (rest.length !== 2 || rest[0] !== '--run' || !rest[1]) throw new Error(usage);
+  return { run: path.resolve(rest[1]), assembleOnly };
+}
+function readJson(file, label) {
+  if (!existsSync(file)) throw new Error(`${label} não encontrado: ${file}`);
+  try { return JSON.parse(readFileSync(file, 'utf8')); } catch (error) { throw new Error(`${label} não é JSON válido: ${error.message}`); }
+}
+const list = (value, label) => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error(`meta.json: ${label} deve ser lista`);
+  return value;
+};
+
+export function assemble(run) {
+  const manifest = readJson(path.join(run, 'manifest.json'), 'manifest.json');
+  if (!Array.isArray(manifest.reviewers)) throw new Error('manifest.json inválido.');
+  const meta = readJson(path.join(run, 'meta.json'), 'meta.json');
+  const timings = meta.timings ?? {};
+  const proposing = manifest.reviewers.filter(id => !['triage', 'verifier'].includes(id));
+
+  const raw = new Map();
+  for (const id of manifest.reviewers) {
+    const timing = timings[id];
+    if (!timing || !Number.isInteger(timing.durationMs)) throw new Error(`meta.json: falta timings.${id}.durationMs (tempo medido, em ms).`);
+    const file = path.join(run, 'raw', `${id}.json`);
+    const written = proposing.includes(id) ? readJson(file, `raw/${id}.json`) : { findings: [] };
+    const output = { reviewer: id, ...Object.fromEntries(timingKeys.filter(key => timing[key] !== undefined).map(key => [key, timing[key]])), findings: written.findings };
+    validateReviewerOutput(output, id);
+    writeFileSync(file, `${JSON.stringify(output, null, 2)}\n`);
+    raw.set(id, output);
+  }
+
+  // The verifier may rename the reviewer of a finding; the origin is the raw output that proposed it.
+  const origin = new Map();
+  for (const id of proposing) {
+    for (const item of raw.get(id).findings) origin.set(`${item.location.path}\n${normalizeQuote(item.quote)}`, id);
+  }
+  const triage = meta.triage;
+  const verifier = meta.verifier;
+  if (manifest.reviewers.includes('triage') && !triage) throw new Error('meta.json: falta a resposta do triage.');
+  if (manifest.reviewers.includes('verifier') && !verifier) throw new Error('meta.json: falta a resposta do verifier.');
+  const kept = verifier ? list(verifier.findings, 'verifier.findings')
+    : triage ? list(triage.findings, 'triage.findings')
+      : proposing.flatMap(id => raw.get(id).findings.map(item => ({ ...item, reviewer: id })));
+  const findings = kept.map(item => {
+    const reviewer = origin.get(`${item.location?.path}\n${normalizeQuote(item.quote ?? '')}`) ?? item.reviewer;
+    if (!reviewer) throw new Error(`meta.json: achado sem revisor de origem: ${item.title}`);
+    return { ...item, reviewer };
+  });
+  const dropped = [
+    ...list(triage?.dropped, 'triage.dropped').map(item => ({ ...item, by: 'triage' })),
+    ...list(verifier?.dropped, 'verifier.dropped').map(item => ({ ...item, by: 'verifier' })),
+  ];
+  const checks = meta.checks ?? {};
+  if (typeof checks !== 'object' || Array.isArray(checks)) throw new Error('meta.json: checks deve ser objeto (nome: resultado).');
+  const verified = validateVerified({
+    independence: meta.independence, checks, findings, dropped, verifications: list(verifier?.verifications, 'verifier.verifications'),
+  });
+  writeFileSync(path.join(run, 'verified.json'), `${JSON.stringify(verified, null, 2)}\n`);
+  return { findings: findings.length, dropped: dropped.length };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main(() => {
+    const { run, assembleOnly } = parseArguments(process.argv.slice(2));
+    const { findings, dropped } = assemble(run);
+    console.log(`raw/ e verified.json prontos: ${findings} achados confirmados, ${dropped} descartados.`);
+    if (assembleOnly) return;
+    const record = spawnSync(process.execPath, [fileURLToPath(new URL('./review-record.mjs', import.meta.url)), '--run', run], { stdio: 'inherit' });
+    if (record.status !== 0) process.exitCode = record.status ?? 1;
+  });
+}

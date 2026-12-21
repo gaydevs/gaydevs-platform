@@ -183,7 +183,9 @@ export function deriveFindings(records) {
   for (const record of records) {
     if (record.schema === 'sdd-review/round@1') {
       for (const finding of record.findings) {
-        if (findings.has(finding.fingerprint)) continue;
+        const known = findings.get(finding.fingerprint);
+        // A finding already fixed that a later round reports again is a regression: it opens again.
+        if (known) { if (known.state === 'fixed') { known.state = 'open'; known.finding = finding; } continue; }
         findings.set(finding.fingerprint, { finding, stage: record.stage, sequence: record.sequence, state: finding.preExisting ? 'pre-existing' : 'open' });
       }
       for (const { fingerprint: id, result } of record.verifications) {

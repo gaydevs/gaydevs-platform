@@ -81,7 +81,8 @@ main(() => {
       continue;
     }
     const id = fingerprint({ path: file, section: item.location.section ?? '', category: item.category, quote: item.quote });
-    if (derived.findings.has(id) || seen.has(id) || known.has(id)) {
+    // A fixed finding that comes back is recorded again (a regression), not counted as a repeat.
+    if ((derived.findings.has(id) && derived.findings.get(id).state !== 'fixed') || seen.has(id) || known.has(id)) {
       count(duplicates, item.reviewer);
       continue;
     }

@@ -20,7 +20,7 @@ Fluxo que a skill descreve:
    `raw/<revisor>.json`. Sem subagentes, os revisores rodam em sequência e a
    rodada registra `independence: reduced`.
 3. `triage` e depois `verifier`, sobre os achados brutos e os já existentes.
-4. `node scripts/sdd/review-record.mjs --run <dir>` → grava o registro.
+4. `node scripts/sdd/review-run.mjs --run <dir>` → monta `raw/` e `verified.json` a partir de `meta.json` e chama `review-record.mjs --run <dir>`, que grava o registro.
 5. No `--pr`, `node scripts/sdd/review-pr.mjs --run <dir>` → publica no PR.
 6. O agente corrige, recusa os baixos e médios (`review-decide.mjs`) ou para e
    chama um gdev, conforme as regras.
@@ -82,6 +82,14 @@ Os arquivos dos revisores são validados de forma estrita: campo desconhecido,
 `fingerprint` vindo do modelo, revisor fora da rodada ou verificação de achado que
 não está aberto recusam a gravação inteira.
 
+### `review-run.mjs --run DIR [--assemble-only]`
+
+- Lê `meta.json` em `DIR`: `{ independence, checks?, timings, triage?, verifier? }`. `timings` traz, para cada revisor do
+  manifesto, `{ durationMs, tokens?, agent?, model?, effort? }`; `triage` e `verifier` trazem a resposta JSON de cada um.
+- Completa `raw/<id>.json` com os tempos, grava `verified.json` (revisor de origem de cada achado pelo `raw/`, `by` dos
+  descartes pelo papel) e chama `review-record`. Recusa se faltar tempo de revisor ou a resposta do `triage` ou do `verifier`.
+- `--assemble-only` monta os arquivos e não grava o registro.
+
 ### `review-record.mjs --run DIR`
 
 - Lê `raw/` e `verified.json` em `DIR`. Recusa se faltar a saída de algum revisor
@@ -93,7 +101,7 @@ não está aberto recusam a gravação inteira.
   motivo, o que não confere.
 - Copia `tokens`, `agent`, `model` e `effort` de cada `raw/<revisor>.json` para o registro e
   calcula, por revisor, `droppedByTriage`, `droppedByVerifier`, `droppedByQuote` e `duplicates`.
-- Calcula as impressões digitais, remove duplicatas contra o estado derivado,
+- Calcula as impressões digitais, remove duplicatas contra o estado derivado (um achado `fixed` que volta não é duplicata: é gravado de novo e reabre),
   aplica as verificações, calcula a sequência e o `rN` e valida o registro.
 - Um achado cujo trecho contém linha adicionada pelo diff nunca é gravado como
   pré-existente.

@@ -393,3 +393,8 @@ Tasks permanecem neste arquivo; não gerar Issues automaticamente.
   tasks e por 3 rodadas com achados abertos. Só um gdev pode dispensar ou decidir.
 - T041 (Codex), T043 (execução real de `--pr 168`), T044 e T045 dependem de
   Codex, gdev ou admin.
+
+Rodada 4 (`007-branch-r1.json`, depois da dispensa do gdev `luvittor`): os 3 achados
+da rodada 3 foram verificados como corrigidos. Depois dela: `review-run.mjs` monta
+`raw/` e `verified.json` a partir de `meta.json`, e um achado `fixed` que volta é
+gravado de novo e reabre em vez de contar como duplicata. Suíte: 271 testes.

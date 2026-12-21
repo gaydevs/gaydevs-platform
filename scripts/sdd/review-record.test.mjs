@@ -67,6 +67,21 @@ test('review-record registra correção confirmada e recusa verificação de ach
   assert.deepEqual(s.reviews(), ['001-spec-r1.json', '002-spec-r2.json']);
 });
 
+test('review-record: achado corrigido que volta é gravado de novo e reabre, e o contexto não o lista como conhecido', t => {
+  const s = setup(t);
+  s.round('--spec', { findings: [proposal('spec-quality')] });
+  const id = s.reviewJson('001-spec-r1.json').findings[0].fingerprint;
+  const original = readFileSync(path.join(s.repo, dir, 'spec.md'), 'utf8');
+  s.write(`${dir}/spec.md`, specText({ body: 'O comando revisa spec, plan e tasks.' }));
+  s.round('--spec', { verifications: [{ fingerprint: id, result: 'fixed' }] });
+  s.write(`${dir}/spec.md`, original);
+  const back = s.round('--spec', { findings: [proposal('spec-quality')] });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(back.manifest.runDir, 'findings.json'), 'utf8')), [], 'o achado corrigido não é listado como conhecido');
+  assert.equal(back.result.status, 0, back.result.stderr);
+  assert.match(back.result.stdout, /1 achado novo, 1 aberto/);
+  assert.deepEqual(s.reviewJson('003-spec-r3.json').findings.map(item => item.fingerprint), [id]);
+});
+
 test('review-record recusa quando o artefato mudou depois do contexto', t => {
   const s = setup(t);
   const manifest = s.json('review-context', ['--spec']);

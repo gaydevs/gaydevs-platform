@@ -150,7 +150,9 @@ main(() => {
     }
   }
   const derived = deriveFindings(records).findings;
-  const existing = [...derived].map(([fingerprint, entry]) => ({
+  // Fixed findings are left out: if one is true again, the reviewers must report it, and
+  // the record reopens it.
+  const existing = [...derived].filter(([, entry]) => entry.state !== 'fixed').map(([fingerprint, entry]) => ({
     fingerprint, state: entry.state, stage: entry.stage, reviewer: entry.finding.reviewer, severity: entry.finding.severity,
     category: entry.finding.category, title: entry.finding.title, location: entry.finding.location, quote: entry.finding.quote,
   }));
@@ -173,7 +175,7 @@ main(() => {
     const incorporate = target ? [...pull.marked.found.values()]
       .filter(item => item.finding && !item.resolved && !derived.has(item.fingerprint))
       .map(item => ({ ...item.finding, fingerprint: item.fingerprint, prComment: { kind: item.kind, ...(item.url && { url: item.url }) } })) : [];
-    writeFileSync(path.join(runDir, 'pr-context.json'), `${JSON.stringify({ existing: [...new Set([...pull.marked.found.keys(), ...deriveFindings(records).findings.keys()])], incorporate }, null, 2)}\n`);
+    writeFileSync(path.join(runDir, 'pr-context.json'), `${JSON.stringify({ existing: [...new Set([...pull.marked.found.keys(), ...[...deriveFindings(records).findings].filter(([, entry]) => entry.state !== 'fixed').map(([id]) => id)])], incorporate }, null, 2)}\n`);
   }
   writeFileSync(path.join(runDir, 'findings.json'), `${JSON.stringify(existing, null, 2)}\n`);
   const prompts = Object.fromEntries(reviewers.map(id => [id, reviewerPrompt(id, options.mode)]));

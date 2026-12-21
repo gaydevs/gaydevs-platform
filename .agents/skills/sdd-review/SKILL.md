@@ -60,18 +60,22 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
 4. **Consolidação.** Rode `triage` (quando o manifesto o lista) sobre `raw/*.json` e `findings.json`, e depois
    `verifier` sobre a saída do `triage` (ou sobre `raw/*.json`, sem `triage`). Os dois respondem em JSON na própria
    resposta; eles não gravam `raw/`.
-5. **Arquivos da rodada.** Grave:
-   - `raw/triage.json` e `raw/verifier.json` com `{ "reviewer": "<id>", "durationMs": N, "findings": [] }`
-     (mais `tokens`, `agent`, `model` e `effort`, como nos outros), para os revisores que o manifesto lista;
-   - `verified.json` com `{ independence, checks, findings, dropped, verifications }`: `findings` são os
-     confirmados pelo `verifier`, cada um com `reviewer`; `dropped` reúne os descartes do `triage` e do `verifier`
-     (`{ reviewer, title, reason, by }`, com `by` igual a `triage` ou `verifier`); `verifications` traz `{ fingerprint, result }` só de achados abertos.
-   - A validação é estrita: campo desconhecido, revisor fora da rodada ou verificação de achado que não está
-     aberto recusam a gravação inteira. Corrija o arquivo em `/.tmp/` e rode de novo, sem refazer os revisores.
-6. **Registro.** `node scripts/sdd/review-record.mjs --run <runDir>`. O script confere cada `quote`, descarta o que
-   não bate, calcula as impressões digitais, remove duplicatas, aplica as verificações e grava
-   `specs/NNNNN-*/reviews/NNN-<etapa>-rN.json` quando `record` é verdadeiro. Leia o resumo: novos, abertos,
-   descartados, bloqueantes. Os registros são imutáveis; nunca os edite.
+5. **Arquivos da rodada e registro.** Grave `meta.json` em `runDir`; `review-run` monta o resto:
+   - `independence` (`isolated` ou `reduced`) e `checks` (objeto `{ nome: resultado }` com o resultado do passo 1);
+   - `timings`: para **cada** revisor do manifesto (inclusive `triage` e `verifier`),
+     `{ durationMs, tokens?, agent?, model?, effort? }`, com o tempo que você mediu e só o que souber;
+   - `triage` e `verifier`: a resposta JSON de cada um (`{ findings, dropped }`; o `verifier` traz também
+     `verifications: [{ fingerprint, result }]`, só de achados abertos). Não precisa marcar `by` nem o revisor
+     de origem: o script faz isso.
+   `node scripts/sdd/review-run.mjs --run <runDir>` completa `raw/<id>.json` com os tempos, grava `verified.json`
+   e chama o `review-record`. A validação é estrita: campo desconhecido, revisor fora da rodada ou verificação de
+   achado que não está aberto recusam a gravação inteira. Corrija `meta.json` e rode de novo, sem refazer os
+   revisores. `--assemble-only` monta os arquivos sem gravar o registro.
+6. **O que o registro faz.** O `review-record.mjs` confere cada `quote`, descarta o que não bate, calcula as
+   impressões digitais, remove duplicatas, aplica as verificações e grava
+   `specs/NNNNN-*/reviews/NNN-<etapa>-rN.json` quando `record` é verdadeiro. Um achado já `fixed` que volta é
+   gravado de novo e reabre. Leia o resumo: novos, abertos, descartados, bloqueantes. Os registros são
+   imutáveis; nunca os edite.
 7. **PR.** Em `--pr`, depois do registro, `node scripts/sdd/review-pr.mjs --run <runDir>` publica os comentários e o
    resumo.
 8. **Tratar os achados.** Veja abaixo.
