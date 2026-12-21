@@ -55,15 +55,3 @@ Tasks permanecem neste arquivo; não gerar Issues automaticamente.
   - `/gaydevs/platform/polls/:slug` (tags da enquete) e o menu da conta aberto (link "membros");
   - capturas em 390×844 (mobile) e 1280×800 (desktop), comparadas com as de antes da mudança
     quando existirem; capturas ficam fora do git, salvo decisão em contrário.
-- [ ] T016 Roteiro humano simplificado (10 minutos, num admin, em celular e computador):
-  1. Menu da conta: aparece "membros" ao lado de "candidaturas"; some para quem não é admin.
-  2. `/gaydevs/platform/members`: lista em ordem alfabética, avatar com iniciais legíveis, abas "ativos" e
-     "inativos" com contagem; sem inativos, a aba "inativos" não aparece.
-  3. Abrir um membro: tags ("admin", "desde mm/aaaa", "inativo desde", "último acesso") fazem sentido;
-     o botão "ver candidatura" na lateral (só para quem veio de uma candidatura) abre a candidatura.
-  4. Desativar e reativar um membro (com motivo): o histórico ganha as entradas, a aba muda
-     de contagem e a pessoa desativada é deslogada.
-  5. `/gaydevs/platform/applicants`: as abas continuam iguais (cores, contagem, troca de aba).
-  6. Abrir uma enquete: as tags continuam com o mesmo visual.
-  7. Conferir que nada quebra em tela estreita (menu, abas quebrando linha, título da ficha).
-
