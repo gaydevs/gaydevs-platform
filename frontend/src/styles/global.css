@@ -263,6 +263,9 @@ section, article, div, li { min-width: 0; }
 .login-dialog--closing { animation: login-dialog-exit 220ms cubic-bezier(.4, 0, 1, 1) both; }
 .modal-header { margin-bottom: 28px; }
 .modal-header__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; }
+.modal-header__row .section-brand { min-width: 0; line-height: 1.2; }
+.modal-header__row .section-brand img { flex: 0 0 auto; }
+.modal-header__row .section-brand > span { min-width: 0; overflow-wrap: anywhere; }
 .modal-header__close { flex: 0 0 auto; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #ffffff0b; color: var(--text-muted); font: 300 1.75rem/1 var(--font-sans); cursor: pointer; }
 .modal-header__divider { display: block; width: 64px; height: 3px; margin-top: 20px; border-radius: var(--radius-pill); background: var(--rainbow); }
 .login-dialog__panel { animation-duration: 260ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); animation-fill-mode: both; }
