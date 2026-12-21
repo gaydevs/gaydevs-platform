@@ -48,8 +48,8 @@ por padrão (só para desenvolvimento, em rede de confiança; detalhes e o aviso
 [README do backend](../backend/README.md)). Para restringir a hosts específicos, use `LAN_HOSTS`, de
 preferência no `.env` da raiz (`cp .env.example .env`). Ele vale para todos os serviços do mesmo `up`:
 suba API e frontend juntos (`docker compose up -d`), pois recriar só o frontend com uma lista deixa a
-API sem o host e o login falha. Fora do Docker, o equivalente do Vite é `VITE_ALLOWED_HOSTS` (`*` libera
-qualquer host).
+API sem o host e o login falha. Fora do Docker, o equivalente do Vite é `VITE_ALLOWED_HOSTS` (lista de
+nomes).
 
 Para rodar vários trabalhos ao mesmo tempo, cada worktree tem o próprio `.env` (nome de projeto e
 portas). Quando a pasta indicada reúne vários worktrees, cada trabalho novo começa em um worktree novo,

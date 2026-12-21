@@ -11,10 +11,10 @@ const apiProxyTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:80
 
 // O Vite recusa requisições cujo Host não seja localhost ou um IP. Para abrir o dev server por um
 // nome de máquina da rede (ex.: http://minha-maquina:5173), liste-o em VITE_ALLOWED_HOSTS, separado por vírgulas.
-// `*` aceita qualquer host (o compose do Docker de desenvolvimento usa isso quando LAN_HOSTS está vazio); fora
-// dele, sem a variável, vale o padrão do Vite.
+// No Docker de desenvolvimento (VITE_DOCKER_DEV=1, definido pelo compose), `*` aceita qualquer host, e é o valor
+// usado quando LAN_HOSTS está vazio. Fora dele `*` é só um item da lista, sem liberar nada.
 const allowedHostsList = (process.env.VITE_ALLOWED_HOSTS ?? '').split(',').map((host) => host.trim()).filter(Boolean)
-const allowAnyHost = allowedHostsList.includes('*')
+const allowAnyHost = process.env.VITE_DOCKER_DEV === '1' && allowedHostsList.includes('*')
 const allowedHosts = allowAnyHost ? true : allowedHostsList
 
 /**

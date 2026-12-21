@@ -69,7 +69,8 @@ stateful="${SANCTUM_STATEFUL_DOMAINS:-$(grep -s '^SANCTUM_STATEFUL_DOMAINS=' .en
 stateful="${stateful:-localhost:5173,127.0.0.1:5173,localhost,127.0.0.1}"
 stateful="$stateful,localhost:${FRONTEND_PORT:-5173},127.0.0.1:${FRONTEND_PORT:-5173}"
 lan_any=0
-[[ -z "${LAN_HOSTS//[[:space:],]/}" ]] && lan_any=1
+# Só não definido ou vazio: um valor só com separadores não libera (o Vite também não libera).
+[[ -z "${LAN_HOSTS:-}" ]] && lan_any=1
 IFS=',' read -ra lan_hosts <<< "${LAN_HOSTS:-}"
 for host in "${lan_hosts[@]}"; do
     host="${host//[[:space:]]/}"
@@ -79,7 +80,11 @@ for host in "${lan_hosts[@]}"; do
         stateful="$stateful,$host:${FRONTEND_PORT:-5173},$host"
     fi
 done
-[[ "$lan_any" = "1" ]] && stateful="$stateful,*:${FRONTEND_PORT:-5173}"
+if [[ "$lan_any" = "1" ]]; then
+    stateful="$stateful,*:${FRONTEND_PORT:-5173}"
+    # Na porta 80 o navegador omite a porta do Origin, e só o `*` casa com o host sem ela.
+    [[ "${FRONTEND_PORT:-5173}" = "80" ]] && stateful="$stateful,*"
+fi
 export SANCTUM_STATEFUL_DOMAINS="$stateful"
 
 # Só o serviço principal (que o usuário acompanha em `docker compose logs app`) informa o resultado.

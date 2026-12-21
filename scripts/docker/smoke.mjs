@@ -212,10 +212,13 @@ test('o Xdebug conecta ao IDE só com XDEBUG_TRIGGER e usa o caminho mapeado no 
     let received = '';
     let announce;
     const announced = new Promise(resolve => { announce = resolve; });
+    const sockets = new Set();
     const server = net.createServer(socket => {
+      sockets.add(socket);
       socket.on('data', chunk => {
         received += chunk.toString('utf8');
-        if (received.includes('fileuri="file://')) announce();
+        // Só com as aspas de fechamento: o anúncio pode chegar em vários pedaços.
+        if (/fileuri="file:\/\/[^"]*"/.test(received)) announce();
       });
       socket.on('error', () => {});
     });
@@ -224,15 +227,20 @@ test('o Xdebug conecta ao IDE só com XDEBUG_TRIGGER e usa o caminho mapeado no 
       server.listen(9003, '0.0.0.0', resolve);
     });
     let timer;
+    let child;
     try {
       // O comando precisa rodar sem bloquear este processo: o listener fica aqui e, com o Xdebug
       // conectado, o PHP espera a resposta do IDE (que nunca vem) até o `timeout` do contêiner.
-      const child = spawn(dockerBin, ['compose', '-p', project, ...argv], { cwd: root, env, stdio: 'ignore' });
+      child = spawn(dockerBin, ['compose', '-p', project, ...argv], { cwd: root, env, stdio: 'ignore' });
       const exited = new Promise(resolve => child.once('close', resolve));
       const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`o comando não terminou em ${limitMs} ms`)), limitMs); });
-      await Promise.race([announced, exited, limit]);
+      await Promise.race([announced, exited, limit]).catch(error => {
+        child.kill();
+        throw error;
+      });
     } finally {
       clearTimeout(timer);
+      for (const socket of sockets) socket.destroy();
       server.close();
     }
     return received;

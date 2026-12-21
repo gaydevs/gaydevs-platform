@@ -24,7 +24,7 @@ Um segundo stack aberto por nome de máquina falhou no login ("Não foi possíve
 ### Parte B — a aprovar (Medium Risk; toca a proteção `allowedHosts` do servidor de desenvolvimento)
 
 - RB1. No ambiente Docker de desenvolvimento, o Vite aceita qualquer nome de host (`server.allowedHosts: true`), sem listar cada máquina no repositório ou no `.env`.
-- RB2. O comportamento fora do Docker (`npm run dev` local) não muda: continua valendo `VITE_ALLOWED_HOSTS`.
+- RB2. O comportamento fora do Docker não muda: continua valendo `VITE_ALLOWED_HOSTS`, e `*` só libera qualquer host com `VITE_DOCKER_DEV=1`, definido pelo compose.
 - RB3. O login por cookie com um host qualquer exige o Sanctum aceitar esse host. O `EnsureFrontendRequestsAreStateful` compara com `Str::is`, que aceita `*` (lido em `backend/vendor`; ainda não exercitado): o contêiner de desenvolvimento pode incluir `*:<FRONTEND_PORT>` no `SANCTUM_STATEFUL_DOMAINS` quando a liberação estiver ativa. A validação precisa provar o login por OTP com um host fora de qualquer lista.
 - RB4. A documentação avisa que a opção desativa a proteção contra DNS rebinding do Vite e que o Adminer do mesmo ambiente abre o SQLite sem senha: uso só em rede de confiança, com dados fictícios do seed.
 

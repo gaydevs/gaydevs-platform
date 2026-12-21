@@ -30,6 +30,8 @@ services:
       # Vazio (padrão) ou `*` aceita qualquer host, só neste ambiente de desenvolvimento; uma lista
       # (LAN_HOSTS=minha-maquina,192.168.0.10) restringe o Vite e o Sanctum a esses nomes.
       VITE_ALLOWED_HOSTS: ${LAN_HOSTS:-*}
+      # O `*` só libera qualquer host com esta marca: fora do Docker ele não tem esse efeito.
+      VITE_DOCKER_DEV: "1"
 
 volumes:
   frontend-node-modules:
