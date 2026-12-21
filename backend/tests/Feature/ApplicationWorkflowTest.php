@@ -11,6 +11,7 @@ use App\Services\ApplicationData;
 use App\Services\ApplicationNotifications;
 use App\Services\ApplicationRateLimiter;
 use App\Services\ApplicationTerms;
+use App\Services\AuthenticatedSessionManager;
 use App\Services\EmailSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -479,4 +480,18 @@ test('an application decision whose reviewing credential ended is refused inside
     expect($a->fresh()->status)->toBe(ApplicantStatus::Pending);
 
     expect($lifecycle->approve($a, $admin, fn () => true))->toBeInstanceOf(User::class);
+});
+
+test('notes are refused when the credential ended after the route guards, and nothing is written', function () {
+    $a = workflowPending();
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
+    // The route guards are the real ones: only the check made inside the write transaction sees an ended credential.
+    $this->partialMock(AuthenticatedSessionManager::class, fn ($mock) => $mock->shouldReceive('credentialCheck')->once()->andReturn(fn () => false));
+    $revision = $a->fresh()->revision;
+
+    $this->actingAs($admin)->patchJson('/applications/'.$a->id.'/notes', ['revision' => $revision, 'admin_notes' => 'Internal note'])->assertForbidden();
+
+    expect($a->fresh()->admin_notes)->toBeNull()
+        ->and($a->fresh()->revision)->toBe($revision)
+        ->and($a->events()->where('event_type', 'notes_updated')->count())->toBe(0);
 });
