@@ -392,14 +392,15 @@ export const quoteFound = (text, quote) => normalizeQuote(text).includes(normali
 // ("b/a\303\247\303\243o.mjs") and ends the others that contain a space with a tab.
 const escapes = { a: 7, b: 8, f: 12, n: 10, r: 13, t: 9, v: 11, '"': 34, '\\': 92 };
 export function diffPath(header) {
-  let text = header.replace(/\t.*$/, '');
+  const tab = header.indexOf('\t');
+  let text = tab === -1 ? header : header.slice(0, tab);
   if (text.startsWith('"') && text.endsWith('"') && text.length >= 2) {
     const bytes = [];
     const inner = text.slice(1, -1);
     for (let i = 0; i < inner.length; i += 1) {
       const octal = /^[0-3][0-7]{2}/.exec(inner.slice(i + 1, i + 4));
       if (inner[i] !== '\\') bytes.push(...Buffer.from(inner[i], 'utf8'));
-      else if (octal) { bytes.push(parseInt(octal[0], 8)); i += 3; }
+      else if (octal) { bytes.push(Number.parseInt(octal[0], 8)); i += 3; }
       else { bytes.push(escapes[inner[i + 1]] ?? inner[i + 1].charCodeAt(0)); i += 1; }
     }
     text = Buffer.from(bytes).toString('utf8');
