@@ -264,7 +264,7 @@ Cada achado tem, no mínimo:
   valem como High.
 - A verificação roda:
   - no início de cada etapa, para as etapas anteriores;
-  - na criação do PR pelo fluxo, para todas as etapas;
+  - na criação do PR pelo fluxo, para todas as etapas anteriores ao PR (spec, plan, tasks, task e branch);
   - no check de contrato SDD do PR, no CI, que também cobre PRs criados
     manualmente.
 - Commits que só alteram registros de `specs/NNNNN-*/reviews/` não tornam a
@@ -400,6 +400,13 @@ Cada achado tem, no mínimo:
   de `tasks.md` e os registros em `reviews/` não devem tornar uma revisão vencida.
   Revisões anteriores vencidas devem gerar aviso, e só a revisão do PR precisa
   estar atual para o merge.
+- REQ-044: Só marcadores ocultos em comentários de autores do repositório (OWNER,
+  MEMBER ou COLLABORATOR) devem valer na deduplicação, na incorporação e no resumo;
+  um marcador forjado por terceiro deve ser ignorado.
+- REQ-045: A remoção da linha `SDD review: v1` de uma spec que já a tinha não isenta
+  a spec: o check de CI bloqueia, e só um gdev dispensa. O `review-check` local
+  também deve comparar a presença da marcação com a do primeiro commit da branch
+  que a tinha.
 - REQ-043: Uma rodada com revisor exigido ausente, saída inválida do revisor, do
   `triage` ou do `verifier`, ou falha de leitura ou postagem via gh, não deve ser
   gravada como válida nem satisfazer a verificação das etapas; a operação é
@@ -411,7 +418,9 @@ Cada achado tem, no mínimo:
   valor é reportado pela localização. Se um valor vazar para um registro versionado,
   o gdev o expurga com um commit que remove o valor do registro e, quando o valor
   for um segredo, o revoga; o histórico imutável é uma exceção que só um gdev
-  autoriza.
+  autoriza. Um valor que vazar para um comentário ou para o resumo do PR é removido
+  editando ou apagando o comentário; se o resumo sumir, a rodada seguinte revisa o PR
+  inteiro (REQ-015).
 - REQ-041: Um item do resumo do PR (achado fora dos arquivos do PR) deve levar o
   marcador oculto de impressão digital dentro do resumo e é deduplicado por ele; se o
   resumo for apagado, o item é reportado de novo.
@@ -597,3 +606,13 @@ e a inclusão do `review-run.mjs` (script que monta `raw/` e `verified.json` a p
 gdev** (T051): valem como descrição do que foi implementado, mas só passam a ser parte
 da spec aprovada quando um gdev os confirmar. Se um gdev recusar algum, o trecho e o
 código correspondente são revistos antes do merge.
+
+Também entraram no corpo depois da aprovação de 2026-12-19, por rodadas de revisão da
+própria spec, e são **proposta pendente de gdev** (T051), com a mesma regra acima: o
+REQ-039 (comportamento fora de branch SDD), o REQ-040 (sem segredo nem dado pessoal
+nos registros), o REQ-041 e o REQ-042 (item do resumo e leitura do CI), o REQ-043
+(rodada inválida não é gravada), o REQ-044 e o REQ-045 abaixo, a questão aberta sobre
+diff maior que o contexto do revisor e os esclarecimentos de fallback do `--pr`,
+de `--staged` numa branch SDD, da base da primeira revisão de task e do bloqueio de
+etapa. Eles descrevem o comportamento já implantado ou fixam uma regra que a
+revisão apontou como lacuna; nada disso foi confirmado por um gdev.

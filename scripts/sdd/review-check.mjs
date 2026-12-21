@@ -2,7 +2,7 @@
 // needs before a point of the flow. Exit code 2 means something blocks.
 import { main } from './core.mjs';
 import { checkpoints, evaluateStages, loadRecords, riskReduced } from './review-core.mjs';
-import { currentScopes, initialRisk, reviewTarget, uncoveredTaskChanges } from './review-scope.mjs';
+import { currentScopes, initialRisk, markerRemoved, reviewTarget, uncoveredTaskChanges } from './review-scope.mjs';
 
 function parseArguments(args) {
   const options = { stage: 'pr', json: false };
@@ -31,7 +31,12 @@ function report(result, options) {
 main(() => {
   const options = parseArguments(process.argv.slice(2));
   const target = reviewTarget();
-  if (!target.marked) return report({ exempt: true, spec: target.id }, options);
+  if (!target.marked) {
+    if (!markerRemoved(target)) return report({ exempt: true, spec: target.id }, options);
+    report({ exempt: false, spec: target.id, risk: 'high', stage: options.stage, stages: {}, warnings: [], blocking: ['spec: a marcação SDD review: v1 foi removida do spec.md'] }, options);
+    process.exitCode = 2;
+    return;
+  }
 
   const { risk } = target;
   const startRisk = initialRisk(target);

@@ -40,6 +40,15 @@ export function reviewTarget({ required = true } = {}) {
 }
 
 // The risk recorded when the marked spec first appeared on the branch history.
+// True when an earlier commit of the spec carried the marker that the current text lacks:
+// removing it must not exempt the spec (the PR check blocks the same case).
+export function markerRemoved(target) {
+  const relativeSpec = `${target.relativeDirectory}/spec.md`;
+  const commits = git('log', '--format=%H', '--', relativeSpec).split('\n').filter(Boolean);
+  return commits.some(commit => {
+    try { return specMarker(git('cat-file', '-p', `${commit}:${relativeSpec}`)); } catch { return false; }
+  });
+}
 export function initialRisk(target) {
   const relativeSpec = `${target.relativeDirectory}/spec.md`;
   const commits = git('log', '--reverse', '--format=%H', '--', relativeSpec).split('\n').filter(Boolean);

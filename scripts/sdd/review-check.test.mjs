@@ -87,6 +87,15 @@ test('review-check: spec sem a marcação e com Risk: N/A continua isenta (a lin
   assert.equal(s.report(['--stage', 'pr']).exempt, true);
 });
 
+test('review-check: remover a marcação de uma spec que já a tinha não a isenta', t => {
+  const s = setup(t);
+  s.write(`${dir}/spec.md`, specText({ marker: false }));
+  s.commit('remove marker', `${dir}/spec.md`);
+  const result = s.check(['--stage', 'pr']);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stdout, /marcação SDD review: v1 foi removida/);
+});
+
 test('review-check: dispensa de gdev cobre revisão faltante do escopo atual', t => {
   const s = setup(t);
   const { current } = s.report(['--stage', 'plan']);
