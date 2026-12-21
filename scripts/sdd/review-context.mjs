@@ -5,9 +5,9 @@ import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, main, root } from './core.mjs';
-import { deriveFindings, loadRecords, reviewersFor } from './review-core.mjs';
+import { deriveFindings, isBlocking, loadRecords, reviewersFor } from './review-core.mjs';
 import { checkSummary, loadPullRequest, unifiedDiff } from './review-github.mjs';
-import { remoteRecords } from './review-remote.mjs';
+import { remoteRecords, remoteSpecRisk } from './review-remote.mjs';
 import {
   assertCommitted, branchDiff, branchFiles, branchScope, developPrompt, documentModes, documentScope,
   reviewerPromptDirectory, reviewTarget, stagedScope, taskBase, taskScope, touchesReviewer,
@@ -95,7 +95,9 @@ main(() => {
   let target = reviewTarget({ required: !['staged', 'pr'].includes(options.mode) });
   // A PR round is versioned only on the PR's own branch, by someone working on it.
   if (pull && target && git('rev-parse', '--abbrev-ref', 'HEAD') !== pull.pr.head.ref) target = null;
-  const risk = target?.risk ?? 'high';
+  // The risk of a PR round is the one the spec has at the PR head (which is what the PR check
+  // reads), not the checkout's; the checkout only decides where the round is recorded.
+  const risk = pull ? remoteSpecRisk(pull.pr, pull.files) : target?.risk ?? 'high';
   const reviewers = reviewersFor(options.mode, risk);
   // Off the PR's branch the records come from the PR head, so what was decided before the
   // PR existed is known here too and is not posted again.
@@ -173,7 +175,9 @@ main(() => {
     // For review-record: every fingerprint the PR already has, and, in a versioned round,
     // the open ones the registry does not know yet, so the round takes them over.
     const incorporate = target ? [...pull.marked.found.values()]
-      .filter(item => item.finding && !item.resolved && !derived.has(item.fingerprint))
+      // A blocking finding whose thread someone resolved before the registry knew it still counts;
+      // low ones the PR resolved are history.
+      .filter(item => item.finding && !derived.has(item.fingerprint) && (!item.resolved || isBlocking(item.finding)))
       .map(item => ({ ...item.finding, fingerprint: item.fingerprint, prComment: { kind: item.kind, ...(item.url && { url: item.url }) } })) : [];
     writeFileSync(path.join(runDir, 'pr-context.json'), `${JSON.stringify({ existing: [...new Set([...pull.marked.found.keys(), ...[...deriveFindings(records).findings].filter(([, entry]) => entry.state !== 'fixed').map(([id]) => id)])], incorporate }, null, 2)}\n`);
   }

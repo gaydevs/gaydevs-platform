@@ -30,13 +30,34 @@ function readRecords(directory, ref) {
   return { records: records.sort((a, b) => a.sequence - b.sequence), errors };
 }
 
-// The risk of the first commit (base included) in which the spec carried the marker.
-function initialMarked(specPath, pr, commits) {
+// The spec directory of a PR: the one its files point at, else the one at the commit whose
+// name starts with the spec's stable ID.
+function findSpecDirectory(files, sha, specId) {
+  const found = files.map(file => new RegExp(`^(specs/${specId}-[^/]+)/`).exec(file.filename)?.[1]).find(Boolean)
+    ?? listDirectory('specs', sha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`))?.name;
+  return found?.startsWith('specs/') ? found : found && `specs/${found}`;
+}
+
+// Where the spec may have lived before the PR renamed its directory: the PR's own rename
+// (previous_filename) and the directory the base commit has for the same spec ID.
+function specPathsBefore(files, specPath, specId, pr) {
+  const paths = new Set([specPath]);
+  for (const file of files) if (file.filename === specPath && file.previous_filename) paths.add(file.previous_filename);
+  const atBase = listDirectory('specs', pr.base.sha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`));
+  if (atBase) paths.add(`specs/${atBase.name}/spec.md`);
+  return [...paths];
+}
+
+// The risk of the first commit (base included) in which the spec carried the marker,
+// wherever the spec was called at that commit.
+function initialMarked(specPaths, pr, commits) {
   for (const sha of [pr.base.sha, ...commits.map(commit => commit.sha)]) {
-    const text = fileAt(specPath, sha);
-    if (text && specMarker(text)) {
-      // A risk line that does not parse counts as High, never as a crash of the check.
-      try { return { sha, risk: specRisk(text) ?? 'high' }; } catch { return { sha, risk: 'high' }; }
+    for (const specPath of specPaths) {
+      const text = fileAt(specPath, sha);
+      if (text && specMarker(text)) {
+        // A risk line that does not parse counts as High, never as a crash of the check.
+        try { return { sha, risk: specRisk(text) ?? 'high' }; } catch { return { sha, risk: 'high' }; }
+      }
     }
   }
   return null;
@@ -48,23 +69,45 @@ export function remoteRecords(pr, files) {
   try {
     const { specId } = parsePrContract(pr.body || '');
     if (!specId) return [];
-    const found = files.map(file => new RegExp(`^(specs/${specId}-[^/]+)/`).exec(file.filename)?.[1]).find(Boolean)
-      ?? listDirectory('specs', pr.head.sha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`))?.name;
-    if (!found) return [];
-    return readRecords(found.startsWith('specs/') ? found : `specs/${found}`, pr.head.sha).records;
+    const directory = findSpecDirectory(files, pr.head.sha, specId);
+    return directory ? readRecords(directory, pr.head.sha).records : [];
   } catch {
     return [];
   }
 }
 
+// The risk the spec carries at the PR head, which is what a /sdd-review --pr round must use
+// (a local checkout of the same branch may differ). No spec, or an unreadable one, is High.
+export function remoteSpecRisk(pr, files) {
+  try {
+    const { specId } = parsePrContract(pr.body || '');
+    const directory = specId && findSpecDirectory(files, pr.head.sha, specId);
+    const text = directory && fileAt(`${directory}/spec.md`, pr.head.sha);
+    if (!text) return 'high';
+    try { return specRisk(text) ?? 'high'; } catch { return 'high'; }
+  } catch {
+    return 'high';
+  }
+}
+
 // Returns { exempt, spec, risk, blocking, warnings, stages }. Never throws for bad data in
 // the PR: that is a finding of the check.
-// True while nothing but review records changed between a commit and the PR head.
-function onlyReviewRecordsSince(sha, headSha) {
+// True while nothing but review records and administrative edits (task checkboxes, state
+// line, approval: what documentHash ignores) changed between a commit and the PR head.
+const isDocument = file => /^specs\/[^/]+\/(spec|plan|tasks)\.md$/.test(file);
+function sameDocument(file, sha, headSha) {
+  const before = fileAt(file, sha);
+  const after = fileAt(file, headSha);
+  return before !== null && after !== null && documentHash(before) === documentHash(after);
+}
+function onlyAdministrativeSince(sha, headSha) {
   if (sha === headSha) return true;
   try {
     const comparison = compareCommits(sha, headSha);
-    return comparison.status === 'identical' || (comparison.status === 'ahead' && (comparison.files ?? []).every(file => isReviewRecord(file.filename)));
+    if (comparison.status === 'identical') return true;
+    // The compare API lists at most 300 files: a longer list may be cut, so it proves nothing.
+    if (comparison.status !== 'ahead' || (comparison.files ?? []).length >= 300) return false;
+    return (comparison.files ?? []).every(file => isReviewRecord(file.filename) || (isDocument(file.filename) && file.status === 'modified' && sameDocument(file.filename, sha, headSha)));
   } catch {
     return false;
   }
@@ -73,14 +116,12 @@ function onlyReviewRecordsSince(sha, headSha) {
 export function remoteReviewCheck(pr, number, specId) {
   const files = prFiles(number);
   const headSha = pr.head.sha;
-  const found = files.map(file => new RegExp(`^(specs/${specId}-[^/]+)/`).exec(file.filename)?.[1]).find(Boolean)
-    ?? listDirectory('specs', headSha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`))?.name;
-  const directory = found?.startsWith('specs/') ? found : found && `specs/${found}`;
+  const directory = findSpecDirectory(files, headSha, specId);
   if (!directory) return { exempt: true, spec: specId };
   const specPath = `${directory}/spec.md`;
   const specText = fileAt(specPath, headSha);
   const commits = prCommits(number);
-  const initial = initialMarked(specPath, pr, commits);
+  const initial = initialMarked(specPathsBefore(files, specPath, specId, pr), pr, commits);
   const marked = specText !== null && specMarker(specText);
   if (!marked && !initial) return { exempt: true, spec: specId };
   if (!marked) return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: ['spec: a marcação SDD review: v1 foi removida do spec.md'] };
@@ -101,16 +142,15 @@ export function remoteReviewCheck(pr, number, specId) {
   const branchRound = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
   current.branch = `sem-rodada:${headSha}`;
   if (branchRound?.scope?.headCommit) {
-    if (onlyReviewRecordsSince(branchRound.scope.headCommit, headSha)) current.branch = branchRound.scope.diffHash;
+    if (onlyAdministrativeSince(branchRound.scope.headCommit, headSha)) current.branch = branchRound.scope.diffHash;
   }
   // The git diff hash a branch waiver covers cannot be recomputed from the API, so the
-  // waiver is tied to the commit that added it: it counts only while nothing but review
-  // records changed after that commit, and it must be newer than the last branch round.
+  // waiver names the commit the gdev approved (headCommit): it counts only while nothing but
+  // review records and administrative edits changed after that commit, and it must be newer
+  // than the last branch round. Code committed together with the waiver is outside it.
   const branchWaiver = records.filter(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'branch').at(-1);
   if (branchWaiver && branchWaiver.sequence > (branchRound?.sequence ?? 0) && current.branch !== branchRound?.scope?.diffHash) {
-    const name = `${String(branchWaiver.sequence).padStart(3, '0')}-waiver.json`;
-    const added = commits.find(commit => fileAt(`${directory}/reviews/${name}`, commit.sha) !== null);
-    if (added && onlyReviewRecordsSince(added.sha, headSha)) current.branch = branchWaiver.coversScope;
+    if (branchWaiver.headCommit && onlyAdministrativeSince(branchWaiver.headCommit, headSha)) current.branch = branchWaiver.coversScope;
   }
   const result = evaluateStages({ records, risk, current, until: 'merge', errors });
   // Task reviews only warn: say so when the PR changes code and no task round exists.

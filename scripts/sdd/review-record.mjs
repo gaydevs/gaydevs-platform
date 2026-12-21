@@ -4,7 +4,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { main } from './core.mjs';
-import { currentPullRequestScope, fileAt } from './review-github.mjs';
+import { currentPullRequestScope, fileAt, prFiles, readPr } from './review-github.mjs';
+import { remoteRecords } from './review-remote.mjs';
 import {
   addedLines, blocksAsHuman, deriveFindings, isBlocking, fingerprint, loadRecords, maxRounds, nextRound, quoteFound, touchedByChange,
   validateRecord, validateReviewerOutput, validateVerified, writeRecord,
@@ -45,7 +46,10 @@ main(() => {
     throw new Error('O conteúdo revisado mudou depois do contexto. Rode review-context de novo.');
   }
 
-  const { records, errors } = manifest.record ? loadRecords(target.reviews) : { records: [], errors: [] };
+  // A round off the PR's branch has no registry to write to, but it must still know what the
+  // PR head's registry decided (fixed, dismissed): that is what keeps it from reposting.
+  const { records, errors } = manifest.record ? loadRecords(target.reviews)
+    : { records: manifest.mode === 'pr' ? remoteRecords(readPr(manifest.scope.number), prFiles(manifest.scope.number)) : [], errors: [] };
   if (errors.length) throw new Error(`Corrija os registros de revisão antes de gravar:\n- ${errors.join('\n- ')}`);
   const raw = new Map(manifest.reviewers.map(id => {
     const file = path.join(run, 'raw', `${id}.json`);
@@ -81,8 +85,10 @@ main(() => {
       continue;
     }
     const id = fingerprint({ path: file, section: item.location.section ?? '', category: item.category, quote: item.quote });
-    // A fixed finding that comes back is recorded again (a regression), not counted as a repeat.
-    if ((derived.findings.has(id) && derived.findings.get(id).state !== 'fixed') || seen.has(id) || known.has(id)) {
+    // A finding the registry has as fixed that comes back is recorded again (a regression), even
+    // though the PR still carries its old comment; otherwise it is a repeat.
+    const state = derived.findings.get(id)?.state;
+    if (seen.has(id) || (state ? state !== 'fixed' : known.has(id))) {
       count(duplicates, item.reviewer);
       continue;
     }

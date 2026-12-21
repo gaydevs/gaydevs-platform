@@ -10,7 +10,7 @@ estado). Seu trabalho é consolidar, não revisar o código de novo.
 - Reporte só problemas **concretos e acionáveis**, com impacto real. Não reporte ruído estilístico,
   preferência pessoal nem hipótese sem evidência no material.
 - Não reporte de novo um achado que já está em `findings.json` (qualquer estado).
-- Você não vê a conversa de quem produziu o artefato nem os achados de outros revisores. Não os procure.
+- Você não vê a conversa de quem produziu o artefato. Leia só as entradas que este prompt manda ler (`raw/*.json` e `findings.json`) e não procure outra conversa nem outros achados.
 - Um problema que já existia antes da mudança é `preExisting: true` e não bloqueia. Um problema que
   a mudança introduziu ou tocou **nunca** é `preExisting: true`: se o trecho citado contém linha
   adicionada pelo diff, o script o trata como introduzido.
@@ -22,7 +22,7 @@ estado). Seu trabalho é consolidar, não revisar o código de novo.
 1. **Duplicatas:** una achados que descrevem o mesmo problema (mesmo trecho ou mesma causa), mesmo com palavras
    diferentes. Fique com o mais bem fundamentado e com a maior severidade justificada.
 2. **Duplicatas semânticas contra os registrados:** descarte o achado que repete um já presente em `findings.json`,
-   em qualquer estado, salvo reabertura com motivo (`reopen`, decidida fora desta rodada).
+   em qualquer estado, salvo reabertura com motivo (`reopen`, decidida fora desta rodada). Não descarte como repetido o achado `category: thread` do `pr-threads` sobre uma thread resolvida sem correção nem decisão: ele não repete o achado original.
 3. **Pré-existente ≠ introduzido:** `preExisting: true` só vale para trecho que a mudança não tocou. Se o diff
    adiciona ou altera o trecho, force `preExisting: false`.
 4. **Ruído:** descarte o que é estilo sem impacto, opinião ou hipótese sem evidência. Descarte exige um motivo.

@@ -1,7 +1,7 @@
 // pr-check with /sdd-review: the same rules as review-check, read from the PR head by API.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, dir, specText, appFile, appText, ok } from './sandbox/review-fixture.mjs';
+import { setup, dir, specText, appFile, appText, ok, ranReviewers } from './sandbox/review-fixture.mjs';
 import { documentHash } from './review-core.mjs';
 import { patchHash } from './review-github.mjs';
 import { fingerprint } from './review-core.mjs';
@@ -15,7 +15,7 @@ function failed(result) {
 
 const round = (sequence, stage, scope, extra = {}) => ({
   schema: 'sdd-review/round@1', sequence, stage, round: 1, createdAt: '2026-12-19T12:00:00Z', risk: 'high', scope,
-  reviewers: [{ id: 'general', ran: true, independent: true, rawFindings: 0, droppedByVerifier: 0, durationMs: 5 }],
+  reviewers: ranReviewers(stage),
   independence: 'isolated', bootstrap: false, touchesReviewer: false, checks: {}, findings: [], verifications: [], dropped: [], ...extra,
 });
 const finding = (changes = {}) => ({
@@ -125,14 +125,16 @@ test('pr-check: spec que nunca foi marcada é isenta', t => {
   assert.match(ok(s.cli('pr-check', [101])), /isenta das regras do \/sdd-review/);
 });
 
-function branchWaived(s) {
+// The waiver names the commit the gdev approved (headCommit); the PR check accepts it while
+// nothing but review records and administrative edits came after that commit.
+const approved = 'c1c1c1c1';
+function branchWaived(s, { headCommit = approved } = {}) {
   const records = fresh();
   delete records['004-branch-r1.json'];
-  records['004-waiver.json'] = waiver(4, 'branch', 'missing', 'e'.repeat(64));
+  records['004-waiver.json'] = { ...waiver(4, 'branch', 'missing', 'e'.repeat(64)), ...(headCommit && { headCommit }) };
   publish(s, { records, commits: [{ sha: 'c1', spec: specText() }] });
   s.change(state => {
-    state.contents[`c1:${dir}/reviews/004-waiver.json`] = JSON.stringify(records['004-waiver.json']);
-    state.compares['c1...head-101'] = { status: 'identical', total_commits: 0, commits: [], files: [] };
+    state.compares[`${approved}...head-101`] = { status: 'identical', total_commits: 0, commits: [], files: [] };
   });
   return s;
 }
@@ -144,8 +146,45 @@ test('pr-check: dispensa de gdev da etapa branch é reconhecida pelo check remot
 
 test('pr-check: a dispensa de branch não cobre código enviado depois dela', t => {
   const s = branchWaived(setup(t));
-  s.change(state => { state.compares['c1...head-101'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [{ filename: 'src/app.mjs' }] }; });
+  s.change(state => { state.compares[`${approved}...head-101`] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [{ filename: 'src/app.mjs' }] }; });
   assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/);
+});
+
+test('pr-check: código commitado junto com a dispensa de branch não herda a dispensa', t => {
+  const s = branchWaived(setup(t));
+  // The waiver was given at c1c1c1c1; the PR head adds the waiver record and application code together.
+  s.change(state => { state.compares[`${approved}...head-101`] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [{ filename: `${dir}/reviews/004-waiver.json` }, { filename: 'src/extra.mjs' }] }; });
+  assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/);
+});
+
+test('pr-check: dispensa de branch sem headCommit (registro antigo) não vale no check remoto', t => {
+  const s = branchWaived(setup(t), { headCommit: null });
+  assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/);
+});
+
+test('pr-check: depois da dispensa, só registros e edições administrativas mantêm a dispensa; texto novo da tasks não', t => {
+  const s = branchWaived(setup(t));
+  const tasks = `${dir}/tasks.md`;
+  const marked = '# Tasks\n\n- [x] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n';
+  s.change(state => {
+    state.compares[`${approved}...head-101`] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [{ filename: tasks, status: 'modified' }, { filename: `${dir}/reviews/004-waiver.json`, status: 'added' }] };
+    state.contents[`${approved}:${tasks}`] = '# Tasks\n\n- [ ] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n';
+    state.contents[`head-101:${tasks}`] = marked;
+  });
+  assert.match(ok(s.cli('pr-check', [101])), /em dia/, 'só a caixa mudou');
+  s.change(state => { state.contents[`head-101:${tasks}`] = marked.replace('Ajustar o app.', 'Ajustar o app e o resto.'); });
+  assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante|tasks: revisão vencida/);
+});
+
+test('pr-check: spec renomeada que perdeu a marcação é apontada, não isentada', t => {
+  const s = setup(t);
+  publish(s, { records: {}, spec: specText({ marker: false }) });
+  // At the base the spec lived in another directory with the same ID and carried the marker.
+  s.change(state => {
+    state.pullFiles[101] = [...state.pullFiles[101], { filename: `${dir}/spec.md`, previous_filename: 'specs/00027-nome-antigo/spec.md', status: 'renamed' }];
+    state.contents[`${state.pulls[101].base.sha}:specs/00027-nome-antigo/spec.md`] = specText();
+  });
+  assert.match(failed(s.cli('pr-check', [101])), /a marcação SDD review: v1 foi removida/);
 });
 
 test('pr-check: dispensa do PR vencido, gravada pelo review-decide, libera o check', t => {
@@ -182,6 +221,13 @@ test('pr-check: avisa quando o PR altera código e não há revisão de task', t
   const s = setup(t);
   publish(s, { records: fresh() });
   assert.match(ok(s.cli('pr-check', [101])), /Aviso: task: o PR altera código e não há revisão de task registrada/);
+});
+
+test('review-context --pr: o risco vem da spec no head do PR, não do checkout', t => {
+  const s = setup(t, { risk: 'High' });
+  publish(s, { records: fresh(specText({ risk: 'Medium' })), spec: specText({ risk: 'Medium' }) });
+  const manifest = s.json('review-context', ['--pr', '101']);
+  assert.equal(manifest.risk, 'medium');
 });
 
 test('review-context --pr fora da branch: achado recusado antes do PR vem do registro no head e não é repostado', t => {

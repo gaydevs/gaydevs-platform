@@ -54,6 +54,8 @@ main(() => {
     if (check.error) throw check.error;
     if (check.status === 2) throw new Error(`PR não criado: o /sdd-review exige revisões antes do PR.\n${check.stdout.trim()}\nRode /sdd-review nas etapas indicadas ou peça a dispensa de um gdev (review-decide --waive).`);
     if (check.status !== 0) throw new Error(`review-check falhou: ${(check.stderr || check.stdout).trim()}`);
+    // Warnings (task without review, informative findings) do not block the PR, but they are shown.
+    if (check.stdout.trim()) console.log(check.stdout.trim());
   }
   if (!publishedBranch(branch)) throw new Error(`A branch ${branch} ainda não está publicada em origin.`);
 

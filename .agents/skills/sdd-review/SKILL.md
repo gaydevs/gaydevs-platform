@@ -9,8 +9,9 @@ Revisão automatizada e contínua do fluxo SDD. O modelo propõe os achados; os 
 `scripts/sdd/` calculam impressões digitais, hashes, sequência e estado, e gravam o registro.
 Invocação: `/sdd-review <modo> [opções]` no Claude Code e `$sdd-review <modo> [opções]` no Codex.
 
-Leia antes: `AGENTS.md`, `.specify/memory/constitution.md` e, da spec em andamento,
-`contracts/sdd-review-cli.md` e `data-model.md`.
+Leia antes: `AGENTS.md`, `.specify/memory/constitution.md` e os contratos do próprio comando, que são da spec 00031
+(não da feature revisada): `specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/contracts/sdd-review-cli.md`
+e `specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/data-model.md`.
 
 ## Regras que valem sempre
 
@@ -64,9 +65,12 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
    - `independence` (`isolated` ou `reduced`) e `checks` (objeto `{ nome: resultado }` com o resultado do passo 1);
    - `timings`: para **cada** revisor do manifesto (inclusive `triage` e `verifier`),
      `{ durationMs, tokens?, agent?, model?, effort? }`, com o tempo que você mediu e só o que souber;
-   - `triage` e `verifier`: a resposta JSON de cada um (`{ findings, dropped }`; o `verifier` traz também
-     `verifications: [{ fingerprint, result }]`, só de achados abertos). Não precisa marcar `by` nem o revisor
-     de origem: o script faz isso.
+   - `triage` e `verifier`: a resposta JSON de cada um (`{ findings, dropped }`; `findings` é obrigatório, com `[]` quando
+     nada foi mantido: campo ausente não vale como resposta vazia; o `verifier` traz também
+     `verifications: [{ fingerprint, result }]`, só de achados abertos). Nos achados mantidos (`findings`) não precisa
+     marcar o revisor de origem: o script o deduz de `raw/`, e se dois revisores citaram o mesmo trecho, mantenha o
+     `reviewer` certo em cada achado (a rodada é recusada se a origem ficar ambígua). Nos descartes (`dropped`)
+     mantenha sempre `reviewer`, `title` e `reason`; o `by` o script marca.
    `node scripts/sdd/review-run.mjs --run <runDir>` completa `raw/<id>.json` com os tempos, grava `verified.json`
    e chama o `review-record`. A validação é estrita: campo desconhecido, revisor fora da rodada ou verificação de
    achado que não está aberto recusam a gravação inteira. Corrija `meta.json` e rode de novo, sem refazer os

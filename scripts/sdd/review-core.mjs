@@ -30,8 +30,18 @@ export function documentHash(text) {
 // Review records are excluded, so recording a review never makes it stale.
 export const reviewsPathspec = ':(exclude,glob)specs/*/reviews/**';
 export const textHash = text => sha256(String(text).replace(/\r\n?/g, '\n'));
+// spec.md, plan.md and tasks.md carry edits the flow makes on purpose (state line, approval,
+// checkboxes). Their raw diff would make a branch review stale on every such edit, so they
+// count by documentHash instead, which leaves exactly those edits out (REQ-033).
+const documentGlobs = ['spec', 'plan', 'tasks'].map(name => `specs/*/${name}.md`);
+export const documentsPathspec = documentGlobs.map(glob => `:(exclude,glob)${glob}`);
 export function branchDiffHash(git, base) {
-  return textHash(git('diff', '--no-color', '--no-ext-diff', `${base}...HEAD`, '--', '.', reviewsPathspec));
+  const raw = git('diff', '--no-color', '--no-ext-diff', `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  const changed = git('diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
+  const documents = changed.map(file => {
+    try { return [file, documentHash(git('cat-file', '-p', `HEAD:${file}`))]; } catch { return [file, null]; }
+  });
+  return textHash(documents.length ? `${raw}\n\0documents ${JSON.stringify(documents)}` : raw);
 }
 
 export function normalizeQuote(quote) {
@@ -104,6 +114,13 @@ function validateRound(record, where) {
     for (const key of ['droppedByTriage', 'droppedByQuote', 'duplicates']) check(reviewer[key] === undefined || isCount(reviewer[key]), `${at}: ${key} inválido`);
     for (const key of ['agent', 'model', 'effort']) check(reviewer[key] === undefined || isText(reviewer[key]), `${at}: ${key} inválido`);
   });
+  // A round only counts when every reviewer its stage and risk require ran (an empty list or
+  // ran: false must not satisfy a gate). Reduced independence is a separate field and still valid.
+  let required;
+  try { required = reviewersFor(record.stage.startsWith('task-') ? 'task' : record.stage, record.risk); } catch (error) { throw new Error(`${where}: ${error.message}`); }
+  const ran = new Set(record.reviewers.filter(reviewer => reviewer.ran).map(reviewer => reviewer.id));
+  const missing = required.filter(id => !ran.has(id));
+  check(missing.length === 0, `${where}: revisores exigidos que não rodaram: ${missing.join(', ')}`);
   check(['isolated', 'reduced'].includes(record.independence), `${where}: independence deve ser isolated ou reduced`);
   check(typeof record.bootstrap === 'boolean' && typeof record.touchesReviewer === 'boolean', `${where}: bootstrap e touchesReviewer devem ser booleanos`);
   check(isObject(record.checks), `${where}: checks deve ser objeto`);
@@ -126,11 +143,13 @@ function validateDecision(record, where) {
   check(['dismissed', 'accepted-risk', 'reopen'].includes(record.outcome), `${where}: outcome inválido`);
   check(['agent', 'gdev'].includes(record.actor), `${where}: actor deve ser agent ou gdev`);
   if (record.actor === 'gdev') validateHuman(record, where);
+  check(record.outcome !== 'accepted-risk' || record.actor === 'gdev', `${where}: aceitar o risco é decisão de gdev`);
   check(isText(record.reason), `${where}: reason obrigatório`);
 }
 
 function validateWaiver(record, where) {
-  onlyFields(record, ['schema', 'sequence', 'createdAt', 'stage', 'kind', 'coversScope', 'gdev', 'humanApproved', 'reason'], where);
+  onlyFields(record, ['schema', 'sequence', 'createdAt', 'stage', 'kind', 'coversScope', 'headCommit', 'gdev', 'humanApproved', 'reason'], where);
+  check(record.headCommit === undefined || /^[0-9a-f]{7,64}$/.test(record.headCommit), `${where}: headCommit inválido`);
   check(new RegExp(`^(?:${stagePattern}|risk)$`).test(record.stage ?? ''), `${where}: stage inválido`);
   check(['missing', 'stale', 'risk-reduction'].includes(record.kind), `${where}: kind deve ser missing, stale ou risk-reduction`);
   check(isText(record.coversScope), `${where}: coversScope obrigatório`);
@@ -369,6 +388,24 @@ export function validateVerified(output) {
 
 export const quoteFound = (text, quote) => normalizeQuote(text).includes(normalizeQuote(quote));
 
+// The path of a "+++ " header. Git quotes names with accents, quotes or control characters
+// ("b/a\303\247\303\243o.mjs") and ends the others that contain a space with a tab.
+const escapes = { a: 7, b: 8, f: 12, n: 10, r: 13, t: 9, v: 11, '"': 34, '\\': 92 };
+export function diffPath(header) {
+  let text = header.replace(/\t.*$/, '');
+  if (text.startsWith('"') && text.endsWith('"') && text.length >= 2) {
+    const bytes = [];
+    const inner = text.slice(1, -1);
+    for (let i = 0; i < inner.length; i += 1) {
+      const octal = /^[0-3][0-7]{2}/.exec(inner.slice(i + 1, i + 4));
+      if (inner[i] !== '\\') bytes.push(...Buffer.from(inner[i], 'utf8'));
+      else if (octal) { bytes.push(parseInt(octal[0], 8)); i += 3; }
+      else { bytes.push(escapes[inner[i + 1]] ?? inner[i + 1].charCodeAt(0)); i += 1; }
+    }
+    text = Buffer.from(bytes).toString('utf8');
+  }
+  return text.replace(/^b\//, '');
+}
 // Lines added by a unified diff, per file. A quote containing one of them was touched
 // by the change, so it can never be pre-existing.
 export function addedLines(diff) {
@@ -391,7 +428,7 @@ export function addedLines(diff) {
     }
     const hunk = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
     if (hunk) { oldLeft = Number(hunk[1] ?? 1); newLeft = Number(hunk[2] ?? 1); continue; }
-    if (line.startsWith('+++ ')) { file = line === '+++ /dev/null' ? null : line.slice(4).replace(/^b\//, ''); continue; }
+    if (line.startsWith('+++ ')) { file = line === '+++ /dev/null' ? null : diffPath(line.slice(4)); continue; }
     if (line.startsWith('diff --git ')) file = null;
   }
   return added;

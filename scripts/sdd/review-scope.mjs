@@ -4,11 +4,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config, currentSddBranch, git, localSpecDirectory, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
-import { branchDiffHash, documentHash, reviewsPathspec, textHash } from './review-core.mjs';
+import { branchDiffHash, documentHash, documentsPathspec, reviewsPathspec, textHash } from './review-core.mjs';
 
 export const baseRef = () => `origin/${config.baseBranch}`;
 export const repoPath = file => path.relative(root, file).replaceAll('\\', '/');
 export const documentModes = ['spec', 'plan', 'tasks'];
+
+function unmarkedRisk(specText) {
+  try { return specRisk(specText) ?? 'high'; } catch { return 'high'; }
+}
 
 // The spec of the current SDD branch. Outside one, returns null when allowed.
 export function reviewTarget({ required = true } = {}) {
@@ -23,13 +27,15 @@ export function reviewTarget({ required = true } = {}) {
   const directory = localSpecDirectory(issue);
   if (!directory) throw new Error(`Spec ${id} não encontrada.`);
   const specText = readFileSync(path.join(directory, 'spec.md'), 'utf8');
+  const marked = specMarker(specText);
   return {
     issue, id, directory, specText,
     relativeDirectory: repoPath(directory),
     reviews: path.join(directory, 'reviews'),
-    marked: specMarker(specText),
-    // Spec without a Risk line counts as High, marked or not.
-    risk: specRisk(specText) ?? 'high',
+    marked,
+    // Spec without a Risk line counts as High, marked or not. The line is only parsed for a
+    // marked spec: an unmarked one is exempt, whatever its Risk line says ("N/A" in old specs).
+    risk: marked ? specRisk(specText) ?? 'high' : unmarkedRisk(specText),
   };
 }
 
@@ -91,8 +97,10 @@ export function assertCommitted() {
 }
 
 const diffArgs = ['diff', '--no-color', '--no-ext-diff'];
+// NUL-delimited: git quotes names with accents or quotes otherwise, and the quoted text is
+// not a path any later git command would accept.
 export function branchFiles() {
-  return git('diff', '--name-only', '--no-renames', `${baseRef()}...HEAD`, '--', '.', reviewsPathspec).split('\n').filter(Boolean);
+  return git('diff', '--name-only', '-z', '--no-renames', `${baseRef()}...HEAD`, '--', '.', reviewsPathspec).split('\0').filter(Boolean);
 }
 export function branchDiff() {
   return git(...diffArgs, `${baseRef()}...HEAD`, '--', '.', reviewsPathspec);
@@ -101,10 +109,13 @@ export function branchScope() {
   return { baseCommit: git('rev-parse', baseRef()), headCommit: headCommit(), diffHash: branchDiffHash(git, baseRef()) };
 }
 
-// A task review covers the commits since the previous task review (or since develop).
-// Only files the branch itself changes count (branchFiles), so a merge of develop does
-// not leak into the task. The review records under reviews/ are left out by the
-// pathspec, since each round would otherwise change the very diff it reviews.
+// A task review covers the commits since the previous task review (or since develop): the
+// patches of the branch's own commits (first parent, merge commits left out), so what a
+// merge of develop brings never leaks into the task, not even into a file both sides
+// changed, and a file restored to its develop content still shows up. The review records
+// under reviews/ are left out by the pathspec, since each round would otherwise change the
+// very diff it reviews, and spec.md, plan.md and tasks.md are left out too (checkbox, state and
+// approval edits are not work to review; the document reviews cover their text). Conflict resolutions inside a merge commit are not part of it.
 function isAncestor(commit) {
   return git('log', '--format=%H', 'HEAD').split('\n').includes(commit);
 }
@@ -114,8 +125,7 @@ export function taskBase(records) {
   return previous && isAncestor(previous) ? previous : git('rev-parse', baseRef());
 }
 export function taskDiff(base) {
-  const files = branchFiles();
-  return files.length ? git(...diffArgs, `${base}...HEAD`, '--', ...files) : '';
+  return git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', '--no-color', '--no-ext-diff', `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
 }
 export function taskScope(base) {
   const diff = taskDiff(base);

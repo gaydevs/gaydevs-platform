@@ -6,7 +6,7 @@ import path from 'node:path';
 import { main } from './core.mjs';
 import { currentPullRequestScope } from './review-github.mjs';
 import { blocksAsHuman, deriveFindings, loadRecords, riskReduced, writeRecord } from './review-core.mjs';
-import { currentScopes, initialRisk, repoPath, reviewTarget } from './review-scope.mjs';
+import { assertCommitted, currentScopes, headCommit, initialRisk, repoPath, reviewTarget } from './review-scope.mjs';
 
 const valued = ['--fingerprint', '--outcome', '--reason', '--gdev', '--waive', '--kind', '--pr'];
 function parseArguments(args) {
@@ -66,6 +66,9 @@ function waive(options, target, records) {
     if (stage === 'pr' && !options['--pr']) throw new Error('A dispensa de pr precisa do número do PR: --pr N.');
     if (stage !== 'pr' && options['--pr']) throw new Error('--pr só vale com --waive pr.');
     if (!['missing', 'stale'].includes(kind)) throw new Error('--kind deve ser missing ou stale (risk-reduction é só para --waive risk).');
+    // The branch scope is a diff of commits: the waiver records the commit it was given at (headCommit),
+    // and the PR check refuses it if code changed after that commit.
+    if (stage === 'branch') assertCommitted();
     // The PR scope is the patch hash the PR check computes from the API, not a local hash.
     coversScope = stage === 'pr' ? currentPullRequestScope(Number(options['--pr'])).patchHash : currentScopes(target)[stage];
     if (!coversScope) throw new Error(`${stage}.md não existe: não há o que dispensar.`);
@@ -76,6 +79,7 @@ function waive(options, target, records) {
   }
   return {
     schema: 'sdd-review/waiver@1', createdAt: new Date().toISOString(), stage, kind, coversScope,
+    ...(stage === 'branch' && { headCommit: headCommit() }),
     gdev: options['--gdev'], humanApproved: true, reason: options['--reason'].trim(),
   };
 }

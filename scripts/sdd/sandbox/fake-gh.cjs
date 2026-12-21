@@ -153,6 +153,16 @@ function serve() {
       if (method === 'GET' && suffix === '/files?per_page=100') return output(pages(state.pullFiles[number] || []));
       if (method === 'GET' && suffix === '/commits?per_page=100') return output(pages(state.pullCommits?.[number] || []));
       if (method === 'GET' && suffix === '/comments?per_page=100') return output(pages(state.reviewComments[number] || []));
+      if (method === 'POST' && suffix === '/comments') {
+        assert.equal(body.subject_type, 'file', 'only a file-level comment goes here');
+        assert.equal(body.commit_id, pull.head.sha, 'comment must target the PR head');
+        assert.equal(pull.state, 'open', 'PR is not open');
+        assert.equal(typeof body.body, 'string');
+        assert.equal(body.line, undefined);
+        assert.ok((state.pullFiles[number] || []).some(candidate => candidate.filename === body.path), `comment on a file outside the PR: ${body.path}`);
+        const comment = addReviewComment(number, { body: body.body, path: body.path, subject_type: 'file', commit_id: body.commit_id });
+        return output(comment);
+      }
       if (method === 'POST' && suffix === '/reviews') {
         assert.equal(body.event, 'COMMENT', 'a review may only be a COMMENT');
         assert.equal(body.commit_id, pull.head.sha, 'review must target the PR head');
@@ -164,12 +174,11 @@ function serve() {
           assert.equal(typeof item.body, 'string');
           const file = files.find(candidate => candidate.filename === item.path);
           assert.ok(file, `comment on a file outside the PR: ${item.path}`);
-          if (item.subject_type === 'file') assert.equal(item.line, undefined);
-          else {
-            assert.equal(item.side, 'RIGHT');
-            assert.ok(visibleLines(file.patch).has(item.line), `line ${item.line} of ${item.path} is not in the diff`);
-            if (item.start_line !== undefined) assert.ok(visibleLines(file.patch).has(item.start_line), 'start_line is not in the diff');
-          }
+          // The batch endpoint has no subject_type: a comment needs a line (or position) in the diff.
+          assert.equal(item.subject_type, undefined, 'a review comment on a file is not supported by POST /pulls/N/reviews');
+          assert.equal(item.side, 'RIGHT');
+          assert.ok(visibleLines(file.patch).has(item.line), `line ${item.line} of ${item.path} is not in the diff`);
+          if (item.start_line !== undefined) assert.ok(visibleLines(file.patch).has(item.start_line), 'start_line is not in the diff');
           addReviewComment(number, { ...item, pull_request_review_id: review.id });
         }
         (state.reviews[number] ||= []).push(review);

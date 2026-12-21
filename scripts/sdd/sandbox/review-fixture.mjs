@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { sandbox, ok, pullRequest } from './index.mjs';
+import { reviewersFor } from '../review-core.mjs';
 
 export const branch = 'feat/00027-technical-fixture-27';
 export const dir = 'specs/00027-technical-fixture-27';
@@ -72,4 +73,8 @@ export const proposal = (reviewer, changes = {}) => ({
   location: { path: `${dir}/spec.md`, section: 'Escopo' }, quote: 'O comando revisa a spec.',
   evidence: 'Não diz o que é revisado.', suggestion: 'Listar os itens revisados.', preExisting: false, ...changes,
 });
+// The reviewers a recorded round of this stage and risk must list as having run.
+export const ranReviewers = (stage, risk = 'high', rawFindings = 0) => reviewersFor(stage.startsWith('task-') ? 'task' : stage, risk)
+  .map(id => ({ id, ran: true, independent: true, rawFindings: id === 'general' ? rawFindings : 0, droppedByVerifier: 0, durationMs: 5 }));
+
 export { ok };

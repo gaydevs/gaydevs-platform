@@ -7,9 +7,10 @@ import path from 'node:path';
 import { main } from './core.mjs';
 import { blocksAsHuman, deriveFindings, isBlocking, loadRecords, validateRecord } from './review-core.mjs';
 import {
-  dataMarker, editComment, findingMarker, place, postComment, postReview, prFiles, readMarked, readPr, replyToThread,
+  dataMarker, editComment, findingMarker, place, postComment, postFileComment, postReview, prFiles, readMarked, readPr, replyToThread,
   resolveThread, summaryMarker,
 } from './review-github.mjs';
+import { remoteRecords } from './review-remote.mjs';
 import { reviewTarget } from './review-scope.mjs';
 
 function parseArguments(args) {
@@ -45,6 +46,9 @@ function findingBody(finding) {
     dataMarker(finding),
   ].join('\n');
 }
+// Marks the reply of one finding in its thread, so a run that is repeated after a failure
+// does not answer twice.
+const replyMarker = (id, state) => `<!-- sdd-review:reply ${id} ${state} -->`;
 const where = location => location.startLine ? `${safe(location.path)}:${location.startLine}${location.endLine !== location.startLine ? `-${location.endLine}` : ''}` : `${safe(location.path)}${location.section ? ` (${safe(location.section)})` : ''}`;
 
 main(() => {
@@ -64,25 +68,31 @@ main(() => {
 
   const files = prFiles(number);
   const marked = readMarked(number);
+  // The registry whose decisions this publication uses must be the one of the recorded round:
+  // the checkout's own for a versioned round (and only if it is still that spec's), the PR
+  // head's for a round recorded off the PR's branch.
   const target = manifest.record ? reviewTarget({ required: true }) : null;
-  const { records } = target ? loadRecords(target.reviews) : { records: [] };
+  if (target && target.id !== manifest.spec) throw new Error(`A rodada é da spec ${manifest.spec}, mas a branch atual é da spec ${target.id}.`);
+  const records = target ? loadRecords(target.reviews).records : remoteRecords(pr, files);
   const derived = deriveFindings(records).findings;
 
   // 1. New findings: a comment on the line, on the file, or an item of the summary.
   const fresh = recorded.findings.filter(finding => !marked.found.has(finding.fingerprint));
   const comments = [];
+  const fileComments = [];
   const summaryItems = new Map();
   for (const [id, item] of marked.found) if (item.kind === 'summary' && item.finding) summaryItems.set(id, { ...item.finding, fingerprint: id });
   for (const finding of fresh) {
     const spot = place(finding, files);
     if (spot.kind === 'summary') { summaryItems.set(finding.fingerprint, finding); continue; }
-    comments.push(spot.kind === 'line'
-      ? { path: spot.path, line: spot.line, side: 'RIGHT', ...(spot.startLine && { start_line: spot.startLine, start_side: 'RIGHT' }), body: findingBody(finding) }
-      : { path: spot.path, subject_type: 'file', body: findingBody(finding) });
+    if (spot.kind === 'line') comments.push({ path: spot.path, line: spot.line, side: 'RIGHT', ...(spot.startLine && { start_line: spot.startLine, start_side: 'RIGHT' }), body: findingBody(finding) });
+    else fileComments.push({ path: spot.path, body: findingBody(finding) });
   }
   if (comments.length) {
     postReview(number, { commitId: manifest.scope.headSha, body: `Revisão do \`/sdd-review\`: ${comments.length} ${comments.length === 1 ? 'comentário' : 'comentários'}.`, comments });
   }
+  // A comment on a whole file is not accepted inside a review: it is posted on its own.
+  for (const comment of fileComments) postFileComment(number, { commitId: manifest.scope.headSha, ...comment });
 
   // 2. Threads of low and medium findings the registry shows as fixed or dismissed by the
   // agent. A high or security finding is never resolved here: only a gdev does that.
@@ -90,7 +100,8 @@ main(() => {
   const resolved = [];
   for (const [id, item] of marked.found) {
     const entry = derived.get(id);
-    if (!item.thread || item.resolved || !entry || blocksAsHuman(entry.finding)) continue;
+    // Only a versioned round answers and resolves threads: the decision is the branch owner's.
+    if (!manifest.record || !item.thread || item.resolved || !entry || blocksAsHuman(entry.finding)) continue;
     let reply;
     if (entry.state === 'fixed') {
       const round = records.filter(record => record.schema === 'sdd-review/round@1' && record.verifications.some(v => v.fingerprint === id && v.result === 'fixed')).at(-1);
@@ -99,18 +110,26 @@ main(() => {
       const decision = decisions.filter(record => record.actor === 'agent' && record.outcome === 'dismissed' && record.fingerprints.includes(id)).at(-1);
       reply = `Recusado pelo agente (${pad(decision.sequence)}): ${safe(decision.reason)}`;
     } else continue;
-    // Resolve first: if the reply then fails, the next run does not answer twice.
+    // Reply first, then resolve: if one of them fails, the next run finds the thread still open
+    // and finishes it. The marker (from whoever wrote the finding) says the reply is already there.
+    const marker = replyMarker(id, entry.state);
+    const thread = marked.threads.find(candidate => candidate.id === item.thread);
+    const author = thread?.comments.nodes[0]?.author?.login;
+    const replied = Boolean(author) && thread.comments.nodes.some(comment => comment.author?.login === author && String(comment.body).includes(marker));
+    if (!replied) replyToThread(item.thread, `${reply}\n\n${marker}`);
     resolveThread(item.thread);
-    replyToThread(item.thread, reply);
     resolved.push(id);
   }
 
   // 3. The single summary comment, created or edited in place.
-  const open = target
-    ? [...derived.values()].filter(entry => entry.state === 'open').map(entry => entry.finding)
-    : [...marked.found.values()].filter(item => item.finding && !item.resolved).map(item => ({ ...item.finding, fingerprint: item.fingerprint }))
-      .concat(fresh.filter(finding => !marked.found.has(finding.fingerprint)));
-  const kept = [...summaryItems.values()].filter(finding => !target || derived.get(finding.fingerprint)?.state === 'open' || !derived.has(finding.fingerprint));
+  // Open means open in the registry, plus what the PR carries or this round found that the
+  // registry does not know yet.
+  const openById = new Map();
+  for (const entry of derived.values()) if (entry.state === 'open') openById.set(entry.finding.fingerprint, entry.finding);
+  for (const item of marked.found.values()) if (item.finding && !item.resolved && !derived.has(item.fingerprint)) openById.set(item.fingerprint, { ...item.finding, fingerprint: item.fingerprint });
+  for (const finding of fresh) if (!derived.has(finding.fingerprint)) openById.set(finding.fingerprint, finding);
+  const open = [...openById.values()];
+  const kept = [...summaryItems.values()].filter(finding => derived.get(finding.fingerprint)?.state === 'open' || !derived.has(finding.fingerprint));
   const gdev = records.filter(record => (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev') || record.schema === 'sdd-review/waiver@1');
   const body = [
     summaryMarker({ headSha: manifest.scope.headSha, patchHash: manifest.scope.patchHash }),
@@ -137,6 +156,6 @@ main(() => {
   else if (marked.summary.body !== body) { editComment(marked.summary.id, body); summary = 'resumo editado'; }
 
   console.log([
-    `PR #${number}: ${comments.length} ${comments.length === 1 ? 'comentário publicado' : 'comentários publicados'} (${comments.filter(item => item.subject_type !== 'file').length} em linha, ${comments.filter(item => item.subject_type === 'file').length} em arquivo), ${fresh.length - comments.length} no resumo, ${resolved.length} ${resolved.length === 1 ? 'thread resolvida' : 'threads resolvidas'}; ${summary}.`,
+    `PR #${number}: ${comments.length + fileComments.length} ${comments.length + fileComments.length === 1 ? 'comentário publicado' : 'comentários publicados'} (${comments.length} em linha, ${fileComments.length} em arquivo), ${fresh.length - comments.length - fileComments.length} no resumo, ${resolved.length} ${resolved.length === 1 ? 'thread resolvida' : 'threads resolvidas'}; ${summary}.`,
   ].join('\n'));
 });

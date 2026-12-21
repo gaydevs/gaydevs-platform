@@ -15,8 +15,9 @@ A sandbox passa a cobrir, com Git real, gh simulado e rede bloqueada:
 | Mesmo achado em duas rodadas, com o código movido | a segunda rodada não o reporta (mesma impressão digital) |
 | Achado médio recusado pelo agente | `review-decide` aceita e a próxima rodada não o reporta |
 | Achado alto recusado sem `--gdev` | `review-decide` recusa |
-| Quarta rodada com achado aberto e sem decisão de gdev | `review-record` recusa |
-| Quarta rodada sem achado aberto | `review-record` grava |
+| Décima rodada com achado bloqueante aberto e sem decisão de gdev | `review-record` grava (o limite é de 10 rodadas) |
+| Rodada seguinte à décima, com achado bloqueante ainda aberto e sem decisão de gdev | `review-record` recusa |
+| Rodada seguinte à décima, sem achado bloqueante aberto | `review-record` grava |
 | Correção confirmada pela rodada seguinte | estado `fixed` |
 | Spec editada só em `Estado:`, aprovação ou caixas | revisão continua atual |
 | Spec editada no corpo | revisão vencida (aviso) |
@@ -38,7 +39,7 @@ A sandbox passa a cobrir, com Git real, gh simulado e rede bloqueada:
 ## Estatísticas dos registros (`jq`)
 
 Os registros em `specs/NNNNN-*/reviews/` já trazem as métricas por revisor; não há relatório agregado. Exemplos,
-na raiz do repositório (o filtro `select` ignora decisões e dispensas):
+na raiz do repositório. O caminho `specs/00031-criar-…/reviews/` é o desta spec: em outra feature, troque `00031-criar-…` pela pasta da spec dela (o filtro `select` ignora decisões e dispensas):
 
 ```sh
 # Funil e custo por revisor, somando todas as rodadas da spec
@@ -47,18 +48,18 @@ jq -s '[.[] | select(.schema == "sdd-review/round@1") | .reviewers[]]
       brutos: (map(.rawFindings) | add), triagem: (map(.droppedByTriage // 0) | add),
       verifier: (map(.droppedByVerifier) | add), trecho: (map(.droppedByQuote // 0) | add),
       duplicados: (map(.duplicates // 0) | add), ms: (map(.durationMs) | add),
-      tokens: (map(.tokens // 0) | add) })' specs/NNNNN-*/reviews/*.json
+      tokens: (map(.tokens // 0) | add) })' specs/00031-*/reviews/*.json
 
 # Tempo, tokens e achados por agente, modelo e esforço (autodeclarados)
 jq -s '[.[] | select(.schema == "sdd-review/round@1") | .reviewers[]]
   | group_by([.agent, .model, .effort])
   | map({ agent: .[0].agent, model: .[0].model, effort: .[0].effort, execucoes: length,
       ms: (map(.durationMs) | add), tokens: (map(.tokens // 0) | add),
-      brutos: (map(.rawFindings) | add) })' specs/NNNNN-*/reviews/*.json
+      brutos: (map(.rawFindings) | add) })' specs/00031-*/reviews/*.json
 
 # Achados novos que cada rodada gravou
 jq -s '[.[] | select(.schema == "sdd-review/round@1") | { stage, round, novos: (.findings | length) }]' \
-  specs/NNNNN-*/reviews/*.json
+  specs/00031-*/reviews/*.json
 ```
 
 `agent`, `model` e `effort` só aparecem quando o orquestrador os informou; sem eles, o grupo aparece como `null`.
@@ -72,12 +73,14 @@ Os exemplos foram executados com `jq` sobre registros de teste.
 2. Repetir com o Codex (`$sdd-review --branch`) e conferir que o registro tem o
    mesmo formato.
 3. Abrir o PR e rodar `/sdd-review --pr N`: comentários com marcador, resumo
-   único com `bootstrap: true`. Rodar de novo sem push e conferir que nada é
+   único com `bootstrap: true`. Rodar de novo sem push, com `--full` (sem ele o
+   segundo comando para em "Não há commits novos"), e conferir que nada é
    repostado.
 4. Recusar um achado baixo com justificativa e conferir a resposta e a thread
    resolvida.
 5. Rodar `node scripts/sdd/review-check.mjs` e `node scripts/sdd/pr-check.mjs N`.
-   A spec 00031 não tem a marcação, então deve aparecer isenta (D7).
+   A spec 00031 tem `SDD review: v1`, então as revisões dela são avaliadas (não há
+   isenção, D7): o resultado mostra o estado de cada etapa e os bloqueios, se houver.
 
 ## Pré-checagem e proteção (fim da implantação)
 

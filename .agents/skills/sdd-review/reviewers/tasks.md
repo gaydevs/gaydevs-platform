@@ -33,7 +33,7 @@ Grave `raw/tasks.json` (JSON UTF-8, sem comentários) com exatamente:
       "severity": "low | medium | high",
       "category": "tasks",
       "title": "uma linha",
-      "location": { "path": "specs/NNNNN-.../spec.md", "section": "título da seção" },
+      "location": { "path": "specs/NNNNN-.../tasks.md", "section": "título da seção" },
       "quote": "trecho copiado literalmente do material revisado",
       "evidence": "por que isto é um problema",
       "suggestion": "correção sugerida (pode ser texto vazio)",
@@ -44,6 +44,7 @@ Grave `raw/tasks.json` (JSON UTF-8, sem comentários) com exatamente:
 ```
 
 - `durationMs`: escreva `0`. O orquestrador substitui pelo tempo medido e acrescenta `tokens`, `agent`, `model` e `effort`, se souber.
+- `location.path` é o documento que contém o `quote` (por exemplo, `tasks.md` para uma task sem teste, `plan.md` para uma decisão do plan). O script descarta o achado cujo `quote` não está nesse arquivo.
 - Não escreva `fingerprint` nem `reviewer` dentro dos achados: o script calcula a impressão digital.
 - `quote` é obrigatório e literal. O script confere o trecho no conteúdo revisado e **descarta** o achado
   que não bater. Copie poucas linhas, as que mostram o problema.

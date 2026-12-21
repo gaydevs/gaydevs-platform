@@ -39,6 +39,34 @@ test('review-run monta raw/ e verified.json e grava a rodada, com tempos, tokens
   assert.equal(round.dropped[0].by, 'verifier');
 });
 
+test('review-run: dois revisores com o mesmo trecho mantêm o revisor informado; sem ele a rodada é recusada', t => {
+  const s = setup(t);
+  const first = proposal('spec-fidelity');
+  const second = { ...proposal('spec-quality'), location: first.location, quote: first.quote };
+  const manifest = prepare(s, [first, second], { verifier: { findings: [{ ...second, reviewer: 'spec-quality' }], dropped: [], verifications: [] } });
+  const ok = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(JSON.parse(s.read(path.relative(s.repo, path.join(manifest.runDir, 'verified.json')))).findings[0].reviewer, 'spec-quality');
+  const again = prepare(s, [first, second], { verifier: { findings: [{ ...second, reviewer: 'plan' }], dropped: [], verifications: [] } });
+  const refused = s.cli('review-run', ['--run', again.runDir, '--assemble-only']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /mais de um revisor/);
+});
+
+test('review-run: verifier ou triage sem a lista de achados não valem como resposta vazia', t => {
+  const s = setup(t);
+  const noFindings = prepare(s, [], { verifier: { dropped: [], verifications: [] } });
+  const first = s.cli('review-run', ['--run', noFindings.runDir, '--assemble-only']);
+  assert.equal(first.status, 1);
+  assert.match(first.stderr, /verifier\.findings/);
+  const noTriage = prepare(s, [], { triage: { dropped: [] } });
+  const second = s.cli('review-run', ['--run', noTriage.runDir, '--assemble-only']);
+  assert.equal(second.status, 1);
+  assert.match(second.stderr, /triage\.findings/);
+  const explicit = prepare(s, [], { triage: { findings: [] }, verifier: { findings: [] } });
+  assert.equal(s.cli('review-run', ['--run', explicit.runDir, '--assemble-only']).status, 0);
+});
+
 test('review-run: o descarte do triage vem marcado como do triage', t => {
   const s = setup(t);
   const manifest = prepare(s, [], { triage: { findings: [], dropped: [{ reviewer: 'spec-quality', title: 'Ruído', reason: 'duplicado' }] }, verifier: { findings: [], dropped: [], verifications: [] } });

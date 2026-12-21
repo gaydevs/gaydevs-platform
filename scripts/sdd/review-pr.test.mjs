@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setup, dir, appFile, appText } from './sandbox/review-fixture.mjs';
@@ -35,9 +35,15 @@ test('review-pr: comentário de linha, de arquivo e item do resumo, numa review 
   assert.equal(reviews.length, 1);
   assert.equal(reviews[0].body.event, 'COMMENT');
   assert.equal(reviews[0].body.commit_id, 'head-101');
-  const [line, file] = reviews[0].body.comments;
+  assert.equal(reviews[0].body.comments.length, 1, 'a comment on a file does not go in the review batch');
+  const [line] = reviews[0].body.comments;
   assert.deepEqual({ path: line.path, line: line.line, side: line.side }, { path: 'src/app.mjs', line: 2, side: 'RIGHT' });
+  const fileCalls = writes(s).filter(call => call.endpoint === `${repo}/pulls/101/comments`);
+  assert.equal(fileCalls.length, 1);
+  const file = fileCalls[0].body;
   assert.equal(file.subject_type, 'file');
+  assert.equal(file.commit_id, 'head-101');
+  assert.equal(file.line, undefined);
   const record = sequence(s, '001-pr-r1');
   const ids = Object.fromEntries(record.findings.map(finding => [finding.title, finding.fingerprint]));
   assert.match(line.body, new RegExp(`<!-- sdd-review:finding ${ids['Comparação frouxa']} -->`));
@@ -133,7 +139,7 @@ test('review-pr: resolve a thread do achado baixo ou médio corrigido ou recusad
   assert.match(output, /2 threads resolvidas/);
   const calls = writes(s).slice(before).filter(call => call.endpoint === 'graphql');
   const queries = calls.map(call => call.body.query.match(/(addPullRequestReviewThreadReply|resolveReviewThread)/)?.[1]);
-  assert.deepEqual(queries, ['resolveReviewThread', 'addPullRequestReviewThreadReply', 'resolveReviewThread', 'addPullRequestReviewThreadReply']);
+  assert.deepEqual(queries, ['addPullRequestReviewThreadReply', 'resolveReviewThread', 'addPullRequestReviewThreadReply', 'resolveReviewThread'], 'responde antes de resolver');
   const replies = calls.filter(call => call.body.variables.body).map(call => call.body.variables.body);
   assert.ok(replies.some(body => /Corrigido: a rodada 003/.test(body)));
   assert.ok(replies.some(body => /Recusado pelo agente \(002\): Nome é intencional\./.test(body)));
@@ -142,6 +148,36 @@ test('review-pr: resolve a thread do achado baixo ou médio corrigido ou recusad
   assert.equal(byPath(true), 2);
   const security = threads.find(thread => s.state().reviewComments[101].find(item => item.id === thread.comments[0]).body.includes(id('Segredo')));
   assert.equal(security.isResolved, false, 'o achado de segurança só um gdev resolve');
+});
+
+test('review-pr: se a thread não foi resolvida depois da resposta, a rodada seguinte só resolve, sem responder de novo', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs')] });
+  const id = sequence(s, '001-pr-r1').findings[0].fingerprint;
+  publish(s, { verifications: [{ fingerprint: id, result: 'fixed' }] }, ['101', '--full']);
+  const replies = () => writes(s).filter(call => call.endpoint === 'graphql' && /addPullRequestReviewThreadReply/.test(call.body.query)).length;
+  assert.equal(replies(), 1);
+  // The resolve call failed after the reply: the thread is open again, with the reply on it.
+  s.change(state => { for (const thread of state.threads[101]) thread.isResolved = false; });
+  const { output } = publish(s, {}, ['101', '--full']);
+  assert.equal(replies(), 1, 'a resposta com o marcador já está na thread');
+  assert.match(output, /1 thread resolvida/);
+  assert.ok(s.state().threads[101].every(thread => thread.isResolved));
+});
+
+test('review-pr: a rodada de outra spec não é publicada com o registro da branch atual', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const { manifest } = s.round('--pr', { findings: [code('bugs')] }, ['101']);
+  const file = path.join(manifest.runDir, 'manifest.json');
+  const changed = JSON.parse(readFileSync(file, 'utf8'));
+  changed.spec = '00099';
+  writeFileSync(file, JSON.stringify(changed));
+  const result = s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /spec 00099/);
+  assert.equal(writes(s).length, 0);
 });
 
 test('review-pr: comentários de quem não é do repositório não valem como marcador nem como resumo', t => {
@@ -202,6 +238,30 @@ test('review-pr: a rodada fora da branch do PR não é versionada e a seguinte i
   assert.deepEqual(record.findings.map(finding => finding.prComment.kind).sort(), ['line', 'summary']);
 });
 
+test('review-pr: achado bloqueante de thread resolvida antes da adoção é incorporado; o baixo resolvido não', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  const lowLine = code('tests', { severity: 'low', category: 'quality', title: 'Nome', location: { path: 'src/app.mjs', startLine: 3, endLine: 3 }, quote: 'export const c = 3;' });
+  publish(s, { findings: [code('bugs'), lowLine] });
+  s.change(state => { for (const thread of state.threads[101]) thread.isResolved = true; });
+  s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; });
+  publish(s, { findings: [] }, ['101', '--full']);
+  const titles = sequence(s, '001-pr-r1').findings.map(finding => finding.title);
+  assert.deepEqual(titles, ['Comparação frouxa'], 'o médio resolvido continua contando; o baixo resolvido é histórico');
+});
+
+test('review-pr: achado corrigido no registro que volta é gravado de novo, mesmo com o comentário antigo no PR', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs')] });
+  const id = sequence(s, '001-pr-r1').findings[0].fingerprint;
+  publish(s, { verifications: [{ fingerprint: id, result: 'fixed' }] }, ['101', '--full']);
+  publish(s, { findings: [code('bugs')] }, ['101', '--full']);
+  const records = s.reviews().filter(name => name.includes('-pr-r'));
+  const last = s.reviewJson(records.at(-1));
+  assert.deepEqual(last.findings.map(finding => finding.fingerprint), [id]);
+});
+
 test('review-pr: marcador forjado com impressão digital que não bate com o conteúdo não é incorporado', t => {
   const s = setup(t);
   s.pull({ headRef: 'outra/branch', contents });
@@ -223,6 +283,7 @@ test('review-pr: só escreve por endpoints de comentário, review COMMENT e thre
   publish(s, { verifications: [{ fingerprint: round.findings[0].fingerprint, result: 'fixed' }] }, ['101', '--full']);
   const allowed = [
     call => call.method === 'POST' && call.endpoint === `${repo}/pulls/101/reviews` && call.body.event === 'COMMENT',
+    call => call.method === 'POST' && call.endpoint === `${repo}/pulls/101/comments` && call.body.subject_type === 'file',
     call => call.method === 'POST' && call.endpoint === `${repo}/issues/101/comments`,
     call => call.method === 'PATCH' && /^repos\/gaydevs\/gaydevs-platform\/issues\/comments\/\d+$/.test(call.endpoint),
     call => call.endpoint === 'graphql' && /^mutation\(\$thread: ID!/.test(call.body.query)

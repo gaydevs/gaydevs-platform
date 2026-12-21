@@ -207,6 +207,8 @@ export function loadPullRequest(number, { full = false } = {}) {
     } catch (error) {
       note = `Revisão incremental indisponível (${error.message}); o PR inteiro será revisado.`;
       incrementalFrom = null;
+      // The comparison subset may already have replaced the list: the whole PR is back in.
+      reviewed = files;
     }
   }
   const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patchHash(files), incrementalFrom };
@@ -226,6 +228,11 @@ export function currentPullRequestScope(number, incrementalFrom) {
 // ---- writes (the only ones the command makes) -------------------------------------
 export const postReview = (number, { commitId, body, comments }) => api(`repos/${repository}/pulls/${number}/reviews`, {
   method: 'POST', body: { commit_id: commitId, event: 'COMMENT', body, comments },
+});
+// The batch endpoint above only takes line comments (path plus line); a comment on a whole
+// file is a separate review comment with subject_type "file".
+export const postFileComment = (number, { commitId, path, body }) => api(`repos/${repository}/pulls/${number}/comments`, {
+  method: 'POST', body: { commit_id: commitId, path, subject_type: 'file', body },
 });
 export const postComment = (number, body) => api(`repos/${repository}/issues/${number}/comments`, { method: 'POST', body: { body } });
 export const editComment = (id, body) => api(`repos/${repository}/issues/comments/${id}`, { method: 'PATCH', body: { body } });

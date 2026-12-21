@@ -181,9 +181,13 @@ apenas branch e PR.
 - **Gatilhos:** `--spec`, `--plan` e `--tasks` ao fim de cada artefato, `--task ID`,
   `--branch` antes do PR e `--pr` depois do PR e a cada push.
 - **Modelo de confiança:** a IA propõe achados; os scripts calculam impressões
-  digitais, conferem as citações, aplicam o critério de parada (só alto, médio e segurança bloqueiam) e gravam os registros. Os
-  prompts dos revisores vêm de `origin/develop`, para que a mudança em revisão não
-  afrouxe a própria revisão. Comentários do PR só valem como marcador se forem de
+  digitais, conferem as citações, aplicam o critério de parada (só alto, médio e segurança bloqueiam) e gravam os registros. Em
+  `--branch` e `--pr`, os prompts dos revisores vêm de `origin/develop`, para que a
+  mudança em revisão não afrouxe a própria revisão. Exceção de bootstrap: se o
+  prompt ainda não existe em `develop`, a rodada usa o da branch e se marca
+  `bootstrap` (no registro e no resumo do PR). Em `--spec`, `--plan`, `--tasks`,
+  `--task` e `--staged`, os prompts vêm sempre da árvore de trabalho, sem essa
+  proteção. Comentários do PR só valem como marcador se forem de
   OWNER, MEMBER ou COLLABORATOR.
 - **Decisões:** o agente recusa achados baixos e médios; achados altos ou de
   segurança, risco aceito, redução de risco e dispensa são sempre de um gdev.

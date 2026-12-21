@@ -5,7 +5,7 @@ entradas reais e adversas.
 
 Procure: erro de lógica, condição invertida, off-by-one, estado compartilhado, corrida, exceção engolida,
 recurso não liberado, tipo ou unidade errados, regressão de comportamento existente, falha de compatibilidade
-com os chamadores. Siga os chamadores e os testes fora do trecho alterado quando isso decidir se é um bug.
+com os chamadores. Siga os chamadores e os testes fora do trecho alterado quando isso decidir se é um bug. Em `--pr`, o `HEAD` local pode não ser o do PR: leia esses arquivos em `headSha` (veja o Escopo), com `git show <headSha>:caminho`.
 
 Um achado precisa dizer **qual entrada** produz **qual resultado errado**. Sem isso, não o reporte.
 

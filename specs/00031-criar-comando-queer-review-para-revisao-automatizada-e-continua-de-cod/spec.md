@@ -134,7 +134,10 @@ Cada achado tem, no mínimo:
 - Um achado só passa a "corrigido" quando a rodada seguinte confirma que o
   problema não existe mais. A declaração do agente, sozinha, não basta.
 - Só bloqueiam a etapa os achados altos, médios ou de segurança abertos. Achado
-  baixo é informativo: fica registrado e visível, mas não bloqueia. Não há teto
+  baixo é informativo: fica registrado e visível, mas não bloqueia o gate de CI
+  (`review-check` e `pr-check`). A thread dele no PR, porém, segue a regra de
+  `develop` de resolver as conversas antes do merge: o agente a recusa com
+  justificativa e a resolve, ou um gdev a resolve. Não há teto
   fixo de rodadas; um teto alto (10 rodadas com achado bloqueante aberto) existe
   só como válvula de custo e, ao ser atingido, o agente para e pede a decisão de
   um gdev. Depois de uma decisão ou dispensa de gdev, a contagem recomeça.

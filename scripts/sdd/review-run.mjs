@@ -30,6 +30,12 @@ const list = (value, label) => {
   if (!Array.isArray(value)) throw new Error(`meta.json: ${label} deve ser lista`);
   return value;
 };
+// The findings a stage kept must be written down, even when none: a missing field is an
+// answer that was not given, not an empty one.
+const answered = (value, label) => {
+  if (!Array.isArray(value)) throw new Error(`meta.json: ${label} deve ser a lista de achados mantidos (use [] se nenhum).`);
+  return value;
+};
 
 export function assemble(run) {
   const manifest = readJson(path.join(run, 'manifest.json'), 'manifest.json');
@@ -51,19 +57,29 @@ export function assemble(run) {
   }
 
   // The verifier may rename the reviewer of a finding; the origin is the raw output that proposed it.
+  // Two reviewers can propose the same passage: the informed reviewer stays when it is one of them.
   const origin = new Map();
   for (const id of proposing) {
-    for (const item of raw.get(id).findings) origin.set(`${item.location.path}\n${normalizeQuote(item.quote)}`, id);
+    for (const item of raw.get(id).findings) {
+      const key = `${item.location.path}\n${normalizeQuote(item.quote)}`;
+      origin.set(key, [...(origin.get(key) ?? []), id]);
+    }
   }
   const triage = meta.triage;
   const verifier = meta.verifier;
   if (manifest.reviewers.includes('triage') && !triage) throw new Error('meta.json: falta a resposta do triage.');
   if (manifest.reviewers.includes('verifier') && !verifier) throw new Error('meta.json: falta a resposta do verifier.');
-  const kept = verifier ? list(verifier.findings, 'verifier.findings')
-    : triage ? list(triage.findings, 'triage.findings')
+  if (triage) answered(triage.findings, 'triage.findings');
+  const kept = verifier ? answered(verifier.findings, 'verifier.findings')
+    : triage ? triage.findings
       : proposing.flatMap(id => raw.get(id).findings.map(item => ({ ...item, reviewer: id })));
   const findings = kept.map(item => {
-    const reviewer = origin.get(`${item.location?.path}\n${normalizeQuote(item.quote ?? '')}`) ?? item.reviewer;
+    const candidates = origin.get(`${item.location?.path}\n${normalizeQuote(item.quote ?? '')}`) ?? [];
+    let reviewer = item.reviewer;
+    if (candidates.length === 1) [reviewer] = candidates;
+    else if (candidates.length > 1 && !candidates.includes(reviewer)) {
+      throw new Error(`meta.json: o achado "${item.title}" foi proposto por mais de um revisor (${candidates.join(', ')}); informe um deles em reviewer.`);
+    }
     if (!reviewer) throw new Error(`meta.json: achado sem revisor de origem: ${item.title}`);
     return { ...item, reviewer };
   });

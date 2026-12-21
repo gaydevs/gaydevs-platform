@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, dir, specText, ok } from './sandbox/review-fixture.mjs';
+import { setup, dir, specText, ok, ranReviewers } from './sandbox/review-fixture.mjs';
 
 const roundFor = (sequence, stage, scope) => ({
   schema: 'sdd-review/round@1', sequence, stage, round: 1, createdAt: '2026-12-19T12:00:00Z', risk: 'high', scope,
-  reviewers: [{ id: 'general', ran: true, independent: true, rawFindings: 0, droppedByVerifier: 0, durationMs: 5 }],
+  reviewers: ranReviewers(stage),
   independence: 'isolated', bootstrap: false, touchesReviewer: false, checks: {}, findings: [], verifications: [], dropped: [],
 });
 const waiverFor = (sequence, stage, kind, coversScope) => ({
@@ -65,6 +65,28 @@ test('review-check: revisão da branch vence com código novo, mas não com regi
   assert.deepEqual(s.report(['--stage', 'pr']).stages, { branch: 'stale' });
 });
 
+test('review-check: caixa de task, Estado: e aprovação não vencem a revisão da branch; texto da spec vence', t => {
+  const s = setup(t, { risk: 'Low' });
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('code', 'src/app.mjs');
+  const { current } = s.report(['--stage', 'pr']);
+  s.record('001-branch-r1.json', roundFor(1, 'branch', { baseCommit: 'base', headCommit: 'head', diffHash: current.branch }));
+  s.commit('record review', `${dir}/reviews`);
+  s.write(`${dir}/tasks.md`, '# Tasks\n\n- [x] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n');
+  s.write(`${dir}/spec.md`, specText({ risk: 'Low', estado: 'Estado: implementada.' }).replace('Pendente.', 'Aprovada por luvittor em 2026-12-19.'));
+  s.commit('admin edits', `${dir}/tasks.md`, `${dir}/spec.md`);
+  assert.deepEqual(s.report(['--stage', 'pr']).stages, { branch: 'ok' });
+  s.write(`${dir}/tasks.md`, '# Tasks\n\n- [x] T001 Criar o app.\n- [ ] T002 Ajustar o app com um novo requisito.\n');
+  s.commit('real tasks edit', `${dir}/tasks.md`);
+  assert.deepEqual(s.report(['--stage', 'pr']).stages, { branch: 'stale' });
+});
+
+test('review-check: spec sem a marcação e com Risk: N/A continua isenta (a linha só é lida em spec marcada)', t => {
+  const s = setup(t, { marker: false, risk: 'N/A' });
+  assert.match(ok(s.check(['--stage', 'pr'])), /isenta/);
+  assert.equal(s.report(['--stage', 'pr']).exempt, true);
+});
+
 test('review-check: dispensa de gdev cobre revisão faltante do escopo atual', t => {
   const s = setup(t);
   const { current } = s.report(['--stage', 'plan']);
@@ -109,7 +131,10 @@ test('review-check: código sem revisão de task gera só aviso em Medium e High
   assert.doesNotMatch(s.report(['--stage', 'pr']).warnings.join('\n'), /task:/);
   s.write(`${dir}/tasks.md`, '# Tasks\n\n- [x] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n');
   s.commit('mark T001', `${dir}/tasks.md`);
-  assert.match(s.report(['--stage', 'pr']).warnings.join('\n'), /task: alterações sem revisão de task/, 'marcar a task altera um arquivo da branch (só os registros em reviews/ ficam de fora)');
+  assert.doesNotMatch(s.report(['--stage', 'pr']).warnings.join('\n'), /task:/, 'marcar a caixa da task não é trabalho novo (REQ-033)');
+  s.write('src/app.mjs', 'export const value = 2;\n');
+  s.commit('T002 app', 'src/app.mjs');
+  assert.match(s.report(['--stage', 'pr']).warnings.join('\n'), /task: alterações sem revisão de task/, 'código novo restaura o aviso');
   assert.equal(s.round('--task', {}, ['T002']).result.status, 0);
   assert.doesNotMatch(s.report(['--stage', 'pr']).warnings.join('\n'), /task:/);
 });

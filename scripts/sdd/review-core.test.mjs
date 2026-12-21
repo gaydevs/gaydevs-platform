@@ -61,7 +61,7 @@ const goodFinding = (changes = {}) => ({
 const round = (sequence, stage, number, changes = {}) => ({
   schema: 'sdd-review/round@1', sequence, stage, round: number, createdAt: '2026-12-19T12:00:00Z', risk: 'high',
   scope: { artifact: stage, path: `specs/00027-fixture/${stage}.md`, contentHash: `hash-${stage}` },
-  reviewers: [{ id: 'general', ran: true, independent: true, rawFindings: 1, droppedByVerifier: 0, durationMs: 10 }],
+  reviewers: reviewersFor(stage.startsWith('task-') ? 'task' : stage, 'high').map(id => ({ id, ran: true, independent: true, rawFindings: id === 'general' ? 1 : 0, droppedByVerifier: 0, durationMs: 10 })),
   independence: 'isolated', bootstrap: false, touchesReviewer: false, checks: {},
   findings: [], verifications: [], dropped: [], ...changes,
 });
@@ -92,6 +92,11 @@ test('registros malformados são recusados com o motivo', () => {
     [decision(2, { actor: 'gdev', gdev: 'luvittor' }), /humanApproved/],
     [waiver(3, { humanApproved: false }), /humanApproved/],
     [waiver(3, { kind: 'forever' }), /kind/],
+    [decision(2, { outcome: 'accepted-risk' }), /accepted-risk|gdev/],
+    [waiver(3, { headCommit: 'XYZ' }), /headCommit/],
+    // A round must list every reviewer its stage and risk require, and each one must have run.
+    [round(1, 'spec', 1, { reviewers: [{ id: 'spec-fidelity', ran: true, independent: true, rawFindings: 0, droppedByVerifier: 0, durationMs: 1 }] }), /revisores exigidos que não rodaram/],
+    [round(1, 'spec', 1, { reviewers: reviewersFor('spec', 'high').map(id => ({ id, ran: id !== 'verifier', independent: true, rawFindings: 0, droppedByVerifier: 0, durationMs: 1 })) }), /verifier/],
     [null, /objeto/],
   ];
   for (const [record, pattern] of cases) assert.throws(() => validateRecord(record), pattern);
@@ -288,6 +293,13 @@ test('addedLines: linha adicionada que começa com "++ " não é cabeçalho de a
   const diff = 'diff --git a/doc.md b/doc.md\n--- a/doc.md\n+++ b/doc.md\n@@ -1,1 +1,3 @@\n texto\n+++ contador\n+linha seguinte\n';
   assert.deepEqual(addedLines(diff).get('doc.md'), ['++ contador', 'linha seguinte']);
   assert.equal(addedLines(diff).size, 1);
+});
+test('addedLines: nome de arquivo com acento ou espaço, citado pelo git, é decodificado', () => {
+  const diff = 'diff --git "a/docs/a\\303\\247\\303\\243o.md" "b/docs/a\\303\\247\\303\\243o.md"\n--- "a/docs/a\\303\\247\\303\\243o.md"\n+++ "b/docs/a\\303\\247\\303\\243o.md"\n@@ -1,1 +1,2 @@\n x\n+novo\n'
+    + 'diff --git a/com espaço.md b/com espaço.md\n--- a/com espaço.md\n+++ b/com espaço.md\t\n@@ -1,1 +1,2 @@\n x\n+outro\n';
+  const added = addedLines(diff);
+  assert.deepEqual(added.get('docs/ação.md'), ['novo']);
+  assert.deepEqual(added.get('com espaço.md'), ['outro']);
 });
 test('pré-existente: trecho que contém linha adicionada pela mudança não é pré-existente', () => {
   const diff = 'diff --git a/src/app.mjs b/src/app.mjs\n--- a/src/app.mjs\n+++ b/src/app.mjs\n@@ -1,2 +1,2 @@\n export const a = 1;\n-export const b = 2;\n+export const b = a == 2;\n';

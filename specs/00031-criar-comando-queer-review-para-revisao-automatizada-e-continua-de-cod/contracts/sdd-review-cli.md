@@ -126,8 +126,12 @@ não está aberto recusam a gravação inteira.
 - Grava `NNN-waiver.json`, cobrindo o escopo atual. Vale para `spec`, `plan`,
   `tasks` e `branch`. Para `pr`, use `--waive pr --pr N`: o `coversScope` é o
   `patchHash` do PR lido pela API, o mesmo valor que o `sdd-pr-check` compara.
-  No check remoto, a dispensa de `branch` vale quando é mais nova que a última
-  rodada de branch (o hash de diff do git não é reproduzível pela API).
+  A dispensa de `branch` grava também `headCommit` (o HEAD em que o gdev a deu).
+  No check remoto ela vale quando é mais nova que a última rodada de branch e só
+  enquanto, depois de `headCommit`, mudaram apenas registros de revisão e edições
+  administrativas dos documentos (caixas de task, `Estado:`, aprovação). Dispensa
+  sem `headCommit` não vale no check remoto, e código enviado depois dela volta a
+  exigir revisão (o hash de diff do git não é reproduzível pela API).
 - `missing` exige que a etapa não tenha rodada; `stale`, que a última rodada
   esteja vencida.
 
@@ -155,16 +159,21 @@ não está aberto recusam a gravação inteira.
 ### `review-pr.mjs --run DIR`
 
 - Requer PR aberto. Em PR fechado ou mergeado, não publica.
-- Publica uma review `event: COMMENT` com os comentários de linha ou de arquivo
-  (D6) dos achados novos. Achados fora do PR vão para o resumo.
+- Publica uma review `event: COMMENT` com os comentários de linha dos achados
+  novos. O comentário de arquivo (D6) vai à parte, um a um, em
+  `POST /pulls/N/comments` com `subject_type: "file"`, porque a review em lote não
+  o aceita. Achados fora do PR vão para o resumo.
 - Cria ou edita o comentário de resumo `<!-- sdd-review:summary -->`, com:
   - último commit e `patchHash` revisados;
   - achados abertos, incluindo os que só existem no resumo;
   - todas as decisões de gdev e dispensas;
   - avisos de `bootstrap` e de `touchesReviewer`.
 - Responde e resolve as threads de achados baixos e médios verificados como
-  corrigidos ou recusados pelo agente. Nunca resolve threads de achados altos ou
-  de segurança.
+  corrigidos ou recusados pelo agente, nesta ordem: a resposta leva o marcador
+  `<!-- sdd-review:reply ID estado -->`, de modo que uma rodada repetida depois de
+  uma falha só resolve, sem responder duas vezes. Só uma rodada versionada (na
+  branch do PR) responde e resolve. Nunca resolve threads de achados altos ou de
+  segurança.
 - Nunca aprova, pede mudanças, faz merge nem fecha PR.
 
 ## Integrações com scripts existentes

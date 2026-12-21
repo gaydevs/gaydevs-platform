@@ -90,6 +90,27 @@ test('review-scope: branchFiles e taskDiff cobrem a branch e deixam reviews/ de 
   assert.doesNotMatch(diff, /da rodada/);
 });
 
+test('review-scope: taskDiff mostra o que a branch fez, inclusive o que ela desfez, e nomes com acento', t => {
+  const s = setup(t);
+  s.write('src/a.mjs', 'export const a = 1;\n');
+  s.commit('add a', 'src/a.mjs');
+  const base = s.git('rev-parse', 'origin/develop');
+  s.write('src/ação.mjs', 'export const b = 1;\n');
+  s.commit('add b with accent', 'src/ação.mjs');
+  s.git('rm', '-q', '--', 'src/a.mjs');
+  s.git('commit', '-q', '-m', 'remove a');
+  const diff = call(s, `m.taskDiff(${JSON.stringify(base)})`);
+  assert.match(diff, /export const a = 1/, 'o que foi adicionado e depois removido aparece nos patches dos commits');
+  assert.match(diff, /export const b = 1/);
+  assert.match(diff, /a(ç|\\303\\247)(ã|\\303\\243)o\.mjs/, 'o arquivo com acento está no diff');
+});
+
+test('review-scope: spec sem marcação com Risk: N/A é isenta e não lança', t => {
+  const s = setup(t, { marker: false, risk: 'N/A' });
+  const target = call(s, 'm.reviewTarget({ required: true })');
+  assert.equal(target.marked, false);
+});
+
 test('review-scope: taskDiff vazio quando nada mudou desde a base', t => {
   const s = setup(t);
   s.write('src/app.mjs', 'export const value = 1;\n');
