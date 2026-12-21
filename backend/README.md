@@ -330,13 +330,30 @@ o proxy do Vite já aponta para `localhost:8000`.
   de desenvolvimento. Para a suíte em MySQL, siga a seção de teste isolado acima.
 - **Rede (HTTP):** as portas 8000 (API) e 5173 (frontend) ficam em todas as
   interfaces, sem HTTPS, então outros aparelhos da rede abrem
-  `http://<ip-ou-nome-da-máquina>:5173/gaydevs/platform/`. A página abre por IP, mas o login (cookie de sessão) exige o IP ou o nome em `LAN_HOSTS`.
-  Para abrir por **nome de máquina**, informe-o em `LAN_HOSTS`, separado por
-  vírgulas: `LAN_HOSTS=minha-maquina,192.168.0.10 docker compose up -d --build`.
-  A variável libera o nome no Vite (`allowedHosts`) e inclui cada host, com e sem
-  `:5173`, no `SANCTUM_STATEFUL_DOMAINS`, para o login por cookie funcionar. O
-  aparelho precisa resolver o nome (DNS ou mDNS); senão use o IP. O MySQL
+  `http://<ip-ou-nome-da-máquina>:5173/gaydevs/platform/`. **Por padrão, qualquer nome ou IP é
+  aceito** (Vite e login por cookie), sem configurar nada: `LAN_HOSTS` vazio libera
+  qualquer host neste ambiente de desenvolvimento. Isso desliga a proteção `allowedHosts` do Vite contra
+  DNS rebinding, e o Adminer do mesmo ambiente abre o SQLite sem senha: use só em rede de confiança
+  e com os dados fictícios do seed. Para **restringir** a hosts específicos, informe-os em `LAN_HOSTS`,
+  separados por vírgulas, de preferência no `.env` da raiz (veja "Configuração persistente" abaixo) ou em
+  `LAN_HOSTS=minha-maquina,192.168.0.10 docker compose up -d`; `LAN_HOSTS=*` volta a liberar tudo.
+  **`LAN_HOSTS` vale para todos os serviços do mesmo `up`:** define o `allowedHosts` do Vite
+  (serviço `frontend`) e os hosts, com e sem a `FRONTEND_PORT`, do `SANCTUM_STATEFUL_DOMAINS`
+  (serviço `app`; com a liberação geral entra `*:<FRONTEND_PORT>`). Com uma lista, recriar só um serviço
+  desalinha os dois lados (o frontend aceita o nome, mas o login falha com "Não foi possível iniciar uma
+  sessão segura", ou o inverso); depois de mudar `LAN_HOSTS`, rode `docker compose up -d` sem nomes de serviço.
+  Ao iniciar, o `app` registra em `docker compose logs app` o `SANCTUM_STATEFUL_DOMAINS` efetivo e o
+  modo (qualquer host ou lista); com uma lista, o Vite também aponta `LAN_HOSTS` na página de host bloqueado.
+  O aparelho precisa resolver o nome (DNS ou mDNS); senão use o IP. O MySQL
   continua só em `127.0.0.1`. Libere as portas 5173 e 8000 no firewall, se houver.
+- **Configuração persistente (`.env` da raiz):** copie `.env.example` para `.env` na raiz
+  (`cp .env.example .env`; ele não é versionado) e descomente o que precisar:
+  `COMPOSE_PROJECT_NAME`, `API_PORT`, `FRONTEND_PORT`, `MAILPIT_PORT`, `ADMINER_PORT`,
+  `LINKS_PORT`, `MYSQL_PORT`, `XDEBUG_PORT` e `LAN_HOSTS`. Assim `docker compose up -d`,
+  `exec` e `down` não repetem variáveis. O arquivo vale só para comandos rodados **na raiz**;
+  dentro de `backend/` o Compose lê o `backend/.env`, que é o do Laravel. Variáveis do shell ou da
+  linha de comando prevalecem sobre ele, e sem o arquivo valem os padrões de sempre
+  (`docker compose up` sem argumentos).
 - **Candidatura:** a tela `/gdevs/apply` só abre com um WhatsApp de suporte
   válido (`WHATSAPP_SUPPORT`, vazio no `.env.example`); o contêiner usa um número
   fictício (`+5511900000000`), que o `.env` pode substituir. Fora do Docker, defina
@@ -357,16 +374,43 @@ o proxy do Vite já aponta para `localhost:8000`.
   em Login, sem senha. MySQL (profile `mysql`): `http://localhost:8080/?server=mysql&username=gaydevs&db=gaydevs`,
   senha `gaydevs` (as credenciais descartáveis do compose). Aceita edição direta dos dados. Fica em todas as interfaces, como o resto do grupo, e o SQLite abre
   sem senha: use só em rede de confiança (decisão registrada na spec).
-- **Grupos paralelos (várias issues ao mesmo tempo):** cada pasta é um projeto Compose
-  isolado (o nome do projeto é o da pasta), então use um worktree por issue
-  (`git worktree add`) e portas diferentes: `API_PORT`, `FRONTEND_PORT`,
-  `MAILPIT_PORT`, `MYSQL_PORT`, `ADMINER_PORT`, `LINKS_PORT` e `XDEBUG_PORT`
-  (por exemplo `API_PORT=8001 FRONTEND_PORT=5174 MAILPIT_PORT=8026 ADMINER_PORT=8081
-  LINKS_PORT=8089 XDEBUG_PORT=9004 docker compose up -d`). Rodando de dentro de
-  `backend/`, todo worktree tem a pasta `backend` e o mesmo nome de projeto padrão:
-  defina um nome único (`COMPOSE_PROJECT_NAME=issue-39` ou `docker compose -p issue-39`)
-  e use o mesmo nos comandos `exec` e `down`. Em cada grupo, `LAN_HOSTS` usa a `FRONTEND_PORT` dele, e o
-  perfil do VS Code precisa da `XDEBUG_PORT` correspondente. Os comandos dos agentes
+- **Grupos paralelos (várias issues ao mesmo tempo):** quando a pasta indicada reúne vários
+  worktrees, cada trabalho novo começa em um worktree novo, criado da `origin/develop`
+  recém-baixada (`git fetch origin develop && git worktree add --detach ../issue-170 origin/develop`;
+  a branch da Issue nasce dentro dele com `from-issue.mjs --start`). Quando a pasta indicada é um
+  único worktree, pergunte antes se pode continuar nele: atualizá-lo e criar ou trocar de branch.
+  Cada pasta é um projeto Compose isolado (o nome do projeto é o da pasta), então cada worktree
+  usa portas diferentes: `API_PORT`, `FRONTEND_PORT`,
+  `MAILPIT_PORT`, `MYSQL_PORT`, `ADMINER_PORT`, `LINKS_PORT` e `XDEBUG_PORT`.
+  O jeito mais simples é um `.env` na raiz de cada worktree, com um nome de projeto único
+  e portas próprias (veja "Configuração persistente"):
+
+  ```sh
+  # .env (na raiz do worktree)
+  COMPOSE_PROJECT_NAME=issue-39
+  API_PORT=8001
+  FRONTEND_PORT=5174
+  MAILPIT_PORT=8026
+  ADMINER_PORT=8081
+  LINKS_PORT=8089
+  XDEBUG_PORT=9004
+  LAN_HOSTS=minha-maquina
+  ```
+
+  Depois, na raiz, `docker compose up -d`, `exec` e `down` valem sem argumentos. Sem `.env`, passe
+  as variáveis em **todo** comando (`API_PORT=8001 FRONTEND_PORT=5174 ... docker compose up -d`).
+  Rodando de dentro de `backend/`, todo worktree tem a pasta `backend` e o mesmo nome de projeto
+  padrão: defina um nome único (`COMPOSE_PROJECT_NAME=issue-39` ou `docker compose -p issue-39`) e
+  use o mesmo nos comandos `exec` e `down`. Em cada grupo, `LAN_HOSTS` usa a `FRONTEND_PORT` dele,
+  vale para todos os serviços (suba-os juntos) e o perfil do VS Code precisa da `XDEBUG_PORT`
+  correspondente. Para ver os grupos no ar, `docker compose ls`; o `docker ps` mostra os
+  contêineres prefixados pelo nome do projeto, e este comando os agrupa por projeto:
+
+  ```sh
+  docker ps --format '{{.Label "com.docker.compose.project"}}\t{{.Names}}\t{{.Status}}\t{{.Ports}}' | sort | column -t -s $'\t'
+  ```
+
+  Os comandos dos agentes
   (`docker compose exec app php artisan test`, `composer test`, `composer lint`) valem
   dentro do contêiner, sem PHP no host.
 - **Banco compartilhado:** o SQLite fica em `backend/database/database.sqlite`, no

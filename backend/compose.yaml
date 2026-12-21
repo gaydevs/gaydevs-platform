@@ -18,9 +18,11 @@ x-backend: &backend
   environment: &backend-env
     # Nomes e IPs da máquina usados para abrir o frontend pela rede, separados por vírgulas
     # (ex.: LAN_HOSTS=minha-maquina,192.168.0.10). Entram no SANCTUM_STATEFUL_DOMAINS, com a
-    # porta do frontend (FRONTEND_PORT).
+    # porta do frontend (FRONTEND_PORT). Vazio ou `*` aceita qualquer host (só desenvolvimento).
     LAN_HOSTS: ${LAN_HOSTS:-}
     FRONTEND_PORT: ${FRONTEND_PORT:-5173}
+    # Porta do Mailpit no host, só para o endereço informado no log do app.
+    MAILPIT_PORT: ${MAILPIT_PORT:-8025}
     # Caminho de um SQLite alternativo (dentro do contêiner); vazio usa database/database.sqlite.
     SQLITE_DATABASE: ${SQLITE_DATABASE:-}
     # O Xdebug conecta ao IDE nesta porta do host; mude para rodar grupos em paralelo.
