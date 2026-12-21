@@ -46,9 +46,9 @@ export function specMarker(text) {
 }
 export function specRisk(text) {
   const header = specHeader(text);
-  const line = /^(?:Risk|Fast-track risk):\s*(.*?)\s*$/m.exec(header);
+  const line = /^(?:Risk|Fast-track risk):(.*)$/m.exec(header);
   if (!line) return specMarker(text) ? 'high' : null;
-  return fastTrackRisk(line[1]);
+  return fastTrackRisk(line[1].trim());
 }
 export function sddIdentity(issue, { fastTrack = false, trivial = false, requireOpen = true } = {}) {
   const type = issue.type?.name;

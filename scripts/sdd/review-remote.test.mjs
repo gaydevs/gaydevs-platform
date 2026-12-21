@@ -2,10 +2,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, dir, specText, appFile, appText, ok } from './sandbox/review-fixture.mjs';
-import { fail } from './sandbox/index.mjs';
 import { documentHash } from './review-core.mjs';
 import { patchHash } from './review-github.mjs';
 import { fingerprint } from './review-core.mjs';
+
+// The command must fail; returns its stderr for the caller's assertion.
+function failed(result) {
+  assert.ifError(result.error);
+  assert.notEqual(result.status, 0, 'Expected failure but command succeeded');
+  return result.stderr;
+}
 
 const round = (sequence, stage, scope, extra = {}) => ({
   schema: 'sdd-review/round@1', sequence, stage, round: 1, createdAt: '2026-12-19T12:00:00Z', risk: 'high', scope,
@@ -60,7 +66,7 @@ test('pr-check: revisão exigida faltante bloqueia e orienta', t => {
   const records = fresh();
   delete records['003-tasks-r1.json'];
   publish(s, { records });
-  fail(s.cli('pr-check', [101]), /bloqueia o PR[\s\S]*tasks: revisão faltante[\s\S]*dispensa de um gdev/);
+  assert.match(failed(s.cli('pr-check', [101])), /bloqueia o PR[\s\S]*tasks: revisão faltante[\s\S]*dispensa de um gdev/);
 });
 
 test('pr-check: revisão do PR vencida bloqueia; dispensa de um gdev libera', t => {
@@ -68,7 +74,7 @@ test('pr-check: revisão do PR vencida bloqueia; dispensa de um gdev libera', t 
   const records = fresh();
   records['005-pr-r1.json'].scope.patchHash = 'f'.repeat(64);
   publish(s, { records });
-  fail(s.cli('pr-check', [101]), /pr: revisão vencida/);
+  assert.match(failed(s.cli('pr-check', [101])), /pr: revisão vencida/);
   records['006-waiver.json'] = waiver(6, 'pr', 'stale', patchHash([appFile]));
   publish(s, { records });
   assert.match(ok(s.cli('pr-check', [101])), /em dia/);
@@ -86,7 +92,7 @@ test('pr-check: achado alto ou de segurança sem decisão bloqueia', t => {
   const records = fresh();
   records['005-pr-r1.json'].findings = [finding()];
   publish(s, { records });
-  fail(s.cli('pr-check', [101]), /achado aberto a{20} \(high, security\)/);
+  assert.match(failed(s.cli('pr-check', [101])), /achado aberto a{20} \(high, security\)/);
 });
 
 test('pr-check: sequência repetida e registro inválido são bloqueios', t => {
@@ -95,14 +101,14 @@ test('pr-check: sequência repetida e registro inválido são bloqueios', t => {
   records['005-pr-r2.json'] = { ...records['005-pr-r1.json'], round: 2 };
   records['006-spec-r1.json'] = '{ não é json';
   publish(s, { records });
-  fail(s.cli('pr-check', [101]), /005: sequência repetida[\s\S]*006-spec-r1\.json/);
+  assert.match(failed(s.cli('pr-check', [101])), /005: sequência repetida[\s\S]*006-spec-r1\.json/);
 });
 
 test('pr-check: redução de risco sem decisão de gdev bloqueia', t => {
   const s = setup(t);
   const medium = specText({ risk: 'Medium' });
   publish(s, { records: fresh(medium), spec: medium, commits: [{ sha: 'c1', spec: specText({ risk: 'High' }) }] });
-  fail(s.cli('pr-check', [101]), /risk: redução de high para medium sem decisão de gdev/);
+  assert.match(failed(s.cli('pr-check', [101])), /risk: redução de high para medium sem decisão de gdev/);
   publish(s, { records: { ...fresh(medium), '006-waiver.json': waiver(6, 'risk', 'risk-reduction', 'high->medium') }, spec: medium, commits: [{ sha: 'c1', spec: specText({ risk: 'High' }) }] });
   assert.match(ok(s.cli('pr-check', [101])), /em dia/);
 });
@@ -110,7 +116,7 @@ test('pr-check: redução de risco sem decisão de gdev bloqueia', t => {
 test('pr-check: remover a marcação do spec.md não isenta a spec', t => {
   const s = setup(t);
   publish(s, { records: {}, spec: specText({ marker: false }), commits: [{ sha: 'c1', spec: specText() }] });
-  fail(s.cli('pr-check', [101]), /a marcação SDD review: v1 foi removida/);
+  assert.match(failed(s.cli('pr-check', [101])), /a marcação SDD review: v1 foi removida/);
 });
 
 test('pr-check: spec que nunca foi marcada é isenta', t => {
@@ -139,7 +145,7 @@ test('pr-check: dispensa de gdev da etapa branch é reconhecida pelo check remot
 test('pr-check: a dispensa de branch não cobre código enviado depois dela', t => {
   const s = branchWaived(setup(t));
   s.change(state => { state.compares['c1...head-101'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [{ filename: 'src/app.mjs' }] }; });
-  fail(s.cli('pr-check', [101]), /branch: revisão faltante/);
+  assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/);
 });
 
 test('pr-check: dispensa do PR vencido, gravada pelo review-decide, libera o check', t => {
@@ -147,7 +153,7 @@ test('pr-check: dispensa do PR vencido, gravada pelo review-decide, libera o che
   const records = fresh();
   records['005-pr-r1.json'].scope.patchHash = 'f'.repeat(64);
   publish(s, { records });
-  fail(s.cli('pr-check', [101]), /pr: revisão vencida/);
+  assert.match(failed(s.cli('pr-check', [101])), /pr: revisão vencida/);
   const agent = s.cli('review-decide', ['--waive', 'pr', '--pr', '101', '--kind', 'stale', '--reason', 'Só texto.']);
   assert.equal(agent.status, 1, 'sem gdev não grava');
   assert.equal(s.cli('review-decide', ['--waive', 'pr', '--kind', 'stale', '--reason', 'x', '--gdev', 'luvittor', '--human-approved']).status, 1, 'sem --pr não grava');
@@ -169,7 +175,7 @@ test('pr-check: Risk inválido no primeiro commit marcado não derruba o check',
 test('pr-check: Risk inválido no head vira bloqueio do check, não exceção', t => {
   const s = setup(t);
   publish(s, { records: fresh(), spec: specText().replace('Risk: High', 'Risk: Critical') });
-  fail(s.cli('pr-check', [101]), /bloqueia o PR[\s\S]*linha Risk: do spec\.md é inválida/);
+  assert.match(failed(s.cli('pr-check', [101])), /bloqueia o PR[\s\S]*linha Risk: do spec\.md é inválida/);
 });
 
 test('pr-check: avisa quando o PR altera código e não há revisão de task', t => {

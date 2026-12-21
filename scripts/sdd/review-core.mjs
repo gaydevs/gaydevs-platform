@@ -22,9 +22,9 @@ export function documentHash(text) {
     }
     if (inApproval) continue;
     if (inHeader && /^Estado:/.test(line)) continue;
-    kept.push(line.replace(/^(\s*[-*]\s+)\[[ xX]\]/, '$1[ ]').replace(/\s+$/, ''));
+    kept.push(line.replace(/^(\s*[-*]\s+)\[[ xX]\]/, '$1[ ]').trimEnd());
   }
-  return sha256(kept.join('\n').replace(/\n+$/, ''));
+  return sha256(kept.join('\n').trimEnd());
 }
 
 // Review records are excluded, so recording a review never makes it stale.
