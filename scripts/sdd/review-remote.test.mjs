@@ -259,3 +259,43 @@ test('review-context --pr fora da branch: achado recusado antes do PR vem do reg
   assert.equal(posted.status, 0, posted.stderr);
   assert.equal(s.mutations().filter(call => call.endpoint.endsWith('/pulls/101/reviews')).length, 0, 'o achado recusado não vira comentário');
 });
+
+test('pr-check: compare truncado (300 arquivos), divergente ou ausente não mantém a dispensa de branch', t => {
+  const s = branchWaived(setup(t));
+  const records = Array.from({ length: 300 }, (_, i) => ({ filename: `${dir}/reviews/${String(100 + i).padStart(3, '0')}-decision.json`, status: 'added' }));
+  s.change(state => { state.compares[`${approved}...head-101`] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: records }; });
+  assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/, 'a lista de 300 arquivos pode estar cortada');
+  s.change(state => { state.compares[`${approved}...head-101`] = { status: 'diverged', total_commits: 1, commits: [{ sha: 'x' }], files: [] }; });
+  assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/, 'diverged não prova nada');
+  s.change(state => { delete state.compares[`${approved}...head-101`]; });
+  assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/, 'compare que falha bloqueia, não lança');
+});
+
+test('pr-check: registro cujo conteúdo diverge do nome do arquivo é recusado', t => {
+  const s = setup(t);
+  const records = fresh();
+  records['006-plan-r1.json'] = round(6, 'spec', { artifact: 'spec', path: `${dir}/spec.md`, contentHash: 'f'.repeat(64) });
+  records['007-decision.json'] = waiver(7, 'branch', 'missing', 'e'.repeat(64));
+  records['009-spec-r2.json'] = { ...round(8, 'spec', { artifact: 'spec', path: `${dir}/spec.md`, contentHash: 'f'.repeat(64) }), round: 2 };
+  publish(s, { records });
+  const stderr = failed(s.cli('pr-check', [101]));
+  assert.match(stderr, /006-plan-r1\.json[^\n]*diverge do nome/);
+  assert.match(stderr, /007-decision\.json[^\n]*diverge do nome/);
+  assert.match(stderr, /009-spec-r2\.json[^\n]*diverge do nome/);
+});
+
+test('pr-check: a dispensa de branch tem de ser mais nova que a última rodada de branch', t => {
+  const s = setup(t);
+  const records = fresh();
+  delete records['005-pr-r1.json'];
+  records['004-waiver.json'] = { ...waiver(4, 'branch', 'missing', 'e'.repeat(64)), headCommit: approved };
+  records['005-branch-r1.json'] = round(5, 'branch', { baseCommit: 'base', headCommit: 'branch-head', diffHash: 'd'.repeat(64) });
+  delete records['004-branch-r1.json'];
+  records['006-pr-r1.json'] = round(6, 'pr', { number: 101, baseSha: 'base', headSha: 'head-101', patchHash: patchHash([appFile]), incrementalFrom: null });
+  publish(s, { records });
+  s.change(state => {
+    state.compares[`${approved}...head-101`] = { status: 'identical', total_commits: 0, commits: [], files: [] };
+    state.compares['branch-head...head-101'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [{ filename: 'src/app.mjs', status: 'modified' }] };
+  });
+  assert.match(ok(s.cli('pr-check', [101])), /Aviso: branch: revisão vencida/, 'a dispensa antiga não cobre o código depois da rodada de branch posterior a ela');
+});

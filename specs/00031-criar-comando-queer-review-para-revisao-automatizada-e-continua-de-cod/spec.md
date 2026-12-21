@@ -184,11 +184,12 @@ Cada achado tem, no mínimo:
 - Um achado recusado ou decidido só volta se o código ou documento mudar de modo
   a invalidar a decisão. O gatilho é objetivo: a decisão deixa de valer quando o
   trecho citado (`quote`) muda a ponto de a impressão digital não bater mais com o
-  achado decidido, ou quando um gdev a revoga. Nesse caso, a rodada registra a
-  reabertura e o motivo.
+  achado decidido, ou quando um gdev a revoga. Nesse caso, a rodada registra o
+  achado de novo (com a evidência que o motivou) e a decisão deixa de valer.
 - Um achado já corrigido (`fixed`) que reaparece em rodada posterior é reaberto e
-  registrado de novo, com o motivo; a regra de não repetir vale para os demais
-  estados.
+  registrado de novo na rodada em que reaparece, com a evidência dessa rodada como
+  motivo; a regra de não repetir vale para os demais estados. A reabertura por um
+  gdev (`reopen`) leva o motivo informado por ele.
 
 ### Revisão de PR
 
@@ -406,7 +407,9 @@ Cada achado tem, no mínimo:
   MEMBER ou COLLABORATOR) devem valer na deduplicação, na incorporação e no resumo;
   um marcador forjado por terceiro deve ser ignorado.
 - REQ-045: A remoção da linha `SDD review: v1` de uma spec que já a tinha não isenta
-  a spec: o check de CI bloqueia, e só um gdev dispensa. O `review-check` local
+  a spec: o check de CI bloqueia, e o bloqueio só sai restaurando a linha (a decisão
+  de aceitar a spec sem a marcação é de um gdev, no PR, e não há dispensa registrada
+  para isso). O `review-check` local
   também deve comparar a presença da marcação com a do primeiro commit da branch
   que a tinha.
 - REQ-043: Uma rodada com revisor exigido ausente, saída inválida do revisor, do
@@ -511,7 +514,7 @@ Cada achado tem, no mínimo:
   as revisões faltantes. Um PR sem spec, ou de spec sem a marcação, fica isento
   (REQ-035).
 - Dado um achado corrigido que reaparece em rodada posterior, quando a rodada é
-  gravada, então o achado é reaberto com o motivo registrado.
+  gravada, então o achado é reaberto e a rodada registra a evidência de por que voltou.
 - Dado um valor de segredo no código, quando o `security` o reporta, então o
   registro e o comentário citam a localização sem o valor (REQ-040).
 - Dado um achado de `--pr` postado fora da branch e ainda não incorporado, quando o

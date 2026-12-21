@@ -88,6 +88,9 @@ não está aberto recusam a gravação inteira.
   manifesto, `{ durationMs, tokens?, agent?, model?, effort? }`; `triage` e `verifier` trazem a resposta JSON de cada um.
 - Completa `raw/<id>.json` com os tempos, grava `verified.json` (revisor de origem de cada achado pelo `raw/`, `by` dos
   descartes pelo papel) e chama `review-record`. Recusa se faltar tempo de revisor ou a resposta do `triage` ou do `verifier`.
+- Recusa a rodada se algum achado proposto por um revisor não estiver em `findings` nem em `dropped` do `meta.json`
+  (um achado alto ou de segurança não some sem decisão e sem rastro). Cada descarte grava a `severity` e a `category`
+  que o achado tinha. Quando o `--pr` não revisa só os commits novos, o motivo (`incrementalNote`) vai para `checks.incremental`.
 - `--assemble-only` monta os arquivos e não grava o registro.
 
 ### `review-record.mjs --run DIR`

@@ -14,6 +14,15 @@ const [owner, name] = repository.split('/');
 export const isReviewRecord = file => /^specs\/[^/]+\/reviews\//.test(file);
 const trustedAssociations = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 export const isTrusted = comment => trustedAssociations.includes(comment?.author_association);
+// Each segment of a path is encoded on its own, so a ? or # in a path coming from model
+// output cannot change the ref or the endpoint it is sent to.
+const encodePath = file => String(file).split('/').map(encodeURIComponent).join('/');
+// The login of whoever runs the command: the "last reviewed commit" of the summary is only
+// believed when this person wrote it, because a trusted association alone also covers any
+// member of the organization. Unknown means nobody, which falls back to the whole PR.
+function authenticatedLogin() {
+  try { return api('user')?.login ?? null; } catch { return null; }
+}
 
 // ---- markers ---------------------------------------------------------------------
 export const findingMarker = id => `<!-- sdd-review:finding ${id} -->`;
@@ -92,7 +101,7 @@ export function checkSummary(number, sha) {
 // The content of a file at a commit, or null when it is not there.
 export function fileAt(file, ref) {
   try {
-    const answer = api(`repos/${repository}/contents/${encodeURI(file)}?ref=${encodeURIComponent(ref)}`);
+    const answer = api(`repos/${repository}/contents/${encodePath(file)}?ref=${encodeURIComponent(ref)}`);
     return answer?.encoding === 'base64' ? Buffer.from(answer.content, 'base64').toString('utf8') : null;
   } catch (error) {
     if (/404|Not Found/.test(error.message)) return null;
@@ -103,7 +112,7 @@ export function fileAt(file, ref) {
 // The entries ({ name, type }) of a directory at a commit, or [] when it is not there.
 export function listDirectory(directory, ref) {
   try {
-    const answer = api(`repos/${repository}/contents/${encodeURI(directory)}?ref=${encodeURIComponent(ref)}`);
+    const answer = api(`repos/${repository}/contents/${encodePath(directory)}?ref=${encodeURIComponent(ref)}`);
     return Array.isArray(answer) ? answer.map(entry => ({ name: entry.name, type: entry.type })) : [];
   } catch (error) {
     if (/404|Not Found/.test(error.message)) return [];
@@ -173,7 +182,8 @@ export function readMarked(number) {
       found.set(id, { fingerprint: id, kind: comment.subject_type === 'file' || comment.line == null ? 'file' : 'line', url: comment.html_url, thread: thread?.id ?? null, resolved: thread?.isResolved === true, finding });
     }
   }
-  const summaries = issueComments(number).filter(comment => isTrusted(comment) && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
+  const me = authenticatedLogin();
+  const summaries = issueComments(number).filter(comment => isTrusted(comment) && me && comment.user?.login === me && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
   const summary = summaries[0] ? { id: summaries[0].id, body: summaries[0].body, ...parseMarkers(summaries[0].body).summary } : null;
   if (summary) {
     for (const { fingerprint: id, finding } of parseMarkers(summary.body).findings) {
@@ -193,6 +203,8 @@ export function loadPullRequest(number, { full = false } = {}) {
   const headSha = pr.head.sha;
   let incrementalFrom = full ? null : marked.summary?.headSha ?? null;
   let note = null;
+  if (!full && !marked.summary) note = 'Sem comentário de resumo do /sdd-review do autor (primeira rodada, resumo apagado ou sem marcador): o PR inteiro será revisado.';
+  else if (full) note = 'Revisão do PR inteiro pedida com --full.';
   let reviewed = files;
   if (incrementalFrom === headSha) throw new Error(`Não há commits novos desde a última revisão (${headSha}). Use --full para revisar o PR inteiro.`);
   if (incrementalFrom) {

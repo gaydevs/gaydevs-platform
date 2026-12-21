@@ -39,7 +39,6 @@ export function reviewTarget({ required = true } = {}) {
   };
 }
 
-// The risk recorded when the marked spec first appeared on the branch history.
 // True when an earlier commit of the spec carried the marker that the current text lacks:
 // removing it must not exempt the spec (the PR check blocks the same case).
 export function markerRemoved(target) {
@@ -49,11 +48,14 @@ export function markerRemoved(target) {
     try { return specMarker(git('cat-file', '-p', `${commit}:${relativeSpec}`)); } catch { return false; }
   });
 }
+// The risk recorded when the marked spec first appeared on the branch history.
 export function initialRisk(target) {
   const relativeSpec = `${target.relativeDirectory}/spec.md`;
   const commits = git('log', '--reverse', '--format=%H', '--', relativeSpec).split('\n').filter(Boolean);
   for (const commit of commits) {
-    const text = git('cat-file', '-p', `${commit}:${relativeSpec}`);
+    let text;
+    // A commit that deleted the spec has no file to read: the next one is the one that counts.
+    try { text = git('cat-file', '-p', `${commit}:${relativeSpec}`); } catch { continue; }
     if (specMarker(text)) {
       try { return specRisk(text); } catch { return 'high'; }
     }
@@ -105,7 +107,10 @@ export function assertCommitted() {
   if (files.length) throw new Error(`Há alterações sem commit (${files.slice(0, 5).join(', ')}). Faça commit antes de revisar código.`);
 }
 
-const diffArgs = ['diff', '--no-color', '--no-ext-diff'];
+// The prefixes are fixed: the parsers below read a/ and b/, whatever diff.noprefix or
+// diff.mnemonicPrefix say in the user's git config.
+const prefixes = ['--src-prefix=a/', '--dst-prefix=b/'];
+const diffArgs = ['diff', '--no-color', '--no-ext-diff', ...prefixes];
 // NUL-delimited: git quotes names with accents or quotes otherwise, and the quoted text is
 // not a path any later git command would accept.
 export function branchFiles() {
@@ -118,23 +123,23 @@ export function branchScope() {
   return { baseCommit: git('rev-parse', baseRef()), headCommit: headCommit(), diffHash: branchDiffHash(git, baseRef()) };
 }
 
-// A task review covers the commits since the previous task review (or since develop): the
+function isAncestor(commit) {
+  return git('log', '--format=%H', 'HEAD').split('\n').includes(commit);
+}
+export // A task review covers the commits since the previous task review (or since develop): the
 // patches of the branch's own commits (first parent, merge commits left out), so what a
 // merge of develop brings never leaks into the task, not even into a file both sides
 // changed, and a file restored to its develop content still shows up. The review records
 // under reviews/ are left out by the pathspec, since each round would otherwise change the
 // very diff it reviews, and spec.md, plan.md and tasks.md are left out too (checkbox, state and
-// approval edits are not work to review; the document reviews cover their text). Conflict resolutions inside a merge commit are not part of it.
-function isAncestor(commit) {
-  return git('log', '--format=%H', 'HEAD').split('\n').includes(commit);
-}
-export function taskBase(records) {
+// approval edits are not work to review; the document reviews cover their text). Conflict resolutions inside a merge commit are not part of it (the branch review sees them).
+function taskBase(records) {
   const last = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage.startsWith('task-')).at(-1);
   const previous = last?.scope?.headCommit;
   return previous && isAncestor(previous) ? previous : git('rev-parse', baseRef());
 }
 export function taskDiff(base) {
-  return git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', '--no-color', '--no-ext-diff', `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  return git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', '--no-color', '--no-ext-diff', ...prefixes, `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
 }
 export function taskScope(base) {
   const diff = taskDiff(base);

@@ -30,7 +30,12 @@ function stripMarkers(text) {
   do { previous = current; current = current.replace(/<!--|-->/g, ''); } while (current !== previous);
   return current;
 }
-const safe = text => stripMarkers(text).replace(/[ \t]+/g, ' ').trim();
+// Text a model wrote from untrusted material is published with the gdev's credential:
+// mentions are broken (no notification), and images and links lose their target.
+const safe = text => stripMarkers(text)
+  .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b')
+  .replace(/[ \t]+/g, ' ').trim();
 const pad = sequence => String(sequence).padStart(3, '0');
 const sentence = finding => `${finding.severity}/${finding.category} · ${isBlocking(finding) ? 'bloqueante' : 'informativo'}`;
 

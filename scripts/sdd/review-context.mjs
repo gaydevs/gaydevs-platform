@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, main, root } from './core.mjs';
-import { deriveFindings, isBlocking, loadRecords, reviewersFor } from './review-core.mjs';
+import { deriveFindings, diffPath, isBlocking, loadRecords, reviewersFor } from './review-core.mjs';
 import { checkSummary, loadPullRequest, unifiedDiff } from './review-github.mjs';
 import { remoteRecords, remoteSpecRisk } from './review-remote.mjs';
 import {
@@ -37,7 +37,8 @@ function parseArguments(args) {
   return options;
 }
 
-const changedFiles = diff => [...new Set([...diff.matchAll(/^diff --git a\/.+ b\/(.+)$/gm)].map(match => match[1]))];
+// A name git quotes (accents, quotes) is decoded by diffPath, the same one the parsers use.
+const changedFiles = diff => [...new Set([...diff.matchAll(/^diff --git (?:"a\/.*"|a\/.+) ("b\/.*"|b\/.+)$/gm)].map(match => diffPath(match[1])))];
 const documentFiles = { spec: ['spec'], plan: ['spec', 'plan'], tasks: ['spec', 'plan', 'tasks'] };
 
 // The prompt of one reviewer. --branch and --pr read it from develop; a prompt that

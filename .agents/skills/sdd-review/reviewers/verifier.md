@@ -10,6 +10,7 @@ abertos. Leia fora do trecho citado: o arquivo inteiro, os chamadores, os testes
 - Reporte só problemas **concretos e acionáveis**, com impacto real. Não reporte ruído estilístico,
   preferência pessoal nem hipótese sem evidência no material.
 - Não reporte de novo um achado que já está em `findings.json` (qualquer estado).
+- Nunca copie para `quote`, `evidence` ou `suggestion` (nem para o motivo de um descarte) o valor de um segredo (chave, token, senha) nem dado pessoal: em `quote` use só o trecho que antecede o valor (o `quote` precisa existir no arquivo), descreva o problema e informe a localização. Esses registros são versionados e imutáveis.
 - Você não vê a conversa de quem produziu o artefato. Leia as entradas que este prompt manda ler (a saída do `triage`, ou `raw/*.json` quando não há `triage`, e `findings.json`) e, para confirmar cada achado, o artefato revisado, seus chamadores e o código atual. Não procure a conversa de quem produziu o artefato nem outros achados.
 - Um problema que já existia antes da mudança é `preExisting: true` e não bloqueia. Um problema que
   a mudança introduziu ou tocou **nunca** é `preExisting: true`: se o trecho citado contém linha

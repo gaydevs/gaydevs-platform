@@ -107,3 +107,18 @@ test('review-decide --waive risk registra a redução de risco do início até a
   assert.doesNotMatch(s.report(['--stage', 'plan']).blocking.join('\n'), /redução/);
   assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'risk-reduction', ...gdev]).status, 1);
 });
+
+test('review-decide --waive branch: grava o headCommit e recusa alterações sem commit', t => {
+  const s = setup(t);
+  const gdev = ['--reason', 'Sem revisão de branch.', '--gdev', 'luvittor', '--human-approved'];
+  s.write('src/extra.mjs', 'export const extra = 1;\n');
+  const refused = s.cli('review-decide', ['--waive', 'branch', '--kind', 'missing', ...gdev]);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /sem commit/);
+  assert.deepEqual(s.reviews(), []);
+  s.commit('add extra', 'src/extra.mjs');
+  const done = s.cli('review-decide', ['--waive', 'branch', '--kind', 'missing', ...gdev]);
+  assert.equal(done.status, 0, done.stderr);
+  const waiver = s.reviewJson('001-waiver.json');
+  assert.equal(waiver.headCommit, s.git('rev-parse', 'HEAD').trim());
+});

@@ -36,7 +36,7 @@ export const textHash = text => sha256(String(text).replace(/\r\n?/g, '\n'));
 const documentGlobs = ['spec', 'plan', 'tasks'].map(name => `specs/*/${name}.md`);
 export const documentsPathspec = documentGlobs.map(glob => `:(exclude,glob)${glob}`);
 export function branchDiffHash(git, base) {
-  const raw = git('diff', '--no-color', '--no-ext-diff', `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  const raw = git('diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
   const changed = git('diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
   const documents = changed.map(file => {
     try { return [file, documentHash(git('cat-file', '-p', `HEAD:${file}`))]; } catch { return [file, null]; }
@@ -129,7 +129,7 @@ function validateRound(record, where) {
   check(Array.isArray(record.verifications), `${where}: verifications deve ser lista`);
   record.verifications.forEach((item, i) => check(isObject(item) && isFingerprint(item.fingerprint) && ['fixed', 'still-present'].includes(item.result) && Object.keys(item).length === 2, `${where}: verifications[${i}] inválida`));
   check(Array.isArray(record.dropped), `${where}: dropped deve ser lista`);
-  record.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason) && (item.by === undefined || droppedBy.includes(item.by)) && Object.keys(item).every(key => ['reviewer', 'title', 'reason', 'by'].includes(key)), `${where}: dropped[${i}] inválido`));
+  record.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason) && (item.by === undefined || droppedBy.includes(item.by)) && Object.keys(item).every(key => ['reviewer', 'title', 'reason', 'by', 'severity', 'category'].includes(key)), `${where}: dropped[${i}] inválido`));
 }
 
 function validateHuman(record, where) {
@@ -380,7 +380,7 @@ export function validateVerified(output) {
     validateProposal(item, `${where}: findings[${i}]`, ['reviewer']);
   });
   check(Array.isArray(output.dropped), `${where}: dropped deve ser lista`);
-  output.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason) && (item.by === undefined || ['triage', 'verifier'].includes(item.by)) && Object.keys(item).every(key => ['reviewer', 'title', 'reason', 'by'].includes(key)), `${where}: dropped[${i}] inválido (by: triage ou verifier)`));
+  output.dropped.forEach((item, i) => check(isObject(item) && isText(item.reviewer) && isText(item.title) && isText(item.reason) && (item.by === undefined || ['triage', 'verifier'].includes(item.by)) && Object.keys(item).every(key => ['reviewer', 'title', 'reason', 'by', 'severity', 'category'].includes(key)), `${where}: dropped[${i}] inválido (by: triage ou verifier)`));
   check(Array.isArray(output.verifications), `${where}: verifications deve ser lista`);
   output.verifications.forEach((item, i) => check(isObject(item) && isFingerprint(item.fingerprint) && ['fixed', 'still-present'].includes(item.result) && Object.keys(item).length === 2, `${where}: verifications[${i}] inválida`));
   return output;

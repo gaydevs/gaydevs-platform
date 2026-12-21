@@ -303,3 +303,43 @@ test('review-pr: o código não contém nenhuma forma de aprovar, pedir mudança
     }
   }
 });
+
+test('review-pr: o resumo lista decisões e dispensas de gdev, e "Nenhuma." sem elas', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs')] });
+  assert.match(comments(s)[0].body, /### Decisões de gdev e dispensas\nNenhuma\./);
+  s.record('002-waiver.json', {
+    schema: 'sdd-review/waiver@1', sequence: 2, createdAt: '2026-12-19T12:00:00Z', stage: 'plan', kind: 'missing', coversScope: 'e'.repeat(64),
+    gdev: 'luvittor', humanApproved: true, reason: 'Plano dispensado no teste.',
+  });
+  s.change(state => { state.pulls[101].head.sha = 'head-101b'; state.pullFiles[101] = state.pullFiles[101]; });
+  const { manifest } = s.round('--pr', { findings: [] }, ['101', '--full']);
+  assert.ok(manifest);
+  const posted = s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.equal(posted.status, 0, posted.stderr);
+  assert.match(comments(s)[0].body, /dispensa de `plan` \(missing\) por luvittor: Plano dispensado no teste\./);
+});
+
+test('review-pr: menção, imagem e link no texto do achado não chegam ao PR com efeito', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs', { evidence: 'Ping @alguem e veja ![x](https://example.invalid/p.png) e [aqui](https://example.invalid).' })] });
+  const body = writes(s).find(call => call.endpoint === `${repo}/pulls/101/reviews`).body.comments[0].body;
+  assert.doesNotMatch(body, /@alguem/);
+  assert.doesNotMatch(body, /example\.invalid/);
+  assert.match(body, /aqui/);
+});
+
+test('review-pr: resumo de outro usuário, mesmo membro, não vira base da revisão incremental', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  s.change(state => {
+    state.comments[101] = [{ id: 900, user: { login: 'outro-membro' }, author_association: 'MEMBER', body: '<!-- sdd-review:summary {"headSha":"head-antigo","patchHash":"x"} -->' }];
+  });
+  const context = s.cli('review-context', ['--pr', '101']);
+  assert.equal(context.status, 0, context.stderr);
+  const manifest = JSON.parse(readFileSync(path.join(context.stdout.match(/"runDir": "([^"]+)"/)[1], 'manifest.json'), 'utf8'));
+  assert.equal(manifest.scope.incrementalFrom, null);
+  assert.match(manifest.incrementalNote, /PR inteiro/);
+});

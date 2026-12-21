@@ -4,7 +4,7 @@
 //
 // meta.json: { independence, checks?, timings: { <id>: { durationMs, tokens?, agent?, model?, effort? } },
 //              triage?: { findings, dropped? }, verifier?: { findings, dropped?, verifications? } }
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -87,7 +87,23 @@ export function assemble(run) {
     ...list(triage?.dropped, 'triage.dropped').map(item => ({ ...item, by: 'triage' })),
     ...list(verifier?.dropped, 'verifier.dropped').map(item => ({ ...item, by: 'verifier' })),
   ];
-  const checks = meta.checks ?? {};
+  // Every finding a reviewer proposed ends up kept or dropped on the record: an omission in
+  // meta.json would otherwise remove a finding (a high or security one included) without a
+  // decision and without a trace. A drop also carries the severity and category it had.
+  const keptKeys = new Set(findings.map(item => `${item.location?.path}\n${normalizeQuote(item.quote ?? '')}`));
+  const keptTitles = new Set(findings.map(item => `${item.reviewer}\n${item.title}`));
+  const droppedTitles = new Map(dropped.map(item => [`${item.reviewer}\n${item.title}`, item]));
+  const missing = [];
+  for (const id of proposing) {
+    for (const item of raw.get(id).findings) {
+      const key = `${id}\n${item.title}`;
+      const proposed = droppedTitles.get(key);
+      if (proposed) { proposed.severity = item.severity; proposed.category = item.category; continue; }
+      if (!keptKeys.has(`${item.location.path}\n${normalizeQuote(item.quote)}`) && !keptTitles.has(key)) missing.push(`${id}: ${item.title}`);
+    }
+  }
+  if (missing.length) throw new Error(`meta.json: ${missing.length} achado(s) proposto(s) por revisores não estão em findings nem em dropped:\n- ${missing.join('\n- ')}`);
+  const checks = { ...(meta.checks ?? {}), ...(manifest.incrementalNote ? { incremental: manifest.incrementalNote } : {}) };
   if (typeof checks !== 'object' || Array.isArray(checks)) throw new Error('meta.json: checks deve ser objeto (nome: resultado).');
   const verified = validateVerified({
     independence: meta.independence, checks, findings, dropped, verifications: list(verifier?.verifications, 'verifier.verifications'),
@@ -96,7 +112,8 @@ export function assemble(run) {
   return { findings: findings.length, dropped: dropped.length };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Compared by real path: a checkout reached through a symbolic link would otherwise run nothing and exit 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main(() => {
     const { run, assembleOnly } = parseArguments(process.argv.slice(2));
     const { findings, dropped } = assemble(run);

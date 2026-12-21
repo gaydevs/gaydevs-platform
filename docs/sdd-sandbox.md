@@ -44,7 +44,7 @@ Helpers PowerShell executados: `common.ps1`, `check-prerequisites.ps1`,
 analyze, clarify, checklist e converge são exercitados com seus argumentos e
 artefatos. Os comandos Markdown não são agentes autônomos executados pelo teste.
 
-A suíte tem hoje 246 testes, todos passando. Os 22 testes anteriores cobriam identidade/entrada (5), CLI com Git simulado (8)
+Os 22 testes anteriores cobriam identidade/entrada (5), CLI com Git simulado (8)
 e resolução de contexto com Git/PowerShell reais (9). As lacunas eram Git real
 no fluxo completo, os CLIs de Priority/dependências, erros e paginação mais
 amplos, validação dos corpos de escrita, proteção obrigatória contra rede e

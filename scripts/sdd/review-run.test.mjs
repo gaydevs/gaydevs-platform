@@ -121,3 +121,17 @@ test('review-run repassa a recusa do review-record e o status de erro', t => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /mudou depois do contexto/);
 });
+
+test('review-run: achado proposto que não está em findings nem em dropped recusa a rodada; o descarte leva severidade e categoria', t => {
+  const s = setup(t);
+  const hidden = proposal('spec-fidelity', { severity: 'high', title: 'Escopo diverge', quote: 'Issue: https://example.invalid/27' });
+  const manifest = prepare(s, [hidden], { verifier: { findings: [], dropped: [], verifications: [] } });
+  const refused = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /spec-fidelity: Escopo diverge/);
+  const dropped = prepare(s, [hidden], { verifier: { findings: [], dropped: [{ reviewer: 'spec-fidelity', title: 'Escopo diverge', reason: 'Já tratado na seção Escopo.' }], verifications: [] } });
+  const done = s.cli('review-run', ['--run', dropped.runDir]);
+  assert.equal(done.status, 0, done.stderr);
+  const [item] = s.reviewJson('001-spec-r1.json').dropped;
+  assert.deepEqual([item.severity, item.category, item.by], ['high', hidden.category, 'verifier']);
+});
