@@ -22,7 +22,7 @@ Issue: https://github.com/gaydevs/gaydevs-platform/issues/165 · Plano: [plan.md
 
 ## Validação
 
-- [ ] T013 `php artisan test`, `npm test`, `tsc`, eslint, build e `node scripts/sdd/test.mjs`; conferir a interface em mobile e desktop.
+- [x] T013 `php artisan test`, `npm test`, `tsc`, eslint, build e `node scripts/sdd/test.mjs`; conferir a interface em mobile e desktop.
 
 Tasks permanecem neste arquivo; não gerar Issues automaticamente.
 
