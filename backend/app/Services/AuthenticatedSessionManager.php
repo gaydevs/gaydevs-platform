@@ -153,6 +153,21 @@ class AuthenticatedSessionManager
         return $actor;
     }
 
+    /**
+     * Same rule for a member's own write: locks the acting user's row and requires an active account whose
+     * credential is still valid. Call it inside the write transaction, after the locks the write itself needs
+     * and before its first plain read, which is what fixes the MySQL snapshot.
+     */
+    public function lockActiveUser(User $user, Closure $credentialValid): User
+    {
+        $actor = User::query()->lockForUpdate()->find($user->getKey());
+        if ($actor?->status !== User::STATUS_ACTIVE || ! $credentialValid($actor)) {
+            throw new AccessDeniedHttpException;
+        }
+
+        return $actor;
+    }
+
     /** Drops only this request's web session, leaving the user's other sessions alone. */
     public function dropWebSession(Request $request): void
     {

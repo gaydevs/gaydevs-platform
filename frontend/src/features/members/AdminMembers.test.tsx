@@ -143,7 +143,7 @@ test('the sheet tags: admin role, since when and last access; a regular member h
 })
 
 test('an inactive member shows since when, and no date when the deactivation was never logged', async () => {
-  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(bruno, [], { deactivated_at: '2026-12-12T12:00:00Z' }))
+  vi.mocked(api.getMember).mockResolvedValueOnce(detailOf(bruno, [], { deactivated_at: new Date(2026, 11, 12, 12).toISOString() }))
   const { unmount } = renderSheet('bruno')
   expect(await screen.findByText('inativo desde 12/12/2026')).toHaveClass('tag--negative')
   unmount()

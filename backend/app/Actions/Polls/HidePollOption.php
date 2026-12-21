@@ -7,6 +7,8 @@ use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\PollVote;
 use App\Models\User;
+use App\Services\AuthenticatedSessionManager;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -14,13 +16,21 @@ use Illuminate\Validation\ValidationException;
 
 class HidePollOption
 {
-    public function __construct(private readonly DatabaseManager $database) {}
+    public function __construct(
+        private readonly DatabaseManager $database,
+        private readonly AuthenticatedSessionManager $sessions,
+    ) {}
 
-    public function handle(Poll $poll, PollOption $option, User $user, bool $admin = false): void
+    public function handle(Poll $poll, PollOption $option, User $user, bool $admin = false, ?Closure $credentialValid = null): void
     {
-        $this->database->transaction(function () use ($poll, $option, $user, $admin): void {
+        $this->database->transaction(function () use ($poll, $option, $user, $admin, $credentialValid): void {
             $lockedPoll = Poll::query()->whereKey($poll->id)->lockForUpdate()->firstOrFail();
             $lockedOption = PollOption::query()->whereKey($option->id)->lockForUpdate()->firstOrFail();
+            if ($credentialValid !== null) {
+                $admin
+                    ? $this->sessions->lockActiveAdmin($user, $credentialValid)
+                    : $this->sessions->lockActiveUser($user, $credentialValid);
+            }
             if ($lockedPoll->isClosed()) {
                 throw ValidationException::withMessages(['poll' => 'Esta enquete está encerrada.']);
             }

@@ -3,11 +3,14 @@ import { chromium, type FullConfig } from '@playwright/test'
 const mailpit = process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025'
 // Começo do e-mail do administrador do seed de desenvolvimento (DevelopmentUserSeeder): é o único que casa.
 const admin = 'admin.gdev'
+const adminEmail = `${admin}@admin.test`
 
-interface Message { ID: string; To: { Address: string }[] }
+interface Message { ID: string }
 
+/** Último código enviado ao admin: outros e-mails na caixa (de outra pessoa testando) não contam. */
 async function latestMessageId(): Promise<string | undefined> {
-  const { messages } = await (await fetch(`${mailpit}/api/v1/messages?limit=1`)).json() as { messages: Message[] }
+  const query = encodeURIComponent(`to:${adminEmail} subject:"Seu código gaydevs"`)
+  const { messages } = await (await fetch(`${mailpit}/api/v1/search?query=${query}&limit=1`)).json() as { messages: Message[] }
   return messages[0]?.ID
 }
 

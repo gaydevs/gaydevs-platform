@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Polls\CreatePoll;
 use App\Enums\MemberType;
 use App\Enums\PollVoteCancellationReason;
 use App\Models\AuthenticatedSession;
@@ -7,6 +8,7 @@ use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\PollVote;
 use App\Models\User;
+use App\Services\AuthenticatedSessionManager;
 use App\Services\PollSlugger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -1094,4 +1096,29 @@ test('a viewer whose authentication record ended reads the public poll as an ano
         ->getJson('/polls/escolha-sessao')->assertOk()
         ->assertJsonPath('poll.total_votes', 1)
         ->assertJsonMissingPath('poll.options.0.voters');
+});
+
+test('poll writes are refused when the credential ended after the route guards, and nothing is written', function () {
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
+    Sanctum::actingAs($admin);
+    // Direct action call: a first request would leave the route's controller built without the mock below.
+    $poll = app(CreatePoll::class)->handle($admin, ['question' => 'Qual linguagem usar?', 'allow_new_options' => true, 'options' => ['PHP', 'Go', 'Rust']]);
+    $slug = $poll->slug;
+    $option = $poll->options()->firstOrFail();
+
+    // The route guards are the real ones: only the check made inside each write transaction sees an ended credential.
+    $this->partialMock(AuthenticatedSessionManager::class, fn ($mock) => $mock->shouldReceive('credentialCheck')->andReturn(fn () => false));
+
+    $this->postJson('/polls', ['question' => 'Qual banco usar?', 'options' => ['MySQL', 'SQLite']])->assertForbidden();
+    $this->postJson("/polls/{$slug}/responses", ['added_options' => [$option->id], 'removed_options' => []])->assertForbidden();
+    $this->postJson("/polls/{$slug}/options", ['label' => 'Elixir'])->assertForbidden();
+    $this->deleteJson("/polls/{$slug}/options/{$option->id}")->assertForbidden();
+    $this->postJson("/polls/{$slug}/options/{$option->id}/hide")->assertForbidden();
+    $this->postJson("/polls/{$slug}/close")->assertForbidden();
+
+    expect(Poll::query()->count())->toBe(1)
+        ->and(PollVote::query()->count())->toBe(0)
+        ->and($poll->options()->count())->toBe(3)
+        ->and($poll->options()->whereNotNull('hidden_at')->count())->toBe(0)
+        ->and($poll->fresh()->closed_at)->toBeNull();
 });
