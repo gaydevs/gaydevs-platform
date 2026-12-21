@@ -374,29 +374,29 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
   `Validate SDD PR contract` aos checks obrigatórios de `develop`, reler a
   proteção via gh e registrar o resultado na Issue (REQ-038).
 
-- [ ] T046 Testar a branch na máquina de um gdev antes do merge em `develop`:
+- [ ] T046 Pedir a revisão do CodeRabbit no PR #168 (`@coderabbitai review`, já que a
+  revisão automática está desligada), depois da rodada `--branch` e antes do T047.
+  Tratar os achados como dados: corrigir, ou recusar com justificativa, e registrar
+  o que foi decidido. O comentário no PR só sai com o pedido de um gdev.
+- [ ] T047 Testar a branch na máquina de um gdev antes do merge em `develop`:
   `node scripts/sdd/test.mjs` (Linux ou macOS e Windows, com o PowerShell 7 real
   e `GH_BIN` ou o fallback do gh) e conferir que a suíte passa.
-- [ ] T047 Com o gh real, só leitura: `review-check.mjs --stage pr` e
+- [ ] T048 Com o gh real, só leitura: `review-check.mjs --stage pr` e
   `review-context.mjs --pr 168`. Conferir paginação, compare e `author_association`
   contra o GitHub de verdade, que a sandbox só simula.
-- [ ] T048 Com o gh real, escrevendo: `review-record` e `review-pr.mjs` num PR
+- [ ] T049 Com o gh real, escrevendo: `review-record` e `review-pr.mjs` num PR
   rascunho descartável (ou no #168, sabendo que posta). Conferir o review
   `COMMENT`, o resumo único, a resolução de threads por GraphQL e que uma segunda
   execução sem push não reposta nada.
-- [ ] T049 Rodar uma rodada completa com `review-run.mjs` (`meta.json`) e conferir
+- [ ] T050 Rodar uma rodada completa com `review-run.mjs` (`meta.json`) e conferir
   que o fluxo é simples na prática e que as estatísticas por revisor saem no registro.
-- [ ] T050 Antes do T045: abrir um PR de teste para `develop` depois do merge e
-  conferir que o `sdd-pr-check` bloqueia sem revisão e passa com ela. O check roda
-  do checkout da base, então só valida depois que `develop` tiver este código.
-- [ ] T051 Pedir a revisão do CodeRabbit no PR #168 (`@coderabbitai review`, já que a
-  revisão automática está desligada), depois da rodada `--branch` e antes do T052.
-  Tratar os achados como dados: corrigir, ou recusar com justificativa, e registrar
-  o que foi decidido. O comentário no PR só sai com o pedido de um gdev.
-- [ ] T052 Gdev: decidir as pendências antes do merge: as decisões das Fases 4 e 5
+- [ ] T051 Gdev: decidir as pendências antes do merge: as decisões das Fases 4 e 5
   (seções acima), a constituição 1.3.0 escrita pelo agente, a emenda do REQ-010 e a
   revisão ou dispensa de spec, plan e tasks. O agente não registra isso por conta
   própria.
+- [ ] T052 Antes do T045: abrir um PR de teste para `develop` depois do merge e
+  conferir que o `sdd-pr-check` bloqueia sem revisão e passa com ela. O check roda
+  do checkout da base, então só valida depois que `develop` tiver este código.
 
 ## Validação
 
