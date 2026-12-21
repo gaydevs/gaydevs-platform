@@ -96,7 +96,7 @@ Cada fase termina com a sandbox verde e pode ser revisada isoladamente.
      repetida.
 2. **Registro e decisões:** `review-context.mjs` (modos locais),
    `review-record.mjs` e `review-decide.mjs`, com testes de rodada, descarte por
-   trecho, deduplicação, limite de 3 rodadas, decisões e dispensas.
+   trecho, deduplicação, critério de parada e válvula de 10 rodadas, decisões e dispensas.
 3. **Skill e revisores:**
    - `SKILL.md` canônica, prompts dos 12 revisores, ponteiro do Claude Code,
      `PROVENANCE.md`;

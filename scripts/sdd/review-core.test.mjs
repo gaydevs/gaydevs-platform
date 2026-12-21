@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   documentHash, fingerprint, parseRecordName, validateRecord, deriveFindings,
   requiredStages, evaluateStages, riskReduced, reviewersFor, nextRound, nextSequence,
-  validateReviewerOutput, validateVerified, quoteFound, addedLines, touchedByChange,
+  validateReviewerOutput, validateVerified, quoteFound, addedLines, touchedByChange, isBlocking, maxRounds,
 } from './review-core.mjs';
 
 const spec = ({ estado = 'Estado: rascunho.', approval = 'Pendente.', body = 'O comando revisa a spec.', box = '[ ]' } = {}) =>
@@ -191,21 +191,29 @@ test('etapas: dispensa de revisão vencida cobre o escopo atual', () => {
   ];
   assert.deepEqual(evaluateStages({ records, risk: 'low', current: { branch: 'B2' }, until: 'pr' }).stages, { branch: 'waived' });
 });
-test('etapas: achado alto ou de segurança aberto bloqueia; médio aberto não', () => {
+test('etapas: achado alto, médio ou de segurança aberto bloqueia; baixo é só informativo', () => {
   const records = [round(1, 'branch', 1, { scope: { baseCommit: 'a', headCommit: 'b', diffHash: 'B1' },
-    findings: [goodFinding({ fingerprint: fp('a'), severity: 'high' }), goodFinding({ fingerprint: fp('b') }), goodFinding({ fingerprint: fp('c'), category: 'security', severity: 'low' })] })];
+    findings: [goodFinding({ fingerprint: fp('a'), severity: 'high' }), goodFinding({ fingerprint: fp('b'), severity: 'medium' }),
+      goodFinding({ fingerprint: fp('c'), category: 'security', severity: 'low' }), goodFinding({ fingerprint: fp('d'), category: 'quality', severity: 'low' })] })];
   const result = evaluateStages({ records, risk: 'low', current: { branch: 'B1' }, until: 'pr' });
-  assert.deepEqual(result.blocking, [`achado aberto ${fp('a')} (high, bug)`, `achado aberto ${fp('c')} (low, security)`]);
+  assert.deepEqual(result.blocking, [`achado aberto ${fp('a')} (high, bug)`, `achado aberto ${fp('b')} (medium, bug)`, `achado aberto ${fp('c')} (low, security)`]);
+  assert.deepEqual(result.warnings, ['1 achado informativo aberto (baixos; não bloqueiam)']);
+  assert.equal(isBlocking(goodFinding({ severity: 'low' })), false);
 });
-test('etapas: três rodadas com achado aberto pedem decisão de gdev', () => {
-  const findings = [goodFinding({ fingerprint: fp('a') })];
-  const scope = { baseCommit: 'a', headCommit: 'b', diffHash: 'B1' };
-  const records = [round(1, 'branch', 1, { scope, findings }), round(2, 'branch', 2, { scope }), round(3, 'branch', 3, { scope })];
+const rounds = (count, extra = {}) => Array.from({ length: count }, (_, i) => round(i + 1, 'branch', i + 1, { scope: { baseCommit: 'a', headCommit: 'b', diffHash: 'B1' }, ...(i === 0 ? extra : {}) }));
+test('etapas: dez rodadas com achado bloqueante aberto pedem decisão de gdev (válvula de custo)', () => {
+  const records = rounds(maxRounds, { findings: [goodFinding({ fingerprint: fp('a') })] });
   const result = evaluateStages({ records, risk: 'low', current: { branch: 'B1' }, until: 'pr' });
   assert.deepEqual(result.escalate, ['branch']);
-  assert.match(result.blocking.join('\n'), /branch: 3 rodadas/);
-  const decided = [...records, decision(4, { fingerprints: [fp('a')], actor: 'gdev', gdev: 'luvittor', humanApproved: true })];
+  assert.match(result.blocking.join('\n'), new RegExp(`branch: ${maxRounds} rodadas com achados bloqueantes`));
+  const decided = [...records, decision(maxRounds + 1, { fingerprints: [fp('a')], actor: 'gdev', gdev: 'luvittor', humanApproved: true })];
   assert.deepEqual(evaluateStages({ records: decided, risk: 'low', current: { branch: 'B1' }, until: 'pr' }).escalate, []);
+});
+test('etapas: muitas rodadas com só achado baixo aberto não escalam', () => {
+  const records = rounds(maxRounds, { findings: [goodFinding({ fingerprint: fp('a'), severity: 'low' })] });
+  const result = evaluateStages({ records, risk: 'low', current: { branch: 'B1' }, until: 'pr' });
+  assert.deepEqual(result.escalate, []);
+  assert.deepEqual(result.blocking, []);
 });
 test('etapas: sequência repetida e registro inválido bloqueiam', () => {
   const result = evaluateStages({ records: [round(1, 'spec', 1)], risk: 'high', current: { spec: 'hash-spec' }, until: 'plan', errors: ['002: sequência repetida'] });
@@ -232,20 +240,17 @@ test('revisores: documentos usam os do modo; código cresce com o risco; Low nã
 });
 
 test('rodadas: rN conta desde a última decisão de gdev ou dispensa da etapa', () => {
-  const scope = { baseCommit: 'a', headCommit: 'b', diffHash: 'B1' };
-  const records = [round(1, 'branch', 1, { scope, findings: [goodFinding({ fingerprint: fp('a') })] }), round(2, 'branch', 2, { scope }), round(3, 'spec', 1)];
+  const records = [...rounds(2, { findings: [goodFinding({ fingerprint: fp('a') })] }), round(3, 'spec', 1)];
   assert.deepEqual(nextRound(records, 'branch'), { round: 3, exceeded: false });
   assert.deepEqual(nextRound(records, 'plan'), { round: 1, exceeded: false });
-  const third = [...records, round(4, 'branch', 3, { scope })];
-  assert.deepEqual(nextRound(third, 'branch'), { round: 4, exceeded: true });
-  const decided = [...third, decision(5, { fingerprints: [fp('a')], actor: 'gdev', gdev: 'luvittor', humanApproved: true })];
+  const full = [...rounds(maxRounds, { findings: [goodFinding({ fingerprint: fp('a') })] })];
+  assert.deepEqual(nextRound(full, 'branch'), { round: maxRounds + 1, exceeded: true });
+  const decided = [...full, decision(maxRounds + 1, { fingerprints: [fp('a')], actor: 'gdev', gdev: 'luvittor', humanApproved: true })];
   assert.deepEqual(nextRound(decided, 'branch'), { round: 1, exceeded: false });
-  assert.deepEqual(nextRound([...third, waiver(5, { stage: 'branch', kind: 'stale' })], 'branch'), { round: 1, exceeded: false });
+  assert.deepEqual(nextRound([...full, waiver(maxRounds + 1, { stage: 'branch', kind: 'stale' })], 'branch'), { round: 1, exceeded: false });
 });
-test('rodadas: depois de 3 rodadas sem achado aberto, uma nova rodada é permitida', () => {
-  const scope = { baseCommit: 'a', headCommit: 'b', diffHash: 'B1' };
-  const records = [round(1, 'branch', 1, { scope }), round(2, 'branch', 2, { scope }), round(3, 'branch', 3, { scope })];
-  assert.deepEqual(nextRound(records, 'branch'), { round: 4, exceeded: false });
+test('rodadas: sem achado aberto, uma nova rodada é sempre permitida', () => {
+  assert.deepEqual(nextRound(rounds(maxRounds), 'branch'), { round: maxRounds + 1, exceeded: false });
 });
 
 test('sequência: maior número de qualquer arquivo numerado + 1, com 3 dígitos', () => {

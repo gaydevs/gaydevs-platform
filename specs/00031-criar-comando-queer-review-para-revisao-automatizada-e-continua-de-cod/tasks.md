@@ -398,3 +398,7 @@ Rodada 4 (`007-branch-r1.json`, depois da dispensa do gdev `luvittor`): os 3 ach
 da rodada 3 foram verificados como corrigidos. Depois dela: `review-run.mjs` monta
 `raw/` e `verified.json` a partir de `meta.json`, e um achado `fixed` que volta é
 gravado de novo e reabre em vez de contar como duplicata. Suíte: 271 testes.
+
+Critério de parada (decisão do gdev `luvittor`, 2026-12-21, `proposals/criterio-de-parada.md`):
+`isBlocking` (alto, médio e segurança), baixo informativo, válvula de custo de 10 rodadas,
+spec emendada (REQ-010), resumo do PR com bloqueante/informativo. Suíte: 273 testes.

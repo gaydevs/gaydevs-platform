@@ -115,8 +115,9 @@ qualquer ──(decision reopen | trecho alterado invalida a decisão)─▶ ope
 ```
 
 - "Corrigido" só vem da verificação de uma rodada seguinte.
-- Bloqueiam: `open` com `high` ou `security` no CI e em `pr-create`. Na etapa,
-  bloqueia qualquer `open` depois de 3 rodadas.
+- Bloqueiam: `open` com `high`, `medium` ou `security` (`isBlocking`) no CI, em `pr-create` e na etapa.
+  `low` é informativo: aparece como aviso e não bloqueia. Na etapa, 10 rodadas com `open` bloqueante pedem
+  a decisão de um gdev (válvula de custo).
 
 ## Matriz de revisões exigidas
 

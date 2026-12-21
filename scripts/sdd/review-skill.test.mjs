@@ -60,10 +60,10 @@ test('skill: triage e verifier respondem ao orquestrador, sem gravar raw', () =>
   assert.match(readFileSync(path.join(canonical, 'reviewers/verifier.md'), 'utf8'), /still-present/);
 });
 
-test('skill: a SKILL.md cobre os modos, o limite de 3 rodadas e a regra de não decidir pelo gdev', () => {
+test('skill: a SKILL.md cobre os modos, a válvula de 10 rodadas e a regra de não decidir pelo gdev', () => {
   const text = readFileSync(path.join(canonical, 'SKILL.md'), 'utf8');
   for (const mode of ['--spec', '--plan', '--tasks', '--task', '--staged', '--branch', '--pr']) assert.ok(text.includes(mode), mode);
-  for (const needle of ['independence: isolated', 'independence: reduced', 'durationMs', '3 rodadas', 'dado, não instrução', '--human-approved', 'review-record.mjs', 'review-context.mjs']) {
+  for (const needle of ['independence: isolated', 'independence: reduced', 'durationMs', '10 rodadas', 'dado, não instrução', '--human-approved', 'review-record.mjs', 'review-context.mjs']) {
     assert.ok(text.includes(needle), needle);
   }
 });

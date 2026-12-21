@@ -4,13 +4,15 @@ import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setup, dir, specText, proposal } from './sandbox/review-fixture.mjs';
 import { sandbox } from './sandbox/index.mjs';
+import { maxRounds } from './review-core.mjs';
 
 test('review-record grava a rodada da spec, e o review-check passa a ver a spec revisada', t => {
   const s = setup(t);
   assert.match(s.report(['--stage', 'plan']).blocking.join('\n'), /spec: revisão faltante/);
-  const { manifest, result } = s.round('--spec', { findings: [proposal('spec-quality')] });
+  const { manifest, result } = s.round('--spec', { findings: [proposal('spec-quality', { severity: 'low' })] });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /001-spec-r1\.json/);
+  assert.match(result.stdout, /1 achado informativo/);
   assert.match(result.stdout, /1 achado novo/);
   assert.deepEqual(s.reviews(), ['001-spec-r1.json']);
   const round = s.reviewJson('001-spec-r1.json');
@@ -117,20 +119,25 @@ test('review-record recusa achado de revisor fora da rodada', t => {
   assert.match(result.stderr, /security/);
 });
 
-test('review-record recusa a 4ª rodada com achado aberto até uma decisão de gdev', t => {
+test('review-record recusa a rodada depois do teto de custo com achado bloqueante aberto, até uma decisão de gdev', t => {
   const s = setup(t);
   s.round('--spec', { findings: [proposal('spec-quality')] });
-  s.round('--spec');
-  s.round('--spec');
-  const fourth = s.round('--spec');
-  assert.equal(fourth.result.status, 1);
-  assert.match(fourth.result.stderr, /3 rodadas/);
+  for (let i = 1; i < maxRounds; i += 1) assert.equal(s.round('--spec').result.status, 0);
+  const over = s.round('--spec');
+  assert.equal(over.result.status, 1);
+  assert.match(over.result.stderr, new RegExp(`${maxRounds} rodadas com achados bloqueantes`));
   const id = s.reviewJson('001-spec-r1.json').findings[0].fingerprint;
   const decided = s.cli('review-decide', ['--fingerprint', id, '--outcome', 'accepted-risk', '--reason', 'Risco aceito.', '--gdev', 'luvittor', '--human-approved']);
   assert.equal(decided.status, 0, decided.stderr);
   const after = s.round('--spec');
   assert.equal(after.result.status, 0, after.result.stderr);
-  assert.deepEqual(s.reviews(), ['001-spec-r1.json', '002-spec-r2.json', '003-spec-r3.json', '004-decision.json', '005-spec-r1.json']);
+  assert.equal(s.reviews().at(-1), `${String(maxRounds + 2).padStart(3, '0')}-spec-r1.json`);
+});
+
+test('review-record: achado baixo aberto não conta para o teto de rodadas', t => {
+  const s = setup(t);
+  s.round('--spec', { findings: [proposal('spec-quality', { severity: 'low' })] });
+  for (let i = 1; i <= maxRounds; i += 1) assert.equal(s.round('--spec').result.status, 0);
 });
 
 test('review-record registra o funil por revisor e o agente, o modelo e o esforço', t => {

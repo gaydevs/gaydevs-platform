@@ -130,9 +130,13 @@ Cada achado tem, no mínimo:
   explícita.
 - Um achado só passa a "corrigido" quando a rodada seguinte confirma que o
   problema não existe mais. A declaração do agente, sozinha, não basta.
-- Cada etapa permite no máximo 3 rodadas de revisão e correção. Se ainda houver
-  achados abertos, o agente para e pede a decisão de um gdev. Depois de uma
-  decisão ou de um pedido de ajuste de gdev, a contagem recomeça.
+- Só bloqueiam a etapa os achados altos, médios ou de segurança abertos. Achado
+  baixo é informativo: fica registrado e visível, mas não bloqueia. Não há teto
+  fixo de rodadas; um teto alto (10 rodadas com achado bloqueante aberto) existe
+  só como válvula de custo e, ao ser atingido, o agente para e pede a decisão de
+  um gdev. Depois de uma decisão ou dispensa de gdev, a contagem recomeça.
+  (Emenda de 2026-12-21, decisão do gdev luvittor:
+  `proposals/criterio-de-parada.md`. Antes: no máximo 3 rodadas.)
 
 ### Registro versionado das rodadas
 
@@ -298,8 +302,10 @@ Cada achado tem, no mínimo:
   ser recusados por decisão de um gdev.
 - REQ-009: O agente nunca deve registrar decisão ou dispensa em nome de um gdev
   sem instrução humana explícita.
-- REQ-010: Após 3 rodadas na mesma etapa com achados ainda abertos, o agente deve
-  parar e pedir a decisão de um gdev.
+- REQ-010: Após 10 rodadas na mesma etapa com achados bloqueantes ainda abertos
+  (alto, médio ou segurança), o agente deve parar e pedir a decisão de um gdev.
+  Achado baixo não bloqueia nem conta para esse teto. (Emenda de 2026-12-21;
+  antes: 3 rodadas com qualquer achado aberto.)
 - REQ-011: Cada rodada em branch SDD deve gerar um JSON novo e imutável em
   `specs/NNNNN-*/reviews/`, nomeado com sequência global, etapa e rodada da etapa.
 - REQ-012: Cada JSON de rodada deve registrar escopo, achados novos, decisões,
@@ -388,8 +394,9 @@ Cada achado tem, no mínimo:
   então a próxima rodada não o reporta de novo.
 - Dado um achado de severidade alta ou de segurança, quando o agente tenta
   recusá-lo sem decisão de gdev, então o achado continua aberto.
-- Dado três rodadas na mesma etapa com achados abertos, quando a terceira
-  termina, então o agente para e pede a decisão de um gdev.
+- Dado dez rodadas na mesma etapa com achados bloqueantes abertos, quando a
+  décima termina, então o agente para e pede a decisão de um gdev. Dado só
+  achados baixos abertos, então a etapa não escala.
 - Dado um achado recusado antes do PR, quando o `--pr` roda em outra máquina,
   então o achado não é postado no PR.
 - Dado um PR com comentários do `/sdd-review` e um push novo, quando o `--pr`

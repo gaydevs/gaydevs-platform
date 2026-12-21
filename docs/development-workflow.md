@@ -178,7 +178,7 @@ apenas branch e PR.
 - **Gatilhos:** `--spec`, `--plan` e `--tasks` ao fim de cada artefato, `--task ID`,
   `--branch` antes do PR e `--pr` depois do PR e a cada push.
 - **Modelo de confiança:** a IA propõe achados; os scripts calculam impressões
-  digitais, conferem as citações, limitam a 3 rodadas e gravam os registros. Os
+  digitais, conferem as citações, aplicam o critério de parada (só alto, médio e segurança bloqueiam) e gravam os registros. Os
   prompts dos revisores vêm de `origin/develop`, para que a mudança em revisão não
   afrouxe a própria revisão. Comentários do PR só valem como marcador se forem de
   OWNER, MEMBER ou COLLABORATOR.

@@ -1,7 +1,14 @@
 # Proposta de decisão: critério de parada do `/sdd-review`
 
-Status: **proposta, pendente de confirmação de um gdev**. Escrita pelo agente; nenhuma aprovação foi registrada.
-Nada no código muda antes da confirmação.
+Status: **confirmada pelo gdev `luvittor` em 2026-12-21** (instrução humana explícita na sessão do agente: "confirmo a
+proposta como luvittor, implemente"). Proposta escrita pelo agente; implementada na mesma sessão.
+
+Interpretação adotada na implementação (um gdev pode vetar):
+- `isBlocking` = alto, médio ou segurança (`blocksAsHuman` continua sendo alto ou segurança). Por isso o agente continua
+  podendo recusar, com justificativa, um achado **médio** que não seja de segurança ("corrija ou resolva com justificativa"),
+  como já era; só alto e segurança exigem gdev. A regra 6 foi lida assim.
+- A válvula de custo ficou em **10** rodadas por etapa desde a última decisão ou dispensa de gdev.
+- A verificação das correções segue por rodada independente; a spec (REQ-010 e a regra de rodadas) foi emendada.
 
 ## Problema
 

@@ -90,9 +90,13 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
   a decisão. `accepted-risk` é sempre decisão de gdev.
 - Decisão ou dispensa de gdev (`--gdev LOGIN --human-approved`, `--waive ...`) só com instrução humana explícita e o
   login informado por ela.
-- **Limite de 3 rodadas por etapa.** Depois de 3 rodadas desde a última decisão ou dispensa de gdev, com achado ainda
-  aberto, **pare** e peça a decisão de um gdev. O `review-record` recusa a rodada seguinte. Sem achado aberto, a
-  próxima rodada é permitida.
+- **O que bloqueia.** Só achado `high`, `medium` ou de segurança aberto. Achado `low` é informativo: fica registrado e
+  aparece no resumo, mas não bloqueia nem conta para o teto. A etapa termina quando não resta achado bloqueante
+  aberto; continue o ciclo sozinho, sem pedir ninguém, até lá.
+- **Impasse.** Se você quer recusar um achado `high` ou de segurança, ou o mesmo achado reabre, peça a decisão de um
+  gdev. Só isso exige humano no meio do ciclo.
+- **Válvula de custo: 10 rodadas por etapa.** Depois de 10 rodadas desde a última decisão ou dispensa de gdev, com
+  achado bloqueante ainda aberto, **pare** e peça a decisão de um gdev. O `review-record` recusa a rodada seguinte.
 - Redução de risco exige dispensa de gdev (`review-decide --waive risk --kind risk-reduction`).
 
 ## Verificação das etapas

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { main } from './core.mjs';
 import { currentPullRequestScope, fileAt } from './review-github.mjs';
 import {
-  addedLines, blocksAsHuman, deriveFindings, fingerprint, loadRecords, nextRound, quoteFound, touchedByChange,
+  addedLines, blocksAsHuman, deriveFindings, isBlocking, fingerprint, loadRecords, maxRounds, nextRound, quoteFound, touchedByChange,
   validateRecord, validateReviewerOutput, validateVerified, writeRecord,
 } from './review-core.mjs';
 import {
@@ -114,7 +114,7 @@ main(() => {
 
   const { round, exceeded } = nextRound(records, manifest.stage);
   if (manifest.record && exceeded) {
-    throw new Error(`${manifest.stage}: 3 rodadas com achados abertos. Peça a decisão de um gdev (review-decide --gdev LOGIN --human-approved) antes de outra rodada.`);
+    throw new Error(`${manifest.stage}: ${maxRounds} rodadas com achados bloqueantes abertos. Peça a decisão de um gdev (review-decide --gdev LOGIN --human-approved) antes de outra rodada.`);
   }
   const body = {
     schema: 'sdd-review/round@1', stage: manifest.stage, round, createdAt: new Date().toISOString(), risk: manifest.risk,
@@ -147,10 +147,12 @@ main(() => {
   }
   const after = deriveFindings([...records, { ...body, sequence: Number.MAX_SAFE_INTEGER }]).findings;
   const open = [...after.values()].filter(entry => entry.state === 'open');
-  const blocking = open.filter(entry => blocksAsHuman(entry.finding));
+  const blocking = open.filter(entry => isBlocking(entry.finding));
+  const informative = open.length - blocking.length;
   console.log([
     where,
     `${plural(findings.length, 'achado novo', 'achados novos')}, ${plural(open.length, 'aberto', 'abertos')}, ${plural(dropped.length, 'descartado', 'descartados')}.`,
-    ...(blocking.length ? ['Bloqueantes (só um gdev decide):', ...blocking.map(entry => `- ${entry.finding.fingerprint} ${entry.finding.severity}/${entry.finding.category}: ${entry.finding.title}`)] : []),
+    ...(blocking.length ? ['Bloqueantes (alto, médio ou segurança):', ...blocking.map(entry => `- ${entry.finding.fingerprint} ${entry.finding.severity}/${entry.finding.category}: ${entry.finding.title}${blocksAsHuman(entry.finding) ? ' [só um gdev recusa]' : ''}`)] : []),
+    ...(informative ? [`${plural(informative, 'achado informativo', 'achados informativos')} (baixos; não bloqueiam).`] : []),
   ].join('\n'));
 });

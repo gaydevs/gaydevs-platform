@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { main } from './core.mjs';
-import { blocksAsHuman, deriveFindings, loadRecords, validateRecord } from './review-core.mjs';
+import { blocksAsHuman, deriveFindings, isBlocking, loadRecords, validateRecord } from './review-core.mjs';
 import {
   dataMarker, editComment, findingMarker, place, postComment, postReview, prFiles, readMarked, readPr, replyToThread,
   resolveThread, summaryMarker,
@@ -31,7 +31,7 @@ function stripMarkers(text) {
 }
 const safe = text => stripMarkers(text).replace(/[ \t]+/g, ' ').trim();
 const pad = sequence => String(sequence).padStart(3, '0');
-const sentence = finding => `${finding.severity}/${finding.category}`;
+const sentence = finding => `${finding.severity}/${finding.category} · ${isBlocking(finding) ? 'bloqueante' : 'informativo'}`;
 
 function findingBody(finding) {
   return [

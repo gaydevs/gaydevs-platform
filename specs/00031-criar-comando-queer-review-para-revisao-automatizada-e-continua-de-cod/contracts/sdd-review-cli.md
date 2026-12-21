@@ -107,10 +107,11 @@ não está aberto recusam a gravação inteira.
   pré-existente.
 - Grava `specs/NNNNN-*/reviews/NNN-<etapa>-rN.json`, quando `record: true`, sem
   sobrescrever. Registros com erro em `reviews/` impedem a gravação.
-- Recusa uma nova rodada quando a etapa já tem 3 rodadas desde a última decisão
-  ou dispensa de gdev e ainda há achado aberto dela, como diz a spec ("se ainda
-  houver achados abertos"). Sem achado aberto, a rodada seguinte é permitida.
-- Imprime o resumo: achados novos, abertos, descartados e bloqueantes.
+- Recusa uma nova rodada quando a etapa já tem 10 rodadas (válvula de custo) desde a última decisão
+  ou dispensa de gdev e ainda há achado **bloqueante** aberto dela (alto, médio ou segurança). Achado baixo
+  não conta; sem achado bloqueante aberto, a rodada seguinte é permitida.
+- Imprime o resumo: achados novos, abertos, descartados, bloqueantes (com `[só um gdev recusa]` nos altos e de
+  segurança) e a contagem de informativos (baixos).
 
 ### `review-decide.mjs --fingerprint FP[,FP] --outcome dismissed|accepted-risk|reopen --reason TEXTO [--gdev LOGIN --human-approved]`
 

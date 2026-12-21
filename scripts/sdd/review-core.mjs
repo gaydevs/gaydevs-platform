@@ -175,7 +175,12 @@ export function loadRecords(directory) {
   return { records, errors };
 }
 
+// Only a gdev may dismiss a high or security finding.
 export const blocksAsHuman = finding => finding.severity === 'high' || finding.category === 'security';
+// What blocks a stage: high, medium and security findings. A low finding is informative
+// (Google's "Nit:", Conventional Comments' "non-blocking"). A pre-existing finding never
+// reaches the "open" state, so it never blocks either.
+export const isBlocking = finding => blocksAsHuman(finding) || finding.severity === 'medium';
 
 export function deriveFindings(records) {
   const findings = new Map();
@@ -224,7 +229,8 @@ const stagesBefore = {
 };
 export const checkpoints = Object.keys(stagesBefore);
 const scopeHash = scope => scope.contentHash ?? scope.diffHash ?? scope.patchHash;
-const maxRounds = 3;
+// A cost valve, not a quality rule: it only stops a stage that keeps producing blocking findings.
+export const maxRounds = 10;
 
 export function evaluateStages({ records, risk, current, until, errors = [] }) {
   if (!stagesBefore[until]) throw new Error(`Etapa desconhecida: ${until}`);
@@ -249,27 +255,29 @@ export function evaluateStages({ records, risk, current, until, errors = [] }) {
   const derived = deriveFindings(records);
   blocking.push(...derived.errors);
   for (const [id, entry] of derived.findings) {
-    if (entry.state === 'open' && blocksAsHuman(entry.finding)) blocking.push(`achado aberto ${id} (${entry.finding.severity}, ${entry.finding.category})`);
+    if (entry.state === 'open' && isBlocking(entry.finding)) blocking.push(`achado aberto ${id} (${entry.finding.severity}, ${entry.finding.category})`);
   }
+  const informative = [...derived.findings.values()].filter(entry => entry.state === 'open' && !isBlocking(entry.finding)).length;
+  if (informative) warnings.push(`${informative} ${informative === 1 ? 'achado informativo aberto' : 'achados informativos abertos'} (baixos; não bloqueiam)`);
   const escalate = [];
   for (const stage of new Set(rounds.map(record => record.stage))) {
     if (roundState(records, stage, derived).exceeded) {
       escalate.push(stage);
-      blocking.push(`${stage}: ${maxRounds} rodadas com achados abertos; peça a decisão de um gdev`);
+      blocking.push(`${stage}: ${maxRounds} rodadas com achados bloqueantes abertos; peça a decisão de um gdev`);
     }
   }
   return { stages, blocking, warnings, escalate };
 }
 
-// Rounds count from the last gdev decision or waiver for the stage. The limit only
-// applies while the stage still has open findings (spec: "se ainda houver achados abertos").
+// Rounds count from the last gdev decision or waiver for the stage. The cost valve only
+// applies while the stage still has open blocking findings.
 function roundState(records, stage, derived = deriveFindings(records)) {
   const resetAt = Math.max(0, ...records.filter(record =>
     (record.schema === 'sdd-review/waiver@1' && record.stage === stage) ||
     (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev' && record.fingerprints.some(id => derived.findings.get(id)?.stage === stage)),
   ).map(record => record.sequence));
   const count = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === stage && record.sequence > resetAt).length;
-  const open = [...derived.findings.values()].some(entry => entry.stage === stage && entry.state === 'open');
+  const open = [...derived.findings.values()].some(entry => entry.stage === stage && entry.state === 'open' && isBlocking(entry.finding));
   return { count, exceeded: count >= maxRounds && open };
 }
 export function nextRound(records, stage) {

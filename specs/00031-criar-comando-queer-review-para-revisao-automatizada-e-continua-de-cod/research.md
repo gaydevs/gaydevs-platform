@@ -159,8 +159,9 @@ referência e não são instruções para o projeto.
   - BMAD Method (MIT): lentes Blind/Edge Case/Verification Gap/Intent Alignment,
     triagem com descarte justificado, "bug introduzido nunca é adiado";
   - Superpowers (MIT): revisão por task e revisão integrada da branch;
-  - artigo da Anthropic: "corrija ou resolva com justificativa", limite de 3
-    rodadas, revisão em camadas.
+  - artigo da Anthropic: "corrija ou resolva com justificativa", revisão em
+    camadas. O limite de 3 rodadas foi trocado em 2026-12-21 pelo critério de
+    parada de `proposals/criterio-de-parada.md` (D13).
 - `.agents/skills/sdd-review/PROVENANCE.md` registra as fontes, as versões
   consultadas e as licenças. O nome "BMad" não é usado no comando, por ser marca
   registrada.
@@ -174,3 +175,10 @@ referência e não são instruções para o projeto.
   confirmar que o check dispara e passa ou isenta corretamente em cada um. Os PRs
   sem spec marcada ficam isentos das regras de revisão. A proteção é alterada por
   último e relida via gh.
+
+## D13. Critério de parada
+
+Decisão do gdev `luvittor` em 2026-12-21, registrada em `proposals/criterio-de-parada.md`: só achado alto, médio ou de
+segurança bloqueia; baixo é informativo. O teto fixo de 3 rodadas virou uma válvula de custo de 10 rodadas com achado
+bloqueante aberto. Fontes: padrão de revisão do Google (aprovar quando melhora a saúde do código, `Nit:` não bloqueia),
+Conventional Comments (`blocking` e `non-blocking`) e Clean as You Code, do Sonar (o gate mede o código novo).
