@@ -364,13 +364,25 @@ export const quoteFound = (text, quote) => normalizeQuote(text).includes(normali
 export function addedLines(diff) {
   const added = new Map();
   let file = null;
+  let oldLeft = 0;
+  let newLeft = 0;
   for (const line of String(diff).replace(/\r\n?/g, '\n').split('\n')) {
-    if (line.startsWith('+++ ')) { file = line === '+++ /dev/null' ? null : line.slice(4).replace(/^b\//, ''); continue; }
-    if (line.startsWith('diff --git ')) { file = null; continue; }
-    if (file && line.startsWith('+')) {
-      const text = normalizeQuote(line.slice(1));
-      if (text) added.set(file, [...(added.get(file) ?? []), text]);
+    // Inside a hunk the counters of the "@@" line say what each line is, so an added
+    // line whose text starts with "++ " is never mistaken for a file header.
+    if (oldLeft > 0 || newLeft > 0) {
+      if (line.startsWith('+')) newLeft -= 1;
+      else if (line.startsWith('-')) oldLeft -= 1;
+      else if (!line.startsWith('\\')) { oldLeft -= 1; newLeft -= 1; }
+      if (line.startsWith('+') && file) {
+        const text = normalizeQuote(line.slice(1));
+        if (text) added.set(file, [...(added.get(file) ?? []), text]);
+      }
+      continue;
     }
+    const hunk = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+    if (hunk) { oldLeft = Number(hunk[1] ?? 1); newLeft = Number(hunk[2] ?? 1); continue; }
+    if (line.startsWith('+++ ')) { file = line === '+++ /dev/null' ? null : line.slice(4).replace(/^b\//, ''); continue; }
+    if (line.startsWith('diff --git ')) file = null;
   }
   return added;
 }

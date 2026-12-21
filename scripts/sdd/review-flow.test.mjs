@@ -71,7 +71,7 @@ test('fast-track escalate só reescreve o cabeçalho: uma linha Risk: no corpo �
   assert.ok(text.endsWith(body), 'a linha do corpo continua Risk: Low');
 });
 
-test('fast-track escalate funciona com spec e plan em CRLF e falha se nenhuma linha Risk for reescrita', t => {
+test('fast-track escalate funciona com spec e plan em CRLF', t => {
   const s = sandbox(t); s.change(v => { v.issues[27] = issue(27, 'Feature'); });
   const work = JSON.parse(ok(start(s, '--fast-track', '--risk', 'low', '--human-approved')));
   const dir = path.join(s.repo, work.directory);
@@ -82,6 +82,19 @@ test('fast-track escalate funciona com spec e plan em CRLF e falha se nenhuma li
   assert.match(spec, /^Risk: Medium\r$/m);
   assert.match(spec, /^Fast-track risk: Medium\r$/m);
   assert.match(readFileSync(path.join(dir, 'plan.md'), 'utf8'), /^Fast-track risk: Medium\r$/m);
+});
+
+test('fast-track escalate recusa e não muda nada quando o spec perdeu as linhas Risk', t => {
+  const s = sandbox(t); s.change(v => { v.issues[27] = issue(27, 'Feature'); });
+  const work = JSON.parse(ok(start(s, '--fast-track', '--risk', 'low', '--human-approved')));
+  const specPath = path.join(s.repo, work.directory, 'spec.md');
+  const broken = readFileSync(specPath, 'utf8').replace(/^(Fast-track risk|Risk):.*$/gm, 'Nivel: indefinido');
+  writeFileSync(specPath, broken);
+  s.git('add', '-A'); s.git('commit', '-m', 'sem linha Risk');
+  const result = s.cli('fast-track', [27, 'escalate', 'medium']);
+  assert.notEqual(result.status, 0);
+  assert.match(`${result.stderr}${result.stdout}`, /marcador Fast-track risk/);
+  assert.equal(readFileSync(specPath, 'utf8'), broken, 'o spec não foi alterado');
 });
 
 test('pr-create: spec marcada com as dispensas de gdev em dia cria o PR', t => {

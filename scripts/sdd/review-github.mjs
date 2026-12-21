@@ -199,9 +199,11 @@ export function loadPullRequest(number, { full = false } = {}) {
     try {
       const comparison = compareCommits(incrementalFrom, headSha);
       if (comparison.status !== 'ahead') throw new Error(`o commit ${incrementalFrom} não está mais atrás do head (${comparison.status})`);
-      reviewed = comparison.files ?? [];
+      // A merge of develop into the PR branch also lists develop's files here; keep only the PR's own.
+      const own = new Set(files.map(file => file.filename));
+      reviewed = (comparison.files ?? []).filter(file => own.has(file.filename));
       // The compare API lists at most 300 files; more than that may be a truncated list.
-      if (reviewed.length >= 300) throw new Error('a lista de arquivos da comparação pode estar truncada');
+      if ((comparison.files ?? []).length >= 300) throw new Error('a lista de arquivos da comparação pode estar truncada');
     } catch (error) {
       note = `Revisão incremental indisponível (${error.message}); o PR inteiro será revisado.`;
       incrementalFrom = null;

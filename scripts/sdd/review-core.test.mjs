@@ -279,6 +279,11 @@ test('trecho: encontrado com espaços e quebras diferentes; ausente não', () =>
   assert.equal(quoteFound(file, 'if (a == b) {\n run();'), true);
   assert.equal(quoteFound(file, 'if (a === b) {'), false);
 });
+test('addedLines: linha adicionada que começa com "++ " não é cabeçalho de arquivo', () => {
+  const diff = 'diff --git a/doc.md b/doc.md\n--- a/doc.md\n+++ b/doc.md\n@@ -1,1 +1,3 @@\n texto\n+++ contador\n+linha seguinte\n';
+  assert.deepEqual(addedLines(diff).get('doc.md'), ['++ contador', 'linha seguinte']);
+  assert.equal(addedLines(diff).size, 1);
+});
 test('pré-existente: trecho que contém linha adicionada pela mudança não é pré-existente', () => {
   const diff = 'diff --git a/src/app.mjs b/src/app.mjs\n--- a/src/app.mjs\n+++ b/src/app.mjs\n@@ -1,2 +1,2 @@\n export const a = 1;\n-export const b = 2;\n+export const b = a == 2;\n';
   const added = addedLines(diff);

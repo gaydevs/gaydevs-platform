@@ -171,7 +171,8 @@ test('review-pr: o incremental parte do último commit revisado e cai para o PR 
     state.pullFiles[101] = [appFile, more];
     state.contents['head-102:src/app.mjs'] = appText;
     state.contents['head-102:src/more.mjs'] = 'export const more = 1;\n';
-    state.compares['head-101...head-102'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'head-102' }], files: [more] };
+    // A merge of develop also shows up in the compare: its files are not the PR's own.
+    state.compares['head-101...head-102'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'head-102' }], files: [more, { filename: 'src/da-develop.mjs', status: 'added', patch: '@@ -0,0 +1 @@\n+export const d = 1;' }] };
   });
   const incremental = s.json('review-context', ['--pr', '101']);
   assert.equal(incremental.scope.incrementalFrom, 'head-101');
