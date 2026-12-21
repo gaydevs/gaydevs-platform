@@ -358,7 +358,7 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
 
 ## Fase 6 — Dogfood e proteção
 
-- [ ] T040 Rodar `/sdd-review --branch` nesta branch com o Claude Code e conferir
+- [x] T040 Rodar `/sdd-review --branch` nesta branch com o Claude Code e conferir
   o manifesto, os subagentes, o registro e `bootstrap: true`.
 - [ ] T041 Rodar `$sdd-review --branch` com o Codex e conferir que o registro
   tem o mesmo formato. Registrar a independência informada.
@@ -380,3 +380,16 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
   (resultados da suíte, registros de dogfood e proteção relida).
 
 Tasks permanecem neste arquivo; não gerar Issues automaticamente.
+
+## Evidências parciais da Fase 6 (agente, sem aprovação de gdev)
+
+- Suíte SDD: `node scripts/sdd/test.mjs` com 263 testes passando, 0 falhas.
+- Dogfood `--branch`: rodadas `001`, `002` e `003` em `reviews/`. A rodada 3
+  verificou 6 achados como corrigidos, incluindo o bloqueante de segurança.
+- T042 em andamento: as correções da rodada 3 foram feitas; dois achados baixos
+  foram recusados pelo agente (`004-decision`, `005-decision`). Uma nova rodada
+  deve verificar as correções.
+- Pendente: o `review-check` ainda bloqueia por falta de revisão de spec, plan e
+  tasks e por 3 rodadas com achados abertos. Só um gdev pode dispensar ou decidir.
+- T041 (Codex), T043 (execução real de `--pr 168`), T044 e T045 dependem de
+  Codex, gdev ou admin.
