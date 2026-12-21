@@ -3,11 +3,15 @@
 namespace Database\Seeders\Support;
 
 use App\Models\User;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter as RateLimiterFacade;
 use Illuminate\Support\Facades\Session;
 use RuntimeException;
 
@@ -54,17 +58,30 @@ final class LocalBrowser
         return self::$signedIn[$user->id];
     }
 
-    /** Seed sign-ins hash dozens of one-time codes: the cost factor goes down for the seed and back up after it. */
-    public static function withCheapHashing(callable $callback): mixed
+    /**
+     * How a seed runs its traffic. Its sign-ins hash dozens of one-time codes: the cost factor goes down and back up
+     * after it. They also go through the real rate limits, which live in the database and add up across restarts and
+     * manual sign-ins: the seed counts its own requests in memory, so the real counters neither block it nor move.
+     */
+    public static function duringSeed(callable $callback): mixed
     {
         $hasher = app('hash')->driver('bcrypt');
         $before = (int) config('hashing.bcrypt.rounds', 12);
+        $limiter = app(RateLimiter::class);
         $hasher->setRounds(4);
+        self::useRateLimiter(new RateLimiter(new Repository(new ArrayStore)));
         try {
             return $callback();
         } finally {
             $hasher->setRounds($before);
+            self::useRateLimiter($limiter);
         }
+    }
+
+    private static function useRateLimiter(RateLimiter $limiter): void
+    {
+        app()->instance(RateLimiter::class, $limiter);
+        RateLimiterFacade::clearResolvedInstance(RateLimiter::class);
     }
 
     public static function forgetAll(): void

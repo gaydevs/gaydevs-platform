@@ -32,7 +32,7 @@ class DevelopmentPollSeeder extends Seeder
     public function run(): void
     {
         $this->refuseOutsideLocal();
-        LocalBrowser::withCheapHashing(fn () => $this->seed());
+        LocalBrowser::duringSeed(fn () => $this->seed());
     }
 
     private function seed(): void

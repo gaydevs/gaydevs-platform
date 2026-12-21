@@ -29,7 +29,7 @@ class DevelopmentActivitySeeder extends Seeder
     public function run(): void
     {
         $this->refuseOutsideLocal();
-        LocalBrowser::withCheapHashing(fn () => $this->seed());
+        LocalBrowser::duringSeed(fn () => $this->seed());
     }
 
     private function seed(): void
@@ -87,6 +87,7 @@ class DevelopmentActivitySeeder extends Seeder
         dispatch(new LogDevelopmentSeedJob)->onConnection('database');
         Bus::batch([new LogDevelopmentSeedJob])->name('dev-seed')->onConnection('database')->dispatch();
         app('queue.failer')->log('database', 'default', json_encode(['uuid' => (string) Str::uuid(), 'displayName' => LogDevelopmentSeedJob::class, 'job' => 'Illuminate\\Queue\\CallQueuedHandler@call', 'data' => ['commandName' => LogDevelopmentSeedJob::class]], JSON_THROW_ON_ERROR), new RuntimeException('Example of a failed job from the development seed.'));
+        Cache::put('dev-seed-example', 'example', 60 * 60 * 24 * 30);
         Cache::lock('dev-seed-example-lock', 60 * 60 * 24 * 30)->get();
 
         $user->createToken('dev-seed');
@@ -127,7 +128,8 @@ class DevelopmentActivitySeeder extends Seeder
                 DB::table('otp_attempts')->whereIn('visitor_observation_id', $chunk)->delete();
             }
             DB::table('otp_attempts')->whereIn('otp_request_id', $codes)->orWhereIn('matched_otp_request_id', $codes)->delete();
-            DB::table('otp_requests')->whereIn('id', $codes)->update(['superseded_by_id' => null]);
+            // Also codes asked by hand that a seed code replaced: they point to a row about to be removed.
+            DB::table('otp_requests')->whereIn('id', $codes)->orWhereIn('superseded_by_id', $codes)->update(['superseded_by_id' => null]);
             DB::table('otp_requests')->whereIn('id', $codes)->delete();
             DB::table('visitor_observations')->whereIn('id', $observations)->delete();
             DB::table('authenticated_sessions')->whereIn('id', $sessions)->delete();

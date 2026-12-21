@@ -18,6 +18,7 @@ use Database\Seeders\Support\LocalBrowser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
@@ -185,6 +186,44 @@ test('the fixed fictitious administrators carry the base, with one of them inact
         expect(User::query()->where('member_type', MemberType::ADMIN)->where('status', User::STATUS_ACTIVE)->pluck('email')->sort()->values()->all())
             ->toBe(['admin.gdev@admin.test', 'marcelo.admin@diretoria.test', 'ricardo.admin@gestao.test'])
             ->and(User::query()->where('email', 'sergio.admin@comunidade.test')->sole()->status)->toBe(User::STATUS_INACTIVE);
+    });
+});
+
+test('the seed signs in even with the real rate limits used up, and leaves their counters as they were', function () {
+    asLocalEnvironment(function () {
+        $this->seed(DevelopmentUserSeeder::class);
+        // What restarts and manual sign-ins leave behind: the quotas of a person, of a seed address and of everyone, all used up.
+        $keys = [
+            'otp-request:user:'.User::query()->where('email', 'marcelo.admin@diretoria.test')->value('id'),
+            'otp-request:ip:203.0.113.11',
+            'otp-request:global',
+        ];
+        foreach ($keys as $key) {
+            RateLimiter::increment($key, 3600, 1000);
+        }
+        $limiter = app(Illuminate\Cache\RateLimiter::class);
+
+        $this->seed(DevelopmentActivitySeeder::class);
+        $this->seed(DevelopmentPollSeeder::class);
+
+        expect(app(Illuminate\Cache\RateLimiter::class))->toBe($limiter)
+            ->and(array_map(RateLimiter::attempts(...), $keys))->toBe([1000, 1000, 1000]);
+    });
+});
+
+test('seeding again works after someone asked for a code that the seed then replaced', function () {
+    asLocalEnvironment(function () {
+        $this->seed(DevelopmentUserSeeder::class);
+        $user = User::query()->where('email', 'marcelo.admin@diretoria.test')->sole();
+        // A code asked by hand and never typed: the next seed supersedes it with one of its own.
+        $browser = new LocalBrowser('198.51.100.7', 'a person');
+        $browser->get('/sanctum/csrf-cookie');
+        $manual = $browser->post('/auth/otp', ['user_id' => $user->id])['otp_request_id'];
+
+        $this->seed(DevelopmentActivitySeeder::class);
+        $this->seed(DevelopmentActivitySeeder::class);
+
+        expect(DB::table('otp_requests')->where('id', $manual)->exists())->toBeTrue();
     });
 });
 
