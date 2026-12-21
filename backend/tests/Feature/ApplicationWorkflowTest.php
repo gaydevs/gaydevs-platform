@@ -5,6 +5,7 @@ use App\Enums\MemberType;
 use App\Mail\ApplicationSubmittedMail;
 use App\Models\Applicant;
 use App\Models\User;
+use App\Services\ApplicantLifecycle;
 use App\Services\ApplicantSessions;
 use App\Services\ApplicationData;
 use App\Services\ApplicationNotifications;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 uses(RefreshDatabase::class);
 
@@ -466,3 +468,15 @@ test('whatsapp numbers are validated per country with libphonenumber and stored 
     'brazilian number missing digits' => ['11 99988', null],
     'letters' => ['abc', null],
 ]);
+
+test('an application decision whose reviewing credential ended is refused inside the transaction', function () {
+    $a = workflowPending();
+    $admin = User::factory()->create(['member_type' => MemberType::ADMIN]);
+    $lifecycle = app(ApplicantLifecycle::class);
+
+    expect(fn () => $lifecycle->approve($a, $admin, fn () => false))->toThrow(AccessDeniedHttpException::class)
+        ->and(fn () => $lifecycle->reject($a, $admin, fn () => false))->toThrow(AccessDeniedHttpException::class);
+    expect($a->fresh()->status)->toBe(ApplicantStatus::Pending);
+
+    expect($lifecycle->approve($a, $admin, fn () => true))->toBeInstanceOf(User::class);
+});

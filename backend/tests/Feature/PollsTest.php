@@ -2,6 +2,7 @@
 
 use App\Enums\MemberType;
 use App\Enums\PollVoteCancellationReason;
+use App\Models\AuthenticatedSession;
 use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\PollVote;
@@ -1072,4 +1073,25 @@ test('hiding an option cannot break the poll minimum', function () {
         ->assertUnprocessable()
         ->assertJsonPath('errors.options.0', 'A enquete precisa manter pelo menos 2 opções.');
     expect($first->fresh()->hidden_at)->toBeNull();
+});
+
+test('a viewer whose authentication record ended reads the public poll as an anonymous visitor', function () {
+    $creator = User::factory()->create();
+    $poll = Poll::create(['created_by_user_id' => $creator->id, 'question' => 'Escolha', 'slug' => 'escolha-sessao', 'allow_multiple' => true]);
+    $option = PollOption::create(['poll_id' => $poll->id, 'label' => 'A']);
+    $member = User::factory()->create(['name' => 'Gdev Um']);
+    $poll->votes()->create(['poll_option_id' => $option->id, 'user_id' => $member->id]);
+    $record = AuthenticatedSession::factory()->for($member)->create();
+    // Stateful frontend headers: the public route only starts a web session for them, as in the browser.
+    $this->withHeaders(['Origin' => 'http://127.0.0.1:5173', 'Referer' => 'http://127.0.0.1:5173/gaydevs/platform/']);
+
+    $this->actingAs($member)->withSession([AuthenticatedSession::SESSION_KEY => $record->id])
+        ->getJson('/polls/escolha-sessao')->assertOk()
+        ->assertJsonPath('poll.options.0.voters.0.name', 'Gdev Um');
+
+    $record->forceFill(['ended_at' => now()])->save();
+    $this->actingAs($member)->withSession([AuthenticatedSession::SESSION_KEY => $record->id])
+        ->getJson('/polls/escolha-sessao')->assertOk()
+        ->assertJsonPath('poll.total_votes', 1)
+        ->assertJsonMissingPath('poll.options.0.voters');
 });

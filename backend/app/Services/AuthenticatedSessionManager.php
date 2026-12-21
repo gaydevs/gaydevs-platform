@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AuthenticatedSession;
 use App\Models\User;
 use App\Models\VisitorObservation;
+use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -112,6 +113,32 @@ class AuthenticatedSessionManager
     }
 
     /** Drops only this request's web session, leaving the user's other sessions alone. */
+    /**
+     * Re-checks, inside a write transaction, that the session or token that authorized the request is still the
+     * same valid credential. An account deactivated and reactivated after the route guards ran has had it ended.
+     *
+     * @return Closure(User): bool
+     */
+    public function credentialCheck(Request $request): Closure
+    {
+        $sessionId = $request->hasSession() ? $request->session()->get(AuthenticatedSession::SESSION_KEY) : null;
+        $token = $request->user()?->currentAccessToken();
+        $tokenId = $token instanceof PersonalAccessToken && $token->exists ? $token->getKey() : null;
+
+        return function (User $author) use ($sessionId, $tokenId): bool {
+            if ($tokenId !== null) {
+                return PersonalAccessToken::query()->whereKey($tokenId)->where('tokenable_id', $author->getKey())
+                    ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->exists();
+            }
+            if ($sessionId === null) {
+                return true; // no durable record (tests, legacy sessions): nothing more to judge here
+            }
+
+            return AuthenticatedSession::query()->whereKey((int) $sessionId)->where('user_id', $author->getKey())
+                ->whereNull('ended_at')->exists();
+        };
+    }
+
     public function dropWebSession(Request $request): void
     {
         $this->invalidateWebSession($request);

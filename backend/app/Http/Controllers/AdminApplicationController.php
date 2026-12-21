@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ApplicantLifecycle;
 use App\Services\ApplicationData;
 use App\Services\ApplicationTerms;
+use App\Services\AuthenticatedSessionManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -18,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class AdminApplicationController extends Controller
 {
-    public function __construct(private ApplicantLifecycle $lifecycle, private ApplicationData $data, private ApplicationTerms $terms) {}
+    public function __construct(private ApplicantLifecycle $lifecycle, private ApplicationData $data, private ApplicationTerms $terms, private AuthenticatedSessionManager $sessions) {}
 
     /**
      * Admin tabs: one per main status (draft = e-mail confirmed and still filling in the form, "em andamento"),
@@ -102,10 +103,11 @@ class AdminApplicationController extends Controller
     {
         $data = $request->validate(['admin_notes' => ['present', 'nullable', 'string', 'max:10000'], 'revision' => ['required', 'integer', 'min:0']]);
         $applicant = $this->find($id);
-        $current = $this->lifecycle->withEmailLock($applicant->email, fn () => DB::transaction(function () use ($request, $id, $data): Applicant {
+        $credentialValid = $this->sessions->credentialCheck($request);
+        $current = $this->lifecycle->withEmailLock($applicant->email, fn () => DB::transaction(function () use ($request, $id, $data, $credentialValid): Applicant {
             $current = Applicant::query()->lockForUpdate()->findOrFail($id);
             $actor = User::query()->lockForUpdate()->find($request->user()->id);
-            abort_unless($actor?->status === User::STATUS_ACTIVE && $actor->member_type === MemberType::ADMIN, 403);
+            abort_unless($actor?->status === User::STATUS_ACTIVE && $actor->member_type === MemberType::ADMIN && $credentialValid($actor), 403);
             if ($current->status !== ApplicantStatus::Pending || $current->revision !== (int) $data['revision']) {
                 throw new ConflictHttpException('Candidatura alterada. Atualize a página.');
             }
@@ -121,14 +123,14 @@ class AdminApplicationController extends Controller
     public function approve(Request $request, string $id): Response
     {
         $a = $this->find($id);
-        $member = $this->lifecycle->approve($a, $request->user());
+        $member = $this->lifecycle->approve($a, $request->user(), $this->sessions->credentialCheck($request));
 
         return response()->json(['status' => 'approved', 'user_id' => $member->id]);
     }
 
     public function reject(Request $request, string $id): Response
     {
-        $a = $this->lifecycle->reject($this->find($id), $request->user());
+        $a = $this->lifecycle->reject($this->find($id), $request->user(), $this->sessions->credentialCheck($request));
 
         return response()->json(['status' => $a->status->value]);
     }

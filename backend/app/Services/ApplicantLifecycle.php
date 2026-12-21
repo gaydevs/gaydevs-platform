@@ -186,10 +186,10 @@ class ApplicantLifecycle
         });
     }
 
-    public function approve(Applicant $applicant, User $reviewer): User
+    public function approve(Applicant $applicant, User $reviewer, ?Closure $credentialValid = null): User
     {
-        return $this->mutate($applicant, function (Applicant $current) use ($reviewer): User {
-            $actor = $this->admin($reviewer);
+        return $this->mutate($applicant, function (Applicant $current) use ($reviewer, $credentialValid): User {
+            $actor = $this->admin($reviewer, $credentialValid);
             $member = $this->member($current->email);
             if ($current->status === ApplicantStatus::Approved && $member?->applicant_id === $current->id) {
                 return $member;
@@ -217,10 +217,10 @@ class ApplicantLifecycle
         });
     }
 
-    public function reject(Applicant $applicant, User $reviewer): Applicant
+    public function reject(Applicant $applicant, User $reviewer, ?Closure $credentialValid = null): Applicant
     {
-        return $this->mutate($applicant, function (Applicant $current) use ($reviewer): Applicant {
-            $actor = $this->admin($reviewer);
+        return $this->mutate($applicant, function (Applicant $current) use ($reviewer, $credentialValid): Applicant {
+            $actor = $this->admin($reviewer, $credentialValid);
             if ($current->status === ApplicantStatus::Rejected) {
                 return $current;
             }
@@ -268,10 +268,11 @@ class ApplicantLifecycle
         return $applicant;
     }
 
-    private function admin(User $reviewer): User
+    private function admin(User $reviewer, ?Closure $credentialValid = null): User
     {
         $actor = User::query()->lockForUpdate()->find($reviewer->id);
-        if ($actor?->status !== User::STATUS_ACTIVE || $actor->member_type !== MemberType::ADMIN) {
+        if ($actor?->status !== User::STATUS_ACTIVE || $actor->member_type !== MemberType::ADMIN
+            || ($credentialValid !== null && ! $credentialValid($actor))) {
             throw new AccessDeniedHttpException('Administrator required.');
         }
 

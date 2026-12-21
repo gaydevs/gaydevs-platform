@@ -12,6 +12,7 @@ use App\Http\Requests\CreatePollRequest;
 use App\Http\Requests\SubmitPollResponseRequest;
 use App\Models\PollOption;
 use App\Models\User;
+use App\Services\AuthenticatedSessionManager;
 use App\Services\Polls\PollAuditPayloadBuilder;
 use App\Services\Polls\PollPayloadBuilder;
 use App\Services\Polls\PollReadService;
@@ -24,6 +25,7 @@ class PollController extends Controller
     public function __construct(
         private readonly PollReadService $pollReads,
         private readonly PollPayloadBuilder $payloads,
+        private readonly AuthenticatedSessionManager $sessions,
         private readonly CreatePoll $createPoll,
         private readonly ClosePoll $closePoll,
         private readonly SubmitPollResponse $submitResponse,
@@ -70,6 +72,10 @@ class PollController extends Controller
     public function show(Request $request, string $identifier): JsonResponse
     {
         $viewer = $request->user('sanctum');
+        // This route is outside EnsureUserIsActive: a session that was ended reads as an anonymous visitor.
+        if ($viewer instanceof User && $this->sessions->wasEnded($request, $viewer)) {
+            $viewer = null;
+        }
         $poll = $this->pollReads->resolve($identifier, $viewer);
 
         return response()->json(['poll' => $this->payloads->build($poll, $viewer)]);

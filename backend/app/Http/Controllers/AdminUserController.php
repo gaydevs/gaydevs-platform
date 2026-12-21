@@ -7,18 +7,15 @@ use App\Http\Resources\MemberListItemResource;
 use App\Http\Resources\MemberProfileResource;
 use App\Http\Resources\MemberSummaryResource;
 use App\Http\Resources\UserChangeLogResource;
-use App\Models\AuthenticatedSession;
 use App\Models\User;
 use App\Models\UserChangeLog;
+use App\Services\AuthenticatedSessionManager;
 use App\Services\UserChanges\UserChangeService;
-use Closure;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Laravel\Sanctum\PersonalAccessToken;
 
 class AdminUserController extends Controller
 {
-    public function __construct(private readonly UserChangeService $changes) {}
+    public function __construct(private readonly UserChangeService $changes, private readonly AuthenticatedSessionManager $sessions) {}
 
     public function index(): JsonResponse
     {
@@ -39,31 +36,10 @@ class AdminUserController extends Controller
         $input = $request->validated();
         $result = $this->changes->apply(
             $target, $request->user(), $input['changes'], (int) $input['expected_version'],
-            $input['event_key'], $input['reason'] ?? null, $this->credentialCheck($request),
+            $input['event_key'], $input['reason'] ?? null, $this->sessions->credentialCheck($request),
         );
 
         return $this->respond([...$this->detail($result['user']), 'changed' => $result['changed'], 'replayed' => $result['replayed']]);
-    }
-
-    /** Re-checks, inside the write transaction, that the session or token that authorized this request is still valid. */
-    private function credentialCheck(Request $request): Closure
-    {
-        $sessionId = $request->hasSession() ? $request->session()->get(AuthenticatedSession::SESSION_KEY) : null;
-        $token = $request->user()?->currentAccessToken();
-        $tokenId = $token instanceof PersonalAccessToken && $token->exists ? $token->getKey() : null;
-
-        return function (User $author) use ($sessionId, $tokenId): bool {
-            if ($tokenId !== null) {
-                return PersonalAccessToken::query()->whereKey($tokenId)->where('tokenable_id', $author->getKey())
-                    ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->exists();
-            }
-            if ($sessionId === null) {
-                return true; // no durable record (tests, legacy sessions): nothing more to judge here
-            }
-
-            return AuthenticatedSession::query()->whereKey((int) $sessionId)->where('user_id', $author->getKey())
-                ->whereNull('ended_at')->exists();
-        };
     }
 
     private function detail(User $user): array
