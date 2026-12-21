@@ -51,11 +51,11 @@ dotenv_default APPLICATION_COOKIE_SECURE false
 export MAIL_MAILER="${MAIL_MAILER:-log}"
 
 # E-mail: com o serviço `mailpit` na rede, o app envia por SMTP para ele (interface web em
-# :8025). Sem ele, vale o MAIL_MAILER do ambiente (log, em storage/logs/laravel.log).
+# :MAILPIT_PORT, padrão 8025). Sem ele, vale o MAIL_MAILER do ambiente (log, em storage/logs/laravel.log).
 if getent hosts mailpit >/dev/null 2>&1; then
     export MAIL_MAILER=smtp MAIL_HOST=mailpit MAIL_PORT=1025
     export MAIL_SCHEME=null MAIL_USERNAME=null MAIL_PASSWORD=null
-    echo "[docker] E-mail: Mailpit (http://localhost:8025)"
+    echo "[docker] E-mail: Mailpit (http://localhost:${MAILPIT_PORT:-8025})"
 else
     echo "[docker] E-mail: ${MAIL_MAILER:-log}"
 fi

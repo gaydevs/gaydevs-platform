@@ -66,11 +66,14 @@ devem ser relidos do GitHub. Não há ponteiro global nem cache de Issue. Resíd
 antigos de `.specify/feature.json` e `.specify/context/` são ignorados e nunca
 consultados ou atualizados.
 
-Para um único trabalho, use o checkout existente e sua branch SDD; não crie um
-worktree auxiliar. Crie outro worktree somente quando trabalhos simultâneos
-exigirem checkouts em branches diferentes, pois trocar a branch de um checkout
-muda o HEAD para todos os processos nele. Antes de criar, use `git worktree list`
-e procure a branch/spec da Issue para retomar o trabalho existente.
+Se a pasta indicada pelo gdev reúne vários worktrees, cada trabalho novo começa em
+um worktree novo, criado da `origin/develop` recém-baixada
+(`git fetch origin develop && git worktree add --detach CAMINHO origin/develop`; a
+branch da Issue nasce dentro dele com `from-issue.mjs --start`). Se a pasta indicada
+é um único worktree, o agente pergunta antes se pode continuar nele, atualizá-lo e
+criar ou trocar de branch: trocar a branch de um checkout muda o HEAD para todos os
+processos nele. Antes de criar, use `git worktree list` e procure a branch/spec da
+Issue para retomar o trabalho existente.
 
 Após merge ou abandono, confira o worktree com `git -C CAMINHO status --short`.
 Preserve, faça commit ou descarte conscientemente qualquer alteração necessária;

@@ -206,33 +206,43 @@ test('o Xdebug conecta ao IDE só com XDEBUG_TRIGGER e usa o caminho mapeado no 
   const [containerPath] = Object.keys(configuration.pathMappings);
   assert.equal(configuration.port, 9003);
 
-  async function listen(run, waitMs) {
+  // Espera o evento, e não um prazo curto e fixo: com a máquina carregada, o `exec` e o PHP passam de 3 s.
+  // Resolve quando o Xdebug se anuncia (`fileuri`) ou quando o comando termina; o limite é só uma salvaguarda.
+  async function listen(argv, limitMs = 60_000) {
     let received = '';
+    let announce;
+    const announced = new Promise(resolve => { announce = resolve; });
     const server = net.createServer(socket => {
-      socket.on('data', chunk => { received += chunk.toString('utf8'); });
+      socket.on('data', chunk => {
+        received += chunk.toString('utf8');
+        if (received.includes('fileuri="file://')) announce();
+      });
       socket.on('error', () => {});
     });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(9003, '0.0.0.0', resolve);
     });
+    let timer;
     try {
       // O comando precisa rodar sem bloquear este processo: o listener fica aqui e, com o Xdebug
       // conectado, o PHP espera a resposta do IDE (que nunca vem) até o `timeout` do contêiner.
-      run();
-      await new Promise(resolve => setTimeout(resolve, waitMs));
+      const child = spawn(dockerBin, ['compose', '-p', project, ...argv], { cwd: root, env, stdio: 'ignore' });
+      const exited = new Promise(resolve => child.once('close', resolve));
+      const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`o comando não terminou em ${limitMs} ms`)), limitMs); });
+      await Promise.race([announced, exited, limit]);
     } finally {
+      clearTimeout(timer);
       server.close();
     }
     return received;
   }
 
-  const dockerAsync = argv => spawn(dockerBin, ['compose', '-p', project, ...argv], { cwd: root, env, stdio: 'ignore' });
-  const withTrigger = await listen(() => dockerAsync(['exec', '-T', '-e', 'XDEBUG_TRIGGER=1', 'app', 'timeout', '5', 'php', '/app/artisan', '--version']), 3_000);
+  const withTrigger = await listen(['exec', '-T', '-e', 'XDEBUG_TRIGGER=1', 'app', 'timeout', '5', 'php', '/app/artisan', '--version']);
   assert.match(withTrigger, /fileuri="file:\/\//, 'o Xdebug não conectou com XDEBUG_TRIGGER');
   assert.ok(withTrigger.includes(`fileuri="file://${containerPath}/`), `fileuri fora de ${containerPath}: ${withTrigger.slice(0, 300)}`);
 
-  const withoutTrigger = await listen(() => dockerAsync(['exec', '-T', 'app', 'timeout', '5', 'php', '/app/artisan', '--version']), 3_000);
+  const withoutTrigger = await listen(['exec', '-T', 'app', 'timeout', '5', 'php', '/app/artisan', '--version']);
   assert.equal(withoutTrigger, '', 'o Xdebug conectou sem XDEBUG_TRIGGER');
 });
 

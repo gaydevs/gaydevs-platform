@@ -33,9 +33,15 @@ Um segundo stack aberto por nome de máquina falhou no login ("Não foi possíve
 1. **Padrão.** No Docker de desenvolvimento qualquer host é aceito por padrão (`LAN_HOSTS` vazio ou `*`); uma lista em `LAN_HOSTS` restringe.
 2. **Sanctum.** O curinga `*:<FRONTEND_PORT>` entra no `SANCTUM_STATEFUL_DOMAINS` só no contêiner de desenvolvimento, com a mesma regra da decisão 1.
 
+### Parte C — incluída depois do checkpoint (só documentação e validação)
+
+- RC1. `AGENTS.md` e `docs/development-workflow.md` trazem a mesma regra de worktrees do RA4, no lugar de "Para um único trabalho, use o checkout existente". Incluída por instrução direta do gdev luvittor em 2026-12-20; substitui a regra da spec 00024, que não é alterada.
+- RC2. O log do `app` informa o Mailpit na `MAILPIT_PORT` do grupo.
+- RC3. O teste do Xdebug em `scripts/docker/smoke.mjs` espera o anúncio do Xdebug ou o fim do comando, e não um prazo fixo de 3 s.
+
 ## Fora do escopo
 
-Imagens de produção, CI e deploy, qualquer mudança de autenticação ou Sanctum em produção, `AGENTS.md` e os scripts SDD, o comportamento padrão de quem usa `localhost:5173`.
+Imagens de produção, CI e deploy, qualquer mudança de autenticação ou Sanctum em produção, os scripts SDD, o comportamento padrão de quem usa `localhost:5173`.
 
 ## Critérios de aceite
 
