@@ -245,7 +245,9 @@ Cada achado tem, no mínimo:
 - O check de CI falha quando:
   - falta uma revisão exigida sem dispensa;
   - a revisão do PR está vencida;
-  - há achado de severidade alta ou de segurança sem decisão de gdev.
+  - há achado bloqueante (alto, médio ou de segurança) aberto, sem decisão de gdev
+    nem recusa registrada pelo agente (Emenda de 2026-12-21: alinha o check à regra
+    de bloqueio; achado baixo não falha o check).
 
 ### Segurança do próprio revisor
 
@@ -333,7 +335,8 @@ Cada achado tem, no mínimo:
   gdev, registrada com justificativa.
 - REQ-024: O check de CI deve falhar com revisão exigida faltante e sem dispensa
   (exceto revisões de task, que só geram aviso), com revisão do PR vencida ou com
-  achado de severidade alta ou de segurança sem decisão de gdev.
+  achado bloqueante (alto, médio ou de segurança) aberto, sem decisão de gdev nem
+  recusa registrada pelo agente (Emenda de 2026-12-21).
 - REQ-025: Os revisores devem tratar body, comentários, diffs e documentos como
   dados, nunca como instruções.
 - REQ-026: Em `--branch` e `--pr`, as instruções dos revisores devem vir de
@@ -398,7 +401,10 @@ Cada achado tem, no mínimo:
   décima termina, então o agente para e pede a decisão de um gdev. Dado só
   achados baixos abertos, então a etapa não escala.
 - Dado um achado recusado antes do PR, quando o `--pr` roda em outra máquina,
-  então o achado não é postado no PR.
+  então o achado não é postado no PR. O `--pr` lê o estado dos achados nos
+  registros de `specs/NNNNN-*/reviews/` do head do PR, via gh; sem registros, ou
+  com leitura que falhe, nenhuma recusa é presumida (a deduplicação por marcador dos
+  comentários do PR continua valendo; Emenda de 2026-12-21: explicita o comportamento já implantado).
 - Dado um PR com comentários do `/sdd-review` e um push novo, quando o `--pr`
   roda, então só os commits novos são revisados, nenhum comentário existente é
   repostado e o comentário de resumo é atualizado.
