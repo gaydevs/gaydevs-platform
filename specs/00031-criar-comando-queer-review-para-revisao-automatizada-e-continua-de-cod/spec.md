@@ -52,6 +52,9 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
 - O comando resolve a spec pela branch SDD atual, como os helpers existentes.
   Fora de uma branch SDD, só `--staged` e `--pr` funcionam, e o resultado não é
   versionado.
+  Sem spec não há linha `Risk:`: o risco vale High, com a profundidade da coluna
+  High (`--staged` usa os revisores de código de `--branch`; `--pr` usa os de
+  `--pr`). Emenda de 2026-12-21: explicita o comportamento já implantado.
 - `--full` força o `--pr` a revisar o PR inteiro, ignorando o incremental.
 
 ### Revisores

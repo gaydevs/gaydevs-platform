@@ -1,0 +1,149 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 2,
+  "createdAt": "2026-12-21T18:47:50.786Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "5fe224fcbedc6767c444b8582aebf708a3ba7595549dbdcd6f1c65cc57b6207a"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 38419,
+      "tokens": 110598,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 33555,
+      "tokens": 99162,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 9253,
+      "tokens": 85012,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 27163,
+      "tokens": 102732,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "73b485be8d2dff64ddbe",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Profundidade de revisão indefinida fora de branch SDD e para --staged",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Modos de revisão / Profundidade por risco"
+      },
+      "quote": "Fora de uma branch SDD, só `--staged` e `--pr` funcionam",
+      "evidence": "A profundidade depende do risco da Issue/spec, lido do cabeçalho da spec, mas fora de branch SDD não há spec. A tabela de profundidade também não tem linha para --staged. Não está dito quais revisores rodam nesses casos nem qual risco vale, o que torna REQ-003 inverificável para eles.",
+      "suggestion": "Definir o conjunto de revisores e o risco padrão (por exemplo High, como na regra sem linha Risk) para --staged e para --pr fora de branch SDD, e acrescentar a linha na tabela.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Regra de sequência duplicada sem requisito, critério de aceite nem efeito definido",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR"
+      },
+      "quote": "Dois registros com o mesmo número de sequência são apontados pela verificação",
+      "evidence": "A regra está na seção de revisão de PR, sem REQ correspondente nem critério de aceite, e não diz se é erro bloqueante no CI ou só aviso, nem como o erro é corrigido, já que registros são imutáveis.",
+      "suggestion": "Criar um REQ e um critério de aceite, e dizer se falha o check de CI e qual a correção esperada.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Requisitos sem critério de aceite correspondente",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis / Critérios de aceite"
+      },
+      "quote": "REQ-034: Cada revisão de task deve registrar o intervalo de commits revisado,",
+      "evidence": "REQ-009 (dispensa em nome de gdev), REQ-030 (procedência e licença), REQ-031 (redução de risco exige gdev) e REQ-034 (intervalo de commits encadeado, task sem arquivo não exigida) não têm nenhum critério Dado/Quando/Então, então não há teste de aceite que os cubra.",
+      "suggestion": "Acrescentar critérios de aceite para esses REQs, ao menos para a redução de risco, a dispensa por agente e o encadeamento do intervalo de commits.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7f62c6a21e845e64f6c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5cad54088a19efe4e0bf",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "0d61149acdbd1d63e881",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 10
+}
