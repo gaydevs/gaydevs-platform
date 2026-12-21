@@ -62,18 +62,22 @@ final class LocalBrowser
      * How a seed runs its traffic. Its sign-ins hash dozens of one-time codes: the cost factor goes down and back up
      * after it. They also go through the real rate limits, which live in the database and add up across restarts and
      * manual sign-ins: the seed counts its own requests in memory, so the real counters neither block it nor move.
+     * Since the e-mail budget is one of those counters, nothing the seed sends may leave: its mail stays in memory too.
      */
     public static function duringSeed(callable $callback): mixed
     {
         $hasher = app('hash')->driver('bcrypt');
         $before = (int) config('hashing.bcrypt.rounds', 12);
         $limiter = app(RateLimiter::class);
+        $mailer = config('mail.default');
         $hasher->setRounds(4);
+        config(['mail.default' => 'array']);
         self::useRateLimiter(new RateLimiter(new Repository(new ArrayStore)));
         try {
             return $callback();
         } finally {
             $hasher->setRounds($before);
+            config(['mail.default' => $mailer]);
             self::useRateLimiter($limiter);
         }
     }

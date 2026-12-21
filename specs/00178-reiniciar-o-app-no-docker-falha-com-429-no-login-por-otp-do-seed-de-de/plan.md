@@ -13,6 +13,9 @@ servidor web é outro processo e continua usando o cache configurado.
 A limpeza do seed também solta códigos manuais marcados como substituídos por um código do
 seed (`superseded_by_id`); sem isso, o boot seguinte falhava na chave estrangeira.
 
+Como o orçamento global de e-mail é um desses limiters, o seed também usa o mailer
+`array` enquanto roda: nenhum envio sai sem ser contado (revisão do CodeRabbit).
+
 Descartado: limpar as chaves do limiter antes do seed (zeraria cotas reais) e
 pular o seed quando já houver dados (mudaria o contrato da #144).
 

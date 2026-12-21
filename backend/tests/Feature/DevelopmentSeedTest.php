@@ -211,6 +211,19 @@ test('the seed signs in even with the real rate limits used up, and leaves their
     });
 });
 
+test('the seed hands no code to the configured mailer', function () {
+    asLocalEnvironment(function () {
+        $this->seed(DevelopmentUserSeeder::class);
+        // A mail server that refuses every connection: a single real send would stop the seed.
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+
+        $this->seed(DevelopmentActivitySeeder::class);
+        $this->seed(DevelopmentPollSeeder::class);
+
+        expect(config('mail.default'))->toBe('smtp');
+    });
+});
+
 test('seeding again works after someone asked for a code that the seed then replaced', function () {
     asLocalEnvironment(function () {
         $this->seed(DevelopmentUserSeeder::class);
