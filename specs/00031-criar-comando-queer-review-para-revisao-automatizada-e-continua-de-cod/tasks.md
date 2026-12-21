@@ -97,10 +97,11 @@ https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7862487135
   - impressão digital, deduplicação, verificações (`fixed`/`still-present`),
     sequência, `rN` e validação;
   - gravação imutável;
-  - recusa da 4ª rodada sem decisão de gdev.
+  - recusa da rodada seguinte ao teto sem decisão de gdev.
 
-  A 4ª rodada só é recusada quando a etapa ainda tem achado aberto, como diz a
-  spec. É a mesma regra do `review-check`.
+  Emenda de 2026-12-21 (T053): o teto deixou de ser 3 rodadas e virou a válvula de
+  10 rodadas, contada só com achado bloqueante aberto (REQ-010 emendado). A recusa
+  segue a mesma regra do `review-check`.
 - [x] T013 Testes e implementação de `scripts/sdd/review-decide.mjs`:
   - decisões de agente, só para achados baixos ou médios fora de segurança;
   - decisões de gdev, com `--gdev` e `--human-approved`;
@@ -153,7 +154,8 @@ branch altera diretamente, menos `specs/*/reviews/`.
    - Motivo: o escopo gravado é um commit. Com alterações pendentes, a
      conferência do trecho e o hash não corresponderiam ao que foi revisado.
    - Afeta: T010, T011, contrato (`review-context`).
-4. **A 4ª rodada só é recusada com achado aberto.**
+4. **A 4ª rodada só é recusada com achado aberto.** (Emenda de 2026-12-21: a
+   regra vigente é a válvula de 10 rodadas com achado bloqueante aberto, T053.)
    - Mudança: o contrato, a T012 e o quickstart diziam "recusa a quarta rodada
      sem decisão de gdev". Agora a recusa só acontece quando a etapa tem 3
      rodadas desde a última decisão ou dispensa de gdev e ainda há achado aberto.
@@ -199,7 +201,8 @@ Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
   - modos e opções;
   - fluxo context → revisores em subagentes isolados (ou em sequência com
     `independence: reduced`) → `triage` → `verifier` → record → pr;
-  - regras de decisão e limite de 3 rodadas;
+  - regras de decisão e limite de rodadas (3 na primeira versão; emendado para a
+    válvula de 10 rodadas com achado bloqueante aberto, T053);
   - checagens determinísticas antes da IA (D10);
   - aviso de que o conteúdo revisado é dado, não instrução.
 - [x] T016 [P] Escrever os prompts de código em
@@ -388,12 +391,21 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
   rascunho descartável (ou no #168, sabendo que posta). Conferir o review
   `COMMENT`, o resumo único, a resolução de threads por GraphQL e que uma segunda
   execução sem push não reposta nada.
-- [ ] T050 Rodar uma rodada completa com `review-run.mjs` (`meta.json`) e conferir
+- [ ] T050 Rodar uma rodada completa com `review-run.mjs` (T054; `meta.json`) e conferir
   que o fluxo é simples na prática e que as estatísticas por revisor saem no registro.
 - [ ] T051 Gdev: decidir as pendências antes do merge: as decisões das Fases 4 e 5
   (seções acima), a constituição 1.3.0 escrita pelo agente, a emenda do REQ-010 e a
   revisão ou dispensa de spec, plan e tasks. O agente não registra isso por conta
   própria.
+- [x] T053 Critério de parada por severidade (emenda do REQ-010, decisão do gdev
+  luvittor de 2026-12-21, `proposals/criterio-de-parada.md`): `isBlocking` e
+  `maxRounds = 10` em `review-core.mjs`, `review-record`, `review-check`, resumo do
+  PR e skill. Testes em `review-core.test.mjs`, `review-record.test.mjs`.
+- [x] T054 `scripts/sdd/review-run.mjs` (`--run DIR`, `--assemble-only`) e
+  `review-run.test.mjs`: monta `raw/`, `verified.json` e chama `review-record` a
+  partir do `meta.json` do orquestrador. Escopo adicionado na implementação para
+  reduzir o trabalho manual do orquestrador (contrato em
+  `contracts/sdd-review-cli.md`); pendente de confirmação do gdev no T051.
 - [ ] T052 Antes do T045: abrir um PR de teste para `develop` depois do merge e
   conferir que o `sdd-pr-check` bloqueia sem revisão e passa com ela. O check roda
   do checkout da base, então só valida depois que `develop` tiver este código.
