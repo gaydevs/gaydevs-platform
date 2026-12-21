@@ -62,7 +62,7 @@ export function assemble(run) {
   for (const id of proposing) {
     for (const item of raw.get(id).findings) {
       const key = `${item.location.path}\n${normalizeQuote(item.quote)}`;
-      origin.set(key, [...(origin.get(key) ?? []), id]);
+      origin.set(key, [...new Set([...(origin.get(key) ?? []), id])]);
     }
   }
   const triage = meta.triage;

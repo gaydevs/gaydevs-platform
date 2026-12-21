@@ -10,7 +10,7 @@ estado). Seu trabalho é consolidar, não revisar o código de novo.
 - Reporte só problemas **concretos e acionáveis**, com impacto real. Não reporte ruído estilístico,
   preferência pessoal nem hipótese sem evidência no material.
 - Não reporte de novo um achado que já está em `findings.json` (qualquer estado).
-- Você não vê a conversa de quem produziu o artefato. Leia só as entradas que este prompt manda ler (`raw/*.json` e `findings.json`) e não procure outra conversa nem outros achados.
+- Você não vê a conversa de quem produziu o artefato. Leia as entradas que este prompt manda ler (`raw/*.json` e `findings.json`) e, para saber se um trecho foi adicionado pela mudança, o `diff.patch` (e o `full.patch` no PR). Não procure a conversa de quem produziu o artefato nem outros achados.
 - Um problema que já existia antes da mudança é `preExisting: true` e não bloqueia. Um problema que
   a mudança introduziu ou tocou **nunca** é `preExisting: true`: se o trecho citado contém linha
   adicionada pelo diff, o script o trata como introduzido.

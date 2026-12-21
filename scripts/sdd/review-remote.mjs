@@ -63,31 +63,30 @@ function initialMarked(specPaths, pr, commits) {
   return null;
 }
 
+// The spec ID a PR body names; a body that does not parse names none.
+function prSpecId(pr) {
+  try { return parsePrContract(pr.body || '').specId; } catch { return undefined; }
+}
+
 // The records of the PR's spec as its head shows them, for a /sdd-review --pr run on a
-// checkout that is not the PR's branch. Anything unreadable just means no records.
+// checkout that is not the PR's branch. A missing file or spec means no records; a failed
+// GitHub read is an error, so it never looks like an empty registry.
 export function remoteRecords(pr, files) {
-  try {
-    const { specId } = parsePrContract(pr.body || '');
-    if (!specId) return [];
-    const directory = findSpecDirectory(files, pr.head.sha, specId);
-    return directory ? readRecords(directory, pr.head.sha).records : [];
-  } catch {
-    return [];
-  }
+  const specId = prSpecId(pr);
+  if (!specId) return [];
+  const directory = findSpecDirectory(files, pr.head.sha, specId);
+  return directory ? readRecords(directory, pr.head.sha).records : [];
 }
 
 // The risk the spec carries at the PR head, which is what a /sdd-review --pr round must use
-// (a local checkout of the same branch may differ). No spec, or an unreadable one, is High.
+// (a local checkout of the same branch may differ). No spec, or a risk line that does not
+// parse, is High; a failed GitHub read is an error.
 export function remoteSpecRisk(pr, files) {
-  try {
-    const { specId } = parsePrContract(pr.body || '');
-    const directory = specId && findSpecDirectory(files, pr.head.sha, specId);
-    const text = directory && fileAt(`${directory}/spec.md`, pr.head.sha);
-    if (!text) return 'high';
-    try { return specRisk(text) ?? 'high'; } catch { return 'high'; }
-  } catch {
-    return 'high';
-  }
+  const specId = prSpecId(pr);
+  const directory = specId && findSpecDirectory(files, pr.head.sha, specId);
+  const text = directory && fileAt(`${directory}/spec.md`, pr.head.sha);
+  if (!text) return 'high';
+  try { return specRisk(text) ?? 'high'; } catch { return 'high'; }
 }
 
 // Returns { exempt, spec, risk, blocking, warnings, stages }. Never throws for bad data in
@@ -107,7 +106,9 @@ function onlyAdministrativeSince(sha, headSha) {
     if (comparison.status === 'identical') return true;
     // The compare API lists at most 300 files: a longer list may be cut, so it proves nothing.
     if (comparison.status !== 'ahead' || (comparison.files ?? []).length >= 300) return false;
-    return (comparison.files ?? []).every(file => isReviewRecord(file.filename) || (isDocument(file.filename) && file.status === 'modified' && sameDocument(file.filename, sha, headSha)));
+    // A rename counts by both ends: moving a source file into a record path is not maintenance.
+    const record = file => isReviewRecord(file.filename) && (!file.previous_filename || isReviewRecord(file.previous_filename));
+    return (comparison.files ?? []).every(file => record(file) || (isDocument(file.filename) && file.status === 'modified' && sameDocument(file.filename, sha, headSha)));
   } catch {
     return false;
   }

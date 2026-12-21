@@ -60,11 +60,10 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
 ### Revisores
 
 O orquestrador (o agente que roda o comando) executa os revisores e depois fecha a
-rodada com `review-run.mjs`: o script monta `raw/` e `verified.json` a partir do
-`meta.json` que o agente grava (tempos, `triage` e `verifier`), valida o formato e
-chama o `review-record`. Os scripts, e não o modelo, calculam impressão digital,
-hash, sequência e estado. Esta descrição do `review-run.mjs` é proposta, pendente de
-gdev (T051).
+rodada com o `review-run.mjs`, que valida a rodada antes de gravá-la. Os scripts, e
+não o modelo, calculam impressão digital, hash, sequência e estado. A mecânica da
+montagem (arquivos intermediários e entradas do `review-run.mjs`) fica no plan e no
+contrato da CLI. A inclusão do `review-run.mjs` é proposta, pendente de gdev (T051).
 
 | Revisor | Responsabilidade | Modos |
 |---|---|---|
@@ -196,8 +195,9 @@ Cada achado tem, no mínimo:
 - O `--pr` revisa os commits novos desde o último commit revisado, registrado no
   comentário de resumo do comando. `--full` revisa o PR inteiro.
 - Sem uma base confiável, o `--pr` revisa o PR inteiro e registra o motivo: na
-  primeira rodada, quando o comentário de resumo não existe ou foi apagado ou
-  editado, e quando o último commit revisado deixou de existir no histórico do PR
+  primeira rodada, quando o comentário de resumo não existe, foi apagado ou perdeu o
+  marcador do commit revisado (uma edição do corpo que preserva o marcador não
+  invalida a base), e quando o último commit revisado deixou de existir no histórico do PR
   (rebase ou force-push). Nunca trata como revisado o que não foi.
 - Cada achado novo vira um comentário no PR com um marcador oculto contendo a
   impressão digital. O comando mantém um único comentário de resumo por PR,
@@ -353,8 +353,8 @@ Cada achado tem, no mínimo:
   comentado no PR, salvo reabertura registrada com motivo.
 - REQ-015: O `--pr` deve revisar por padrão só os commits novos desde o último
   revisado, e o PR inteiro com `--full` ou quando não houver base confiável
-  (primeira rodada, resumo ausente ou alterado, último commit revisado fora do
-  histórico), registrando o motivo.
+  (primeira rodada, resumo ausente ou sem o marcador do commit revisado, último commit
+  revisado fora do histórico), registrando o motivo.
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
   oculto de impressão digital e manter um único comentário de resumo por PR.
@@ -412,12 +412,19 @@ Cada achado tem, no mínimo:
 - REQ-043: Uma rodada com revisor exigido ausente, saída inválida do revisor, do
   `triage` ou do `verifier`, ou falha de leitura ou postagem via gh, não deve ser
   gravada como válida nem satisfazer a verificação das etapas; a operação é
-  interrompida sem estado parcial e a rodada não gravada não conta para o teto de
-  10 rodadas.
+  interrompida e a rodada não gravada não conta para o teto de 10 rodadas. O registro
+  versionado só é gravado depois dessa validação. A publicação no PR (comentários,
+  threads e resumo) vem depois, em escritas separadas e idempotentes: uma falha nela
+  deixa o registro válido e é retomada repetindo o `review-pr.mjs` no mesmo head. O
+  check de CI lê só os registros (REQ-042), não a publicação. Falha de leitura do
+  registro do PR ou da spec no GitHub interrompe a operação; só a ausência do arquivo
+  é tratada como registro vazio ou risco High.
 - REQ-040: O texto gravado nos registros e nos comentários do PR (`quote`,
   `evidence`, `suggestion`) não deve conter o valor de um segredo nem dado pessoal:
   o revisor cita só o trecho que antecede o valor e descreve o problema, e um achado que só se prova com o
-  valor é reportado pela localização. Se um valor vazar para um registro versionado,
+  valor é reportado pela localização (arquivo e seção) e por um trecho vizinho em
+  `quote`; um arquivo que só contém o valor é caso extremo, descrito no `evidence`
+  sem o valor. Se um valor vazar para um registro versionado,
   o gdev o expurga com um commit que remove o valor do registro e, quando o valor
   for um segredo, o revoga; o histórico imutável é uma exceção que só um gdev
   autoriza. Um valor que vazar para um comentário ou para o resumo do PR é removido
@@ -567,6 +574,11 @@ conjunto de artefatos, não cabe no contexto de um revisor, ainda não há regra
 (dividir por arquivo e registrar a cobertura, ou recusar a rodada e pedir decisão de
 gdev). Até lá o orquestrador relata ao gdev que o contexto não coube, em vez de
 tratar a rodada como revisão completa.
+
+Questão aberta (decisão de gdev): o estado de publicação incompleta (registro gravado,
+comentários, threads ou resumo não concluídos) e a indicação disso ao gdev que
+aprova o PR. Hoje a repetição do `review-pr.mjs` completa a publicação, mas nada
+impede o merge entre a gravação e a publicação, porque o CI não lê a publicação.
 
 Questão aberta (decisão de gdev): um achado alto ou de segurança fora dos arquivos do
 PR, postado por rodada de `--pr` fora da branch, só passa a bloquear o CI quando a

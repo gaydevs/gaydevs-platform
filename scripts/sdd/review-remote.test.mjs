@@ -157,6 +157,12 @@ test('pr-check: código commitado junto com a dispensa de branch não herda a di
   assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/);
 });
 
+test('pr-check: arquivo de código renomeado para um caminho de registro não é manutenção do registro', t => {
+  const s = branchWaived(setup(t));
+  s.change(state => { state.compares[`${approved}...head-101`] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [{ filename: `${dir}/reviews/005-decision.json`, previous_filename: 'src/app.mjs', status: 'renamed' }] }; });
+  assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/);
+});
+
 test('pr-check: dispensa de branch sem headCommit (registro antigo) não vale no check remoto', t => {
   const s = branchWaived(setup(t), { headCommit: null });
   assert.match(failed(s.cli('pr-check', [101])), /branch: revisão faltante/);

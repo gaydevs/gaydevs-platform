@@ -53,6 +53,16 @@ test('review-run: dois revisores com o mesmo trecho mantêm o revisor informado;
   assert.match(refused.stderr, /mais de um revisor/);
 });
 
+test('review-run: o mesmo revisor com duas propostas do mesmo trecho continua recuperável', t => {
+  const s = setup(t);
+  const first = proposal('spec-quality');
+  const second = { ...first, title: 'Outro título' };
+  const manifest = prepare(s, [first, second], { verifier: { findings: [{ ...second, reviewer: 'spec-fidelity' }], dropped: [], verifications: [] } });
+  const result = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(s.read(path.relative(s.repo, path.join(manifest.runDir, 'verified.json')))).findings[0].reviewer, 'spec-quality');
+});
+
 test('review-run: verifier ou triage sem a lista de achados não valem como resposta vazia', t => {
   const s = setup(t);
   const noFindings = prepare(s, [], { verifier: { dropped: [], verifications: [] } });
