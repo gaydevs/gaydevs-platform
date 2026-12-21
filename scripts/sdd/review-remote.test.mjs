@@ -5,6 +5,7 @@ import { setup, dir, specText, appFile, appText, ok } from './sandbox/review-fix
 import { fail } from './sandbox/index.mjs';
 import { documentHash } from './review-core.mjs';
 import { patchHash } from './review-github.mjs';
+import { fingerprint } from './review-core.mjs';
 
 const round = (sequence, stage, scope, extra = {}) => ({
   schema: 'sdd-review/round@1', sequence, stage, round: 1, createdAt: '2026-12-19T12:00:00Z', risk: 'high', scope,
@@ -163,4 +164,40 @@ test('pr-check: Risk inválido no primeiro commit marcado não derruba o check',
   const s = setup(t);
   publish(s, { records: fresh(), commits: [{ sha: 'c1', spec: specText().replace('Risk: High', 'Risk: Hgih') }] });
   assert.match(ok(s.cli('pr-check', [101])), /em dia/);
+});
+
+test('pr-check: Risk inválido no head vira bloqueio do check, não exceção', t => {
+  const s = setup(t);
+  publish(s, { records: fresh(), spec: specText().replace('Risk: High', 'Risk: Critical') });
+  fail(s.cli('pr-check', [101]), /bloqueia o PR[\s\S]*linha Risk: do spec\.md é inválida/);
+});
+
+test('pr-check: avisa quando o PR altera código e não há revisão de task', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  assert.match(ok(s.cli('pr-check', [101])), /Aviso: task: o PR altera código e não há revisão de task registrada/);
+});
+
+test('review-context --pr fora da branch: achado recusado antes do PR vem do registro no head e não é repostado', t => {
+  const s = setup(t);
+  const item = {
+    reviewer: 'bugs', severity: 'medium', category: 'bug', title: 'Comparação frouxa', location: { path: 'src/app.mjs', startLine: 2, endLine: 2 },
+    quote: 'export const b = a == 1;', evidence: 'O == converte tipos.', suggestion: 'Use ===.', preExisting: false,
+  };
+  const id = fingerprint({ path: item.location.path, section: '', category: item.category, quote: item.quote });
+  const records = {
+    ...fresh(),
+    '006-branch-r2.json': round(6, 'branch', { baseCommit: 'base', headCommit: 'branch-head', diffHash: 'd'.repeat(64) }, { round: 2, findings: [{ ...item, fingerprint: id, preExisting: false }] }),
+    '007-decision.json': {
+      schema: 'sdd-review/decision@1', sequence: 7, createdAt: '2026-12-19T12:00:00Z', fingerprints: [id], outcome: 'dismissed', actor: 'agent', reason: 'Intencional.',
+    },
+  };
+  publish(s, { records });
+  s.change(state => { state.pulls[101].head.ref = 'outra/branch'; state.pulls[101].body = 'Spec: 00027\nRefs #27'; });
+  const { manifest, result } = s.round('--pr', { findings: [item] }, ['101']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(manifest.record, false);
+  const posted = s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.equal(posted.status, 0, posted.stderr);
+  assert.equal(s.mutations().filter(call => call.endpoint.endsWith('/pulls/101/reviews')).length, 0, 'o achado recusado não vira comentário');
 });

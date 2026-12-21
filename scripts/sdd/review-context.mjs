@@ -7,6 +7,7 @@ import path from 'node:path';
 import { git, main, root } from './core.mjs';
 import { deriveFindings, loadRecords, reviewersFor } from './review-core.mjs';
 import { checkSummary, loadPullRequest, unifiedDiff } from './review-github.mjs';
+import { remoteRecords } from './review-remote.mjs';
 import {
   assertCommitted, branchDiff, branchFiles, branchScope, developPrompt, documentModes, documentScope,
   reviewerPromptDirectory, reviewTarget, stagedScope, taskBase, taskScope, touchesReviewer,
@@ -96,7 +97,9 @@ main(() => {
   if (pull && target && git('rev-parse', '--abbrev-ref', 'HEAD') !== pull.pr.head.ref) target = null;
   const risk = target?.risk ?? 'high';
   const reviewers = reviewersFor(options.mode, risk);
-  const { records, errors } = target ? loadRecords(target.reviews) : { records: [], errors: [] };
+  // Off the PR's branch the records come from the PR head, so what was decided before the
+  // PR existed is known here too and is not posted again.
+  const { records, errors } = target ? loadRecords(target.reviews) : { records: pull ? remoteRecords(pull.pr, pull.files) : [], errors: [] };
   if (errors.length) throw new Error(`Corrija os registros de revisão antes de uma nova rodada:\n- ${errors.join('\n- ')}`);
 
   let stage = options.mode;
@@ -170,7 +173,7 @@ main(() => {
     const incorporate = target ? [...pull.marked.found.values()]
       .filter(item => item.finding && !item.resolved && !derived.has(item.fingerprint))
       .map(item => ({ ...item.finding, fingerprint: item.fingerprint, prComment: { kind: item.kind, ...(item.url && { url: item.url }) } })) : [];
-    writeFileSync(path.join(runDir, 'pr-context.json'), `${JSON.stringify({ existing: [...pull.marked.found.keys()], incorporate }, null, 2)}\n`);
+    writeFileSync(path.join(runDir, 'pr-context.json'), `${JSON.stringify({ existing: [...new Set([...pull.marked.found.keys(), ...deriveFindings(records).findings.keys()])], incorporate }, null, 2)}\n`);
   }
   writeFileSync(path.join(runDir, 'findings.json'), `${JSON.stringify(existing, null, 2)}\n`);
   const prompts = Object.fromEntries(reviewers.map(id => [id, reviewerPrompt(id, options.mode)]));

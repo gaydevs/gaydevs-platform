@@ -1,7 +1,7 @@
 // The /sdd-review rules as the PR check sees them: everything is read from the PR head
 // through the API (the check runs from the base checkout), and everything read is
 // untrusted data, validated before it counts.
-import { compareCommits, specMarker, specRisk } from './core.mjs';
+import { compareCommits, parsePrContract, specMarker, specRisk } from './core.mjs';
 import { documentHash, evaluateStages, parseRecordName, riskReduced, validateRecord } from './review-core.mjs';
 import { fileAt, isReviewRecord, listDirectory, patchHash, prCommits, prFiles } from './review-github.mjs';
 
@@ -42,6 +42,21 @@ function initialMarked(specPath, pr, commits) {
   return null;
 }
 
+// The records of the PR's spec as its head shows them, for a /sdd-review --pr run on a
+// checkout that is not the PR's branch. Anything unreadable just means no records.
+export function remoteRecords(pr, files) {
+  try {
+    const { specId } = parsePrContract(pr.body || '');
+    if (!specId) return [];
+    const found = files.map(file => new RegExp(`^(specs/${specId}-[^/]+)/`).exec(file.filename)?.[1]).find(Boolean)
+      ?? listDirectory('specs', pr.head.sha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`))?.name;
+    if (!found) return [];
+    return readRecords(found.startsWith('specs/') ? found : `specs/${found}`, pr.head.sha).records;
+  } catch {
+    return [];
+  }
+}
+
 // Returns { exempt, spec, risk, blocking, warnings, stages }. Never throws for bad data in
 // the PR: that is a finding of the check.
 // True while nothing but review records changed between a commit and the PR head.
@@ -70,7 +85,10 @@ export function remoteReviewCheck(pr, number, specId) {
   if (!marked && !initial) return { exempt: true, spec: specId };
   if (!marked) return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: ['spec: a marcação SDD review: v1 foi removida do spec.md'] };
 
-  const risk = specRisk(specText) ?? 'high';
+  let risk;
+  try { risk = specRisk(specText) ?? 'high'; } catch {
+    return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: ['spec: a linha Risk: do spec.md é inválida (use Low, Medium ou High)'] };
+  }
   const { records, errors } = readRecords(directory, headSha);
   const current = {};
   for (const artifact of documents) {
@@ -95,6 +113,10 @@ export function remoteReviewCheck(pr, number, specId) {
     if (added && onlyReviewRecordsSince(added.sha, headSha)) current.branch = branchWaiver.coversScope;
   }
   const result = evaluateStages({ records, risk, current, until: 'merge', errors });
+  // Task reviews only warn: say so when the PR changes code and no task round exists.
+  if (risk !== 'low' && !records.some(record => record.schema === 'sdd-review/round@1' && record.stage.startsWith('task-')) && files.some(file => !isReviewRecord(file.filename) && !file.filename.startsWith('specs/'))) {
+    result.warnings.push('task: o PR altera código e não há revisão de task registrada');
+  }
   if (initial && riskReduced(initial.risk, risk)) {
     const scope = `${initial.risk}->${risk}`;
     const waived = records.some(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'risk' && record.kind === 'risk-reduction' && record.coversScope === scope);
