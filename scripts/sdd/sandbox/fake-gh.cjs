@@ -151,6 +151,7 @@ function serve() {
       assert.ok(pull, `Missing fixture PR ${number}`);
       if (method === 'GET' && !suffix) return output(version.endsWith('2022-11-28') ? (state.legacyPulls?.[number] || pull) : pull);
       if (method === 'GET' && suffix === '/files?per_page=100') return output(pages(state.pullFiles[number] || []));
+      if (method === 'GET' && suffix === '/commits?per_page=100') return output(pages(state.pullCommits?.[number] || []));
       if (method === 'GET' && suffix === '/comments?per_page=100') return output(pages(state.reviewComments[number] || []));
       if (method === 'POST' && suffix === '/reviews') {
         assert.equal(body.event, 'COMMENT', 'a review may only be a COMMENT');
@@ -212,7 +213,16 @@ function serve() {
   if (contentsMatch) {
     assert.equal(method, 'GET');
     const key = `${contentsMatch[2]}:${decodeURIComponent(contentsMatch[1])}`;
-    if (!(key in state.contents)) throw new Error(`HTTP 404: Not Found (${key})`);
+    if (!(key in state.contents)) {
+      const prefix = `${key}/`;
+      const entries = new Map();
+      for (const name of Object.keys(state.contents).filter(name => name.startsWith(prefix))) {
+        const [first, ...rest] = name.slice(prefix.length).split('/');
+        entries.set(first, rest.length ? 'dir' : 'file');
+      }
+      if (entries.size) return output([...entries].map(([name, type]) => ({ type, name })));
+      throw new Error(`HTTP 404: Not Found (${key})`);
+    }
     return output({ type: 'file', encoding: 'base64', content: Buffer.from(state.contents[key]).toString('base64') });
   }
   const checksMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/commits\/([^/]+)\/check-runs\?per_page=100$/);

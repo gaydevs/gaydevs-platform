@@ -2,6 +2,8 @@
 
 Issue: {{ISSUE}}
 Estado: rascunho — aprovação humana pendente.
+SDD review: v1
+Risk: High
 
 ## Problema e objetivo
 

@@ -11,15 +11,16 @@ function readRisk(number) {
   if (!directory) throw new Error('Spec local da Issue não encontrada neste checkout.');
   const specPath = path.join(directory, 'spec.md');
   const content = readFileSync(specPath, 'utf8');
-  const match = /^Fast-track risk:\s*(Low|Medium|High)\s*$/mi.exec(content);
+  // Fast-track risk: is the original line; Risk: is the one /sdd-review reads. Both are kept equal.
+  const match = /^(?:Fast-track risk|Risk):\s*(Low|Medium|High)\s*$/mi.exec(content);
   if (!match) throw new Error('A spec não contém marcador Fast-track risk rastreável.');
   return { directory, specPath, content, risk: match[1].toLowerCase() };
 }
 
 function replaceRisk(file, to) {
-  if (!readFileSync(file, 'utf8').match(/^Fast-track risk:/mi)) return;
-  const content = readFileSync(file, 'utf8').replace(/^Fast-track risk:\s*(Low|Medium|High)\s*$/mi, `Fast-track risk: ${label(to)}`);
-  writeFileSync(file, content);
+  const before = readFileSync(file, 'utf8');
+  const content = before.replace(/^(Fast-track risk|Risk):\s*(Low|Medium|High)\s*$/gmi, (_, name) => `${name}: ${label(to)}`);
+  if (content !== before) writeFileSync(file, content);
 }
 
 main(() => {

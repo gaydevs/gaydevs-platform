@@ -1,0 +1,85 @@
+// The /sdd-review rules as the PR check sees them: everything is read from the PR head
+// through the API (the check runs from the base checkout), and everything read is
+// untrusted data, validated before it counts.
+import { compareCommits, specMarker, specRisk } from './core.mjs';
+import { documentHash, evaluateStages, parseRecordName, riskReduced, validateRecord } from './review-core.mjs';
+import { fileAt, isReviewRecord, listDirectory, patchHash, prCommits, prFiles } from './review-github.mjs';
+
+const documents = ['spec', 'plan', 'tasks'];
+
+function readRecords(directory, ref) {
+  const records = [];
+  const errors = [];
+  const seen = new Map();
+  for (const { name, type } of listDirectory(`${directory}/reviews`, ref).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (type !== 'file') continue;
+    const parsed = parseRecordName(name);
+    if (!parsed) { errors.push(`${name}: nome fora do padrão de registro`); continue; }
+    if (seen.has(parsed.sequence)) { errors.push(`${String(parsed.sequence).padStart(3, '0')}: sequência repetida (${seen.get(parsed.sequence)} e ${name})`); continue; }
+    seen.set(parsed.sequence, name);
+    try {
+      const record = validateRecord(JSON.parse(fileAt(`${directory}/reviews/${name}`, ref) ?? 'null'), name);
+      if (record.sequence !== parsed.sequence) throw new Error(`${name}: sequence diverge do nome`);
+      if (parsed.kind === 'round' && (record.stage !== parsed.stage || record.round !== parsed.round)) throw new Error(`${name}: etapa ou rodada diverge do nome`);
+      if (parsed.kind !== 'round' && record.schema !== `sdd-review/${parsed.kind}@1`) throw new Error(`${name}: tipo diverge do nome`);
+      records.push(record);
+    } catch (error) {
+      errors.push(error.message.includes(name) ? error.message : `${name}: ${error.message}`);
+    }
+  }
+  return { records: records.sort((a, b) => a.sequence - b.sequence), errors };
+}
+
+// The risk of the first commit (base included) in which the spec carried the marker.
+function initialMarked(specPath, pr, commits) {
+  for (const sha of [pr.base.sha, ...commits.map(commit => commit.sha)]) {
+    const text = fileAt(specPath, sha);
+    if (text && specMarker(text)) return { sha, risk: specRisk(text) ?? 'high' };
+  }
+  return null;
+}
+
+// Returns { exempt, spec, risk, blocking, warnings, stages }. Never throws for bad data in
+// the PR: that is a finding of the check.
+export function remoteReviewCheck(pr, number, specId) {
+  const files = prFiles(number);
+  const headSha = pr.head.sha;
+  const found = files.map(file => new RegExp(`^(specs/${specId}-[^/]+)/`).exec(file.filename)?.[1]).find(Boolean)
+    ?? listDirectory('specs', headSha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`))?.name;
+  const directory = found?.startsWith('specs/') ? found : found && `specs/${found}`;
+  if (!directory) return { exempt: true, spec: specId };
+  const specPath = `${directory}/spec.md`;
+  const specText = fileAt(specPath, headSha);
+  const commits = prCommits(number);
+  const initial = initialMarked(specPath, pr, commits);
+  const marked = specText !== null && specMarker(specText);
+  if (!marked && !initial) return { exempt: true, spec: specId };
+  if (!marked) return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: ['spec: a marcação SDD review: v1 foi removida do spec.md'] };
+
+  const risk = specRisk(specText) ?? 'high';
+  const { records, errors } = readRecords(directory, headSha);
+  const current = {};
+  for (const artifact of documents) {
+    const text = fileAt(`${directory}/${artifact}.md`, headSha);
+    if (text !== null) current[artifact] = documentHash(text);
+  }
+  current.pr = patchHash(files);
+  // The branch scope is a git diff the API cannot reproduce: it counts as current while
+  // nothing outside the review records changed after the commit the round saw.
+  const branchRound = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
+  current.branch = `sem-rodada:${headSha}`;
+  if (branchRound?.scope?.headCommit) {
+    try {
+      const comparison = compareCommits(branchRound.scope.headCommit, headSha);
+      const changed = comparison.status === 'identical' || (comparison.status === 'ahead' && (comparison.files ?? []).every(file => isReviewRecord(file.filename)));
+      if (changed) current.branch = branchRound.scope.diffHash;
+    } catch { /* stale */ }
+  }
+  const result = evaluateStages({ records, risk, current, until: 'merge', errors });
+  if (initial && riskReduced(initial.risk, risk)) {
+    const scope = `${initial.risk}->${risk}`;
+    const waived = records.some(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'risk' && record.kind === 'risk-reduction' && record.coversScope === scope);
+    if (!waived) result.blocking.push(`risk: redução de ${initial.risk} para ${risk} sem decisão de gdev`);
+  }
+  return { exempt: false, spec: specId, risk, ...result };
+}

@@ -1,0 +1,119 @@
+// pr-check with /sdd-review: the same rules as review-check, read from the PR head by API.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, dir, specText, appFile, appText, ok } from './sandbox/review-fixture.mjs';
+import { fail } from './sandbox/index.mjs';
+import { documentHash } from './review-core.mjs';
+import { patchHash } from './review-github.mjs';
+
+const round = (sequence, stage, scope, extra = {}) => ({
+  schema: 'sdd-review/round@1', sequence, stage, round: 1, createdAt: '2026-12-19T12:00:00Z', risk: 'high', scope,
+  reviewers: [{ id: 'general', ran: true, independent: true, rawFindings: 0, droppedByVerifier: 0, durationMs: 5 }],
+  independence: 'isolated', bootstrap: false, touchesReviewer: false, checks: {}, findings: [], verifications: [], dropped: [], ...extra,
+});
+const finding = (changes = {}) => ({
+  fingerprint: 'a'.repeat(20), reviewer: 'security', severity: 'high', category: 'security', title: 'Segredo no código',
+  location: { path: 'src/app.mjs', startLine: 1, endLine: 1 }, quote: 'export const a = 1;', evidence: 'Evidência.', suggestion: 'Remover.', preExisting: false, ...changes,
+});
+const waiver = (sequence, stage, kind, coversScope) => ({
+  schema: 'sdd-review/waiver@1', sequence, createdAt: '2026-12-19T12:00:00Z', stage, kind, coversScope,
+  gdev: 'luvittor', humanApproved: true, reason: 'Decisão registrada no teste.',
+});
+
+// Puts the spec files, the records and a PR on the fake GitHub, as the PR head would show them.
+function publish(s, { records, spec = specText(), commits = [], base = {} }) {
+  const head = 'head-101';
+  const files = { 'spec.md': spec, 'plan.md': '# Plano\n\nUsar Node sem dependências.\n', 'tasks.md': '# Tasks\n\n- [ ] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n' };
+  s.pull({ contents: { 'src/app.mjs': appText } });
+  s.change(state => {
+    for (const [name, text] of Object.entries(files)) state.contents[`${head}:${dir}/${name}`] = text;
+    for (const [name, record] of Object.entries(records)) state.contents[`${head}:${dir}/reviews/${name}`] = typeof record === 'string' ? record : JSON.stringify(record);
+    state.pullCommits = { 101: commits.map(commit => ({ sha: commit.sha })) };
+    for (const commit of commits) state.contents[`${commit.sha}:${dir}/spec.md`] = commit.spec;
+    for (const [name, text] of Object.entries(base)) state.contents[`${state.pulls[101].base.sha}:${dir}/${name}`] = text;
+    state.compares ||= {};
+    state.compares['branch-head...head-101'] = { status: 'identical', total_commits: 0, commits: [], files: [] };
+  });
+  return files;
+}
+const fresh = (spec = specText()) => {
+  const scope = (artifact, text) => ({ artifact, path: `${dir}/${artifact}.md`, contentHash: documentHash(text) });
+  return {
+    '001-spec-r1.json': round(1, 'spec', scope('spec', spec)),
+    '002-plan-r1.json': round(2, 'plan', scope('plan', '# Plano\n\nUsar Node sem dependências.\n')),
+    '003-tasks-r1.json': round(3, 'tasks', scope('tasks', '# Tasks\n\n- [ ] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n')),
+    '004-branch-r1.json': round(4, 'branch', { baseCommit: 'base', headCommit: 'branch-head', diffHash: 'd'.repeat(64) }),
+    '005-pr-r1.json': round(5, 'pr', { number: 101, baseSha: 'base', headSha: 'head-101', patchHash: patchHash([appFile]), incrementalFrom: null }),
+  };
+};
+
+test('pr-check: spec marcada com todas as revisões em dia passa', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  assert.match(ok(s.cli('pr-check', [101])), /\/sdd-review em dia \(Risk: high\)/);
+  assert.deepEqual(s.mutations(), []);
+});
+
+test('pr-check: revisão exigida faltante bloqueia e orienta', t => {
+  const s = setup(t);
+  const records = fresh();
+  delete records['003-tasks-r1.json'];
+  publish(s, { records });
+  fail(s.cli('pr-check', [101]), /bloqueia o PR[\s\S]*tasks: revisão faltante[\s\S]*dispensa de um gdev/);
+});
+
+test('pr-check: revisão do PR vencida bloqueia; dispensa de um gdev libera', t => {
+  const s = setup(t);
+  const records = fresh();
+  records['005-pr-r1.json'].scope.patchHash = 'f'.repeat(64);
+  publish(s, { records });
+  fail(s.cli('pr-check', [101]), /pr: revisão vencida/);
+  records['006-waiver.json'] = waiver(6, 'pr', 'stale', patchHash([appFile]));
+  publish(s, { records });
+  assert.match(ok(s.cli('pr-check', [101])), /em dia/);
+});
+
+test('pr-check: a revisão de branch vencida avisa quando o PR muda código depois dela', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  s.change(state => { state.compares['branch-head...head-101'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [{ filename: 'src/app.mjs' }] }; });
+  assert.match(ok(s.cli('pr-check', [101])), /Aviso: branch: revisão vencida/);
+});
+
+test('pr-check: achado alto ou de segurança sem decisão bloqueia', t => {
+  const s = setup(t);
+  const records = fresh();
+  records['005-pr-r1.json'].findings = [finding()];
+  publish(s, { records });
+  fail(s.cli('pr-check', [101]), /achado aberto a{20} \(high, security\)/);
+});
+
+test('pr-check: sequência repetida e registro inválido são bloqueios', t => {
+  const s = setup(t);
+  const records = fresh();
+  records['005-pr-r2.json'] = { ...records['005-pr-r1.json'], round: 2 };
+  records['006-spec-r1.json'] = '{ não é json';
+  publish(s, { records });
+  fail(s.cli('pr-check', [101]), /005: sequência repetida[\s\S]*006-spec-r1\.json/);
+});
+
+test('pr-check: redução de risco sem decisão de gdev bloqueia', t => {
+  const s = setup(t);
+  const medium = specText({ risk: 'Medium' });
+  publish(s, { records: fresh(medium), spec: medium, commits: [{ sha: 'c1', spec: specText({ risk: 'High' }) }] });
+  fail(s.cli('pr-check', [101]), /risk: redução de high para medium sem decisão de gdev/);
+  publish(s, { records: { ...fresh(medium), '006-waiver.json': waiver(6, 'risk', 'risk-reduction', 'high->medium') }, spec: medium, commits: [{ sha: 'c1', spec: specText({ risk: 'High' }) }] });
+  assert.match(ok(s.cli('pr-check', [101])), /em dia/);
+});
+
+test('pr-check: remover a marcação do spec.md não isenta a spec', t => {
+  const s = setup(t);
+  publish(s, { records: {}, spec: specText({ marker: false }), commits: [{ sha: 'c1', spec: specText() }] });
+  fail(s.cli('pr-check', [101]), /a marcação SDD review: v1 foi removida/);
+});
+
+test('pr-check: spec que nunca foi marcada é isenta', t => {
+  const s = setup(t, { marker: false });
+  publish(s, { records: {}, spec: specText({ marker: false }) });
+  assert.match(ok(s.cli('pr-check', [101])), /isenta das regras do \/sdd-review/);
+});

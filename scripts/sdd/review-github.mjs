@@ -100,6 +100,18 @@ export function fileAt(file, ref) {
   }
 }
 
+// The entries ({ name, type }) of a directory at a commit, or [] when it is not there.
+export function listDirectory(directory, ref) {
+  try {
+    const answer = api(`repos/${repository}/contents/${encodeURI(directory)}?ref=${encodeURIComponent(ref)}`);
+    return Array.isArray(answer) ? answer.map(entry => ({ name: entry.name, type: entry.type })) : [];
+  } catch (error) {
+    if (/404|Not Found/.test(error.message)) return [];
+    throw error;
+  }
+}
+export const prCommits = number => api(`repos/${repository}/pulls/${number}/commits?per_page=100`, { paginate: true });
+
 // ---- diffs -----------------------------------------------------------------------
 export function unifiedDiff(files) {
   return files.map(file => {
