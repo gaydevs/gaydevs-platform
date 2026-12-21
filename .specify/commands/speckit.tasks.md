@@ -16,6 +16,11 @@ handoffs:
 Leia AGENTS.md e a constitution. Exige aprovação humana explícita da spec e do plan. Tasks ficam em tasks.md; não criar Issues automaticamente.
 Não conceder aprovação em nome do gdev.
 
+Spec com `SDD review: v1`: antes de elaborar, execute
+`node scripts/sdd/review-check.mjs --stage tasks`. Ao terminar as tasks em High Risk,
+rode `/sdd-review --tasks`. No fast-track Medium, rode `--spec`, `--plan` e `--tasks`
+antes de `fast-track.mjs ISSUE checkpoint --human-approved`.
+
 ## User Input
 
 ```text

@@ -166,6 +166,29 @@ finaliza apenas Issues em `Ready for Release`, move para Done e fecha como
 completed. Antes de finalizar as Issues, sincroniza o `merge_commit_sha` exato da release de volta em `develop` pela API de merge do GitHub; isso preserva commits novos já existentes em `develop` e evita divergência puramente de histórico entre `main` e `develop`. Deploy não é pré-requisito para Done nesta fase, e falha posterior
 de deploy não reabre Issue automaticamente.
 
+## Revisão em camadas (`/sdd-review`)
+
+Specs com `SDD review: v1` e `Risk:` no cabeçalho passam por revisores isolados,
+com verificação e registro versionado em `specs/NNNNN-*/reviews/`. O normal nasce
+com `Risk: High` até o gdev classificar; no fast-track o `Risk:` acompanha o
+`Fast-track risk:`, inclusive na escalada. High exige revisão de spec, plan, tasks,
+branch e PR; Medium, a mesma matriz com a revisão por task como aviso; Low,
+apenas branch e PR.
+
+- **Gatilhos:** `--spec`, `--plan` e `--tasks` ao fim de cada artefato, `--task ID`,
+  `--branch` antes do PR e `--pr` depois do PR e a cada push.
+- **Modelo de confiança:** a IA propõe achados; os scripts calculam impressões
+  digitais, conferem as citações, limitam a 3 rodadas e gravam os registros. Os
+  prompts dos revisores vêm de `origin/develop`, para que a mudança em revisão não
+  afrouxe a própria revisão. Comentários do PR só valem como marcador se forem de
+  OWNER, MEMBER ou COLLABORATOR.
+- **Decisões:** o agente recusa achados baixos e médios; achados altos ou de
+  segurança, risco aceito, redução de risco e dispensa são sempre de um gdev.
+- **Checks:** `node scripts/sdd/review-check.mjs --stage pr` localmente;
+  `pr-create.mjs` recusa o PR sem as revisões e o `sdd-pr-check` lê spec e
+  `reviews/` do head pela API. Specs sem a marcação e PRs sem spec ficam isentos.
+- A revisão não aprova, não faz merge e não substitui a revisão de outro gdev.
+
 Com Project indisponível, `--without-project` permite iniciar com aviso explícito
 de sincronização pendente. Não equivale a card criado. Depois sincronize via
 `status.mjs`; para um rascunho use `Specifying`.

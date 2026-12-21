@@ -308,36 +308,53 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
 
 ## Fase 5 — Integração com o fluxo
 
-- [ ] T030 Testes e mudança em `from-issue.mjs` e
+- [x] T030 Testes e mudança em `from-issue.mjs` e
   `.specify/templates/overrides/spec-template.md` para gravar `SDD review: v1` e
   `Risk:` no cabeçalho, no fluxo normal e no fast-track.
-- [ ] T031 Testes e mudança em `fast-track.mjs escalate`: reescrever `Risk:`,
+- [x] T031 Testes e mudança em `fast-track.mjs escalate`: reescrever `Risk:`,
   mantendo a leitura de `Fast-track risk:`.
-- [ ] T032 Testes e mudança em `pr-create.mjs`: rodar o `review-check` completo
+- [x] T032 Testes e mudança em `pr-create.mjs`: rodar o `review-check` completo
   e recusar a criação do PR em caso de bloqueio, com a lista do que falta e a
   orientação de rodar ou pedir dispensa.
-- [ ] T033 Testes e mudança em `pr-check.mjs` para specs marcadas:
+- [x] T033 Testes e mudança em `pr-check.mjs` para specs marcadas:
   - ler `spec.md` e `reviews/` do head do PR pela API, validando os schemas como
     dado não confiável;
   - falhar com revisão exigida faltante, revisão do PR vencida, achado alto ou
     de segurança sem decisão, redução de risco ou sequência repetida;
   - isentar specs sem marcação e PRs sem spec.
-- [ ] T034 Adicionar os gatilhos ao "Gate local obrigatório" de
+- [x] T034 Adicionar os gatilhos ao "Gate local obrigatório" de
   `.specify/commands/speckit.specify.md`, `speckit.plan.md`, `speckit.tasks.md`
   e `speckit.implement.md`, conforme a tabela de gatilhos do plan.
-- [ ] T035 Atualizar `.specify/memory/constitution.md` para 1.3.0:
+- [x] T035 Atualizar `.specify/memory/constitution.md` para 1.3.0:
   - o item 8 passa a dizer que o processo pressupõe IA e continua agnóstico de
     agente;
   - novo princípio de revisão em camadas sem substituir os gates humanos;
   - linha de versão e histórico.
-- [ ] T036 [P] Atualizar o `AGENTS.md`: `/sdd-review`, gatilhos, `--pr` depois
+- [x] T036 [P] Atualizar o `AGENTS.md`: `/sdd-review`, gatilhos, `--pr` depois
   do PR e a cada push, regras de decisão, dispensa só por gdev e `review-check`.
-- [ ] T037 [P] Atualizar o `.specify/UPSTREAM.md` com as novas adaptações dos
+- [x] T037 [P] Atualizar o `.specify/UPSTREAM.md` com as novas adaptações dos
   comandos e do template.
-- [ ] T038 [P] Atualizar o `docs/development-workflow.md` (fluxo com revisão,
+- [x] T038 [P] Atualizar o `docs/development-workflow.md` (fluxo com revisão,
   modelo de confiança, dispensa e check obrigatório) e o `docs/sdd-sandbox.md`
   (nova cobertura e contagem de testes).
-- [ ] T039 Rodar a suíte completa e registrar o resultado.
+- [x] T039 Rodar a suíte completa e registrar o resultado.
+  - Resultado: `node scripts/sdd/test.mjs` com 246 testes, 246 passando.
+
+### Decisões da Fase 5 pendentes de confirmação do gdev
+
+Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
+
+1. O template do fluxo normal nasce com `Risk: High`; o gdev classifica depois.
+2. O fast-track grava `Risk:` e `Fast-track risk:` iguais, e a escalada reescreve os dois.
+3. `pr-create` roda `review-check --stage pr` só quando há spec local.
+4. `pr-check` lê tudo do head pela API. A revisão de branch é considerada atual
+   se nada fora de `reviews/` mudou desde o commit que ela viu (o hash de diff do
+   git não é reproduzível pela API); branch vencida só avisa, como no check local.
+5. Remover a marcação do `spec.md` não isenta: o check olha a base e os commits do PR.
+6. A redução de risco é detectada pelo primeiro commit (ou base) em que a spec
+   estava marcada.
+7. O `pr-check` exige a revisão `pr` em dia, então falha até o `--pr` rodar.
+8. A constitution foi para 1.3.0 com o item 8 reescrito e o novo item 13.
 
 ## Fase 6 — Dogfood e proteção
 

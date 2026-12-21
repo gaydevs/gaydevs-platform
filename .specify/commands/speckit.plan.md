@@ -15,6 +15,11 @@ handoffs:
 Leia AGENTS.md e a constitution. Exige aprovação humana explícita da spec antes de elaborar o plan. Ao terminar, PARE para aprovação humana do plan.
 Não conceder aprovação em nome do gdev.
 
+Spec com `SDD review: v1`: antes de elaborar, execute
+`node scripts/sdd/review-check.mjs --stage plan`; se bloquear, rode `/sdd-review --spec`
+ou peça a dispensa de um gdev. Ao terminar o plan em High Risk, rode `/sdd-review --plan`
+antes de apresentá-lo ao gdev.
+
 ## User Input
 
 ```text

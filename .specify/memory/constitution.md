@@ -1,6 +1,6 @@
 # Constitution — gaydevs-platform
 
-Versão 1.2.0 · ratificada em 2026-09-30; fast-track trivial aprovado em 2026-10-20 pela Issue #46 e substituído pelo risk-based fast-track aprovado em 2026-10-28 pela Issue #83.
+Versão 1.3.0 · ratificada em 2026-09-30; fast-track trivial aprovado em 2026-10-20 pela Issue #46 e substituído pelo risk-based fast-track aprovado em 2026-10-28 pela Issue #83; revisão em camadas (`/sdd-review`) pela Issue #31.
 
 1. SDD é o processo padrão. Feature, Bug, Refactor e Tech Debt podem usar fast-track
    conforme o risco, sempre com classificação e aprovação humanas explícitas antes
@@ -26,7 +26,9 @@ Versão 1.2.0 · ratificada em 2026-09-30; fast-track trivial aprovado em 2026-1
    preserva branch/spec, move a Issue para Specifying e segue o fluxo do novo nível;
    High exige expansão dos artefatos e retomada dos gates normais. Agentes não
    aprovam seus próprios artefatos nem inventam evidência de aprovação.
-8. O processo é agnóstico de agente e utilizável sem IA. GitHub real, consultado
+8. O processo pressupõe o uso de IA e continua agnóstico de agente: nenhuma etapa
+   depende de um agente ou modelo específico, e os scripts rodam sem SDK de agente.
+   GitHub real, consultado
    por gh, é a fonte de verdade para Issue, tipo, prioridade, dependências e Status.
 9. Respeitar blocked by / blocking. Blockers abertos impedem normalmente Ready
    e In Progress; nossos scripts interrompem o início até sua resolução.
@@ -41,3 +43,9 @@ Versão 1.2.0 · ratificada em 2026-09-30; fast-track trivial aprovado em 2026-1
 
 Governança: esta constitution prevalece sobre defaults do Spec Kit. Mudanças
 exigem revisão humana; não atribuir aprovação com base apenas em execução de script.
+13. Specs marcadas com `SDD review: v1` têm revisão em camadas pelo `/sdd-review`,
+    por revisores isolados, com verificação e registro versionado em
+    `specs/NNNNN-*/reviews/`. A revisão automatizada complementa os gates humanos e
+    nunca os substitui: agentes não aprovam, não fazem merge e não registram decisão
+    de gdev; achados altos ou de segurança, redução de risco e dispensa de revisão
+    só um gdev decide. Specs sem a marcação ficam isentas.
