@@ -507,3 +507,10 @@ Ajustes feitos durante o plan, aprovados por `luvittor` em 2026-12-19 junto com 
 - REQ-031, REQ-035 e a seção de verificação: a isenção de trabalhos antigos passa
   a usar uma linha de marcação gravada pelo novo início de trabalho, em vez da
   data de início, para não conflitar com a regra de risco padrão High.
+
+Emenda de 2026-12-21 (critério de parada: bloqueiam alto, médio e segurança; baixo é
+informativo; válvula de 10 rodadas), confirmada por `luvittor` em sessão de trabalho
+com agente e registrada na Issue #31:
+https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7923462072.
+Os ajustes de texto do REQ-024, do `--pr` em outra máquina e do risco fora de branch SDD,
+e a inclusão do `review-run.mjs`, seguem pendentes de gdev (T051).
