@@ -1,7 +1,7 @@
 # 00170 — Facilitar o uso de LAN_HOSTS e das portas dos grupos paralelos no ambiente Docker
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/170
-Estado: fast-track Medium Risk aguardando checkpoint humano.
+Estado: fast-track Medium Risk com checkpoint humano aprovado.
 Fast-track risk: Medium
 
 ## Objetivo
@@ -28,10 +28,10 @@ Um segundo stack aberto por nome de máquina falhou no login ("Não foi possíve
 - RB3. O login por cookie com um host qualquer exige o Sanctum aceitar esse host. O `EnsureFrontendRequestsAreStateful` compara com `Str::is`, que aceita `*` (lido em `backend/vendor`; ainda não exercitado): o contêiner de desenvolvimento pode incluir `*:<FRONTEND_PORT>` no `SANCTUM_STATEFUL_DOMAINS` quando a liberação estiver ativa. A validação precisa provar o login por OTP com um host fora de qualquer lista.
 - RB4. A documentação avisa que a opção desativa a proteção contra DNS rebinding do Vite e que o Adminer do mesmo ambiente abre o SQLite sem senha: uso só em rede de confiança, com dados fictícios do seed.
 
-## Decisões em aberto (para o gdev)
+## Decisões (checkpoint de 2026-12-20, gdev luvittor)
 
-1. **Padrão ou opt-in.** Preferência do solicitante: aceitar qualquer host por padrão no Docker de desenvolvimento, por ser uma máquina com dados fictícios. Alternativa: opt-in explícito (ex.: `LAN_HOSTS=*`), que preserva o comportamento atual sem a opção.
-2. **Sanctum.** Aceitar o curinga só no contêiner de desenvolvimento (recomendado, com a mesma chave da decisão 1) ou manter a lista exata e depender de `LAN_HOSTS` para o login.
+1. **Padrão.** No Docker de desenvolvimento qualquer host é aceito por padrão (`LAN_HOSTS` vazio ou `*`); uma lista em `LAN_HOSTS` restringe.
+2. **Sanctum.** O curinga `*:<FRONTEND_PORT>` entra no `SANCTUM_STATEFUL_DOMAINS` só no contêiner de desenvolvimento, com a mesma regra da decisão 1.
 
 ## Fora do escopo
 
@@ -46,4 +46,4 @@ Imagens de produção, CI e deploy, qualquer mudança de autenticação ou Sanct
 
 - Parte A: classificada e aprovada como Low Risk por um gdev (luvittor) nesta sessão, antes da implementação. Não cobre a Parte B.
 - Reclassificação: o risco foi escalado para High pelo agente (regra "segurança" da Constitution) e reclassificado para Medium por decisão do gdev luvittor nesta sessão (2026-12-20), por ser só ambiente de desenvolvimento, com dados fictícios e sem caminho para produção.
-- Parte B: aguarda o checkpoint humano do Medium (`fast-track.mjs 170 checkpoint --human-approved`) sobre esta spec e o plano. Nenhuma implementação da Parte B começa antes dele.
+- Checkpoint Medium aprovado pelo gdev luvittor em 2026-12-20, com a decisão 1 (qualquer host por padrão no Docker), registrado por `fast-track.mjs 170 checkpoint --human-approved`.

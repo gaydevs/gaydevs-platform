@@ -18,4 +18,4 @@ A Parte A está entregue (commit `3b7ce9f`). A Parte B muda só o ambiente Docke
 
 ## Aprovação
 
-Pendente do checkpoint humano do Medium Risk. Implementação pendente do checkpoint Medium Risk.
+Pendente do checkpoint humano do Medium Risk. Checkpoint Medium Risk aprovado; implementação autorizada.

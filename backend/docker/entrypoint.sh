@@ -63,23 +63,31 @@ fi
 # Acesso pela rede: cada host de LAN_HOSTS passa a ser stateful para o Sanctum (cookies de sessão
 # por HTTP), com e sem a porta do Vite (FRONTEND_PORT). A lista base vem do .env do backend, se houver.
 # O loopback com a FRONTEND_PORT do grupo entra sempre, mesmo sem LAN_HOSTS.
+# LAN_HOSTS vazio ou com `*` libera qualquer host neste contêiner de desenvolvimento (o Sanctum compara
+# com Str::is, que aceita `*`); o frontend faz o mesmo (VITE_ALLOWED_HOSTS no compose). Uma lista restringe.
 stateful="${SANCTUM_STATEFUL_DOMAINS:-$(grep -s '^SANCTUM_STATEFUL_DOMAINS=' .env | head -n1 | cut -d= -f2- || true)}"
 stateful="${stateful:-localhost:5173,127.0.0.1:5173,localhost,127.0.0.1}"
 stateful="$stateful,localhost:${FRONTEND_PORT:-5173},127.0.0.1:${FRONTEND_PORT:-5173}"
+lan_any=0
+[[ -z "${LAN_HOSTS//[[:space:],]/}" ]] && lan_any=1
 IFS=',' read -ra lan_hosts <<< "${LAN_HOSTS:-}"
 for host in "${lan_hosts[@]}"; do
     host="${host//[[:space:]]/}"
-    [[ -n "$host" ]] && stateful="$stateful,$host:${FRONTEND_PORT:-5173},$host"
+    if [[ "$host" = "*" ]]; then
+        lan_any=1
+    elif [[ -n "$host" ]]; then
+        stateful="$stateful,$host:${FRONTEND_PORT:-5173},$host"
+    fi
 done
+[[ "$lan_any" = "1" ]] && stateful="$stateful,*:${FRONTEND_PORT:-5173}"
 export SANCTUM_STATEFUL_DOMAINS="$stateful"
 
 # Só o serviço principal (que o usuário acompanha em `docker compose logs app`) informa o resultado.
 if [[ "${APP_BOOTSTRAP:-0}" = "1" ]]; then
     echo "[docker] Sanctum (cookies de sessão) aceita: ${SANCTUM_STATEFUL_DOMAINS}"
-    if [[ -z "${LAN_HOSTS//[[:space:],]/}" ]]; then
-        echo "[docker] LAN_HOSTS vazio: o login só funciona abrindo o frontend por localhost ou 127.0.0.1 (porta ${FRONTEND_PORT:-5173})."
-        echo "[docker] Para abrir por nome de máquina ou IP da rede, defina LAN_HOSTS (ex.: LAN_HOSTS=minha-maquina,192.168.0.10) no .env da raiz"
-        echo "[docker] e recrie TODOS os serviços juntos (docker compose up -d), pois ele vale para o app e para o frontend."
+    if [[ "$lan_any" = "1" ]]; then
+        echo "[docker] LAN_HOSTS vazio ou *: qualquer nome ou IP abre o frontend e o login na porta ${FRONTEND_PORT:-5173} (só para desenvolvimento, em rede de confiança)."
+        echo "[docker] Para restringir, liste os hosts no .env da raiz (LAN_HOSTS=minha-maquina,192.168.0.10) e recrie TODOS os serviços juntos (docker compose up -d)."
     fi
 fi
 

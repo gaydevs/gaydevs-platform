@@ -330,17 +330,20 @@ o proxy do Vite já aponta para `localhost:8000`.
   de desenvolvimento. Para a suíte em MySQL, siga a seção de teste isolado acima.
 - **Rede (HTTP):** as portas 8000 (API) e 5173 (frontend) ficam em todas as
   interfaces, sem HTTPS, então outros aparelhos da rede abrem
-  `http://<ip-ou-nome-da-máquina>:5173/gaydevs/platform/`. A página abre por IP, mas o login
-  (cookie de sessão) exige o IP ou o nome em `LAN_HOSTS`. Informe-os separados por vírgulas, de
-  preferência no `.env` da raiz (veja "Configuração persistente" abaixo) ou em
-  `LAN_HOSTS=minha-maquina,192.168.0.10 docker compose up -d`.
-  **`LAN_HOSTS` vale para todos os serviços do mesmo `up`:** libera o nome no Vite
-  (`allowedHosts`, serviço `frontend`) e inclui cada host, com e sem a `FRONTEND_PORT`, no
-  `SANCTUM_STATEFUL_DOMAINS` (serviço `app`). Recriar só um serviço desalinha os dois lados
-  (o frontend aceita o nome, mas o login falha com "Não foi possível iniciar uma sessão segura",
-  ou o inverso); depois de mudar `LAN_HOSTS`, rode `docker compose up -d` sem nomes de serviço.
-  Ao iniciar, o `app` registra em `docker compose logs app` o `SANCTUM_STATEFUL_DOMAINS` efetivo e,
-  com `LAN_HOSTS` vazio, uma dica; o Vite também aponta `LAN_HOSTS` na página de host bloqueado.
+  `http://<ip-ou-nome-da-máquina>:5173/gaydevs/platform/`. **Por padrão, qualquer nome ou IP é
+  aceito** (Vite e login por cookie), sem configurar nada: `LAN_HOSTS` vazio libera
+  qualquer host neste ambiente de desenvolvimento. Isso desliga a proteção `allowedHosts` do Vite contra
+  DNS rebinding, e o Adminer do mesmo ambiente abre o SQLite sem senha: use só em rede de confiança
+  e com os dados fictícios do seed. Para **restringir** a hosts específicos, informe-os em `LAN_HOSTS`,
+  separados por vírgulas, de preferência no `.env` da raiz (veja "Configuração persistente" abaixo) ou em
+  `LAN_HOSTS=minha-maquina,192.168.0.10 docker compose up -d`; `LAN_HOSTS=*` volta a liberar tudo.
+  **`LAN_HOSTS` vale para todos os serviços do mesmo `up`:** define o `allowedHosts` do Vite
+  (serviço `frontend`) e os hosts, com e sem a `FRONTEND_PORT`, do `SANCTUM_STATEFUL_DOMAINS`
+  (serviço `app`; com a liberação geral entra `*:<FRONTEND_PORT>`). Com uma lista, recriar só um serviço
+  desalinha os dois lados (o frontend aceita o nome, mas o login falha com "Não foi possível iniciar uma
+  sessão segura", ou o inverso); depois de mudar `LAN_HOSTS`, rode `docker compose up -d` sem nomes de serviço.
+  Ao iniciar, o `app` registra em `docker compose logs app` o `SANCTUM_STATEFUL_DOMAINS` efetivo e o
+  modo (qualquer host ou lista); com uma lista, o Vite também aponta `LAN_HOSTS` na página de host bloqueado.
   O aparelho precisa resolver o nome (DNS ou mDNS); senão use o IP. O MySQL
   continua só em `127.0.0.1`. Libere as portas 5173 e 8000 no firewall, se houver.
 - **Configuração persistente (`.env` da raiz):** copie `.env.example` para `.env` na raiz

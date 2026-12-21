@@ -27,7 +27,9 @@ services:
       # Dentro do contêiner, localhost é o próprio frontend, não a API.
       VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://app:8000}
       # Nomes de máquina (além de localhost e IPs) aceitos pelo Vite. Mesma variável do backend.
-      VITE_ALLOWED_HOSTS: ${LAN_HOSTS:-}
+      # Vazio (padrão) ou `*` aceita qualquer host, só neste ambiente de desenvolvimento; uma lista
+      # (LAN_HOSTS=minha-maquina,192.168.0.10) restringe o Vite e o Sanctum a esses nomes.
+      VITE_ALLOWED_HOSTS: ${LAN_HOSTS:-*}
 
 volumes:
   frontend-node-modules:
