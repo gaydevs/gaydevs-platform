@@ -70,3 +70,26 @@ test('fast-track escalate só reescreve o cabeçalho: uma linha Risk: no corpo �
   assert.match(header(text), /^Risk: High$/m);
   assert.ok(text.endsWith(body), 'a linha do corpo continua Risk: Low');
 });
+
+test('fast-track escalate funciona com spec e plan em CRLF e falha se nenhuma linha Risk for reescrita', t => {
+  const s = sandbox(t); s.change(v => { v.issues[27] = issue(27, 'Feature'); });
+  const work = JSON.parse(ok(start(s, '--fast-track', '--risk', 'low', '--human-approved')));
+  const dir = path.join(s.repo, work.directory);
+  for (const name of ['spec.md', 'plan.md']) writeFileSync(path.join(dir, name), readFileSync(path.join(dir, name), 'utf8').replaceAll('\n', '\r\n'));
+  s.git('add', '-A'); s.git('commit', '-m', 'crlf');
+  ok(s.cli('fast-track', [27, 'escalate', 'medium']));
+  const spec = readFileSync(path.join(dir, 'spec.md'), 'utf8');
+  assert.match(spec, /^Risk: Medium\r$/m);
+  assert.match(spec, /^Fast-track risk: Medium\r$/m);
+  assert.match(readFileSync(path.join(dir, 'plan.md'), 'utf8'), /^Fast-track risk: Medium\r$/m);
+});
+
+test('pr-create: spec marcada com as dispensas de gdev em dia cria o PR', t => {
+  const s = setup(t);
+  const gdev = ['--reason', 'Dogfood do teste.', '--gdev', 'luvittor', '--human-approved'];
+  for (const stage of ['spec', 'plan', 'tasks', 'branch']) {
+    const done = s.cli('review-decide', ['--waive', stage, '--kind', 'missing', ...gdev]);
+    assert.equal(done.status, 0, done.stderr);
+  }
+  assert.match(ok(s.cli('pr-create')), /PR #\d+ criado/);
+});

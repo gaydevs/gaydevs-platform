@@ -1,7 +1,7 @@
 // Deterministic core of /sdd-review: hashes, fingerprints, review records and the
 // state derived from them. The model proposes findings; everything here is computed.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const sha256 = text => createHash('sha256').update(text, 'utf8').digest('hex');
@@ -292,6 +292,14 @@ export function writeRecord(directory, build) {
   mkdirSync(directory, { recursive: true });
   const name = recordFileName(record);
   writeFileSync(path.join(directory, name), `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx' });
+  // The name carries the kind, so two writers can pick the same sequence without 'wx'
+  // refusing either. Whoever finds a twin withdraws its own file and fails, instead of
+  // leaving two records with one sequence.
+  const twins = readdirSync(directory).filter(other => other !== name && parseRecordName(other)?.sequence === record.sequence);
+  if (twins.length) {
+    rmSync(path.join(directory, name));
+    throw new Error(`Outra gravação usou a sequência ${pad(record.sequence)} ao mesmo tempo (${twins.join(', ')}). Rode o comando de novo.`);
+  }
   return { name, record };
 }
 

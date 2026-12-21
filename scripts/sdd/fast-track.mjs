@@ -21,10 +21,12 @@ function readRisk(number) {
 
 function replaceRisk(file, to) {
   const before = readFileSync(file, 'utf8');
-  // Only the header counts, as in specRisk: a "Risk:" line in the body is content.
+  // Only the header counts, as in specRisk: a "Risk:" line in the body is content. A CRLF
+  // file keeps its \r, and the line ending is not part of the match.
   const head = headerOf(before);
-  const content = head.replace(/^(Fast-track risk|Risk):[ \t]*(Low|Medium|High)[ \t]*$/gmi, (_, name) => `${name}: ${label(to)}`) + before.slice(head.length);
+  const content = head.replace(/^(Fast-track risk|Risk):[ \t]*(?:Low|Medium|High)[ \t]*(\r?)$/gmi, (_, name, cr) => `${name}: ${label(to)}${cr}`) + before.slice(head.length);
   if (content !== before) writeFileSync(file, content);
+  return content !== before;
 }
 
 main(() => {
@@ -69,7 +71,7 @@ main(() => {
     const target = fastTrackRisk(value);
     if (target === 'low' || riskRank[target] <= riskRank[state.risk]) throw new Error(`Risco só pode escalar acima de ${label(state.risk)} durante o fast-track.`);
     setStatus(context.issue, 'Specifying', board);
-    replaceRisk(state.specPath, target);
+    if (!replaceRisk(state.specPath, target)) throw new Error('Nenhuma linha Risk: foi reescrita em spec.md; a escalada não foi aplicada.');
     replaceRisk(path.join(state.directory, 'plan.md'), target);
     const updated = readFileSync(state.specPath, 'utf8').replace(/^Estado:.*$/mi, target === 'medium'
       ? 'Estado: fast-track Medium Risk aguardando checkpoint humano.'

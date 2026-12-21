@@ -44,6 +44,17 @@ function initialMarked(specPath, pr, commits) {
 
 // Returns { exempt, spec, risk, blocking, warnings, stages }. Never throws for bad data in
 // the PR: that is a finding of the check.
+// True while nothing but review records changed between a commit and the PR head.
+function onlyReviewRecordsSince(sha, headSha) {
+  if (sha === headSha) return true;
+  try {
+    const comparison = compareCommits(sha, headSha);
+    return comparison.status === 'identical' || (comparison.status === 'ahead' && (comparison.files ?? []).every(file => isReviewRecord(file.filename)));
+  } catch {
+    return false;
+  }
+}
+
 export function remoteReviewCheck(pr, number, specId) {
   const files = prFiles(number);
   const headSha = pr.head.sha;
@@ -72,17 +83,17 @@ export function remoteReviewCheck(pr, number, specId) {
   const branchRound = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
   current.branch = `sem-rodada:${headSha}`;
   if (branchRound?.scope?.headCommit) {
-    try {
-      const comparison = compareCommits(branchRound.scope.headCommit, headSha);
-      const changed = comparison.status === 'identical' || (comparison.status === 'ahead' && (comparison.files ?? []).every(file => isReviewRecord(file.filename)));
-      if (changed) current.branch = branchRound.scope.diffHash;
-    } catch { /* stale */ }
+    if (onlyReviewRecordsSince(branchRound.scope.headCommit, headSha)) current.branch = branchRound.scope.diffHash;
   }
-  // The git diff hash a branch waiver covers cannot be recomputed from the API, so a gdev's
-  // branch waiver counts when it is newer than the last branch round (like the local
-  // check, it covers what the branch looked like when the gdev recorded it).
+  // The git diff hash a branch waiver covers cannot be recomputed from the API, so the
+  // waiver is tied to the commit that added it: it counts only while nothing but review
+  // records changed after that commit, and it must be newer than the last branch round.
   const branchWaiver = records.filter(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'branch').at(-1);
-  if (branchWaiver && branchWaiver.sequence > (branchRound?.sequence ?? 0) && current.branch !== branchRound?.scope?.diffHash) current.branch = branchWaiver.coversScope;
+  if (branchWaiver && branchWaiver.sequence > (branchRound?.sequence ?? 0) && current.branch !== branchRound?.scope?.diffHash) {
+    const name = `${String(branchWaiver.sequence).padStart(3, '0')}-waiver.json`;
+    const added = commits.find(commit => fileAt(`${directory}/reviews/${name}`, commit.sha) !== null);
+    if (added && onlyReviewRecordsSince(added.sha, headSha)) current.branch = branchWaiver.coversScope;
+  }
   const result = evaluateStages({ records, risk, current, until: 'merge', errors });
   if (initial && riskReduced(initial.risk, risk)) {
     const scope = `${initial.risk}->${risk}`;

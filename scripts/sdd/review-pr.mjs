@@ -45,7 +45,7 @@ function findingBody(finding) {
     dataMarker(finding),
   ].join('\n');
 }
-const where = location => location.startLine ? `${location.path}:${location.startLine}${location.endLine !== location.startLine ? `-${location.endLine}` : ''}` : `${location.path}${location.section ? ` (${safe(location.section)})` : ''}`;
+const where = location => location.startLine ? `${safe(location.path)}:${location.startLine}${location.endLine !== location.startLine ? `-${location.endLine}` : ''}` : `${safe(location.path)}${location.section ? ` (${safe(location.section)})` : ''}`;
 
 main(() => {
   const { run } = parseArguments(process.argv.slice(2));
@@ -99,8 +99,9 @@ main(() => {
       const decision = decisions.filter(record => record.actor === 'agent' && record.outcome === 'dismissed' && record.fingerprints.includes(id)).at(-1);
       reply = `Recusado pelo agente (${pad(decision.sequence)}): ${safe(decision.reason)}`;
     } else continue;
-    replyToThread(item.thread, reply);
+    // Resolve first: if the reply then fails, the next run does not answer twice.
     resolveThread(item.thread);
+    replyToThread(item.thread, reply);
     resolved.push(id);
   }
 

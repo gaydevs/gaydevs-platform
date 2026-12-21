@@ -133,7 +133,7 @@ test('review-pr: resolve a thread do achado baixo ou médio corrigido ou recusad
   assert.match(output, /2 threads resolvidas/);
   const calls = writes(s).slice(before).filter(call => call.endpoint === 'graphql');
   const queries = calls.map(call => call.body.query.match(/(addPullRequestReviewThreadReply|resolveReviewThread)/)?.[1]);
-  assert.deepEqual(queries, ['addPullRequestReviewThreadReply', 'resolveReviewThread', 'addPullRequestReviewThreadReply', 'resolveReviewThread']);
+  assert.deepEqual(queries, ['resolveReviewThread', 'addPullRequestReviewThreadReply', 'resolveReviewThread', 'addPullRequestReviewThreadReply']);
   const replies = calls.filter(call => call.body.variables.body).map(call => call.body.variables.body);
   assert.ok(replies.some(body => /Corrigido: a rodada 003/.test(body)));
   assert.ok(replies.some(body => /Recusado pelo agente \(002\): Nome é intencional\./.test(body)));

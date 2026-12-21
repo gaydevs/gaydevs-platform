@@ -118,13 +118,27 @@ test('pr-check: spec que nunca foi marcada é isenta', t => {
   assert.match(ok(s.cli('pr-check', [101])), /isenta das regras do \/sdd-review/);
 });
 
-test('pr-check: dispensa de gdev da etapa branch é reconhecida pelo check remoto', t => {
-  const s = setup(t);
+function branchWaived(s) {
   const records = fresh();
   delete records['004-branch-r1.json'];
   records['004-waiver.json'] = waiver(4, 'branch', 'missing', 'e'.repeat(64));
-  publish(s, { records });
+  publish(s, { records, commits: [{ sha: 'c1', spec: specText() }] });
+  s.change(state => {
+    state.contents[`c1:${dir}/reviews/004-waiver.json`] = JSON.stringify(records['004-waiver.json']);
+    state.compares['c1...head-101'] = { status: 'identical', total_commits: 0, commits: [], files: [] };
+  });
+  return s;
+}
+
+test('pr-check: dispensa de gdev da etapa branch é reconhecida pelo check remoto', t => {
+  const s = branchWaived(setup(t));
   assert.match(ok(s.cli('pr-check', [101])), /em dia/);
+});
+
+test('pr-check: a dispensa de branch não cobre código enviado depois dela', t => {
+  const s = branchWaived(setup(t));
+  s.change(state => { state.compares['c1...head-101'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [{ filename: 'src/app.mjs' }] }; });
+  fail(s.cli('pr-check', [101]), /branch: revisão faltante/);
 });
 
 test('pr-check: dispensa do PR vencido, gravada pelo review-decide, libera o check', t => {
