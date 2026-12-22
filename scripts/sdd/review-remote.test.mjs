@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { setup, dir, specText, appFile, appText, ok, ranReviewers } from './sandbox/review-fixture.mjs';
+import { setup, dir, branch, specText, appFile, appText, ok, ranReviewers } from './sandbox/review-fixture.mjs';
 import { documentHash } from './review-core.mjs';
 import { dataMarker, findingMarker, patchHash, summaryMarker } from './review-github.mjs';
 import { fingerprint } from './review-core.mjs';
@@ -641,4 +641,56 @@ test('pr-check: o bypass de um gdev no PR também libera a spec mergeada que o P
   const { s } = mergedSpecFixture(t, { records: { ...fresh(), '006-waiver.json': bypass }, head: { spec: specText({ marker: false }) } });
   const out = ok(s.cli('pr-check', [101]));
   assert.match(out, /dispensado por luvittor/);
+});
+
+// The first --pr round continues the chain of the branch rounds (the last one is at 'branch-head').
+// Everything before the PR: no PR round, so no summary comment either.
+const branchRounds = () => { const records = fresh(); delete records['005-pr-r1.json']; return records; };
+const afterBranch = (s, { files = [], commits = [{ sha: 'head-101' }], status = 'ahead' } = {}) => {
+  // A checkout off the PR branch reads the records from the PR head.
+  if (s.git('rev-parse', '--abbrev-ref', 'HEAD').trim() === branch) s.git('switch', '-q', '-c', 'outro-trabalho');
+  s.change(state => { state.compares['branch-head...head-101'] = { status, total_commits: commits.length, commits, files }; });
+  return s.json('review-context', ['--pr', '101']);
+};
+
+test('review-context --pr: a primeira rodada do PR parte da última rodada de branch', t => {
+  const s = setup(t);
+  publish(s, { records: branchRounds() });
+  const code = { filename: 'src/novo.mjs', status: 'added', patch: '@@ -0,0 +1 @@\n+export const novo = 1;' };
+  s.change(state => { state.pullFiles[101] = [appFile, code]; state.contents['head-101:src/novo.mjs'] = 'export const novo = 1;\n'; });
+  // Only review records since the branch round: nothing new to read, the round still publishes.
+  const empty = afterBranch(s, { files: [{ filename: `${dir}/reviews/005-pr-r1.json`, status: 'added', patch: '@@ -0,0 +1 @@\n+{}' }] });
+  assert.equal(empty.scope.incrementalFrom, 'branch-head');
+  assert.deepEqual(empty.files, []);
+  assert.match(empty.incrementalNote, /na sequência da última revisão da branch/);
+  // Code after the branch round: only that code is read; the hash still covers the whole PR.
+  const next = afterBranch(s, { files: [code] });
+  assert.deepEqual(next.files, ['src/novo.mjs']);
+  assert.equal(next.scope.patchHash, patchHash([appFile, code], 'head-101', s.state().pulls[101].base.sha));
+});
+
+test('review-context --pr: sem rodada de branch, com merge desde ela, com risco maior ou com --full revisa o PR inteiro', t => {
+  const s = setup(t);
+  publish(s, { records: branchRounds() });
+  const merge = afterBranch(s, { commits: [{ sha: 'm1', parents: [{ sha: 'a' }, { sha: 'b' }] }] });
+  assert.equal(merge.scope.incrementalFrom, null);
+  assert.match(merge.incrementalNote, /merge desde a última revisão da branch[\s\S]*PR inteiro/);
+  const rebased = afterBranch(s, { status: 'diverged' });
+  assert.equal(rebased.scope.incrementalFrom, null);
+  assert.deepEqual(rebased.files, ['src/app.mjs']);
+  assert.equal(s.json('review-context', ['--pr', '101', '--full']).scope.incrementalFrom, null);
+  // The last branch round saw a lower risk than the spec has now.
+  const lower = branchRounds();
+  lower['004-branch-r1.json'] = { ...lower['004-branch-r1.json'], risk: 'low' };
+  s.change(state => { state.contents[`head-101:${dir}/reviews/004-branch-r1.json`] = JSON.stringify(lower['004-branch-r1.json']); });
+  const risk = afterBranch(s);
+  assert.equal(risk.scope.incrementalFrom, null);
+  assert.match(risk.incrementalNote, /o risco subiu de low para high/);
+  // No branch round at all.
+  const none = branchRounds();
+  delete none['004-branch-r1.json'];
+  s.change(state => { delete state.contents[`head-101:${dir}/reviews/004-branch-r1.json`]; });
+  const first = s.json('review-context', ['--pr', '101']);
+  assert.equal(first.scope.incrementalFrom, null);
+  assert.match(first.incrementalNote, /primeira rodada/);
 });

@@ -423,6 +423,11 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   um gdev no PR libera esses bloqueios, à vista (rodada 12). Testes em
   `review-context.test.mjs` e `review-record.test.mjs`; o caso de merge não tem teste,
   porque a sandbox não permite `git merge`.
+- [x] T061 Primeira rodada do `--pr` continua da última rodada de `--branch` (REQ-015,
+  proposta aguardando a confirmação de um gdev): só o que mudou desde ela, rodada só de
+  publicação quando há apenas registros, e volta ao PR inteiro sem rodada de branch, com
+  merge ou rebase desde ela, com risco maior ou com `--full`. Testes em
+  `review-remote.test.mjs`.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
   registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada

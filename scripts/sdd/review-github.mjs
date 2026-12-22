@@ -260,7 +260,7 @@ export const isPublished = (summaries, { sequence, patchHash: patch }) => summar
 
 // The PR as a round sees it. `incrementalFrom` is the last reviewed head from the
 // summary, unless the whole PR is asked for or that commit is no longer behind the head.
-export function loadPullRequest(number, { full = false } = {}) {
+export function loadPullRequest(number, { full = false, branchBase = () => null } = {}) {
   const pr = readPr(number);
   if (pr.state !== 'open' || pr.merged) throw new Error(`O PR #${number} está fechado ou mergeado: nada a revisar nem a publicar.`);
   const files = prFiles(number);
@@ -268,14 +268,28 @@ export function loadPullRequest(number, { full = false } = {}) {
   const headSha = pr.head.sha;
   let incrementalFrom = full ? null : marked.summary?.headSha ?? null;
   let note = null;
-  if (!full && !marked.summary) note = 'Sem comentário de resumo do /sdd-review do autor (primeira rodada, resumo apagado ou sem marcador): o PR inteiro será revisado.';
-  else if (full) note = 'Revisão do PR inteiro pedida com --full.';
+  // The first round of the PR continues the chain of the branch rounds: it reviews what
+  // changed since the last one. The patch hash still covers the whole PR.
+  let fromBranch = false;
+  if (!full && !marked.summary) {
+    const base = branchBase(pr, files);
+    if (base?.from) {
+      incrementalFrom = base.from;
+      fromBranch = true;
+      note = `Primeira rodada do PR, na sequência da última revisão da branch: só o que mudou desde ${base.from}. O hash do PR continua cobrindo o PR inteiro.`;
+    } else {
+      note = base?.reason ? `${base.reason}: o PR inteiro será revisado.` : 'Sem comentário de resumo do /sdd-review do autor (primeira rodada, resumo apagado ou sem marcador): o PR inteiro será revisado.';
+    }
+  } else if (full) note = 'Revisão do PR inteiro pedida com --full.';
   let reviewed = files;
-  if (incrementalFrom === headSha) throw new Error(`Não há commits novos desde a última revisão (${headSha}). Use --full para revisar o PR inteiro.`);
-  if (incrementalFrom) {
+  if (incrementalFrom === headSha && !fromBranch) throw new Error(`Não há commits novos desde a última revisão (${headSha}). Use --full para revisar o PR inteiro.`);
+  if (incrementalFrom === headSha) reviewed = [];
+  else if (incrementalFrom) {
     try {
       const comparison = compareCommits(incrementalFrom, headSha);
       if (comparison.status !== 'ahead') throw new Error(`o commit ${incrementalFrom} não está mais atrás do head (${comparison.status})`);
+      // Develop merged into the branch since the last branch round: the whole PR comes back.
+      if (fromBranch && (comparison.commits ?? []).some(commit => (commit.parents ?? []).length > 1)) throw new Error('há merge desde a última revisão da branch');
       // A merge of develop into the PR branch also lists develop's files here; keep only the PR's own.
       const own = new Set(files.map(file => file.filename));
       reviewed = (comparison.files ?? []).filter(file => own.has(file.filename));
@@ -284,20 +298,21 @@ export function loadPullRequest(number, { full = false } = {}) {
     } catch (error) {
       note = `Revisão incremental indisponível (${error.message}); o PR inteiro será revisado.`;
       incrementalFrom = null;
+      fromBranch = false;
       // The comparison subset may already have replaced the list: the whole PR is back in.
       reviewed = files;
     }
   }
   const patch = patchHash(files, headSha, pr.base.sha);
   // A push that only takes files out of the PR leaves nothing in the comparison, but the PR changed.
-  if (incrementalFrom && marked.summary.patchHash !== patch && reviewed.every(isRegistryChange)) {
+  if (incrementalFrom && !fromBranch && marked.summary.patchHash !== patch && reviewed.every(isRegistryChange)) {
     note = 'Os commits novos só retiraram alterações do PR: o PR inteiro será revisado.';
     incrementalFrom = null;
     reviewed = files;
   }
   const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patch, incrementalFrom };
   return {
-    pr, files, marked, scope, note,
+    pr, files, marked, scope, note, fromBranch,
     reviewedFiles: reviewed.filter(file => !isRegistryChange(file)),
     reviewFiles: files.filter(file => !isRegistryChange(file)),
   };

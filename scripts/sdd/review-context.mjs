@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, main, root } from './core.mjs';
-import { deriveFindings, diffPath, isBlocking, isUnregistered, loadRecords, reviewersFor } from './review-core.mjs';
+import { deriveFindings, diffPath, isBlocking, isUnregistered, loadRecords, reviewersFor, riskReduced } from './review-core.mjs';
 import { checkSummary, loadPullRequest, unifiedDiff } from './review-github.mjs';
 import { assertCovered, assertDocumentsFit, isDivided, partLimit, partName, splitDiff, withoutHunks } from './review-parts.mjs';
 import { remoteRecords, remoteSpec, remoteSpecRisk } from './review-remote.mjs';
@@ -113,9 +113,19 @@ function reviewerContext(id, manifest, prompt, part) {
   ].join('\n');
 }
 
+// Where the first round of a PR starts: the commit of the last branch round recorded at the PR
+// head, unless there is none or the risk went up since it (then the whole PR is reviewed).
+function lastBranchRound(pr, files) {
+  const last = remoteRecords(pr, files).records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
+  if (!last?.scope?.headCommit) return null;
+  const current = remoteSpecRisk(pr, files);
+  if (riskReduced(current, last.risk)) return { reason: `o risco subiu de ${last.risk} para ${current} desde a última revisão da branch` };
+  return { from: last.scope.headCommit };
+}
+
 main(() => {
   const options = parseArguments(process.argv.slice(2));
-  const pull = options.mode === 'pr' ? loadPullRequest(options.pr, { full: options.full }) : null;
+  const pull = options.mode === 'pr' ? loadPullRequest(options.pr, { full: options.full, branchBase: lastBranchRound }) : null;
   let target = reviewTarget({ required: !['staged', 'pr'].includes(options.mode) });
   // A PR round is versioned only on the PR's own branch, by someone working on it.
   if (pull && target && git('rev-parse', '--abbrev-ref', 'HEAD') !== pull.pr.head.ref) target = null;
@@ -151,7 +161,8 @@ main(() => {
     scope = pull.scope;
     diff = unifiedDiff(pull.reviewedFiles);
     files = pull.reviewedFiles.map(file => file.filename);
-    if (!files.length) throw new Error('O PR não tem alterações a revisar desde a última revisão (só registros de revisão).');
+    // Right after the branch rounds there may be nothing new: the round still publishes the PR.
+    if (!files.length && !pull.fromBranch) throw new Error('O PR não tem alterações a revisar desde a última revisão (só registros de revisão).');
   } else {
     assertCommitted();
     if (options.mode === 'branch') {

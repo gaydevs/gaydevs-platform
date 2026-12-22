@@ -114,7 +114,7 @@ não está aberto recusam a gravação inteira.
   descartes pelo papel) e chama `review-record`. Recusa se faltar tempo de revisor ou a resposta do `triage` ou do `verifier`.
 - Recusa a rodada se algum achado proposto por um revisor não estiver em `findings` nem em `dropped` do `meta.json`
   (um achado alto ou de segurança não some sem decisão e sem rastro), nem atrás de outro mais leve do mesmo trecho. Cada descarte grava a `severity` e a `category`
-  que o achado tinha. O `incrementalNote` do `--pr` e do `--branch` (incremental, ou o motivo de revisar tudo) vai para `checks.incremental`.
+  que o achado tinha. Na primeira rodada do `--pr`, a base é o `headCommit` da última rodada de branch no head do PR (incremental de branch para PR); sem nada novo além de registros, a rodada tem `files` vazio e só publica. O `incrementalNote` do `--pr` e do `--branch` (incremental, ou o motivo de revisar tudo) vai para `checks.incremental`.
 - `--assemble-only` monta os arquivos e não grava o registro.
 
 ### `review-record.mjs --run DIR`

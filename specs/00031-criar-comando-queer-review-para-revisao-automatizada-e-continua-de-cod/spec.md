@@ -206,6 +206,12 @@ Cada achado tem, no mínimo:
   marcador do commit revisado (uma edição do corpo que preserva o marcador não
   invalida a base), e quando o último commit revisado deixou de existir no histórico do PR
   (rebase ou force-push). Nunca trata como revisado o que não foi.
+- Na primeira rodada do PR, sem comentário de resumo, o `--pr` continua a cadeia das
+  rodadas de branch: revisa só o que mudou desde o commit da última rodada de `--branch`
+  registrada no head do PR. Se não há nada novo além de registros, a rodada só publica
+  e grava o hash do PR. Volta ao PR inteiro, com o motivo, sem rodada de branch, depois
+  de rebase, de merge desde essa rodada ou quando o risco subiu desde ela. O hash do PR
+  continua cobrindo o PR inteiro.
 - Cada achado novo vira um comentário no PR com um marcador oculto contendo a
   impressão digital. O comando mantém um único comentário de resumo por PR e por quem
   o executa, atualizado a cada rodada (REQ-016, REQ-044).
@@ -376,7 +382,9 @@ Cada achado tem, no mínimo:
 - REQ-015: O `--pr` deve revisar por padrão só os commits novos desde o último
   revisado, e o PR inteiro com `--full` ou quando não houver base confiável
   (primeira rodada, resumo ausente ou sem o marcador do commit revisado, último commit
-  revisado fora do histórico), registrando o motivo.
+  revisado fora do histórico), registrando o motivo. Na primeira rodada, em vez do PR
+  inteiro, parte do commit da última rodada de `--branch` (proposta de 2026-12-22,
+  aguardando a confirmação de um gdev), com as mesmas voltas ao PR inteiro.
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
   oculto de impressão digital e manter um único comentário de resumo por PR e por
@@ -756,6 +764,15 @@ porque reler a branch inteira a cada correção fazia cada rodada achar problema
 em código já revisado. É a prática do CodeRabbit, que revisa a cada push só os commits
 novos e deixa a revisão completa para um comando à parte. Os 13 achados aceitos da
 rodada 9 ficaram para a Issue #189.
+
+Proposta de ajuste da rodada 13, de 2026-12-22, aguardando a confirmação de um gdev: a
+primeira rodada do `--pr` continua a cadeia das rodadas de `--branch` (REQ-015). O
+CodeRabbit revisa o PR inteiro só na primeira vez e depois só o novo, mas trata a
+revisão local como outro sistema; aqui a revisão da branch já leu esse código, e a
+`--pr` fica com o papel de publicar no PR e de amarrar a revisão ao hash do PR, que o
+CI refaz. Fontes lidas: documentação do CodeRabbit (visão geral do review de PR,
+auto review, comandos, CLI e IDE, pre-merge checks) e do GitHub (comparação de
+branches, branches protegidos, check runs).
 
 ## Aprovação humana
 
