@@ -143,7 +143,7 @@ function onlyAdministrativeSince(sha, headSha) {
   }
 }
 
-export function remoteReviewCheck(pr, number, specId) {
+export function remoteReviewCheck(pr, number, specId, { integrityOnly = false } = {}) {
   const files = prFiles(number);
   const headSha = pr.head.sha;
   let directory;
@@ -173,7 +173,7 @@ export function remoteReviewCheck(pr, number, specId) {
     return { exempt: true, spec: specId };
   }
   const registry = readRecords(directory, headSha);
-  const result = evaluateSpec({ pr, number, specId, files, directory, registry });
+  const result = (integrityOnly ? specIntegrity : evaluateSpec)({ pr, number, specId, files, directory, registry });
   return withBypass(result, activeBypass(registry.records, bypassAtBase(pr, specId)));
 }
 
@@ -181,19 +181,56 @@ export function remoteReviewCheck(pr, number, specId) {
 // its files touch that the base does not have yet (work of this PR). The body names the Issue,
 // and the author writes the body: a PR must not leave a marked spec out of the check by citing
 // another Issue. A spec already merged is someone else's finished work: editing its text does
-// not make the PR its work.
-export function otherSpecIds(pr, files, citedId, merged = id => listDirectory('specs', pr.base.sha).some(entry => entry.type === 'dir' && entry.name.startsWith(`${id}-`))) {
+// not make the PR its work, so it goes to `merged`, which only checks its integrity.
+export function otherSpecIds(pr, files, citedId, merged = mergedAtBase(pr)) {
   const ids = new Set();
+  const finished = new Set();
   const branch = /^(?:feat|fix|refactor|techdebt)\/(\d{5,})-/.exec(pr.head?.ref ?? '');
   if (branch) ids.add(branch[1]);
   for (const file of files) {
     for (const name of [file.filename, file.previous_filename]) {
       const match = /^specs\/(\d{5,})-[^/]+\//.exec(name ?? '');
-      if (match && !ids.has(match[1]) && !merged(match[1])) ids.add(match[1]);
+      if (match && !ids.has(match[1])) (merged(match[1]) ? finished : ids).add(match[1]);
     }
   }
   ids.delete(citedId);
-  return [...ids].sort((a, b) => a.localeCompare(b));
+  for (const id of [...ids, citedId]) finished.delete(id);
+  const sorted = set => [...set].sort((a, b) => a.localeCompare(b));
+  return Object.assign(sorted(ids), { merged: sorted(finished) });
+}
+
+// The spec IDs the base already has, read once.
+function mergedAtBase(pr) {
+  let names;
+  return id => {
+    names ??= listDirectory('specs', pr.base.sha).filter(entry => entry.type === 'dir').map(entry => entry.name);
+    return names.some(name => name.startsWith(`${id}-`));
+  };
+}
+
+// A merged marked spec the PR edits without being its work: no review stage is due, but the
+// PR must not remove its marker, lower its Risk without a gdev decision, lose or rewrite its
+// records, or add records to it (a forged decision would count from then on).
+function specIntegrity({ pr, number, specId, files, directory, registry: { errors } }) {
+  const specPath = `${directory}/spec.md`;
+  const specText = fileAt(specPath, pr.head.sha);
+  const commits = prCommits(number);
+  const specPaths = specPathsBefore(files, specPath, specId, pr);
+  const highest = highestMarkedRisk(specPaths, pr, commits);
+  const marked = specText !== null && specMarker(specText);
+  if (!marked && !highest) return { exempt: true, spec: specId };
+  const blocking = [...errors, ...lostAtHead(directory, specPaths, pr, commits)];
+  if (!marked) blocking.push('spec: a marcação SDD review: v1 foi removida do spec.md');
+  let risk = highest;
+  if (marked) {
+    try { risk = specRisk(specText) ?? 'high'; } catch { blocking.push('spec: a linha Risk: do spec.md é inválida (use Low, Medium ou High)'); }
+    if (highest && riskReduced(highest, risk)) blocking.push(`risk: redução de ${highest} para ${risk}; só no PR do trabalho dessa spec, com decisão de gdev`);
+  }
+  const prefix = new RegExp(`^specs/${specId}-[^/]+/reviews/`);
+  for (const file of files) {
+    if (file.status !== 'removed' && prefix.test(file.filename) && isReviewRecord(file.filename)) blocking.push(`${file.filename}: registro novo ou alterado numa spec já mergeada que não é o trabalho deste PR`);
+  }
+  return { exempt: false, spec: specId, risk, stages: {}, warnings: [], blocking: [...new Set(blocking)] };
 }
 
 // Tells whether the base already has a review record of this name, for this spec ID.

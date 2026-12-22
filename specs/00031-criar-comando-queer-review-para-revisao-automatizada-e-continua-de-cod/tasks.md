@@ -417,7 +417,9 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   é o merge base. Os outros 13 achados ficaram para a Issue #189. Cada correção tem teste.
 - [x] T060 `--branch` incremental depois da primeira rodada, com `--full` para a branch
   inteira (REQ-001). Volta à branch inteira, com o motivo em `checks.incremental`, na
-  primeira rodada, depois de rebase, de merge ou de escalada de risco. Testes em
+  primeira rodada, depois de rebase, de merge ou de escalada de risco. Numa spec marcada
+  já mergeada que o PR só edita, o `pr-check` não pede revisões, mas recusa marcação
+  removida, Risk reduzido e registro apagado, alterado ou novo (rodada 11). Testes em
   `review-context.test.mjs` e `review-record.test.mjs`; o caso de merge não tem teste,
   porque a sandbox não permite `git merge`.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced

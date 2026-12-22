@@ -25,7 +25,18 @@ main(() => {
   console.log(`PR #${number}: contrato SDD válido para Issue #${context.issue.number}.${spec}`);
   // A marked spec the PR carries by its branch or its files is checked too, whatever Issue
   // the body cites.
-  for (const id of otherSpecIds(pr, files, requiresSpec ? specId : undefined)) {
+  const others = otherSpecIds(pr, files, requiresSpec ? specId : undefined);
+  // A merged spec the PR only edits needs no new review, but its marker, Risk and records
+  // must stay as they are.
+  for (const id of others.merged) {
+    const merged = remoteReviewCheck(pr, number, id, { integrityOnly: true });
+    if (merged.exempt) continue;
+    if (merged.blocking.length) {
+      throw new Error(`O PR altera a spec ${id}, já mergeada e com SDD review, de um jeito que só o trabalho dela pode fazer:\n${merged.blocking.map(item => `- ${line(item)}`).join('\n')}\nDesfaça essas mudanças ou peça a dispensa de um gdev.`);
+    }
+    if (merged.bypass) announceBypass(merged);
+  }
+  for (const id of others) {
     const other = remoteReviewCheck(pr, number, id);
     if (other.exempt) continue;
     if (other.blocking.length) {

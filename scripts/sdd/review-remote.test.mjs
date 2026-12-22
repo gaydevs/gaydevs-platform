@@ -584,7 +584,25 @@ test('pr-check: citar no Refs outra Issue não tira do check a spec marcada da b
   // A spec the base already has is finished work: editing its folder does not make it the PR's.
   s.change(state => { state.contents[`${state.pulls[101].base.sha}:${dir}/spec.md`] = specText(); });
   ok(s.cli('pr-check', [101]));
-  s.change(state => { delete state.contents[`${state.pulls[101].base.sha}:${dir}/spec.md`]; });
+  // But its integrity still holds: no lower Risk, no removed marker, no new record.
+  const head = state => `${state.pulls[101].head.sha}:${dir}/spec.md`;
+  let original;
+  s.change(state => { original = state.contents[head(state)]; state.contents[head(state)] = specText({ risk: 'Low' }); });
+  assert.match(failed(s.cli('pr-check', [101])), /já mergeada[\s\S]*redução de high para low/);
+  s.change(state => { state.contents[head(state)] = specText({ marker: false }); });
+  assert.match(failed(s.cli('pr-check', [101])), /já mergeada[\s\S]*marcação SDD review: v1 foi removida/);
+  s.change(state => {
+    state.contents[head(state)] = original;
+    state.pullFiles[101].push({ filename: `${dir}/reviews/099-decision.json`, status: 'added', patch: '@@ -0,0 +1 @@\n+{}' });
+  });
+  assert.match(failed(s.cli('pr-check', [101])), /já mergeada[\s\S]*099-decision\.json: registro novo ou alterado/);
+  s.change(state => { state.pullFiles[101].pop(); });
+  // The branch's own spec counts as its work even when the base already has it.
+  s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; });
+  assert.match(failed(s.cli('pr-check', [101])), /também traz a spec 00027[\s\S]*tasks: revisão faltante/);
+  s.change(state => {
+    delete state.contents[`${state.pulls[101].base.sha}:${dir}/spec.md`];
+  });
   // With its reviews up to date, the other spec does not block.
   s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; state.pullFiles[101] = [appFile]; });
   publish(s, { records: fresh() });

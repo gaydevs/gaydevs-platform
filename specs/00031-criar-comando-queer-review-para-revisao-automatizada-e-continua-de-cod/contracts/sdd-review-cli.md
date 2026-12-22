@@ -225,7 +225,7 @@ não está aberto recusam a gravação inteira.
 | `from-issue.mjs` + template de spec | gravam `SDD review: v1` e `Risk:` |
 | `fast-track.mjs` | `escalate` reescreve `Risk:` |
 | `pr-create.mjs` | executa `review-check` completo antes de criar o PR e recusa se houver bloqueio |
-| `pr-check.mjs` | para specs marcadas: lê `reviews/` e `spec.md` do head do PR pela API, valida os schemas (dado não confiável), avalia faltantes, `pr` vencida, registro apagado ou alterado, arquivo estranho em `reviews/`, publicação da última rodada de `pr` não concluída, achado bloqueante que só existe num resumo do PR, achados bloqueantes e redução de risco, e falha com a lista. No Actions, o bypass sai como anotação e no resumo do job |
+| `pr-check.mjs` | para specs marcadas: lê `reviews/` e `spec.md` do head do PR pela API, valida os schemas (dado não confiável), avalia faltantes, `pr` vencida, registro apagado ou alterado, arquivo estranho em `reviews/`, publicação da última rodada de `pr` não concluída, achado bloqueante que só existe num resumo do PR, achados bloqueantes e redução de risco, e falha com a lista. Faz o mesmo com a spec marcada que o PR traz pela branch ou por arquivos de uma spec que a base ainda não tem. Numa spec marcada já mergeada que o PR só edita, não pede revisões, mas recusa marcação removida, Risk reduzido, registro apagado ou alterado e registro novo. No Actions, o bypass sai como anotação e no resumo do job |
 | `sdd-pr-check.yml` | sem mudança de gatilho. Permissões de leitura já bastam |
 
 ## Marcadores
