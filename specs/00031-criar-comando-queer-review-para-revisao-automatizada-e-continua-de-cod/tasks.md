@@ -426,7 +426,8 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
 - [x] T061 Primeira rodada do `--pr` continua da última rodada de `--branch` (REQ-015,
   ajuste confirmado por `luvittor` em 2026-12-22): só o que mudou desde ela, rodada só de
   publicação quando há apenas registros, e volta ao PR inteiro sem rodada de branch, com
-  merge ou rebase desde ela, com risco maior ou com `--full`. Testes em
+  merge ou rebase desde ela, com risco maior, com commit inválido no registro (validado
+  como ref simples, porque entra na URL da API) ou com `--full`. Testes em
   `review-remote.test.mjs`.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e

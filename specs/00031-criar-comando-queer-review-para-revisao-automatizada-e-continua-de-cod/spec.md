@@ -504,7 +504,7 @@ Cada achado tem, no mínimo:
   valor é reportado pela localização (arquivo e seção) e por um trecho vizinho em
   `quote`; um arquivo que só contém o valor é caso extremo, descrito no `evidence`
   sem o valor. Dois valores distintos que compartilham o mesmo trecho vizinho dão a
-  mesma identidade (a impressão digital não inclui a localização, para seguir estável)
+  mesma identidade (a impressão digital usa o arquivo ou a seção, a categoria e o trecho, mas não o número da linha nem o valor, para seguir estável)
   e um arquivo só com o valor não tem trecho para citar: ambos ficam como limitação
   conhecida, aceita por um gdev (T051). A barreira mecânica é a do GitHub (detecção e
   bloqueio de push de segredos), ativada nas configurações do repositório por um gdev; os
@@ -626,8 +626,13 @@ Cada achado tem, no mínimo:
   quando roda `--staged`, então usa a profundidade High e não grava registro
   (REQ-039).
 - Dado um `--pr` cujo último commit revisado não existe mais no PR, ou sem comentário
-  de resumo, quando o comando roda, então revisa o PR inteiro e registra o motivo
-  (REQ-015).
+  de resumo e sem rodada de `--branch` registrada no head (ou com rebase, merge ou risco
+  maior desde ela, ou com o commit dela inválido), quando o comando roda, então revisa o
+  PR inteiro e registra o motivo (REQ-015).
+- Dado um `--pr` sem comentário de resumo e com rodada de `--branch` registrada no head
+  do PR, quando o comando roda, então revisa só o que mudou desde o commit dessa rodada
+  (sem arquivos de código novos, só publica) e o hash do PR continua cobrindo o PR
+  inteiro (REQ-015).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então

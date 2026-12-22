@@ -127,7 +127,7 @@ function sameDocument(file, sha, headSha) {
 }
 // A commit named by a record the PR carries is data the author controls: only a plain ref
 // (no slash, ?, # or ..) may reach the compare endpoint.
-const plainRef = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value);
+export const plainRef = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value);
 function onlyAdministrativeSince(sha, headSha) {
   if (!plainRef(sha)) return false;
   if (sha === headSha) return true;

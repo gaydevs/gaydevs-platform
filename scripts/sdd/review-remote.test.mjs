@@ -669,6 +669,27 @@ test('review-context --pr: a primeira rodada do PR parte da última rodada de br
   assert.equal(next.scope.patchHash, patchHash([appFile, code], 'head-101', s.state().pulls[101].base.sha));
 });
 
+test('review-context --pr: commit forjado no registro de branch e PR já no commit da última rodada', t => {
+  const s = setup(t);
+  publish(s, { records: branchRounds() });
+  const at = commit => {
+    const records = branchRounds();
+    records['004-branch-r1.json'] = { ...records['004-branch-r1.json'], scope: { ...records['004-branch-r1.json'].scope, headCommit: commit } };
+    s.change(state => { state.contents[`head-101:${dir}/reviews/004-branch-r1.json`] = JSON.stringify(records['004-branch-r1.json']); });
+  };
+  at('../../orgs/x?per_page=1#');
+  const forged = afterBranch(s);
+  assert.equal(forged.scope.incrementalFrom, null);
+  assert.match(forged.incrementalNote, /commit inválido[\s\S]*PR inteiro/);
+  assert.deepEqual(forged.files, ['src/app.mjs']);
+  assert.ok(!Object.keys(s.state().compares).some(key => key.includes('..%2F') || key.startsWith('../')), 'o valor forjado não vira consulta');
+  // The branch round is already at the PR head: nothing to compare, nothing new to read.
+  at('head-101');
+  const same = s.json('review-context', ['--pr', '101']);
+  assert.equal(same.scope.incrementalFrom, 'head-101');
+  assert.deepEqual(same.files, []);
+});
+
 test('review-context --pr: sem rodada de branch, com merge desde ela, com risco maior ou com --full revisa o PR inteiro', t => {
   const s = setup(t);
   publish(s, { records: branchRounds() });

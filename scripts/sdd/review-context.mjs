@@ -8,7 +8,7 @@ import { git, main, root } from './core.mjs';
 import { deriveFindings, diffPath, isBlocking, isUnregistered, loadRecords, reviewersFor, riskReduced } from './review-core.mjs';
 import { checkSummary, loadPullRequest, unifiedDiff } from './review-github.mjs';
 import { assertCovered, assertDocumentsFit, isDivided, partLimit, partName, splitDiff, withoutHunks } from './review-parts.mjs';
-import { remoteRecords, remoteSpec, remoteSpecRisk } from './review-remote.mjs';
+import { plainRef, remoteRecords, remoteSpec, remoteSpecRisk } from './review-remote.mjs';
 import {
   assertCommitted, branchDiff, branchFiles, branchIncrement, branchScope, developPrompt, incrementDiff, documentModes, documentScope,
   reviewerPromptDirectory, reviewTarget, stagedScope, taskBase, taskScope, touchesReviewer,
@@ -118,6 +118,8 @@ function reviewerContext(id, manifest, prompt, part) {
 function lastBranchRound(pr, files) {
   const last = remoteRecords(pr, files).records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
   if (!last?.scope?.headCommit) return null;
+  // The record is data the PR author controls and the value goes into an API path.
+  if (!plainRef(last.scope.headCommit)) return { reason: 'a última revisão da branch registra um commit inválido' };
   const current = remoteSpecRisk(pr, files);
   if (riskReduced(current, last.risk)) return { reason: `o risco subiu de ${last.risk} para ${current} desde a última revisão da branch` };
   return { from: last.scope.headCommit };
