@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, dir, specText, appFile, appText, ok, ranReviewers } from './sandbox/review-fixture.mjs';
 import { documentHash } from './review-core.mjs';
-import { patchHash } from './review-github.mjs';
+import { patchHash, summaryMarker } from './review-github.mjs';
 import { fingerprint } from './review-core.mjs';
 
 // The command must fail; returns its stderr for the caller's assertion.
@@ -28,7 +28,7 @@ const waiver = (sequence, stage, kind, coversScope) => ({
 });
 
 // Puts the spec files, the records and a PR on the fake GitHub, as the PR head would show them.
-function publish(s, { records, spec = specText(), commits = [], base = {} }) {
+function publish(s, { records, spec = specText(), commits = [], base = {}, summary = true }) {
   const head = 'head-101';
   const files = { 'spec.md': spec, 'plan.md': '# Plano\n\nUsar Node sem dependências.\n', 'tasks.md': '# Tasks\n\n- [ ] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n' };
   s.pull({ contents: { 'src/app.mjs': appText } });
@@ -38,6 +38,9 @@ function publish(s, { records, spec = specText(), commits = [], base = {} }) {
     state.pullCommits = { 101: commits.map(commit => ({ sha: commit.sha })) };
     for (const commit of commits) state.contents[`${commit.sha}:${dir}/spec.md`] = commit.spec;
     for (const [name, text] of Object.entries(base)) state.contents[`${state.pulls[101].base.sha}:${dir}/${name}`] = text;
+    // The summary review-pr posts last, for the newest --pr round of the registry.
+    const published = Object.values(records).filter(record => record?.stage === 'pr' && record.schema === 'sdd-review/round@1').at(-1);
+    if (summary && published) state.comments[101] = [{ id: 700, user: { login: 'sandbox-bot' }, author_association: 'OWNER', body: summaryMarker({ headSha: head, patchHash: published.scope.patchHash, sequence: published.sequence }), ...(summary === true ? {} : summary) }];
     state.compares ||= {};
     state.compares['branch-head...head-101'] = { status: 'identical', total_commits: 0, commits: [], files: [] };
   });
@@ -231,7 +234,7 @@ test('pr-check: avisa quando o PR altera código e não há revisão de task', t
 
 test('review-context --pr: o risco vem da spec no head do PR, não do checkout', t => {
   const s = setup(t, { risk: 'High' });
-  publish(s, { records: fresh(specText({ risk: 'Medium' })), spec: specText({ risk: 'Medium' }) });
+  publish(s, { records: fresh(specText({ risk: 'Medium' })), spec: specText({ risk: 'Medium' }), summary: false });
   s.change(state => { state.pulls[101].head.ref = 'outra/branch'; state.pulls[101].body = 'Spec: 00027\nRefs #27'; });
   const manifest = s.json('review-context', ['--pr', '101']);
   assert.equal(manifest.risk, 'medium');
@@ -239,7 +242,7 @@ test('review-context --pr: o risco vem da spec no head do PR, não do checkout',
 
 test('review-context --pr na branch do PR com o checkout atrás do head recusa a rodada versionada', t => {
   const s = setup(t);
-  publish(s, { records: fresh() });
+  publish(s, { records: fresh(), summary: false });
   s.change(state => { state.pulls[101].body = 'Spec: 00027\nRefs #27'; });
   const result = s.cli('review-context', ['--pr', '101']);
   assert.equal(result.status, 1);
@@ -260,7 +263,7 @@ test('review-context --pr fora da branch: achado recusado antes do PR vem do reg
       schema: 'sdd-review/decision@1', sequence: 7, createdAt: '2026-12-19T12:00:00Z', fingerprints: [id], outcome: 'dismissed', actor: 'agent', reason: 'Intencional.',
     },
   };
-  publish(s, { records });
+  publish(s, { records, summary: false });
   s.change(state => { state.pulls[101].head.ref = 'outra/branch'; state.pulls[101].body = 'Spec: 00027\nRefs #27'; });
   const { manifest, result } = s.round('--pr', { findings: [item] }, ['101']);
   assert.equal(result.status, 0, result.stderr);
@@ -378,4 +381,38 @@ test('pr-check: spec criada marcada e apagada dentro do PR, fora da lista de arq
     state.pullFiles[101] = [appFile];
   });
   assert.match(failed(s.cli('pr-check', [101])), /removeu a pasta da spec/);
+});
+
+test('pr-check: rodada de --pr gravada sem a publicação concluída bloqueia', t => {
+  const marker = changes => summaryMarker({ headSha: 'head-101', patchHash: patchHash([appFile]), sequence: 5, ...changes });
+  const cases = {
+    'sem resumo': false,
+    'resumo de outra rodada': { body: marker({ sequence: 4 }) },
+    'resumo sem a rodada': { body: marker({ sequence: undefined }) },
+    'resumo de outro patch': { body: marker({ patchHash: 'e'.repeat(64) }) },
+    'resumo de quem não é do repositório': { user: { login: 'de-fora' }, author_association: 'NONE' },
+  };
+  const s = setup(t);
+  for (const [name, summary] of Object.entries(cases)) {
+    s.change(state => { delete state.comments[101]; });
+    publish(s, { records: fresh(), summary });
+    assert.match(failed(s.cli('pr-check', [101])), /publicação da rodada 005 no PR não terminou/, name);
+  }
+});
+
+test('pr-check: o resumo do autor do PR vale mesmo sem a associação visível ao token do CI', t => {
+  const s = setup(t);
+  publish(s, { records: fresh(), summary: { user: { login: 'autora' }, author_association: 'CONTRIBUTOR' } });
+  assert.match(failed(s.cli('pr-check', [101])), /não terminou/);
+  s.change(state => { state.pulls[101].user = { login: 'autora' }; });
+  ok(s.cli('pr-check', [101]));
+});
+
+test('pr-check: revisão do PR dispensada não exige publicação', t => {
+  const s = setup(t);
+  const records = fresh();
+  delete records['005-pr-r1.json'];
+  records['005-waiver.json'] = waiver(5, 'pr', 'missing', patchHash([appFile]));
+  publish(s, { records });
+  ok(s.cli('pr-check', [101]));
 });

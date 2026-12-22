@@ -7,7 +7,7 @@ import path from 'node:path';
 import { main } from './core.mjs';
 import { blocksAsHuman, deriveFindings, isBlocking, loadRecords, validateRecord } from './review-core.mjs';
 import {
-  dataMarker, editComment, findingMarker, place, postComment, postFileComment, postReview, prFiles, readMarked, readPr, replyToThread,
+  patchHash, dataMarker, editComment, findingMarker, place, postComment, postFileComment, postReview, prFiles, readMarked, readPr, replyToThread,
   resolveThread, summaryMarker,
 } from './review-github.mjs';
 import { remoteRecords } from './review-remote.mjs';
@@ -99,9 +99,11 @@ main(() => {
     console.log(`O PR #${number} está fechado ou mergeado: nada foi publicado.`);
     return;
   }
-  if (pr.head.sha !== manifest.scope.headSha) throw new Error(`O PR recebeu commits depois do contexto (${manifest.scope.headSha} → ${pr.head.sha}). Rode review-context e review-record de novo.`);
-
   const files = prFiles(number);
+  // A push of the review records alone does not change what was reviewed: a publication cut
+  // short can still be finished after it.
+  if (pr.head.sha !== manifest.scope.headSha && patchHash(files, pr.head.sha) !== manifest.scope.patchHash) throw new Error(`O PR recebeu commits depois do contexto (${manifest.scope.headSha} → ${pr.head.sha}). Rode review-context e review-record de novo.`);
+
   const marked = readMarked(number);
   // The registry whose decisions this publication uses must be the one of the recorded round:
   // the checkout's own for a versioned round (and only if it is still that spec's), the PR
@@ -167,8 +169,10 @@ main(() => {
   const open = [...openById.values()];
   const kept = [...summaryItems.values()].filter(finding => derived.get(finding.fingerprint)?.state === 'open' || !derived.has(finding.fingerprint));
   const gdev = records.filter(record => (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev') || record.schema === 'sdd-review/waiver@1');
+  // An unversioned round that edits the summary keeps the versioned round it already closed.
+  const closed = marked.summary?.patchHash === manifest.scope.patchHash ? marked.summary.sequence : undefined;
   const body = [
-    summaryMarker({ headSha: manifest.scope.headSha, patchHash: manifest.scope.patchHash }),
+    summaryMarker({ headSha: manifest.scope.headSha, patchHash: manifest.scope.patchHash, sequence: manifest.record ? recorded.sequence : closed }),
     '## Revisão do `/sdd-review`',
     '',
     `Último commit revisado: \`${manifest.scope.headSha}\` · patch \`${manifest.scope.patchHash.slice(0, 12)}\` · ${manifest.scope.incrementalFrom ? `incremental desde \`${manifest.scope.incrementalFrom}\`` : 'PR inteiro'}.`,

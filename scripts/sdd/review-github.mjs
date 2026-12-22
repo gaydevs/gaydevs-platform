@@ -38,7 +38,8 @@ const findingFields = ['reviewer', 'severity', 'category', 'title', 'location', 
 // does not depend on them.
 const carried = (key, value) => (['evidence', 'suggestion'].includes(key) && typeof value === 'string' ? value.slice(0, 4000) : value);
 export const dataMarker = finding => `<!-- sdd-review:data ${Buffer.from(JSON.stringify(Object.fromEntries(findingFields.map(key => [key, carried(key, finding[key])])))).toString('base64url')} -->`;
-export const summaryMarker = ({ headSha, patchHash }) => `<!-- sdd-review:summary ${JSON.stringify({ headSha, patchHash })} -->`;
+// `sequence` is the versioned round whose publication this summary closes (it is posted last).
+export const summaryMarker = ({ headSha, patchHash, sequence }) => `<!-- sdd-review:summary ${JSON.stringify({ headSha, patchHash, ...(sequence && { sequence }) })} -->`;
 
 const pairPattern = /<!-- sdd-review:finding ([0-9a-f]{20}) -->(?:\s*<!-- sdd-review:data ([A-Za-z0-9_-]+) -->)?/g;
 const summaryPattern = /<!-- sdd-review:summary (\{[^{}]*\}) -->/;
@@ -64,7 +65,9 @@ export function parseMarkers(body = '') {
   let summary = null;
   try {
     const parsed = JSON.parse(summaryPattern.exec(body)?.[1] ?? 'null');
-    if (parsed && /^[\w.-]{1,64}$/.test(parsed.headSha) && /^[0-9a-f]{64}$/.test(parsed.patchHash)) summary = { headSha: parsed.headSha, patchHash: parsed.patchHash };
+    if (parsed && /^[\w.-]{1,64}$/.test(parsed.headSha) && /^[0-9a-f]{64}$/.test(parsed.patchHash)) {
+      summary = { headSha: parsed.headSha, patchHash: parsed.patchHash, ...(Number.isSafeInteger(parsed.sequence) && parsed.sequence > 0 && { sequence: parsed.sequence }) };
+    }
   } catch { /* a malformed marker is just not a marker */ }
   return { findings, summary };
 }
@@ -223,6 +226,16 @@ export function readMarked(number) {
     }
   }
   return { found, others, summary, threads };
+}
+
+// Whether the publication of a versioned round reached its last step, the summary. The PR
+// author counts too: the token of the CI check may not see a private organization membership.
+export function isPublished(pr, { sequence, patchHash: patch }) {
+  return issueComments(pr.number).some(comment => {
+    if (!isTrusted(comment) && comment.user?.login !== pr.user?.login) return false;
+    const { summary } = parseMarkers(comment.body);
+    return summary?.patchHash === patch && (summary.sequence ?? 0) >= sequence;
+  });
 }
 
 // The PR as a round sees it. `incrementalFrom` is the last reviewed head from the

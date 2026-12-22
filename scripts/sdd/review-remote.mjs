@@ -3,7 +3,7 @@
 // untrusted data, validated before it counts.
 import { compareCommits, parsePrContract, specMarker, specRisk } from './core.mjs';
 import { documentHash, evaluateStages, parseRecordName, riskReduced, validateRecord } from './review-core.mjs';
-import { fileAt, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles } from './review-github.mjs';
+import { fileAt, isPublished, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles } from './review-github.mjs';
 
 const documents = ['spec', 'plan', 'tasks'];
 
@@ -185,6 +185,12 @@ export function remoteReviewCheck(pr, number, specId) {
     if (branchWaiver.headCommit && onlyAdministrativeSince(branchWaiver.headCommit, headSha)) current.branch = branchWaiver.coversScope;
   }
   const result = evaluateStages({ records, risk, current, until: 'merge', errors });
+  // The registry can be pushed with its publication cut short: whoever approves the PR would
+  // see part of the findings under a green check. A waived review has nothing to publish.
+  const prRound = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'pr').at(-1);
+  if (result.stages.pr === 'ok' && !isPublished(pr, { sequence: prRound.sequence, patchHash: current.pr })) {
+    result.blocking.push(`pr: a publicação da rodada ${String(prRound.sequence).padStart(3, '0')} no PR não terminou (falta o resumo dela); repita o review-pr.mjs e rode este check de novo`);
+  }
   // Task reviews only warn: say so when the PR changes code and no task round exists.
   if (risk !== 'low' && !records.some(record => record.schema === 'sdd-review/round@1' && record.stage.startsWith('task-')) && files.some(file => !isReviewRecord(file.filename) && !file.filename.startsWith('specs/'))) {
     result.warnings.push('task: o PR altera código e não há revisão de task registrada');

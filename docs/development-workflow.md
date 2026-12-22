@@ -193,7 +193,9 @@ apenas branch e PR.
   segurança, risco aceito, redução de risco e dispensa são sempre de um gdev.
 - **Checks:** `node scripts/sdd/review-check.mjs --stage pr` localmente;
   `pr-create.mjs` recusa o PR sem as revisões e o `sdd-pr-check` lê spec e
-  `reviews/` do head pela API. Specs sem a marcação e PRs sem spec ficam isentos.
+  `reviews/` do head pela API e confere que a publicação da última rodada de `--pr`
+  terminou (o resumo dela está no PR). Por isso, rode o `review-pr.mjs` antes de
+  enviar o commit do registro. Specs sem a marcação e PRs sem spec ficam isentos.
 - A revisão não aprova, não faz merge e não substitui a revisão de outro gdev.
 
 Com Project indisponível, `--without-project` permite iniciar com aviso explícito

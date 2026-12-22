@@ -162,6 +162,9 @@ não está aberto recusam a gravação inteira.
 ### `review-pr.mjs --run DIR`
 
 - Requer PR aberto. Em PR fechado ou mergeado, não publica.
+- Recusa se o PR recebeu commits depois do contexto, salvo quando o `patchHash` é o
+  mesmo (push só dos registros). Repetir a mesma rodada completa o que faltou, sem
+  repostar.
 - Publica uma review `event: COMMENT` com os comentários de linha dos achados
   novos. O comentário de arquivo (D6) vai à parte, um a um, em
   `POST /pulls/N/comments` com `subject_type: "file"`, porque a review em lote não
@@ -187,11 +190,13 @@ não está aberto recusam a gravação inteira.
 | `from-issue.mjs` + template de spec | gravam `SDD review: v1` e `Risk:` |
 | `fast-track.mjs` | `escalate` reescreve `Risk:` |
 | `pr-create.mjs` | executa `review-check` completo antes de criar o PR e recusa se houver bloqueio |
-| `pr-check.mjs` | para specs marcadas: lê `reviews/` e `spec.md` do head do PR pela API, valida os schemas (dado não confiável), avalia faltantes, `pr` vencida, achados bloqueantes e redução de risco, e falha com a lista |
+| `pr-check.mjs` | para specs marcadas: lê `reviews/` e `spec.md` do head do PR pela API, valida os schemas (dado não confiável), avalia faltantes, `pr` vencida, publicação da última rodada de `pr` não concluída, achados bloqueantes e redução de risco, e falha com a lista |
 | `sdd-pr-check.yml` | sem mudança de gatilho. Permissões de leitura já bastam |
 
 ## Marcadores
 
 - Cabeçalho da spec: `SDD review: v1`, `Risk: Low|Medium|High`.
 - Comentário de achado: `<!-- sdd-review:finding <fingerprint> -->`.
-- Comentário de resumo: `<!-- sdd-review:summary {"headSha":"…","patchHash":"…"} -->`.
+- Comentário de resumo: `<!-- sdd-review:summary {"headSha":"…","patchHash":"…","sequence":N} -->`.
+  `sequence` é a rodada versionada cuja publicação o resumo encerra; falta numa rodada
+  não versionada sem publicação versionada anterior do mesmo patch.

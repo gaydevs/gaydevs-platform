@@ -50,7 +50,7 @@ test('review-pr: comentário de linha, de arquivo e item do resumo, numa review 
   assert.match(file.body, new RegExp(`<!-- sdd-review:finding ${ids['Constante sem teste']} -->`));
   assert.equal(comments(s).length, 1);
   const [summary] = comments(s);
-  assert.match(summary.body, /<!-- sdd-review:summary \{"headSha":"head-101","patchHash":"[0-9a-f]{64}"\} -->/);
+  assert.match(summary.body, /<!-- sdd-review:summary \{"headSha":"head-101","patchHash":"[0-9a-f]{64}","sequence":1\} -->/);
   assert.match(summary.body, new RegExp(`<!-- sdd-review:finding ${ids['Texto fora do PR']} -->`), 'o item fora do diff leva o marcador no resumo');
   assert.match(summary.body, /Fora do diff do PR/);
   assert.equal(record.scope.number, 101);
@@ -70,8 +70,9 @@ test('review-pr: rodada repetida sem push não reposta nada e o resumo não é d
   assert.match(refused.stderr, /Não há commits novos/);
   const { output } = publish(s, { findings }, ['101', '--full']);
   assert.match(output, /0 comentários publicados/);
-  assert.match(output, /resumo já estava atualizado/);
-  assert.equal(writes(s).length, before, 'nenhuma chamada de escrita na segunda rodada');
+  assert.match(output, /resumo editado/);
+  assert.equal(writes(s).length, before + 1, 'a segunda rodada só edita o resumo, que passa a apontar para ela');
+  assert.match(comments(s)[0].body, /"sequence":2\} -->/);
   assert.equal(comments(s).length, 1);
   const second = sequence(s, '002-pr-r2');
   assert.equal(second.findings.length, 0);
@@ -85,6 +86,23 @@ test('review-pr: thread resolvida não é repostada', t => {
   s.change(state => { state.threads[101][0].isResolved = true; });
   const before = writes(s).length;
   publish(s, { findings: [code('bugs')] }, ['101', '--full']);
+  assert.equal(writes(s).length, before + 1, 'só a edição do resumo');
+  assert.equal(s.state().reviewComments[101].length, 1);
+});
+
+test('review-pr: repetir a publicação da mesma rodada não escreve nada, nem depois do push só dos registros', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const { manifest } = publish(s, { findings: [code('bugs')] });
+  const before = writes(s).length;
+  const again = () => s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.match(again().stdout, /resumo já estava atualizado/);
+  s.change(state => {
+    state.pulls[101].head.sha = 'head-102';
+    state.pullFiles[101].push({ filename: `${dir}/reviews/001-pr-r1.json`, status: 'added', patch: '@@ -0,0 +1 @@\n+{}' });
+  });
+  const afterPush = again();
+  assert.equal(afterPush.status, 0, afterPush.stderr);
   assert.equal(writes(s).length, before);
 });
 
@@ -110,7 +128,10 @@ test('review-pr: o PR que recebeu push depois do contexto é recusado', t => {
   const s = setup(t);
   s.pull({ contents });
   const { manifest } = s.round('--pr', { findings: [code('bugs')] }, ['101']);
-  s.change(state => { state.pulls[101].head.sha = 'head-102'; });
+  s.change(state => {
+    state.pulls[101].head.sha = 'head-102';
+    state.pullFiles[101].push({ filename: 'src/outro.mjs', status: 'added', patch: '@@ -0,0 +1 @@\n+export {};' });
+  });
   const posted = s.cli('review-pr', ['--run', manifest.runDir]);
   assert.equal(posted.status, 1);
   assert.match(posted.stderr, /recebeu commits depois do contexto/);

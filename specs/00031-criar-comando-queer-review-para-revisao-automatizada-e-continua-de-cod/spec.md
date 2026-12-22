@@ -434,13 +434,15 @@ Cada achado tem, no mínimo:
   também deve comparar a presença da marcação com a do primeiro commit da branch
   que a tinha.
 - REQ-043: Uma rodada com revisor exigido ausente, saída inválida do revisor, do
-  `triage` ou do `verifier`, ou falha de leitura ou postagem via gh, não deve ser
+  `triage` ou do `verifier`, ou falha de leitura via gh, não deve ser
   gravada como válida nem satisfazer a verificação das etapas; a operação é
   interrompida e a rodada não gravada não conta para o teto de 10 rodadas. O registro
   versionado só é gravado depois dessa validação. A publicação no PR (comentários,
   threads e resumo) vem depois, em escritas separadas e idempotentes: uma falha nela
-  deixa o registro válido e é retomada repetindo o `review-pr.mjs` no mesmo head. O
-  check de CI lê só os registros (REQ-042), não a publicação. Falha de leitura do
+  deixa o registro válido e é retomada repetindo o `review-pr.mjs`, enquanto o
+  código do PR for o mesmo (o push só dos registros não impede). O
+  check de CI falha enquanto o resumo dessa rodada, que é a última escrita da
+  publicação, não estiver no PR (de autor do repositório ou de quem abriu o PR). Falha de leitura do
   registro do PR ou da spec no GitHub interrompe a operação; só a ausência do arquivo
   é tratada como registro vazio ou risco High.
 - REQ-040: O texto gravado nos registros e nos comentários do PR (`quote`,
@@ -460,7 +462,8 @@ Cada achado tem, no mínimo:
 - REQ-041: Um item do resumo do PR (achado fora dos arquivos do PR) deve levar o
   marcador oculto de impressão digital dentro do resumo e é deduplicado por ele; se o
   resumo for apagado, o item é reportado de novo.
-- REQ-042: O check de CI lê os registros de `reviews/`, não os comentários do PR.
+- REQ-042: O check de CI lê os achados nos registros de `reviews/`, não nos comentários
+  do PR; dos comentários ele só lê se a publicação da última rodada terminou (REQ-043).
   Achado postado por rodada de `--pr` fora da branch só passa a contar no CI quando
   a rodada versionada seguinte o incorpora; até lá vale a regra de `develop` de
   resolver as conversas antes do merge.
@@ -603,11 +606,6 @@ conjunto de artefatos, não cabe no contexto de um revisor, ainda não há regra
 gdev). Até lá o orquestrador relata ao gdev que o contexto não coube, em vez de
 tratar a rodada como revisão completa.
 
-Questão aberta (decisão de gdev): o estado de publicação incompleta (registro gravado,
-comentários, threads ou resumo não concluídos) e a indicação disso ao gdev que
-aprova o PR. Hoje a repetição do `review-pr.mjs` completa a publicação, mas nada
-impede o merge entre a gravação e a publicação, porque o CI não lê a publicação.
-
 Questão aberta (decisão de gdev): um achado alto ou de segurança fora dos arquivos do
 PR, postado por rodada de `--pr` fora da branch, só passa a bloquear o CI quando a
 rodada versionada seguinte o incorpora. Falta decidir se o check de CI deve também
@@ -667,6 +665,9 @@ Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
   data e link) fica fora do hash do documento; qualquer outro texto na seção conta como
   mudança (REQ-033). Alternativas recusadas: ignorar a seção inteira (texto de escopo
   escaparia da revisão) e não ignorar nada (toda aprovação exigiria nova rodada).
+- 2026-12-22, publicação incompleta: o check do PR falha até a publicação da última
+  rodada de `--pr` terminar (REQ-043). Alternativa recusada: manter o check lendo só os
+  registros, com o merge possível sem os comentários no PR.
 
 ## Aprovação humana
 
