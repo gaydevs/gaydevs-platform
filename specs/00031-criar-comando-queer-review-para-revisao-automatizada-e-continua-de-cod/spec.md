@@ -60,7 +60,8 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
 - Depois da primeira rodada `--branch`, as seguintes revisam só o diff desde o commit
   da rodada anterior e conferem os achados abertos, como o `--pr`. A branch inteira
   volta a ser revisada com `--full`, quando o commit da rodada anterior saiu do
-  histórico (rebase) ou quando há merge desde ela. O escopo registrado continua sendo
+  histórico (rebase), quando há merge desde ela ou quando o risco subiu desde ela
+  (os revisores do novo nível leem tudo). O escopo registrado continua sendo
   o da branch inteira, e o motivo vai para `checks.incremental`.
 
 ### Revisores

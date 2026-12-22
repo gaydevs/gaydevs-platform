@@ -158,7 +158,7 @@ main(() => {
       scope = branchScope();
       // After the first branch round, only what changed since the last one is reviewed, and
       // the open findings are verified; --full reviews the whole branch again.
-      const increment = options.full ? { reason: 'revisão da branch inteira pedida com --full' } : branchIncrement(records);
+      const increment = options.full ? { reason: 'revisão da branch inteira pedida com --full' } : branchIncrement(records, risk);
       if (increment.base) {
         wholeBranch = branchDiff();
         diff = incrementDiff(increment.base);
@@ -252,7 +252,7 @@ main(() => {
   writeFileSync(path.join(runDir, 'findings.json'), `${JSON.stringify(existing, null, 2)}\n`);
   const prompts = Object.fromEntries(reviewers.map(id => [id, reviewerPrompt(id, options.mode)]));
   manifest.bootstrap = Object.values(prompts).some(prompt => prompt.bootstrap);
-  manifest.touchesReviewer = fromDevelop(options.mode) && touchesReviewer(pull ? pull.reviewFiles.map(file => file.filename) : files);
+  manifest.touchesReviewer = fromDevelop(options.mode) && touchesReviewer(pull ? pull.reviewFiles.map(file => file.filename) : wholeBranch !== undefined ? branchFiles() : files);
   for (const id of reviewers) {
     for (const part of manifest.parts && isDivided(id) ? manifest.parts : [undefined]) {
       writeFileSync(path.join(runDir, 'context', `${part ? partName(id, part.number) : id}.md`), reviewerContext(id, manifest, prompts[id].text, part));

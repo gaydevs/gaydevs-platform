@@ -46,8 +46,9 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
   - no `--branch` incremental, `diff.patch` com o que mudou desde o `headCommit` da
     última rodada de branch e `full.patch` com a branch inteira (o `review-record` o
     usa para saber o que a branch introduziu). Sem rodada anterior, com `--full`, com
-    o commit anterior fora do histórico ou com merge desde ele, revisa a branch
-    inteira; o motivo vai para `incrementalNote`. Sem nada novo, recusa e orienta o
+    o commit anterior fora do histórico, com merge desde ele ou com o risco acima do
+    da rodada anterior, revisa a branch inteira; o motivo vai para `incrementalNote`.
+    O `touchesReviewer` olha a branch inteira. Sem nada novo, recusa e orienta o
     `--full`.
 - Imprime o manifesto em stdout.
 - Recusa `--spec`, `--plan` e `--tasks` em Low, porque a revisão de documentos

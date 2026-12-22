@@ -581,6 +581,10 @@ test('pr-check: citar no Refs outra Issue não tira do check a spec marcada da b
     state.pullFiles[101] = [appFile, { filename: `${dir}/notas.md`, status: 'added', patch: '@@ -0,0 +1 @@\n+nota' }];
   });
   assert.match(failed(s.cli('pr-check', [101])), /também traz a spec 00027/);
+  // A spec the base already has is finished work: editing its folder does not make it the PR's.
+  s.change(state => { state.contents[`${state.pulls[101].base.sha}:${dir}/spec.md`] = specText(); });
+  ok(s.cli('pr-check', [101]));
+  s.change(state => { delete state.contents[`${state.pulls[101].base.sha}:${dir}/spec.md`]; });
   // With its reviews up to date, the other spec does not block.
   s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; state.pullFiles[101] = [appFile]; });
   publish(s, { records: fresh() });

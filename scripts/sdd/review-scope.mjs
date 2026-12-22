@@ -164,9 +164,12 @@ export function branchScope() {
 // after it (CodeRabbit's per-push review): { base } for an incremental round, or { reason }
 // for the whole branch. A merge since then brings develop's changes and its conflict
 // resolutions, which no per-commit diff separates: the whole branch is reviewed again.
-export function branchIncrement(records) {
-  const previous = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1)?.scope?.headCommit;
-  if (!previous) return {};
+export function branchIncrement(records, risk) {
+  const last = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
+  const previous = last?.scope?.headCommit;
+  if (!previous) return { reason: 'primeira rodada da branch: revisão da branch inteira' };
+  // An escalation asks for reviewers the earlier rounds did not have: they read everything.
+  if (riskReduced(risk, last.risk)) return { reason: `o risco subiu de ${last.risk} para ${risk} desde a última revisão da branch: revisão da branch inteira com os revisores do novo nível` };
   if (!/^[0-9a-f]{40}$/.test(previous) || !isAncestor(previous)) return { reason: `o commit da última revisão da branch (${String(previous).slice(0, 12)}) não está no histórico (rebase?): revisão da branch inteira` };
   if (git('log', '--merges', '--format=%H', `${previous}..HEAD`)) return { reason: 'há merge na branch desde a última revisão da branch: revisão da branch inteira' };
   return { base: previous };

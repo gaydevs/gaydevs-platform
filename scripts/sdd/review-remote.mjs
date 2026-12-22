@@ -178,16 +178,18 @@ export function remoteReviewCheck(pr, number, specId) {
 }
 
 // The other specs a PR may belong to: the SDD ID of its branch name and every spec folder
-// its files touch. The body names the Issue, and the author writes the body: a PR must not
-// leave a marked spec out of the check by citing another Issue.
-export function otherSpecIds(pr, files, citedId) {
+// its files touch that the base does not have yet (work of this PR). The body names the Issue,
+// and the author writes the body: a PR must not leave a marked spec out of the check by citing
+// another Issue. A spec already merged is someone else's finished work: editing its text does
+// not make the PR its work.
+export function otherSpecIds(pr, files, citedId, merged = id => listDirectory('specs', pr.base.sha).some(entry => entry.type === 'dir' && entry.name.startsWith(`${id}-`))) {
   const ids = new Set();
   const branch = /^(?:feat|fix|refactor|techdebt)\/(\d{5,})-/.exec(pr.head?.ref ?? '');
   if (branch) ids.add(branch[1]);
   for (const file of files) {
     for (const name of [file.filename, file.previous_filename]) {
       const match = /^specs\/(\d{5,})-[^/]+\//.exec(name ?? '');
-      if (match) ids.add(match[1]);
+      if (match && !ids.has(match[1]) && !merged(match[1])) ids.add(match[1]);
     }
   }
   ids.delete(citedId);

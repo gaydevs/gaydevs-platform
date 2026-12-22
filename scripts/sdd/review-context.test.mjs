@@ -216,7 +216,7 @@ test('review-context --branch depois da primeira rodada revisa só o que mudou d
   s.commit('app', 'src/app.mjs');
   const first = s.round('--branch');
   assert.equal(first.result.status, 0, first.result.stderr);
-  assert.equal(first.manifest.incrementalNote, undefined, 'a primeira rodada revisa a branch inteira');
+  assert.match(first.manifest.incrementalNote, /primeira rodada da branch/);
   s.commit('record', dir);
   const reviewed = first.manifest.scope.headCommit;
   s.write('src/more.mjs', 'export const more = 2;\n');
@@ -256,4 +256,22 @@ test('review-context --branch: sem nada novo desde a última rodada recusa; comm
   const whole = s.json('review-context', ['--branch']);
   assert.match(whole.incrementalNote, /não está no histórico/);
   assert.ok(whole.files.includes('src/app.mjs'));
+});
+
+test('review-context --branch: risco que subiu desde a última rodada revisa a branch inteira; touchesReviewer olha a branch inteira', t => {
+  const s = setup(t, { risk: 'Low' });
+  s.write('.agents/skills/sdd-review/reviewers/extra.md', 'Regra nova.\n');
+  s.commit('reviewer', '.agents/skills/sdd-review/reviewers/extra.md');
+  assert.equal(s.round('--branch').result.status, 0);
+  s.commit('record', dir);
+  s.write('src/more.mjs', 'export const more = 2;\n');
+  s.commit('more', 'src/more.mjs');
+  const incremental = s.json('review-context', ['--branch']);
+  assert.deepEqual(incremental.files, ['src/more.mjs']);
+  assert.equal(incremental.touchesReviewer, true, 'a branch alterou o revisor num commit anterior');
+  s.write(`${dir}/spec.md`, s.read(`${dir}/spec.md`).replace('Risk: Low', 'Risk: High'));
+  s.commit('escalate', `${dir}/spec.md`);
+  const whole = s.json('review-context', ['--branch']);
+  assert.match(whole.incrementalNote, /o risco subiu de low para high/);
+  assert.ok(whole.files.includes('.agents/skills/sdd-review/reviewers/extra.md') && whole.files.includes('src/more.mjs'));
 });

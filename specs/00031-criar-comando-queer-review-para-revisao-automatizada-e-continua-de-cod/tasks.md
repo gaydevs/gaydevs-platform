@@ -416,7 +416,10 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   atrás do pré-existente; pré-existente só no resumo não bloqueia; a base da rodada de branch
   é o merge base. Os outros 13 achados ficaram para a Issue #189. Cada correção tem teste.
 - [x] T060 `--branch` incremental depois da primeira rodada, com `--full` para a branch
-  inteira (REQ-001). Testes em `review-context.test.mjs` e `review-record.test.mjs`.
+  inteira (REQ-001). Volta à branch inteira, com o motivo em `checks.incremental`, na
+  primeira rodada, depois de rebase, de merge ou de escalada de risco. Testes em
+  `review-context.test.mjs` e `review-record.test.mjs`; o caso de merge não tem teste,
+  porque a sandbox não permite `git merge`.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
   registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada
