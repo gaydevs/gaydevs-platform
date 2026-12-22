@@ -32,8 +32,22 @@ function stripMarkers(text) {
 }
 // Text a model wrote from untrusted material is published with the gdev's credential:
 // mentions are broken (no notification), and images and links lose their target.
-const safe = text => stripMarkers(text)
-  .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+function withoutLinks(text) {
+  let out = '';
+  let at = 0;
+  while (at < text.length) {
+    const open = text.indexOf('[', at);
+    if (open < 0) break;
+    const close = text.indexOf('](', open);
+    const end = close < 0 ? -1 : text.indexOf(')', close);
+    const label = close < 0 ? '' : text.slice(open + 1, close);
+    if (end < 0 || label.includes(']') || label.includes('[')) { out += text.slice(at, open + 1); at = open + 1; continue; }
+    out += text.slice(at, open).replace(/!$/, '') + label;
+    at = end + 1;
+  }
+  return out + text.slice(at);
+}
+const safe = text => withoutLinks(stripMarkers(text))
   .replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b')
   .replace(/[ \t]+/g, ' ').trim();
 const pad = sequence => String(sequence).padStart(3, '0');

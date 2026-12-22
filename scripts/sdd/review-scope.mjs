@@ -25,7 +25,11 @@ export function reviewTarget({ required = true } = {}) {
   }
   const id = specIdForIssue(issue);
   const directory = localSpecDirectory(issue);
-  if (!directory) throw new Error(`Spec ${id} não encontrada.`);
+  if (!directory) {
+    // Bug, Refactor and Tech Debt may have no spec: --staged and --pr then run unversioned, at High risk.
+    if (required) throw new Error(`Spec ${id} não encontrada.`);
+    return null;
+  }
   const specText = readFileSync(path.join(directory, 'spec.md'), 'utf8');
   const marked = specMarker(specText);
   return {

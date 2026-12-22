@@ -103,8 +103,8 @@ export function assemble(run) {
     }
   }
   if (missing.length) throw new Error(`meta.json: ${missing.length} achado(s) proposto(s) por revisores não estão em findings nem em dropped:\n- ${missing.join('\n- ')}`);
+  if (meta.checks !== undefined && (meta.checks === null || typeof meta.checks !== 'object' || Array.isArray(meta.checks))) throw new Error('meta.json: checks deve ser objeto (nome: resultado).');
   const checks = { ...(meta.checks ?? {}), ...(manifest.incrementalNote ? { incremental: manifest.incrementalNote } : {}) };
-  if (typeof checks !== 'object' || Array.isArray(checks)) throw new Error('meta.json: checks deve ser objeto (nome: resultado).');
   const verified = validateVerified({
     independence: meta.independence, checks, findings, dropped, verifications: list(verifier?.verifications, 'verifier.verifications'),
   });

@@ -343,3 +343,109 @@ test('review-pr: resumo de outro usuário, mesmo membro, não vira base da revis
   assert.equal(manifest.scope.incrementalFrom, null);
   assert.match(manifest.incrementalNote, /PR inteiro/);
 });
+
+const promptFile = id => `.agents/skills/sdd-review/reviewers/${id}.md`;
+const loosened = { filename: promptFile('general'), status: 'modified', patch: '@@ -1 +1 @@\n-REGRAS DA DEVELOP general\n+REGRAS AFROUXADAS' };
+
+test('review-pr: --pr lê os prompts de origin/develop, marca touchesReviewer e avisa no resumo', t => {
+  const s = setup(t);
+  const ids = ['general', 'bugs', 'acceptance', 'tests', 'security', 'pr-threads', 'triage', 'verifier'];
+  for (const id of ids) s.write(promptFile(id), `REGRAS DA DEVELOP ${id}\n`);
+  s.commit('prompts on develop', ...ids.map(promptFile));
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.write(promptFile('general'), 'REGRAS AFROUXADAS\n');
+  s.commit('loosen the reviewer', promptFile('general'));
+  s.pull({ contents, files: [appFile, loosened] });
+  const { manifest } = publish(s, { findings: [] });
+  assert.equal(manifest.touchesReviewer, true);
+  assert.equal(manifest.bootstrap, false);
+  const context = readFileSync(path.join(manifest.runDir, 'context', 'general.md'), 'utf8');
+  assert.match(context, /REGRAS DA DEVELOP general/);
+  assert.doesNotMatch(context, /AFROUXADAS/, 'o PR não afrouxa o próprio revisor');
+  assert.match(comments(s)[0].body, /touchesReviewer:\*\* o PR altera o próprio `\/sdd-review`/);
+  assert.doesNotMatch(comments(s)[0].body, /bootstrap/);
+});
+
+test('review-pr: sem os prompts em develop a rodada usa os da branch e o resumo avisa o bootstrap', t => {
+  const s = setup(t);
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  for (const id of ['general', 'verifier']) s.write(promptFile(id), `REGRAS DA BRANCH ${id}\n`);
+  s.commit('introduce the reviewer', promptFile('general'), promptFile('verifier'));
+  s.pull({ contents, files: [appFile, loosened] });
+  const { manifest } = publish(s, { findings: [] });
+  assert.equal(manifest.bootstrap, true);
+  assert.match(readFileSync(path.join(manifest.runDir, 'context', 'general.md'), 'utf8'), /REGRAS DA BRANCH general/);
+  assert.match(comments(s)[0].body, /bootstrap:\*\* os prompts dos revisores ainda não existem em `develop`/);
+});
+
+test('review-pr: marcador de achado de não-membro, ou numa resposta, não conta como já comentado', t => {
+  const probe = setup(t);
+  probe.pull({ contents });
+  publish(probe, { findings: [code('bugs')] });
+  const id = sequence(probe, '001-pr-r1').findings[0].fingerprint;
+  const s = setup(t);
+  s.pull({ contents });
+  s.change(state => {
+    (state.reviewComments ||= {})[101] = [
+      { id: 700, user: { login: 'estranho' }, author_association: 'NONE', path: 'src/app.mjs', line: 2, body: `ok <!-- sdd-review:finding ${id} -->` },
+      { id: 701, user: { login: 'membro' }, author_association: 'MEMBER', in_reply_to_id: 999, path: 'src/app.mjs', line: 2, body: `<!-- sdd-review:finding ${id} -->` },
+    ];
+  });
+  publish(s, { findings: [code('bugs')] });
+  const reviews = writes(s).filter(call => call.endpoint === `${repo}/pulls/101/reviews`);
+  assert.equal(reviews.length, 1);
+  assert.equal(reviews[0].body.comments.length, 1, 'o achado ainda é postado: os dois marcadores não valem');
+});
+
+test('review-pr: lista de comparação com 300 arquivos pode estar cortada e o PR inteiro volta a ser revisado', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs')] });
+  const many = Array.from({ length: 300 }, (_, i) => ({ filename: `src/f${i}.mjs`, status: 'added', patch: '@@ -0,0 +1 @@\n+x' }));
+  s.change(state => {
+    state.pulls[101].head.sha = 'head-102';
+    state.contents['head-102:src/app.mjs'] = appText;
+    state.compares['head-101...head-102'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'head-102' }], files: many };
+  });
+  const manifest = s.json('review-context', ['--pr', '101']);
+  assert.equal(manifest.scope.incrementalFrom, null);
+  assert.match(manifest.incrementalNote, /truncada/);
+  assert.deepEqual(manifest.files, ['src/app.mjs'], 'o PR inteiro, não a lista cortada');
+});
+
+test('review-pr: achado preExisting de trecho que o PR adicionou antes do incremental é gravado como não pré-existente', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs')] });
+  const more = { filename: 'src/more.mjs', status: 'added', patch: '@@ -0,0 +1 @@\n+export const more = 1;' };
+  s.change(state => {
+    state.pulls[101].head.sha = 'head-102';
+    state.pullFiles[101] = [appFile, more];
+    state.contents['head-102:src/app.mjs'] = appText;
+    state.contents['head-102:src/more.mjs'] = 'export const more = 1;\n';
+    state.compares['head-101...head-102'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'head-102' }], files: [more] };
+  });
+  const later = code('general', { title: 'Constante sem uso', quote: 'export const c = 3;', location: { path: 'src/app.mjs', startLine: 3, endLine: 3 }, preExisting: true });
+  const { result } = s.round('--pr', { findings: [later] }, ['101']);
+  assert.equal(result.status, 0, result.stderr);
+  const [recorded] = sequence(s, '002-pr-r2').findings;
+  assert.equal(recorded.preExisting, false, 'o trecho está no patch inteiro do PR, mesmo fora do incremental');
+});
+
+test('review-pr: resumo de outro membro, mesmo confiável, não vira base incremental', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  s.change(state => { state.comments[101] = [{ id: 900, user: { login: 'outro-membro' }, author_association: 'MEMBER', body: '<!-- sdd-review:summary {"headSha":"head-antigo","patchHash":"x"} -->' }]; });
+  const manifest = s.json('review-context', ['--pr', '101']);
+  assert.equal(manifest.scope.incrementalFrom, null);
+  assert.match(manifest.incrementalNote, /PR inteiro/);
+});
+
+test('review-pr: falha ao ler o usuário autenticado interrompe, sem tratar como "ninguém escreveu o resumo"', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  s.change(state => { state.failures = [{ endpoint: 'api user', code: 503 }, { endpoint: 'user', code: 503 }]; });
+  const result = s.cli('review-context', ['--pr', '101']);
+  assert.notEqual(result.status, 0);
+  assert.doesNotMatch(result.stdout, /runDir/);
+});

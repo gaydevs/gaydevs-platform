@@ -6,7 +6,7 @@
 // count as /sdd-review markers, so a stranger cannot hide a finding or move the
 // "last reviewed commit" by pasting a marker.
 import { api, compareCommits, config, graphql, listPullRequestFiles, readPullRequest } from './core.mjs';
-import { fingerprint, textHash, validateProposal } from './review-core.mjs';
+import { documentHash, fingerprint, textHash, validateProposal } from './review-core.mjs';
 
 const repository = config.repository;
 const [owner, name] = repository.split('/');
@@ -19,9 +19,12 @@ export const isTrusted = comment => trustedAssociations.includes(comment?.author
 const encodePath = file => String(file).split('/').map(encodeURIComponent).join('/');
 // The login of whoever runs the command: the "last reviewed commit" of the summary is only
 // believed when this person wrote it, because a trusted association alone also covers any
-// member of the organization. Unknown means nobody, which falls back to the whole PR.
+// member of the organization. 
+// A failed read is an error: it must not look like "nobody wrote a summary" and post a second one.
 function authenticatedLogin() {
-  try { return api('user')?.login ?? null; } catch { return null; }
+  const login = api('user')?.login;
+  if (!login) throw new Error('Não foi possível ler o usuário autenticado do gh (api user).');
+  return login;
 }
 
 // ---- markers ---------------------------------------------------------------------
@@ -135,9 +138,16 @@ export function unifiedDiff(files) {
 }
 // Same hash for the same PR changes, whatever else develop did: only the PR's own
 // files count, and the records the flow writes are left out.
-export function patchHash(files) {
+// spec.md, plan.md and tasks.md count by their documentHash at the head (when it is given):
+// a task checkbox, the state line or the approval section must not make the PR review stale.
+const isSddDocument = file => /^specs\/[^/]+\/(spec|plan|tasks)\.md$/.test(file);
+export function patchHash(files, headSha) {
+  const patchOf = file => {
+    if (!headSha || !isSddDocument(file.filename)) return file.patch ?? '';
+    return file.status === 'removed' ? '' : `documento:${documentHash(fileAt(file.filename, headSha) ?? '')}`;
+  };
   const own = files.filter(file => !isReviewRecord(file.filename))
-    .map(file => ({ file: file.filename, from: file.previous_filename ?? null, status: file.status, patch: file.patch ?? '' }))
+    .map(file => ({ file: file.filename, from: file.previous_filename ?? null, status: file.status, patch: patchOf(file) }))
     .sort((a, b) => a.file.localeCompare(b.file));
   return textHash(JSON.stringify(own));
 }
@@ -223,7 +233,7 @@ export function loadPullRequest(number, { full = false } = {}) {
       reviewed = files;
     }
   }
-  const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patchHash(files), incrementalFrom };
+  const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patchHash(files, headSha), incrementalFrom };
   return {
     pr, files, marked, scope, note,
     reviewedFiles: reviewed.filter(file => !isReviewRecord(file.filename)),
@@ -234,7 +244,7 @@ export function loadPullRequest(number, { full = false } = {}) {
 export function currentPullRequestScope(number, incrementalFrom) {
   const pr = readPr(number);
   if (pr.state !== 'open' || pr.merged) throw new Error(`O PR #${number} está fechado ou mergeado.`);
-  return { number: pr.number, baseSha: pr.base.sha, headSha: pr.head.sha, patchHash: patchHash(prFiles(number)), incrementalFrom };
+  return { number: pr.number, baseSha: pr.base.sha, headSha: pr.head.sha, patchHash: patchHash(prFiles(number), pr.head.sha), incrementalFrom };
 }
 
 // ---- writes (the only ones the command makes) -------------------------------------

@@ -135,3 +135,14 @@ test('review-run: achado proposto que não está em findings nem em dropped recu
   const [item] = s.reviewJson('001-spec-r1.json').dropped;
   assert.deepEqual([item.severity, item.category, item.by], ['high', hidden.category, 'verifier']);
 });
+
+test('review-run: meta.checks que não é objeto recusa a rodada, sem gravar registro', t => {
+  const s = setup(t);
+  for (const checks of ['ok', ['x'], null]) {
+    const manifest = prepare(s, [], { checks });
+    const result = s.cli('review-run', ['--run', manifest.runDir]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /checks deve ser objeto/);
+  }
+  assert.deepEqual(s.reviews(), []);
+});

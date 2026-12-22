@@ -299,3 +299,32 @@ test('pr-check: a dispensa de branch tem de ser mais nova que a última rodada d
   });
   assert.match(ok(s.cli('pr-check', [101])), /Aviso: branch: revisão vencida/, 'a dispensa antiga não cobre o código depois da rodada de branch posterior a ela');
 });
+
+test('pr-check: falha da API de contents (503) bloqueia e não vira "isenta" nem "em dia"', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  s.change(state => { state.failures = [{ endpoint: '/contents/', code: 503 }]; });
+  const result = s.cli('pr-check', [101]);
+  assert.notEqual(result.status, 0);
+  assert.doesNotMatch(`${result.stdout}${result.stderr}`, /isenta|em dia/);
+});
+
+test('pr-check: duas pastas de spec com o mesmo ID bloqueiam, em vez de escolher a primeira', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  s.change(state => {
+    state.pullFiles[101] = [...state.pullFiles[101], { filename: 'specs/00027-a-gemea/spec.md', status: 'added', patch: '@@ -0,0 +1 @@\n+# sem marcação' }];
+    state.contents['head-101:specs/00027-a-gemea/spec.md'] = '# 00027\n';
+  });
+  assert.match(failed(s.cli('pr-check', [101])), /spec: mais de uma pasta para o ID 00027/);
+});
+
+test('pr-check: commit de registro que não é uma referência simples não chega ao endpoint compare', t => {
+  const s = setup(t);
+  const records = fresh();
+  records['004-branch-r1.json'] = round(4, 'branch', { baseCommit: 'base', headCommit: '../../issues?x=1', diffHash: 'd'.repeat(64) });
+  publish(s, { records });
+  const before = s.calls().length;
+  ok(s.cli('pr-check', [101]));
+  assert.ok(s.calls().slice(before).every(call => !call.endpoint.includes('..') && !call.endpoint.includes('issues?x=1')), 'nenhuma chamada usa o valor do registro');
+});

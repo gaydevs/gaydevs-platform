@@ -84,14 +84,23 @@ test('review-decide --waive missing cobre o escopo atual e só serve enquanto o 
 test('review-decide --waive: missing exige que não haja rodada; stale exige rodada vencida', t => {
   const s = setup(t);
   const gdev = ['--gdev', 'luvittor', '--human-approved', '--reason', 'Decisão do gdev.'];
-  assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'stale', ...gdev]).status, 1);
+  const refused = (args, pattern, message) => {
+    const result = s.cli('review-decide', args);
+    assert.equal(result.status, 1, message);
+    assert.match(result.stderr, pattern, message);
+  };
+  refused(['--waive', 'spec', '--kind', 'stale', ...gdev], /Não há revisão de spec para dispensar como vencida/);
   assert.equal(s.round('--spec').result.status, 0);
-  assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'missing', ...gdev]).status, 1);
-  assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'stale', ...gdev]).status, 1, 'a revisão está atual');
+  refused(['--waive', 'spec', '--kind', 'missing', ...gdev], /Já existe revisão de spec/);
+  refused(['--waive', 'spec', '--kind', 'stale', ...gdev], /está atual/, 'a revisão está atual');
   s.write(`${dir}/spec.md`, specText({ body: 'Texto novo.' }));
   assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'stale', ...gdev]).status, 0);
   assert.deepEqual(s.report(['--stage', 'plan']).stages, { spec: 'waived' });
-  assert.equal(s.cli('review-decide', ['--waive', 'pr', '--kind', 'missing', ...gdev]).status, 1);
+  refused(['--waive', 'pr', '--kind', 'missing', ...gdev], /precisa do número do PR/);
+  refused(['--waive', 'spec', '--kind', 'missing', '--pr', '7', ...gdev], /--pr só vale com --waive pr/);
+  refused(['--waive', 'spec', '--waive', 'plan', '--kind', 'missing', ...gdev], /Opção repetida/);
+  refused(['--waive', 'spec', '--kind', 'missing', '--desconhecida', 'x', ...gdev], /Opção desconhecida/);
+  refused(['--waive', 'spec', '--fingerprint', 'a'.repeat(20), '--kind', 'missing', ...gdev], /Use --fingerprint/);
 });
 
 test('review-decide --waive risk registra a redução de risco do início até agora', t => {
@@ -105,7 +114,9 @@ test('review-decide --waive risk registra a redução de risco do início até a
   assert.equal(result.status, 0, result.stderr);
   assert.equal(s.reviewJson('001-waiver.json').coversScope, 'high->medium');
   assert.doesNotMatch(s.report(['--stage', 'plan']).blocking.join('\n'), /redução/);
-  assert.equal(s.cli('review-decide', ['--waive', 'spec', '--kind', 'risk-reduction', ...gdev]).status, 1);
+  const wrongStage = s.cli('review-decide', ['--waive', 'spec', '--kind', 'risk-reduction', ...gdev]);
+  assert.equal(wrongStage.status, 1);
+  assert.match(wrongStage.stderr, /risk-reduction é só para --waive risk/);
 });
 
 test('review-decide --waive branch: grava o headCommit e recusa alterações sem commit', t => {

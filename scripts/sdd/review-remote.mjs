@@ -33,9 +33,13 @@ function readRecords(directory, ref) {
 // The spec directory of a PR: the one its files point at, else the one at the commit whose
 // name starts with the spec's stable ID.
 function findSpecDirectory(files, sha, specId) {
-  const found = files.map(file => new RegExp(`^(specs/${specId}-[^/]+)/`).exec(file.filename)?.[1]).find(Boolean)
-    ?? listDirectory('specs', sha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`))?.name;
-  return found?.startsWith('specs/') ? found : found && `specs/${found}`;
+  const pattern = new RegExp(`^(specs/${specId}-[^/]+)/`);
+  const found = new Set(files.filter(file => file.status !== 'removed').map(file => pattern.exec(file.filename)?.[1]).filter(Boolean));
+  for (const entry of listDirectory('specs', sha)) if (entry.type === 'dir' && entry.name.startsWith(`${specId}-`)) found.add(`specs/${entry.name}`);
+  // Two folders for one spec ID cannot be told apart: the local helpers refuse it too, and
+  // picking one would let a PR hide the marked spec behind an unmarked twin.
+  if (found.size > 1) throw Object.assign(new Error(`spec: mais de uma pasta para o ID ${specId} (${[...found].sort().join(', ')})`), { ambiguousSpec: true });
+  return [...found][0];
 }
 
 // Where the spec may have lived before the PR renamed its directory: the PR's own rename
@@ -99,7 +103,11 @@ function sameDocument(file, sha, headSha) {
   const after = fileAt(file, headSha);
   return before !== null && after !== null && documentHash(before) === documentHash(after);
 }
+// A commit named by a record the PR carries is data the author controls: only a plain ref
+// (no slash, ?, # or ..) may reach the compare endpoint.
+const plainRef = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value);
 function onlyAdministrativeSince(sha, headSha) {
+  if (!plainRef(sha)) return false;
   if (sha === headSha) return true;
   try {
     const comparison = compareCommits(sha, headSha);
@@ -117,7 +125,13 @@ function onlyAdministrativeSince(sha, headSha) {
 export function remoteReviewCheck(pr, number, specId) {
   const files = prFiles(number);
   const headSha = pr.head.sha;
-  const directory = findSpecDirectory(files, headSha, specId);
+  let directory;
+  try {
+    directory = findSpecDirectory(files, headSha, specId);
+  } catch (error) {
+    if (error.ambiguousSpec) return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: [error.message] };
+    throw error;
+  }
   if (!directory) return { exempt: true, spec: specId };
   const specPath = `${directory}/spec.md`;
   const specText = fileAt(specPath, headSha);
@@ -137,7 +151,7 @@ export function remoteReviewCheck(pr, number, specId) {
     const text = fileAt(`${directory}/${artifact}.md`, headSha);
     if (text !== null) current[artifact] = documentHash(text);
   }
-  current.pr = patchHash(files);
+  current.pr = patchHash(files, headSha);
   // The branch scope is a git diff the API cannot reproduce: it counts as current while
   // nothing outside the review records changed after the commit the round saw.
   const branchRound = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);

@@ -193,3 +193,19 @@ test('review-context nos modos locais usa a árvore de trabalho e não marca boo
   assert.equal(manifest.bootstrap, false);
   assert.equal(manifest.touchesReviewer, false);
 });
+
+test('review-context --staged numa branch SDD sem spec (Bug, Refactor, Tech Debt) roda sem versionar, com risco High', t => {
+  const s = sandbox(t, { branch: 'fix/00028-fix-fixture' });
+  mkdirSync(path.join(s.repo, 'src'));
+  writeFileSync(path.join(s.repo, 'src/app.mjs'), 'export const staged = 1;\n');
+  s.git('add', '--', 'src/app.mjs');
+  const result = s.cli('review-context', ['--staged']);
+  assert.equal(result.status, 0, result.stderr);
+  const manifest = JSON.parse(result.stdout);
+  assert.equal(manifest.record, false);
+  assert.equal(manifest.spec, null);
+  assert.equal(manifest.risk, 'high');
+  const refused = s.cli('review-context', ['--spec']);
+  assert.equal(refused.status, 1, 'os modos de etapa continuam exigindo a spec');
+  assert.match(refused.stderr, /Spec 00028 não encontrada/);
+});

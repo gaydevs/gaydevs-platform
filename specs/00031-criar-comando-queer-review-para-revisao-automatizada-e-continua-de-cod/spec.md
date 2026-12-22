@@ -348,7 +348,9 @@ Cada achado tem, no mínimo:
 - REQ-011: Cada rodada em branch SDD deve gerar um JSON novo e imutável em
   `specs/NNNNN-*/reviews/`, nomeado com sequência global, etapa e rodada da etapa.
 - REQ-012: Cada JSON de rodada deve registrar escopo, achados novos, decisões,
-  dispensas e métricas por revisor, conforme esta spec.
+  dispensas e métricas por revisor, conforme esta spec. As decisões e as dispensas são
+  registros próprios (`NNN-decision.json`, `NNN-waiver.json`) na mesma sequência das
+  rodadas, imutáveis como elas; o JSON da rodada não os repete.
 - REQ-013: A saída bruta dos revisores não deve ser versionada.
 - REQ-014: Uma rodada não deve reportar de novo um achado já registrado ou já
   comentado no PR, salvo reabertura registrada com motivo.
@@ -358,7 +360,9 @@ Cada achado tem, no mínimo:
   revisado fora do histórico), registrando o motivo.
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
-  oculto de impressão digital e manter um único comentário de resumo por PR.
+  oculto de impressão digital e manter um único comentário de resumo por PR e por
+  quem executa o comando (o resumo de outro executor não é a base da revisão
+  incremental, ver REQ-044).
 - REQ-017: O `--pr` não deve repostar achados já comentados nem achados com
   thread resolvida, e não deve comentar em PR fechado ou mergeado.
 - REQ-018: O comando nunca deve aprovar, pedir mudanças formalmente, fazer merge
@@ -405,7 +409,11 @@ Cada achado tem, no mínimo:
   estar atual para o merge.
 - REQ-044: Só marcadores ocultos em comentários de autores do repositório (OWNER,
   MEMBER ou COLLABORATOR) devem valer na deduplicação, na incorporação e no resumo;
-  um marcador forjado por terceiro deve ser ignorado.
+  um marcador forjado por terceiro deve ser ignorado. O resumo que serve de base à
+  revisão incremental vale só quando foi escrito por quem roda o comando (o usuário
+  autenticado do `gh`), porque MEMBER inclui qualquer membro da organização, mesmo sem
+  escrita no repositório: outro executor revisa o PR inteiro, com o motivo registrado, e
+  mantém o seu próprio resumo. Falha ao ler esse usuário interrompe o comando.
 - REQ-045: A remoção da linha `SDD review: v1` de uma spec que já a tinha não isenta
   a spec: o check de CI bloqueia, e o bloqueio só sai restaurando a linha (a decisão
   de aceitar a spec sem a marcação é de um gdev, no PR, e não há dispensa registrada
