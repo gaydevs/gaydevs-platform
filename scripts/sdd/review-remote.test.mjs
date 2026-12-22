@@ -609,3 +609,36 @@ test('pr-check: citar no Refs outra Issue não tira do check a spec marcada da b
   s.change(state => { state.pulls[101].body = 'Refs #28'; });
   ok(s.cli('pr-check', [101]));
 });
+
+// A spec the base already has, marked, that the PR only edits (its files, not its work).
+function mergedSpecFixture(t, { records = fresh(), head = {} } = {}) {
+  const s = setup(t);
+  publish(s, { records });
+  const other = 'specs/00099-outra-spec';
+  const spec = specText({ risk: 'High' });
+  s.change(state => {
+    const { base } = { base: state.pulls[101].base.sha };
+    state.contents[`${base}:${other}/spec.md`] = spec;
+    state.contents[`${base}:${other}/reviews/001-spec-r1.json`] = JSON.stringify(round(1, 'spec', { artifact: 'spec', path: `${other}/spec.md`, contentHash: documentHash(spec) }));
+    state.contents[`head-101:${other}/spec.md`] = head.spec ?? spec;
+    state.contents[`head-101:${other}/reviews/001-spec-r1.json`] = head.record ?? state.contents[`${base}:${other}/reviews/001-spec-r1.json`];
+    state.pullFiles[101] = [appFile, { filename: `${other}/notas.md`, status: 'added', patch: '@@ -0,0 +1 @@\n+nota' }];
+    state.pulls[101].body = state.pulls[101].body;
+  });
+  return { s, other };
+}
+
+test('pr-check: spec mergeada de outro trabalho não pode ter registro apagado nem Risk inválido', t => {
+  const { s } = mergedSpecFixture(t, { head: { record: null } });
+  s.change(state => { delete state.contents['head-101:specs/00099-outra-spec/reviews/001-spec-r1.json']; });
+  assert.match(failed(s.cli('pr-check', [101])), /spec 00099[\s\S]*001-spec-r1\.json: registro apagado ou alterado/);
+  const invalid = mergedSpecFixture(t, { head: { spec: specText({ risk: 'Altíssimo' }) } });
+  assert.match(failed(invalid.s.cli('pr-check', [101])), /spec 00099[\s\S]*linha Risk: do spec.md é inválida/);
+});
+
+test('pr-check: o bypass de um gdev no PR também libera a spec mergeada que o PR edita', t => {
+  const bypass = waiver(6, 'all', 'bypass', 'all');
+  const { s } = mergedSpecFixture(t, { records: { ...fresh(), '006-waiver.json': bypass }, head: { spec: specText({ marker: false }) } });
+  const out = ok(s.cli('pr-check', [101]));
+  assert.match(out, /dispensado por luvittor/);
+});

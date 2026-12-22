@@ -31,6 +31,15 @@ main(() => {
   for (const id of others.merged) {
     const merged = remoteReviewCheck(pr, number, id, { integrityOnly: true });
     if (merged.exempt) continue;
+    // The gdev's bypass of the whole PR (--waive all, recorded in the PR's own spec before
+    // the PR) also releases these blocks; it is announced like any bypass.
+    if (merged.blocking.length && !merged.bypass && requiresSpec) {
+      const own = remoteReviewCheck(pr, number, specId);
+      if (own.bypass) {
+        announceBypass({ ...own, warnings: merged.blocking.map(item => `dispensado: ${item}`) });
+        continue;
+      }
+    }
     if (merged.blocking.length) {
       throw new Error(`O PR altera a spec ${id}, já mergeada e com SDD review, de um jeito que só o trabalho dela pode fazer:\n${merged.blocking.map(item => `- ${line(item)}`).join('\n')}\nDesfaça essas mudanças ou peça a dispensa de um gdev.`);
     }
