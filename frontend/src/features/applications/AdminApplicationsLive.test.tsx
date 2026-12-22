@@ -42,9 +42,13 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); vi.useRealTimers(); vi.unstubAl
 /**
  * Advances to the next live refresh. The interval is set in an effect, which can run after the screen already shows
  * the data; advancing before it exists would skip the refresh, so wait for it first.
+ *
+ * With setInterval faked, wait with vi.waitFor for anything that does not change the DOM: Testing Library's waitFor
+ * polls with the faked setInterval, so it would only check again on a DOM change, and vi.getTimerCount() would count
+ * its own interval. vi.waitFor polls with the real timers (each check moves the faked ones by 50ms, far from a refresh).
  */
 const nextRefresh = async () => {
-  await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0))
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0))
   await act(async () => { vi.advanceTimersByTime(ADMIN_REFRESH_INTERVAL_MS) })
 }
 
@@ -213,9 +217,11 @@ test('with more than 100 applications on screen, the refresh asks for all of the
   render(<AdminApplications user={admin} restoring={false} base="/applicants" onNavigate={vi.fn()} onLogin={vi.fn()} />)
   expect(await screen.findByRole('link', { name: /Pessoa0 Teste/ })).toBeVisible()
   for (let loaded = 20; loaded <= 110; loaded += 10) {
-    await waitFor(() => expect(intersect).not.toBeNull())
+    await vi.waitFor(() => expect(intersect).not.toBeNull())
     await act(async () => { intersect?.() })
-    await waitFor(() => expect(screen.getAllByRole('link', { name: /Teste/ })).toHaveLength(loaded))
+    // By text: a role query over this many cards recomputes every style and took most of the test's time. The links are
+    // checked by role at the end.
+    await waitFor(() => expect(screen.getAllByText(/^Pessoa\d+ Teste$/)).toHaveLength(loaded))
   }
   vi.mocked(api.listApplications).mockClear()
   await nextRefresh()
@@ -225,7 +231,8 @@ test('with more than 100 applications on screen, the refresh asks for all of the
   await act(async () => {})
   expect(screen.getAllByRole('link', { name: /Teste/ })).toHaveLength(110)
   expect(screen.getByRole('link', { name: /Pessoa109 Teste/ })).toBeVisible()
-})
+  // Eleven pages of cards can take longer than the default 5s on a slow, busy machine.
+}, 20_000)
 
 test('a refresh that started before the next page arrived does not take that page away', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
@@ -236,7 +243,7 @@ test('a refresh that started before the next page arrived does not take that pag
   expect(await screen.findByRole('link', { name: /Pessoa0 Teste/ })).toBeVisible()
   await nextRefresh()
   await waitFor(() => expect(api.listApplications).toHaveBeenCalledTimes(2))
-  await waitFor(() => expect(intersect).not.toBeNull())
+  await vi.waitFor(() => expect(intersect).not.toBeNull())
   await act(async () => { intersect?.() })
   expect(await screen.findByRole('link', { name: /Pessoa19 Teste/ })).toBeVisible()
   await act(async () => { refresh.resolve(await answer('pending', 1, 10)) })
