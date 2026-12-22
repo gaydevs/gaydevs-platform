@@ -1,0 +1,25 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-22T19:56:09.016Z",
+  "fingerprints": [
+    "6dd237d961da3c8155a7",
+    "229cd5c850d3fcf77d9f",
+    "1cf655c78d4982c7b8a5",
+    "2278fa39cd6d434dc76c",
+    "3044b27b23f558cd37df",
+    "918755ea016944c30e9f",
+    "70830bb0ee1a0196cb1e",
+    "db1774e804858a39416e",
+    "04032546aa2650e1a7b6",
+    "d26c4d532897bb0c1aff",
+    "ce56e39138d75f74f5fd",
+    "1dafc3e4f787aac12e94",
+    "e1f22ffba50e4b8eb345"
+  ],
+  "outcome": "accepted-risk",
+  "actor": "gdev",
+  "gdev": "luvittor",
+  "humanApproved": true,
+  "reason": "Casos raros, aceitos para não prolongar o ciclo de revisão da branch; tratados na Issue #189 (https://github.com/gaydevs/gaydevs-platform/issues/189), junto com a revisão incremental do --branch. Confirmado por luvittor na sessão de trabalho em 2026-12-22.",
+  "sequence": 36
+}
