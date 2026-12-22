@@ -420,13 +420,14 @@ Cada achado tem, no mínimo:
   custo é que outro executor pode repostar um achado já comentado; o ganho é que um
   marcador copiado não esconde um achado real). Falha ao ler esse usuário interrompe o
   comando. A rodada versionada ainda incorpora ao registro os achados comentados por outros
-  membros (REQ-036, REQ-042): eles ficam abertos até uma decisão e não são postados de novo,
+  membros, inclusive os que só existem no resumo deles (REQ-036, REQ-042): eles ficam abertos até uma decisão e não são postados de novo,
   mas nunca escondem um achado do executor. Uma rodada `--pr` versionada recusa um checkout atrás do head do PR (sem os
   registros que o head já tem), para não repetir uma sequência.
 - REQ-045: A remoção da linha `SDD review: v1` de uma spec que já a tinha não isenta
   a spec: o check de CI bloqueia, e o bloqueio só sai restaurando a linha (a decisão
   de aceitar a spec sem a marcação é de um gdev, no PR, e não há dispensa registrada
-  para isso). O `review-check` local
+  para isso). Um PR que apaga a pasta inteira da spec marcada também não a isenta:
+  o check lê a marcação que ela tinha no base. O `review-check` local
   também deve comparar a presença da marcação com a do primeiro commit da branch
   que a tinha.
 - REQ-043: Uma rodada com revisor exigido ausente, saída inválida do revisor, do
@@ -444,7 +445,10 @@ Cada achado tem, no mínimo:
   o revisor cita só o trecho que antecede o valor e descreve o problema, e um achado que só se prova com o
   valor é reportado pela localização (arquivo e seção) e por um trecho vizinho em
   `quote`; um arquivo que só contém o valor é caso extremo, descrito no `evidence`
-  sem o valor. Se um valor vazar para um registro versionado,
+  sem o valor. Dois valores distintos que compartilham o mesmo trecho vizinho dão a
+  mesma identidade (a impressão digital não inclui a localização, para seguir estável)
+  e um arquivo só com o valor não tem trecho para citar: ambos ficam como limitação
+  conhecida, decidida por um gdev (T051). Se um valor vazar para um registro versionado,
   o gdev o expurga com um commit que remove o valor do registro e, quando o valor
   for um segredo, o revoga; o histórico imutável é uma exceção que só um gdev
   autoriza. Um valor que vazar para um comentário ou para o resumo do PR é removido
@@ -498,8 +502,8 @@ Cada achado tem, no mínimo:
   achados baixos abertos, então a etapa não escala.
 - Dado um achado recusado antes do PR, quando o `--pr` roda em outra máquina,
   então o achado não é postado no PR. O `--pr` lê o estado dos achados nos
-  registros de `specs/NNNNN-*/reviews/` do head do PR, via gh; sem registros, ou
-  com leitura que falhe, o comando interrompe e não presume recusa (REQ-043; a
+  registros de `specs/NNNNN-*/reviews/` do head do PR, via gh; sem registros, o
+  comando segue sem presumir recusas, e com leitura que falhe interrompe (REQ-043; a
   deduplicação por marcador dos comentários do PR continua valendo; Emenda de
   2026-12-21: explicita o comportamento já implantado).
 - Dado um PR com comentários do `/sdd-review` e um push novo, quando o `--pr`

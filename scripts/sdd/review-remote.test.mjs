@@ -338,3 +338,24 @@ test('pr-check: commit de registro que não é uma referência simples não cheg
   ok(s.cli('pr-check', [101]));
   assert.ok(s.calls().slice(before).every(call => !call.endpoint.includes('..') && !call.endpoint.includes('issues?x=1')), 'nenhuma chamada usa o valor do registro');
 });
+
+test('pr-check: PR que apaga a pasta inteira de uma spec marcada não a isenta', t => {
+  const s = setup(t);
+  publish(s, { records: {}, base: { 'spec.md': specText() } });
+  s.change(state => {
+    for (const key of Object.keys(state.contents)) if (key.startsWith(`head-101:${dir}/`)) delete state.contents[key];
+    state.pullFiles[101] = [appFile, { filename: `${dir}/spec.md`, status: 'removed' }];
+  });
+  assert.match(failed(s.cli('pr-check', [101])), /removeu a pasta da spec/);
+});
+
+test('pr-check: spec que nunca existiu no base nem no head continua isenta', t => {
+  const s = setup(t);
+  publish(s, { records: {} });
+  s.change(state => {
+    for (const key of Object.keys(state.contents)) if (key.startsWith(`head-101:${dir}/`)) delete state.contents[key];
+    state.pullFiles[101] = [appFile];
+  });
+  const result = s.cli('pr-check', [101]);
+  assert.equal(result.status, 0, result.stderr);
+});

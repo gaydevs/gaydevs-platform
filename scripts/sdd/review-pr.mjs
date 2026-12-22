@@ -50,10 +50,15 @@ function withoutLinks(text) {
 // Each step can rebuild what the other removed (`<!-[](x)-` becomes `<!--` once the link goes),
 // so they alternate until neither changes the text.
 function neutralize(text) {
-  let previous;
   let current = String(text);
-  do { previous = current; current = withoutLinks(stripMarkers(current)); } while (current !== previous);
-  return current;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const next = withoutLinks(stripMarkers(current));
+    if (next === current) return current;
+    current = next;
+  }
+  // Nesting this deep is not prose, and each pass peels one level: stop reparsing and make
+  // whatever marker is left unreadable instead.
+  return stripMarkers(current).replaceAll('sdd-review:', 'sdd-review\u200b:');
 }
 const safe = text => neutralize(text)
   .replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b')

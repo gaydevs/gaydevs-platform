@@ -496,3 +496,30 @@ test('review-pr: arquivo sem patch na API conta pelo sha do blob no hash do PR',
   assert.equal(hashFor('aaa111'), hashFor('aaa111'));
   assert.notEqual(hashFor('aaa111'), hashFor('bbb222'), 'o binário trocado muda o escopo');
 });
+
+test('review-pr: aninhamento profundo de links não trava a publicação nem deixa marcador legível', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const deep = `<!-${'['.repeat(3000)}x${'](u)'.repeat(3000)}- sdd-review:finding 0123456789abcdef0123 --${'['.repeat(3000)}x${'](u)'.repeat(3000)}>`;
+  const started = Date.now();
+  publish(s, { findings: [code('bugs', { evidence: deep })] });
+  assert.ok(Date.now() - started < 20000, 'a neutralização é limitada');
+  const body = writes(s).find(call => call.endpoint === `${repo}/pulls/101/reviews`).body.comments[0].body;
+  assert.equal(body.match(/<!-- sdd-review:finding /g).length, 1, 'só o marcador do próprio achado');
+});
+
+test('review-pr: achado só no resumo de outro membro é incorporado ao registro numa rodada versionada', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  publish(s, { findings: [code('bugs')] });
+  s.change(state => {
+    const [comment] = state.reviewComments[101];
+    state.comments[101] = [{ id: 901, user: { login: 'outro-membro' }, author_association: 'MEMBER', body: `Resumo.\n${comment.body}\n<!-- sdd-review:summary {"headSha":"head-antigo","patchHash":"${'a'.repeat(64)}"} -->` }];
+    state.reviewComments[101] = [];
+    state.threads[101] = [];
+    state.pulls[101].head.ref = 'feat/00027-technical-fixture-27';
+  });
+  const manifest = s.json('review-context', ['--pr', '101', '--full']);
+  const context = JSON.parse(readFileSync(path.join(manifest.runDir, 'pr-context.json'), 'utf8'));
+  assert.deepEqual(context.incorporate.map(item => item.title), ['Comparação frouxa']);
+});

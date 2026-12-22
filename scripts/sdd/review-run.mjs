@@ -90,8 +90,17 @@ export function assemble(run) {
   // Every finding a reviewer proposed ends up kept or dropped on the record: an omission in
   // meta.json would otherwise remove a finding (a high or security one included) without a
   // decision and without a trace. A drop also carries the severity and category it had.
-  const keptKeys = new Set(findings.map(item => `${item.location?.path}\n${normalizeQuote(item.quote ?? '')}`));
-  const keptTitles = new Set(findings.map(item => `${item.reviewer}\n${item.title}`));
+  // One passage can carry findings of different categories: a kept low one does not account
+  // for an omitted high or security one.
+  const rank = { low: 0, medium: 1, high: 2 };
+  const keptAt = new Map();
+  for (const item of findings) {
+    const key = `${item.location?.path}\n${normalizeQuote(item.quote ?? '')}`;
+    keptAt.set(key, [...(keptAt.get(key) ?? []), item]);
+  }
+  const accounted = item => (keptAt.get(`${item.location.path}\n${normalizeQuote(item.quote)}`) ?? [])
+    .some(kept => kept.category === item.category || (item.category !== 'security' && rank[kept.severity] >= rank[item.severity]));
+  const keptTitles = new Set(findings.map(item => `${item.reviewer}\n${item.title}\n${item.location?.path}`));
   const droppedTitles = new Map(dropped.map(item => [`${item.reviewer}\n${item.title}`, item]));
   const missing = [];
   for (const id of proposing) {
@@ -99,7 +108,7 @@ export function assemble(run) {
       const key = `${id}\n${item.title}`;
       const proposed = droppedTitles.get(key);
       if (proposed) { proposed.severity = item.severity; proposed.category = item.category; continue; }
-      if (!keptKeys.has(`${item.location.path}\n${normalizeQuote(item.quote)}`) && !keptTitles.has(key)) missing.push(`${id}: ${item.title}`);
+      if (!accounted(item) && !keptTitles.has(`${key}\n${item.location.path}`)) missing.push(`${id}: ${item.title}`);
     }
   }
   if (missing.length) throw new Error(`meta.json: ${missing.length} achado(s) proposto(s) por revisores não estão em findings nem em dropped:\n- ${missing.join('\n- ')}`);

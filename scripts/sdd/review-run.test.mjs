@@ -156,3 +156,15 @@ test('review-run: o motivo do PR inteiro (incrementalNote) vai para checks.incre
   assert.equal(result.status, 0, result.stderr);
   assert.equal(s.reviewJson('001-spec-r1.json').checks.incremental, 'Primeira rodada: o PR inteiro será revisado.');
 });
+
+test('review-run: um achado baixo no mesmo trecho não contabiliza o achado alto de segurança omitido', t => {
+  const s = setup(t);
+  const quote = 'Issue: https://example.invalid/27';
+  const low = proposal('spec-fidelity', { severity: 'low', category: 'spec', title: 'Detalhe menor', quote });
+  const high = proposal('spec-fidelity', { severity: 'high', category: 'security', title: 'Exposição de dado', quote });
+  const manifest = prepare(s, [low, high], { verifier: { findings: [low], dropped: [], verifications: [] } });
+  const refused = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /Exposição de dado/);
+  assert.doesNotMatch(refused.stderr, /Detalhe menor/);
+});

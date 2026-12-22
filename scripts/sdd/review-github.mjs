@@ -12,6 +12,8 @@ const repository = config.repository;
 const [owner, name] = repository.split('/');
 
 export const isReviewRecord = file => /^specs\/[^/]+\/reviews\//.test(file);
+// A rename counts by both ends: moving a source file into a record path is not maintenance.
+export const isRegistryChange = file => isReviewRecord(file.filename) && (!file.previous_filename || isReviewRecord(file.previous_filename));
 const trustedAssociations = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 export const isTrusted = comment => trustedAssociations.includes(comment?.author_association);
 // Each segment of a path is encoded on its own, so a ? or # in a path coming from model
@@ -147,7 +149,7 @@ export function patchHash(files, headSha) {
     if (!headSha || !isSddDocument(file.filename)) return file.patch ?? `sem-patch:${file.sha ?? ''}`;
     return file.status === 'removed' ? '' : `documento:${documentHash(fileAt(file.filename, headSha) ?? '')}`;
   };
-  const own = files.filter(file => !isReviewRecord(file.filename))
+  const own = files.filter(file => !isRegistryChange(file))
     .map(file => ({ file: file.filename, from: file.previous_filename ?? null, status: file.status, patch: patchOf(file) }))
     .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   return textHash(JSON.stringify(own));
@@ -202,7 +204,15 @@ export function readMarked(number) {
       target.set(id, { fingerprint: id, kind: comment.subject_type === 'file' || comment.line == null ? 'file' : 'line', url: comment.html_url, thread: thread?.id ?? null, resolved: thread?.isResolved === true, finding });
     }
   }
-  const summaries = issueComments(number).filter(comment => isTrusted(comment) && comment.user?.login === me && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
+  const summaryComments = issueComments(number).filter(comment => isTrusted(comment) && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
+  // Only the executor's own summary is the baseline and the one to edit; the findings other
+  // members keep only in their summaries (outside the diff) are still there to be taken over.
+  for (const comment of summaryComments.filter(item => item.user?.login !== me)) {
+    for (const { fingerprint: id, finding } of parseMarkers(comment.body).findings) {
+      if (!others.has(id)) others.set(id, { fingerprint: id, kind: 'summary', url: null, thread: null, resolved: false, finding });
+    }
+  }
+  const summaries = summaryComments.filter(comment => comment.user?.login === me);
   const summary = summaries[0] ? { id: summaries[0].id, body: summaries[0].body, ...parseMarkers(summaries[0].body).summary } : null;
   if (summary) {
     for (const { fingerprint: id, finding } of parseMarkers(summary.body).findings) {
@@ -245,8 +255,8 @@ export function loadPullRequest(number, { full = false } = {}) {
   const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patchHash(files, headSha), incrementalFrom };
   return {
     pr, files, marked, scope, note,
-    reviewedFiles: reviewed.filter(file => !isReviewRecord(file.filename)),
-    reviewFiles: files.filter(file => !isReviewRecord(file.filename)),
+    reviewedFiles: reviewed.filter(file => !isRegistryChange(file)),
+    reviewFiles: files.filter(file => !isRegistryChange(file)),
   };
 }
 // The scope as it is now, for review-record to compare with the one review-context saw.

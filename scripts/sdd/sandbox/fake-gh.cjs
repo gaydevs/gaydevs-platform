@@ -142,7 +142,10 @@ function serve() {
     assert.equal(method, 'GET');
     return output({ id: 456 });
   }
-  if (endpoint === 'user') return output({ login: 'sandbox-bot' });
+  if (endpoint === 'user') {
+    assert.equal(method, 'GET');
+    return output({ login: 'sandbox-bot' });
+  }
   const pullMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/pulls(?:\/(\d+))?(.*)$/);
   if (pullMatch) {
     const number = pullMatch[1] ? Number(pullMatch[1]) : null;

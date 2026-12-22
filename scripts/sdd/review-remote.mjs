@@ -3,7 +3,7 @@
 // untrusted data, validated before it counts.
 import { compareCommits, parsePrContract, specMarker, specRisk } from './core.mjs';
 import { documentHash, evaluateStages, parseRecordName, riskReduced, validateRecord } from './review-core.mjs';
-import { fileAt, isReviewRecord, listDirectory, patchHash, prCommits, prFiles } from './review-github.mjs';
+import { fileAt, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles } from './review-github.mjs';
 
 const documents = ['spec', 'plan', 'tasks'];
 
@@ -115,8 +115,7 @@ function onlyAdministrativeSince(sha, headSha) {
     // The compare API lists at most 300 files: a longer list may be cut, so it proves nothing.
     if (comparison.status !== 'ahead' || (comparison.files ?? []).length >= 300) return false;
     // A rename counts by both ends: moving a source file into a record path is not maintenance.
-    const record = file => isReviewRecord(file.filename) && (!file.previous_filename || isReviewRecord(file.previous_filename));
-    return (comparison.files ?? []).every(file => record(file) || (isDocument(file.filename) && file.status === 'modified' && sameDocument(file.filename, sha, headSha)));
+    return (comparison.files ?? []).every(file => isRegistryChange(file) || (isDocument(file.filename) && file.status === 'modified' && sameDocument(file.filename, sha, headSha)));
   } catch {
     return false;
   }
@@ -132,7 +131,16 @@ export function remoteReviewCheck(pr, number, specId) {
     if (error.ambiguousSpec) return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: [error.message] };
     throw error;
   }
-  if (!directory) return { exempt: true, spec: specId };
+  if (!directory) {
+    // A PR that deletes the whole folder of a marked spec leaves nothing at the head to
+    // find: the marker it had at the base still counts, and removing it does not exempt.
+    const atBase = listDirectory('specs', pr.base.sha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`));
+    const text = atBase ? fileAt(`specs/${atBase.name}/spec.md`, pr.base.sha) : null;
+    if (text !== null && specMarker(text)) {
+      return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: [`spec: o PR removeu a pasta da spec ${specId}, que tinha SDD review; a remoção não dispensa as revisões (peça a dispensa de um gdev)`] };
+    }
+    return { exempt: true, spec: specId };
+  }
   const specPath = `${directory}/spec.md`;
   const specText = fileAt(specPath, headSha);
   const commits = prCommits(number);
