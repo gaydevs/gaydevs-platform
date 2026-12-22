@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { main } from './core.mjs';
+import { isDivided, partName } from './review-parts.mjs';
 import { normalizeQuote, validateReviewerOutput, validateVerified } from './review-core.mjs';
 
 const usage = 'Use: review-run.mjs --run DIR [--assemble-only]';
@@ -48,11 +49,13 @@ export function assemble(run) {
   for (const id of manifest.reviewers) {
     const timing = timings[id];
     if (!timing || !Number.isInteger(timing.durationMs)) throw new Error(`meta.json: falta timings.${id}.durationMs (tempo medido, em ms).`);
-    const file = path.join(run, 'raw', `${id}.json`);
-    const written = proposing.includes(id) ? readJson(file, `raw/${id}.json`) : { findings: [] };
-    const output = { reviewer: id, ...Object.fromEntries(timingKeys.filter(key => timing[key] !== undefined).map(key => [key, timing[key]])), findings: written.findings };
-    validateReviewerOutput(output, id);
-    writeFileSync(file, `${JSON.stringify(output, null, 2)}\n`);
+    const measured = Object.fromEntries(timingKeys.filter(key => timing[key] !== undefined).map(key => [key, timing[key]]));
+    const read = name => validateReviewerOutput({ reviewer: id, ...measured, findings: readJson(path.join(run, 'raw', `${name}.json`), `raw/${name}.json`).findings }, id);
+    // In a split round the reviewer answered once per part; raw/<id>.json joins the answers.
+    const divided = manifest.parts && isDivided(id);
+    const written = !proposing.includes(id) ? [] : divided ? manifest.parts.flatMap(part => read(partName(id, part.number)).findings) : read(id).findings;
+    const output = validateReviewerOutput({ reviewer: id, ...measured, findings: written }, id);
+    writeFileSync(path.join(run, 'raw', `${id}.json`), `${JSON.stringify(output, null, 2)}\n`);
     raw.set(id, output);
   }
 

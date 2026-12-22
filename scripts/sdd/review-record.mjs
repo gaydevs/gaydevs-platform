@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { main } from './core.mjs';
 import { currentPullRequestScope, fileAt, prFiles, readPr } from './review-github.mjs';
+import { assertCovered, isDivided, partName } from './review-parts.mjs';
 import { remoteRecords } from './review-remote.mjs';
 import {
   addedLines, blocksAsHuman, deriveFindings, isBlocking, fingerprint, loadRecords, maxRounds, nextRound, quoteFound, touchedByChange,
@@ -51,6 +52,13 @@ main(() => {
   const { records, errors } = manifest.record ? loadRecords(target.reviews)
     : { records: manifest.mode === 'pr' ? remoteRecords(readPr(manifest.scope.number), prFiles(manifest.scope.number)) : [], errors: [] };
   if (errors.length) throw new Error(`Corrija os registros de revisão antes de gravar:\n- ${errors.join('\n- ')}`);
+  // In a split round every part must have been answered by every reviewer that reads the diff.
+  if (manifest.parts) {
+    assertCovered(manifest.files, manifest.parts);
+    const unanswered = manifest.reviewers.filter(isDivided).flatMap(id => manifest.parts.map(part => partName(id, part.number)))
+      .filter(name => !existsSync(path.join(run, 'raw', `${name}.json`)));
+    if (unanswered.length) throw new Error(`A mudança não foi revisada por inteiro: faltam ${unanswered.map(name => `raw/${name}.json`).join(', ')}.`);
+  }
   const raw = new Map(manifest.reviewers.map(id => {
     const file = path.join(run, 'raw', `${id}.json`);
     if (!existsSync(file)) throw new Error(`O revisor ${id} não rodou: falta raw/${id}.json.`);

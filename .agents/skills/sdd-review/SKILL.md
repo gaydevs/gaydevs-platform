@@ -46,6 +46,10 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
    `runDir` em `/.tmp/sdd-review/<etapa>-<timestamp>/`, com `context/<revisor>.md`, `findings.json`, o material
    revisado e `raw/`. Se o script recusar (árvore sem commit, task sem diff, modo não permitido no risco),
    relate a causa e pare.
+   - **Mudança grande.** Se o diff passa de 300 mil caracteres, o script o divide em até 5 partes (`parts` no
+     manifesto), sem deixar arquivo de fora. Cada revisor que lê o diff ganha um `context/<revisor>.partN.md` por parte.
+     Acima de 5 partes, ou com documentos que não cabem, ele recusa: não revise pela metade nem divida por conta
+     própria. Leve a um gdev a escolha entre dividir a mudança e dispensar a revisão.
 3. **Revisores.** Para cada revisor do manifesto, **exceto** `triage` e `verifier`:
    - **Com subagentes** (Claude Code: subagente genérico; Codex: subagente nativo): abra um subagente com
      **contexto novo**, em paralelo quando possível. Entregue só o conteúdo de `context/<revisor>.md` e o caminho
@@ -53,6 +57,10 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
      `independence: isolated`.
    - **Sem subagentes:** rode os revisores em sequência, relendo apenas `context/<revisor>.md` em cada um, sem
      olhar `raw/` dos anteriores. Registre `independence: reduced`.
+   - Com `parts` no manifesto, abra um subagente **por revisor e por parte**, com o `context/<revisor>.partN.md` dele; a
+     resposta vai para `raw/<revisor>.partN.json`. O `review-run` junta as partes e o registro é recusado se faltar
+     alguma. Em `timings`, some o tempo e os tokens das partes de cada revisor. Se um revisor disser que não conseguiu
+     ler o trecho inteiro, a rodada não vale: relate ao gdev.
    - Cada revisor grava `raw/<revisor>.json`. **Meça o tempo** de cada revisor e escreva em `durationMs`
      (milissegundos). O revisor não mede o próprio tempo.
    - Registre também, em cada `raw/<revisor>.json`, o que você souber da execução dele: `tokens` (número),

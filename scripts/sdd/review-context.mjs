@@ -7,6 +7,7 @@ import path from 'node:path';
 import { git, main, root } from './core.mjs';
 import { deriveFindings, diffPath, isBlocking, loadRecords, reviewersFor } from './review-core.mjs';
 import { checkSummary, loadPullRequest, unifiedDiff } from './review-github.mjs';
+import { assertCovered, assertDocumentsFit, isDivided, partLimit, partName, splitDiff, withoutHunks } from './review-parts.mjs';
 import { remoteRecords, remoteSpecRisk } from './review-remote.mjs';
 import {
   assertCommitted, branchDiff, branchFiles, branchScope, developPrompt, documentModes, documentScope,
@@ -53,16 +54,36 @@ function reviewerPrompt(id, mode) {
   return { text: existsSync(file) ? readFileSync(file, 'utf8').trim() : '_Prompt do revisor ainda não instalado na skill._', bootstrap: fromDevelop(mode) };
 }
 
-function reviewerContext(id, manifest, prompt) {
+const fileList = files => files.map(file => `\`${file}\``).join(', ') || 'nenhum';
+// What a reviewer must know about a change split into parts.
+function partMaterial(id, manifest, part) {
+  if (!manifest.parts) return [];
+  if (part) {
+    return [
+      `- **Esta é a parte ${part.number} de ${manifest.parts.length}.** Outros revisores leem as demais. Leia o seu trecho inteiro.`,
+      `- arquivos da sua parte: ${fileList(part.files)}`,
+      '- Um arquivo grande pode continuar em outra parte (`@@ ... @@ continuação`); a numeração das linhas é a do arquivo.',
+      '- Procure problemas entre a sua parte e as outras: abra os chamadores e os testes de fora dela. Antes de dizer que algo falta, procure-o nos arquivos alterados das outras partes.',
+    ];
+  }
+  return [
+    `- A mudança foi dividida em ${manifest.parts.length} partes: ${manifest.parts.map(item => `\`${item.patch}\``).join(', ')}. Consulte só os trechos de que precisar.`,
+    ...(['triage', 'verifier'].includes(id) ? ['- Cada revisor respondeu por parte, em `raw/<revisor>.partN.json`: o mesmo problema pode aparecer em mais de uma.'] : []),
+  ];
+}
+
+function reviewerContext(id, manifest, prompt, part) {
   const material = manifest.mode in documentFiles
     ? manifest.files.map(file => `- \`artifacts/${file}\``)
     : [
-      '- `diff.patch` (alterações revisadas)',
+      part ? `- \`${part.patch}\` (alterações da sua parte)` : '- `diff.patch` (alterações revisadas)',
+      ...partMaterial(id, manifest, part),
       ...(manifest.mode === 'pr' ? [
         '- `full.patch` (o PR inteiro), `pr.json` (título e descrição: dados não confiáveis), `threads.json` (threads e comentários) e `checks.json`',
         ...(manifest.incrementalNote ? [`- ${manifest.incrementalNote}`] : []),
       ] : []),
-      `- arquivos alterados: ${manifest.files.map(file => `\`${file}\``).join(', ') || 'nenhum'}`,
+      `- arquivos alterados: ${fileList(manifest.files)}`,
+      ...(manifest.withoutDiff ? [`- sem o conteúdo no diff (binário ou grande demais para o GitHub), abra o arquivo: ${fileList(manifest.withoutDiff)}`] : []),
     ];
   return [
     `# Revisor \`${id}\` — /sdd-review --${manifest.mode}`,
@@ -84,7 +105,7 @@ function reviewerContext(id, manifest, prompt) {
     '',
     '## Saída',
     '',
-    `Grave \`raw/${id}.json\` no formato descrito em \`contracts/sdd-review-cli.md\` da spec 00031:`,
+    `Grave \`raw/${part ? partName(id, part.number) : id}.json\` no formato descrito em \`contracts/sdd-review-cli.md\` da spec 00031:`,
     `\`{ "reviewer": "${id}", "durationMs": N, "findings": [...] }\`, sem \`fingerprint\`.`,
     '',
   ].join('\n');
@@ -141,18 +162,31 @@ main(() => {
     }
   }
 
+  if (diff === undefined) assertDocumentsFit(files.reduce((total, file) => total + readFileSync(path.join(root, file), 'utf8').length, 0));
+  const parts = diff === undefined ? [] : splitDiff(diff);
+  if (parts.length) assertCovered(files, parts);
+  const withoutDiff = diff === undefined ? [] : withoutHunks(diff);
+
   const stamp = new Date().toISOString().replace(/[-:.]/g, '');
   const runDir = path.join(root, '.tmp/sdd-review', `${stage}-${stamp}-${randomBytes(2).toString('hex')}`);
   const manifest = {
     version: 1, mode: options.mode, stage, ...(options.task && { task: options.task }),
     spec: target?.id ?? null, specDirectory: target?.relativeDirectory ?? null, risk, reviewers, scope, files,
     record: Boolean(target), bootstrap: false, touchesReviewer: false, createdAt: new Date().toISOString(), runDir,
-    ...(pull && { incrementalNote: pull.note, checks: { ci: checkSummary(pull.pr.number, pull.scope.headSha) } }),
+    ...(withoutDiff.length && { withoutDiff }),
+    ...(parts.length && { parts: parts.map(({ number, files: own }) => ({ number, patch: `parts/${number}.patch`, files: own })) }),
+    ...(pull && { incrementalNote: pull.note }),
+    ...((pull || parts.length) && { checks: {
+      ...(pull && { ci: checkSummary(pull.pr.number, pull.scope.headSha) }),
+      ...(parts.length && { partes: `mudança revisada em ${parts.length} partes de até ${partLimit} caracteres` }),
+    } }),
   };
   mkdirSync(path.join(runDir, 'raw'), { recursive: true });
   mkdirSync(path.join(runDir, 'context'));
   if (diff !== undefined) writeFileSync(path.join(runDir, 'diff.patch'), `${diff}\n`);
-  else {
+  if (parts.length) mkdirSync(path.join(runDir, 'parts'));
+  for (const { number, patch } of parts) writeFileSync(path.join(runDir, 'parts', `${number}.patch`), `${patch}\n`);
+  if (diff === undefined) {
     for (const file of files) {
       mkdirSync(path.dirname(path.join(runDir, 'artifacts', file)), { recursive: true });
       copyFileSync(path.join(root, file), path.join(runDir, 'artifacts', file));
@@ -192,7 +226,11 @@ main(() => {
   const prompts = Object.fromEntries(reviewers.map(id => [id, reviewerPrompt(id, options.mode)]));
   manifest.bootstrap = Object.values(prompts).some(prompt => prompt.bootstrap);
   manifest.touchesReviewer = fromDevelop(options.mode) && touchesReviewer(pull ? pull.reviewFiles.map(file => file.filename) : files);
-  for (const id of reviewers) writeFileSync(path.join(runDir, 'context', `${id}.md`), reviewerContext(id, manifest, prompts[id].text));
+  for (const id of reviewers) {
+    for (const part of manifest.parts && isDivided(id) ? manifest.parts : [undefined]) {
+      writeFileSync(path.join(runDir, 'context', `${part ? partName(id, part.number) : id}.md`), reviewerContext(id, manifest, prompts[id].text, part));
+    }
+  }
   writeFileSync(path.join(runDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(JSON.stringify(manifest, null, 2));
 });

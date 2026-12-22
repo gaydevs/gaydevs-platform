@@ -432,6 +432,13 @@ Cada achado tem, no mínimo:
   o check lê a marcação que ela tinha no base. O `review-check` local
   também deve comparar a presença da marcação com a do primeiro commit da branch
   que a tinha.
+- REQ-046: Uma mudança grande demais para um revisor deve ser dividida em partes, com
+  cada revisor que lê o diff rodando uma vez por parte. O comando deve recusar a rodada
+  se algum arquivo alterado ficar fora das partes ou se faltar a resposta de alguma
+  delas. Acima do teto de partes (5, de até 300 mil caracteres), ou com documentos que
+  não cabem numa parte, a rodada deve ser recusada, e um gdev escolhe entre dividir a
+  mudança e dispensar a revisão. O comando garante a entrega de cada arquivo a um
+  revisor, não que ele o leu com atenção, e um problema entre partes pode escapar.
 - REQ-043: Uma rodada com revisor exigido ausente, saída inválida do revisor, do
   `triage` ou do `verifier`, ou falha de leitura via gh, não deve ser
   gravada como válida nem satisfazer a verificação das etapas; a operação é
@@ -552,6 +559,9 @@ Cada achado tem, no mínimo:
 - Dado um achado alto, médio ou de segurança aberto, quando o `pr-create` ou a
   verificação da etapa roda, então é recusado, e um achado baixo só aparece como
   aviso.
+- Dado um diff de `--branch` que passa do tamanho de uma parte, quando a rodada é
+  gravada sem a resposta de um revisor para uma das partes, então é recusada; com todas,
+  o registro informa em quantas partes a mudança foi revisada (REQ-046).
 - Dado um comando fora de uma branch SDD, quando roda `--spec`, então é recusado;
   quando roda `--staged`, então usa a profundidade High e não grava registro
   (REQ-039).
@@ -601,12 +611,6 @@ sessão de trabalho:
   depois, sobre os mesmos contratos) e adoção de BMAD ou de extensões da
   comunidade do Spec Kit (cobrem pouco do escopo, ver #166).
 
-Questão aberta (decisão de gdev): quando o diff de `--branch` ou `--pr --full`, ou o
-conjunto de artefatos, não cabe no contexto de um revisor, ainda não há regra
-(dividir por arquivo e registrar a cobertura, ou recusar a rodada e pedir decisão de
-gdev). Até lá o orquestrador relata ao gdev que o contexto não coube, em vez de
-tratar a rodada como revisão completa.
-
 Questões para o plan:
 
 - Como registrar a decisão de um gdev de forma que um agente não consiga
@@ -648,8 +652,8 @@ Também entraram no corpo depois da aprovação de 2026-12-19, por rodadas de re
 própria spec, e são **proposta pendente de gdev** (T051), com a mesma regra acima: o
 REQ-039 (comportamento fora de branch SDD), o REQ-040 (sem segredo nem dado pessoal
 nos registros), o REQ-041 e o REQ-042 (item do resumo e leitura do CI), o REQ-043
-(rodada inválida não é gravada), o REQ-044 e o REQ-045 abaixo, a questão aberta sobre
-diff maior que o contexto do revisor e os esclarecimentos de fallback do `--pr`,
+(rodada inválida não é gravada), o REQ-044 e o REQ-045 abaixo e os esclarecimentos de
+fallback do `--pr`,
 de `--staged` numa branch SDD, da base da primeira revisão de task e do bloqueio de
 etapa. Eles descrevem o comportamento já implantado ou fixam uma regra que a
 revisão apontou como lacuna; nada disso foi confirmado por um gdev.
@@ -666,6 +670,10 @@ Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
 - 2026-12-22, achado só no resumo do PR: um achado alto, médio ou de segurança que uma
   rodada fora da branch deixou só no resumo faz o check falhar até entrar no registro
   (REQ-042). Alternativa recusada: depender de quem aprova o PR ler o resumo.
+- 2026-12-22, mudança grande demais para um revisor: dividir em até 5 partes e recusar
+  acima disso (REQ-046). Alternativa recusada: só recusar. Referências: a função de
+  divisão do PR-Agent 0.34.1 tem teto padrão de 5 partes; o ultrareview do Claude Code
+  recusa diff grande antes de começar. O tamanho da parte é estimativa, ajustável.
 
 ## Aprovação humana
 

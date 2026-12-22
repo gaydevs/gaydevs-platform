@@ -66,12 +66,27 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
   `bootstrap: true`. `touchesReviewer` é `true` quando o diff altera
   `.agents/skills/sdd-review/` ou `.claude/skills/sdd-review/`.
 
+#### Mudança grande
+
+- Até 300 mil caracteres de diff, a rodada é uma só, como sempre.
+- Acima disso, o diff é dividido em partes de até 300 mil caracteres, na ordem dos caminhos. Um arquivo maior que uma
+  parte é cortado entre linhas, e a continuação informa a linha em que retoma. O manifesto traz
+  `parts: [{ number, patch, files }]`, e o script recusa se algum arquivo alterado ficar fora das partes.
+- Cada revisor que lê o diff tem `context/<revisor>.partN.md` e responde em `raw/<revisor>.partN.json`. `triage`,
+  `verifier` e `pr-threads` rodam uma vez só. O `review-run` junta as respostas em `raw/<revisor>.json`, e o
+  `review-record` recusa a rodada se faltar a resposta de alguma parte.
+- Acima de 5 partes, com uma linha maior que uma parte ou com documentos (`--spec`, `--plan`, `--tasks`) que somam mais
+  de 300 mil caracteres, o comando recusa sem criar a rodada.
+- `withoutDiff` no manifesto lista os arquivos alterados sem conteúdo no diff (binários ou grandes demais para o
+  GitHub), que o revisor deve abrir.
+
 #### Pasta da rodada
 
 | Arquivo | Quem escreve | Conteúdo |
 |---|---|---|
-| `manifest.json` | `review-context` | `version`, `mode`, `stage`, `task?`, `spec`, `specDirectory`, `risk`, `reviewers`, `scope`, `files`, `record`, `bootstrap`, `touchesReviewer`, `createdAt`, `runDir` |
-| `context/<revisor>.md` | `review-context` | prompt, escopo, material e formato de saída |
+| `manifest.json` | `review-context` | `version`, `mode`, `stage`, `task?`, `spec`, `specDirectory`, `risk`, `reviewers`, `scope`, `files`, `record`, `bootstrap`, `touchesReviewer`, `createdAt`, `runDir`, `parts?`, `withoutDiff?` |
+| `context/<revisor>.md` (ou `.partN.md`) | `review-context` | prompt, escopo, material e formato de saída |
+| `parts/N.patch` | `review-context` | a parte N do diff, só em mudança grande |
 | `artifacts/<caminho>` ou `diff.patch` | `review-context` | documentos copiados ou o diff revisado |
 | `findings.json` | `review-context` | achados registrados: `fingerprint`, `state`, `stage`, `reviewer`, `severity`, `category`, `title`, `location`, `quote` |
 | `raw/<revisor>.json` | cada revisor, inclusive `triage` e `verifier` | `{ reviewer, durationMs, tokens?, agent?, model?, effort?, findings }`, com `agent`, `model` e `effort` em texto, informados pelo orquestrador (autodeclarados). Cada achado tem `severity`, `category`, `title`, `location` (`{ path, startLine, endLine }` ou `{ path, section }`), `quote`, `evidence`, `suggestion`, `preExisting`, sem `fingerprint` nem `reviewer`. `triage` e `verifier` gravam `findings: []` |
