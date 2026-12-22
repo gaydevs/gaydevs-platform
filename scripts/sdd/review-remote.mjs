@@ -133,10 +133,12 @@ export function remoteReviewCheck(pr, number, specId) {
   }
   if (!directory) {
     // A PR that deletes the whole folder of a marked spec leaves nothing at the head to
-    // find: the marker it had at the base still counts, and removing it does not exempt.
+    // find: the marker the spec had at the base, or in any commit of the PR, still counts,
+    // and removing the folder does not exempt it.
     const atBase = listDirectory('specs', pr.base.sha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`));
-    const text = atBase ? fileAt(`specs/${atBase.name}/spec.md`, pr.base.sha) : null;
-    if (text !== null && specMarker(text)) {
+    const removed = files.filter(file => file.status === 'removed' && new RegExp(`^specs/${specId}-[^/]+/spec\\.md$`).test(file.filename)).map(file => file.filename);
+    const paths = [...new Set([...removed, ...(atBase ? [`specs/${atBase.name}/spec.md`] : [])])];
+    if (paths.length && initialMarked(paths, pr, prCommits(number))) {
       return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: [`spec: o PR removeu a pasta da spec ${specId}, que tinha SDD review; a remoção não dispensa as revisões (peça a dispensa de um gdev)`] };
     }
     return { exempt: true, spec: specId };

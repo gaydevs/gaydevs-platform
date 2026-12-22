@@ -359,3 +359,13 @@ test('pr-check: spec que nunca existiu no base nem no head continua isenta', t =
   const result = s.cli('pr-check', [101]);
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('pr-check: spec marcada num commit do PR e apagada depois também não fica isenta', t => {
+  const s = setup(t);
+  publish(s, { records: {}, commits: [{ sha: 'c1', spec: specText() }] });
+  s.change(state => {
+    for (const key of Object.keys(state.contents)) if (key.startsWith(`head-101:${dir}/`)) delete state.contents[key];
+    state.pullFiles[101] = [appFile, { filename: `${dir}/spec.md`, status: 'removed' }];
+  });
+  assert.match(failed(s.cli('pr-check', [101])), /removeu a pasta da spec/);
+});
