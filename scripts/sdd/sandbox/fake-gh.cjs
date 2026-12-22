@@ -162,11 +162,14 @@ function serve() {
       if (method === 'GET' && suffix === '/ccr/review_threads') {
         return output((state.threads?.[number] || []).map(thread => ({ resolved: thread.isResolved, outdated: false, path: thread.path, line: thread.line ?? null, comment_ids: thread.comments })));
       }
-      const restThread = suffix.match(/^\/(?:ccr\/)?comments\/(\d+)\/(resolve|replies)$/);
-      if (method === 'POST' && restThread) {
-        const thread = Object.values(state.threads || {}).flat().find(item => item.comments[0] === Number(restThread[1]));
-        assert.ok(thread, `unknown review comment ${restThread[1]}`);
-        if (restThread[2] === 'resolve') { thread.isResolved = true; save(); return output(null); }
+      // The REST route to resolve lives under ccr/; replying is the ordinary GitHub route.
+      const resolving = suffix.match(/^\/ccr\/comments\/(\d+)\/resolve$/);
+      const replying = suffix.match(/^\/comments\/(\d+)\/replies$/);
+      if (method === 'POST' && (resolving || replying)) {
+        const commentId = Number((resolving || replying)[1]);
+        const thread = Object.values(state.threads || {}).flat().find(item => item.comments[0] === commentId);
+        assert.ok(thread, `unknown review comment ${commentId}`);
+        if (resolving) { thread.isResolved = true; save(); return output(null); }
         assert.equal(typeof body.body, 'string');
         return output(addReviewComment(number, { body: body.body, in_reply_to_id: thread.comments[0], path: thread.path, thread }));
       }

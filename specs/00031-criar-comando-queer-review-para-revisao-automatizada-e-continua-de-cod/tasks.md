@@ -433,7 +433,9 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   `review-pr` leem, respondem e resolvem as threads pelas rotas REST (`ccr/review_threads`,
   `comments/ID/replies`, `ccr/comments/ID/resolve`); o GraphQL segue sendo o caminho
   padrão e a troca só ocorre quando o `gh` diz que ele não está disponível. Teste em
-  `review-pr.test.mjs`; a sandbox ganhou `graphqlUnavailable` e as três rotas.
+  `review-pr.test.mjs`; a sandbox ganhou `graphqlUnavailable` e as rotas. Origem: pedido
+  de `luvittor` em sessão de trabalho com agente, em 2026-12-22 ("Trocar para REST"), para
+  poder rodar a `--pr` na sessão de nuvem; não muda os requisitos da spec.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
   registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada

@@ -189,6 +189,15 @@ test('review-pr: sem GraphQL na sessão, lê, responde e resolve as threads pela
   assert.ok(s.state().reviewComments[101].some(comment => /Corrigido: a rodada 002/.test(comment.body)), 'a resposta entra na thread');
 });
 
+test('review-pr: um erro de GraphQL que não é "indisponível" interrompe a leitura das threads, sem cair no REST', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  s.change(state => { state.failures = [{ endpoint: 'graphql', kind: 'graphql' }]; });
+  const result = s.cli('review-context', ['--pr', '101']);
+  assert.notEqual(result.status, 0);
+  assert.ok(!s.calls().some(call => call.endpoint.includes('/ccr/')), 'nenhuma rota REST de fallback');
+});
+
 test('review-pr: se a thread não foi resolvida depois da resposta, a rodada seguinte só resolve, sem responder de novo', t => {
   const s = setup(t);
   s.pull({ contents });
