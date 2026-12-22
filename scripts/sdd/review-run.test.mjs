@@ -192,3 +192,26 @@ test('review-run: mesmo trecho e categoria em seções diferentes são achados d
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /outra seção/);
 });
+
+test('review-run: um descarte só contabiliza uma das propostas de mesmo revisor e título', t => {
+  const s = setup(t);
+  const first = proposal('spec-fidelity', { severity: 'high', category: 'spec', title: 'Escopo diverge', quote: 'Issue: https://example.invalid/27' });
+  const second = proposal('spec-fidelity', { severity: 'high', category: 'security', title: 'Escopo diverge', quote: 'Escopo do trabalho' });
+  const manifest = prepare(s, [first, second], { verifier: { findings: [], dropped: [{ reviewer: 'spec-fidelity', title: 'Escopo diverge', reason: 'falso positivo', by: 'verifier' }], verifications: [] } });
+  const refused = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /1 achado\(s\) proposto\(s\)/);
+});
+
+test('review-run: a proposta mantida não gasta o descarte da outra com o mesmo título', t => {
+  const s = setup(t);
+  const kept = proposal('spec-fidelity', { severity: 'high', category: 'spec', title: 'Escopo diverge', quote: 'Issue: https://example.invalid/27' });
+  const other = proposal('spec-fidelity', { severity: 'low', category: 'security', title: 'Escopo diverge', quote: 'Escopo do trabalho' });
+  kept.location.section = 'Requisitos';
+  other.location.section = 'Aprovação';
+  const manifest = prepare(s, [kept, other], { verifier: { findings: [kept], dropped: [{ reviewer: 'spec-fidelity', title: 'Escopo diverge', reason: 'falso positivo', by: 'verifier' }], verifications: [] } });
+  const result = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(result.status, 0, result.stderr);
+  const [drop] = JSON.parse(readFileSync(path.join(manifest.runDir, 'verified.json'), 'utf8')).dropped;
+  assert.deepEqual([drop.severity, drop.category], ['low', 'security']);
+});

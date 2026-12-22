@@ -101,14 +101,24 @@ export function assemble(run) {
   const accounted = item => (keptAt.get(`${item.location.path}\n${item.location.section ?? ''}\n${normalizeQuote(item.quote)}`) ?? [])
     .some(kept => kept.category === item.category);
   const keptTitles = new Set(findings.map(item => `${item.reviewer}\n${item.title}\n${item.location?.path}\n${item.location?.section ?? ''}`));
-  const droppedTitles = new Map(dropped.map(item => [`${item.reviewer}\n${item.title}`, item]));
+  // A drop names only reviewer and title, so it accounts for one proposal: two distinct
+  // proposals under one title need two drops, or a kept finding for one of them.
+  const drops = new Map();
+  for (const item of dropped) {
+    const key = `${item.reviewer}\n${item.title}`;
+    drops.set(key, [...(drops.get(key) ?? []), item]);
+  }
   const missing = [];
   for (const id of proposing) {
-    for (const item of raw.get(id).findings) {
-      const key = `${id}\n${item.title}`;
-      const proposed = droppedTitles.get(key);
-      if (proposed) { proposed.severity = item.severity; proposed.category = item.category; continue; }
-      if (!accounted(item) && !keptTitles.has(`${key}\n${item.location.path}\n${item.location.section ?? ''}`)) missing.push(`${id}: ${item.title}`);
+    const isKept = item => accounted(item) || keptTitles.has(`${id}\n${item.title}\n${item.location.path}\n${item.location.section ?? ''}`);
+    // The same proposal written twice (same title, place, category and passage) is one.
+    const proposals = new Map(raw.get(id).findings.map(item => [
+      JSON.stringify([item.title, item.location.path, item.location.section ?? '', item.category, normalizeQuote(item.quote)]), { item, kept: isKept(item) },
+    ]));
+    // Those no kept finding covers take the drops first, whatever their order in raw/.
+    for (const { item, kept: covered } of [...proposals.values()].sort((x, y) => x.kept - y.kept)) {
+      const drop = drops.get(`${id}\n${item.title}`)?.shift();
+      if (drop) { drop.severity = item.severity; drop.category = item.category; } else if (!covered) missing.push(`${id}: ${item.title}`);
     }
   }
   if (missing.length) throw new Error(`meta.json: ${missing.length} achado(s) proposto(s) por revisores não estão em findings nem em dropped:\n- ${missing.join('\n- ')}`);
