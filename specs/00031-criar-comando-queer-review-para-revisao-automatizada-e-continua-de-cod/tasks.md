@@ -424,7 +424,7 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   `review-context.test.mjs` e `review-record.test.mjs`; o caso de merge não tem teste,
   porque a sandbox não permite `git merge`.
 - [x] T061 Primeira rodada do `--pr` continua da última rodada de `--branch` (REQ-015,
-  proposta aguardando a confirmação de um gdev): só o que mudou desde ela, rodada só de
+  ajuste confirmado por `luvittor` em 2026-12-22): só o que mudou desde ela, rodada só de
   publicação quando há apenas registros, e volta ao PR inteiro sem rodada de branch, com
   merge ou rebase desde ela, com risco maior ou com `--full`. Testes em
   `review-remote.test.mjs`.
