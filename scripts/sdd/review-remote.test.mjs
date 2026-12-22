@@ -414,7 +414,8 @@ test('pr-check: revisão do PR dispensada não exige publicação', t => {
   delete records['005-pr-r1.json'];
   records['005-waiver.json'] = waiver(5, 'pr', 'missing', patchHash([appFile]));
   publish(s, { records });
-  ok(s.cli('pr-check', [101]));
+  const result = s.cli('pr-check', [101]);
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test('pr-check: achado bloqueante que só existe no resumo do PR bloqueia até entrar no registro', t => {
