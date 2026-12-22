@@ -250,8 +250,9 @@ Cada achado tem, no mínimo:
 - Uma verificação determinística, sem IA, informa para a spec atual quais
   revisões exigidas pelo risco rodaram, quais faltam e quais estão vencidas. Uma
   revisão vence quando o artefato ou o código revisado mudou depois dela.
-- Não contam como mudança: a linha `Estado:`, a seção de aprovação humana, as
-  caixas de marcação de `tasks.md` e os registros em `reviews/`.
+- Não contam como mudança: a linha `Estado:`, as linhas de registro da seção de
+  aprovação humana (gdev, data e link), as caixas de marcação de `tasks.md` e os
+  registros em `reviews/`. Outro texto na seção de aprovação conta como mudança.
 - Para seguir de etapa, as revisões anteriores precisam ter rodado e não podem ter
   achado bloqueante aberto (alto, médio ou de segurança): a verificação recusa, com
   código de saída 2, a revisão faltante e o achado bloqueante aberto, e o
@@ -405,8 +406,10 @@ Cada achado tem, no mínimo:
   deve exigir decisão de gdev.
 - REQ-032: Um achado só deve passar a "corrigido" quando a rodada seguinte
   confirmar que o problema não existe mais.
-- REQ-033: A linha `Estado:`, a seção de aprovação humana, as caixas de marcação
-  de `tasks.md` e os registros em `reviews/` não devem tornar uma revisão vencida.
+- REQ-033: A linha `Estado:`, as linhas de registro da seção de aprovação humana
+  (gdev, data e link), as caixas de marcação de `tasks.md` e os registros em
+  `reviews/` não devem tornar uma revisão vencida. Qualquer outro texto na seção de
+  aprovação conta como mudança do documento.
   Revisões anteriores vencidas devem gerar aviso, e só a revisão do PR precisa
   estar atual para o merge.
 - REQ-044: Só marcadores ocultos em comentários de autores do repositório (OWNER,
@@ -566,13 +569,6 @@ Cada achado tem, no mínimo:
 
 ## Dependências e questões abertas
 
-- **Seção `## Aprovação humana` fora do hash (decisão de gdev, T051).** O `documentHash`
-  ignora toda essa seção, para que registrar a aprovação não torne a revisão vencida
-  (REQ-033). O custo é que um texto de escopo escondido sob esse título não invalida a
-  revisão. As alternativas são hashear a seção e aceitar que cada aprovação exija nova
-  rodada, ou restringir o trecho ignorado a linhas de registro (gdev, data, referência,
-  caixas). Até um gdev decidir, a seção segue fora do hash.
-
 Issue #31 consultada via `node scripts/sdd/issue.mjs 31` em 2026-12-17: sem
 `blocked by` e sem Issues bloqueadas. Relacionadas: #156 (review automático do
 CodeRabbit desligado, em Ready for Release) e #166 (avaliação do BMAD, que não
@@ -632,11 +628,7 @@ Questões para o plan:
 - Como lidar com a primeira execução, quando `develop` ainda não contém o
   `/sdd-review` (bootstrap das instruções vindas de `develop`).
 
-## Aprovação humana
-
-Aprovada por `luvittor` em 2026-12-19, na sessão de trabalho com agente que elaborou a spec.
-Registro na Issue #31:
-https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862
+## Emendas e propostas posteriores à aprovação
 
 Ajustes feitos durante o plan, aprovados por `luvittor` em 2026-12-19 junto com o plan
 (constitution, item 6; https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562):
@@ -668,3 +660,14 @@ diff maior que o contexto do revisor e os esclarecimentos de fallback do `--pr`,
 de `--staged` numa branch SDD, da base da primeira revisão de task e do bloqueio de
 etapa. Eles descrevem o comportamento já implantado ou fixam uma regra que a
 revisão apontou como lacuna; nada disso foi confirmado por um gdev.
+
+Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
+
+- 2026-12-22, seção `## Aprovação humana`: só a linha de registro da aprovação (gdev,
+  data e link) fica fora do hash do documento; qualquer outro texto na seção conta como
+  mudança (REQ-033). Alternativas recusadas: ignorar a seção inteira (texto de escopo
+  escaparia da revisão) e não ignorar nada (toda aprovação exigiria nova rodada).
+
+## Aprovação humana
+
+Aprovada por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862

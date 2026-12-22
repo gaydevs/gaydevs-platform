@@ -17,6 +17,24 @@ test('hash do documento ignora Estado:, a seção de aprovação, caixas e fins 
   assert.equal(documentHash(spec({ box: '[x]' })), base);
   assert.equal(documentHash(spec().replaceAll('\r\n', '\n')), base);
 });
+test('hash do documento: na seção de aprovação só a linha de registro é ignorada', () => {
+  const base = documentHash(spec());
+  const record = 'Aprovada por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862';
+  for (const approval of [
+    record,
+    'Aprovado por luvittor em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/pull/168.',
+    `${record}\r\n\r\nAprovada por outra-pessoa em 2026-12-20.`,
+    'Pendente. Antes do plan, trocar esta linha por: Aprovada por `gdev` em AAAA-MM-DD: LINK',
+    'Pendente. Antes de tasks/implementação, trocar esta linha por: Aprovado por `gdev` em AAAA-MM-DD: LINK',
+  ]) assert.equal(documentHash(spec({ approval })), base, approval);
+  for (const approval of [
+    `${record}\r\nO comando também apaga branches.`,
+    'Aprovada por luvittor em 2026-12-19. O comando também apaga branches.',
+    'Aprovada por luvittor em 2026-12-19: o comando também apaga branches',
+    'Pendente. O comando também apaga branches.',
+    '### Escopo extra',
+  ]) assert.notEqual(documentHash(spec({ approval })), base, approval);
+});
 test('hash do documento muda quando o corpo muda', () => {
   assert.notEqual(documentHash(spec({ body: 'O comando revisa o plan.' })), documentHash(spec()));
 });

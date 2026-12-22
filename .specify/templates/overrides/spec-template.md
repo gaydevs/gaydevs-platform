@@ -27,4 +27,4 @@ Risk: High
 
 ## Aprovação humana
 
-Pendente. Registrar gdev, data e referência da aprovação antes do plan.
+Pendente. Antes do plan, trocar esta linha por: Aprovada por `gdev` em AAAA-MM-DD: LINK

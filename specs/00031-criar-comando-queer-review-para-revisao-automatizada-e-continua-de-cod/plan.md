@@ -169,6 +169,4 @@ Cada fase termina com a sandbox verde e pode ser revisada isoladamente.
 
 ## Aprovação humana
 
-Aprovado por `luvittor` em 2026-12-19, na sessão de trabalho com agente.
-Registro na Issue #31:
-https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562
+Aprovado por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562

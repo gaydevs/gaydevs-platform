@@ -7,6 +7,13 @@ import path from 'node:path';
 const sha256 = text => createHash('sha256').update(text, 'utf8').digest('hex');
 const pad = sequence => String(sequence).padStart(3, '0');
 
+// The only lines the approval section can carry without counting as content: the record of
+// an approval (gdev, date and, when there is one, the issue or PR link) and the template's
+// placeholder. Anything else there is content, so scope cannot hide under that heading.
+const approvalRecord = /^Aprovad[ao] por `?[A-Za-z0-9][A-Za-z0-9-]*`? em \d{4}-\d{2}-\d{2}(?:: https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+(?:#[\w-]+)?)?\.?$/;
+const approvalPending = /^Pendente\.(?: Antes (?:do plan|de tasks\/implementação), trocar esta linha por: Aprovad[ao] por `gdev` em AAAA-MM-DD: LINK)?$/;
+const isApprovalRecord = line => !line.trim() || approvalRecord.test(line.trim()) || approvalPending.test(line.trim());
+
 // Edits the flow makes on purpose (state line, approval record, task checkboxes)
 // must not make a document review stale.
 export function documentHash(text) {
@@ -14,13 +21,18 @@ export function documentHash(text) {
   const kept = [];
   let inHeader = true;
   let inApproval = false;
+  let approvalHeading = null;
   for (const line of lines) {
     if (/^## /.test(line)) {
       inHeader = false;
       inApproval = /^## Aprovação humana\s*$/.test(line);
-      if (inApproval) continue;
+      if (inApproval) { approvalHeading = line.trimEnd(); continue; }
     }
-    if (inApproval) continue;
+    if (inApproval) {
+      if (isApprovalRecord(line)) continue;
+      if (approvalHeading) kept.push(approvalHeading);
+      approvalHeading = null;
+    }
     if (inHeader && /^Estado:/.test(line)) continue;
     kept.push(line.replace(/^(\s*[-*]\s+)\[[ xX]\]/, '$1[ ]').trimEnd());
   }
