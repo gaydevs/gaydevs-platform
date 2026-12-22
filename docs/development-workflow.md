@@ -175,7 +175,7 @@ Specs com `SDD review: v1` e `Risk:` no cabeçalho passam por revisores isolados
 com verificação e registro versionado em `specs/NNNNN-*/reviews/`. O normal nasce
 com `Risk: High` até o gdev classificar; no fast-track o `Risk:` acompanha o
 `Fast-track risk:`, inclusive na escalada. High exige revisão de spec, plan, tasks,
-branch e PR; Medium, a mesma matriz com a revisão por task como aviso; Low,
+branch e PR, com a revisão por task como aviso; Medium, a mesma matriz; Low,
 apenas branch e PR.
 
 - **Gatilhos:** `--spec`, `--plan` e `--tasks` ao fim de cada artefato, `--task ID`,

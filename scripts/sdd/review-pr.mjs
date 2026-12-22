@@ -47,7 +47,15 @@ function withoutLinks(text) {
   }
   return out + text.slice(at);
 }
-const safe = text => withoutLinks(stripMarkers(text))
+// Each step can rebuild what the other removed (`<!-[](x)-` becomes `<!--` once the link goes),
+// so they alternate until neither changes the text.
+function neutralize(text) {
+  let previous;
+  let current = String(text);
+  do { previous = current; current = withoutLinks(stripMarkers(current)); } while (current !== previous);
+  return current;
+}
+const safe = text => neutralize(text)
   .replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b')
   .replace(/[ \t]+/g, ' ').trim();
 const pad = sequence => String(sequence).padStart(3, '0');
@@ -96,7 +104,8 @@ main(() => {
   const derived = deriveFindings(records).findings;
 
   // 1. New findings: a comment on the line, on the file, or an item of the summary.
-  const fresh = recorded.findings.filter(finding => !marked.found.has(finding.fingerprint));
+  // A finding another member already commented (and the registry took over) is not posted again.
+  const fresh = recorded.findings.filter(finding => !marked.found.has(finding.fingerprint) && !finding.prComment);
   const comments = [];
   const fileComments = [];
   const summaryItems = new Map();

@@ -181,7 +181,7 @@ main(() => {
     writeFileSync(path.join(runDir, 'checks.json'), `${JSON.stringify(manifest.checks, null, 2)}\n`);
     // For review-record: every fingerprint the PR already has, and, in a versioned round,
     // the open ones the registry does not know yet, so the round takes them over.
-    const incorporate = target ? [...pull.marked.found.values()]
+    const incorporate = target ? [...pull.marked.found.values(), ...[...pull.marked.others.values()].filter(item => !pull.marked.found.has(item.fingerprint))]
       // A blocking finding whose thread someone resolved before the registry knew it still counts;
       // low ones the PR resolved are history.
       .filter(item => item.finding && !derived.has(item.fingerprint) && (!item.resolved || isBlocking(item.finding)))

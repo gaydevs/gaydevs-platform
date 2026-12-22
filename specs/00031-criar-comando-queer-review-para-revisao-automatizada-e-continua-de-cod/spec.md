@@ -419,7 +419,9 @@ Cada achado tem, no mínimo:
   comentários do usuário autenticado deduplicam, e o de outro membro é ignorado (o
   custo é que outro executor pode repostar um achado já comentado; o ganho é que um
   marcador copiado não esconde um achado real). Falha ao ler esse usuário interrompe o
-  comando. Uma rodada `--pr` versionada recusa um checkout atrás do head do PR (sem os
+  comando. A rodada versionada ainda incorpora ao registro os achados comentados por outros
+  membros (REQ-036, REQ-042): eles ficam abertos até uma decisão e não são postados de novo,
+  mas nunca escondem um achado do executor. Uma rodada `--pr` versionada recusa um checkout atrás do head do PR (sem os
   registros que o head já tem), para não repetir uma sequência.
 - REQ-045: A remoção da linha `SDD review: v1` de uma spec que já a tinha não isenta
   a spec: o check de CI bloqueia, e o bloqueio só sai restaurando a linha (a decisão

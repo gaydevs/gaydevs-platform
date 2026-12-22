@@ -143,7 +143,8 @@ export function unifiedDiff(files) {
 const isSddDocument = file => /^specs\/[^/]+\/(spec|plan|tasks)\.md$/.test(file);
 export function patchHash(files, headSha) {
   const patchOf = file => {
-    if (!headSha || !isSddDocument(file.filename)) return file.patch ?? '';
+    // Binary or large files come without a patch: their blob sha stands for the content.
+    if (!headSha || !isSddDocument(file.filename)) return file.patch ?? `sem-patch:${file.sha ?? ''}`;
     return file.status === 'removed' ? '' : `documento:${documentHash(fileAt(file.filename, headSha) ?? '')}`;
   };
   const own = files.filter(file => !isReviewRecord(file.filename))
@@ -188,12 +189,17 @@ export function readMarked(number) {
   const threads = reviewThreads(number);
   const byComment = new Map(threads.flatMap(thread => thread.comments.nodes[0] ? [[thread.comments.nodes[0].databaseId, thread]] : []));
   const found = new Map();
+  // Finding comments of other trusted members: they never hide a finding (see above), but a
+  // versioned round may take them over into the registry, where they stay open until decided.
+  const others = new Map();
   for (const comment of reviewComments(number)) {
-    if (!isTrusted(comment) || comment.user?.login !== me || comment.in_reply_to_id) continue;
+    if (!isTrusted(comment) || comment.in_reply_to_id) continue;
+    const mine = comment.user?.login === me;
+    const target = mine ? found : others;
     for (const { fingerprint: id, finding } of parseMarkers(comment.body).findings) {
-      if (found.has(id)) continue;
+      if (target.has(id) || (!mine && found.has(id))) continue;
       const thread = byComment.get(comment.id);
-      found.set(id, { fingerprint: id, kind: comment.subject_type === 'file' || comment.line == null ? 'file' : 'line', url: comment.html_url, thread: thread?.id ?? null, resolved: thread?.isResolved === true, finding });
+      target.set(id, { fingerprint: id, kind: comment.subject_type === 'file' || comment.line == null ? 'file' : 'line', url: comment.html_url, thread: thread?.id ?? null, resolved: thread?.isResolved === true, finding });
     }
   }
   const summaries = issueComments(number).filter(comment => isTrusted(comment) && comment.user?.login === me && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
@@ -203,7 +209,7 @@ export function readMarked(number) {
       if (!found.has(id)) found.set(id, { fingerprint: id, kind: 'summary', url: null, thread: null, resolved: false, finding });
     }
   }
-  return { found, summary, threads };
+  return { found, others, summary, threads };
 }
 
 // The PR as a round sees it. `incrementalFrom` is the last reviewed head from the

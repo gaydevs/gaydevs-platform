@@ -247,7 +247,7 @@ const stagesBefore = {
   merge: ['spec', 'plan', 'tasks', 'branch', 'pr'],
 };
 export const checkpoints = Object.keys(stagesBefore);
-const scopeHash = scope => scope.contentHash ?? scope.diffHash ?? scope.patchHash;
+export const scopeHash = scope => scope.contentHash ?? scope.diffHash ?? scope.patchHash;
 // A cost valve, not a quality rule: it only stops a stage that keeps producing blocking findings.
 export const maxRounds = 10;
 

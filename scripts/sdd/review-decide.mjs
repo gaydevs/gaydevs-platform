@@ -5,7 +5,7 @@
 import path from 'node:path';
 import { main } from './core.mjs';
 import { currentPullRequestScope } from './review-github.mjs';
-import { blocksAsHuman, deriveFindings, loadRecords, riskReduced, writeRecord } from './review-core.mjs';
+import { blocksAsHuman, deriveFindings, loadRecords, riskReduced, scopeHash, writeRecord } from './review-core.mjs';
 import { assertCommitted, currentScopes, headCommit, initialRisk, repoPath, reviewTarget } from './review-scope.mjs';
 
 const valued = ['--fingerprint', '--outcome', '--reason', '--gdev', '--waive', '--kind', '--pr'];
@@ -26,8 +26,6 @@ function parseArguments(args) {
   if (options['--gdev'] && !options.humanApproved) throw new Error('Decisão de gdev exige --human-approved, dado só por instrução humana explícita.');
   return options;
 }
-
-const scopeHash = scope => scope.contentHash ?? scope.diffHash ?? scope.patchHash;
 
 function decide(options, target, records) {
   const outcome = options['--outcome'];

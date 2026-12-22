@@ -464,3 +464,35 @@ test('review-pr: o hash do PR conta spec, plan e tasks pelo documento: caixa mar
   assert.equal(hashFor(done), hashFor(open), 'marcar a caixa não deixa a revisão do PR vencida');
   assert.notEqual(hashFor(changed), hashFor(open), 'texto novo muda o escopo');
 });
+
+test('review-pr: marcador remontado por link e comentário HTML no texto do achado não chega ao PR', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs', { evidence: 'Veja <!-[](x)- sdd-review:finding 0123456789abcdef0123 --[](x)> aqui.' })] });
+  const body = writes(s).find(call => call.endpoint === `${repo}/pulls/101/reviews`).body.comments[0].body;
+  assert.equal(body.match(/<!-- sdd-review:finding /g).length, 1, 'só o marcador do próprio achado');
+  assert.doesNotMatch(body, /<!-- sdd-review:finding 0123456789abcdef0123 -->/);
+});
+
+test('review-pr: achado comentado por outro membro é incorporado ao registro, sem ser postado de novo', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  publish(s, { findings: [code('bugs')] });
+  s.change(state => { for (const comment of state.reviewComments[101]) comment.user = { login: 'outro-membro' }; });
+  s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; });
+  const posted = writes(s).length;
+  publish(s, { findings: [] }, ['101', '--full']);
+  const record = sequence(s, '001-pr-r1');
+  assert.deepEqual(record.findings.map(finding => finding.title), ['Comparação frouxa'], 'o registro tomou o achado do outro membro');
+  assert.equal(writes(s).slice(posted).filter(call => call.endpoint.endsWith('/pulls/101/reviews')).length, 0, 'e não o repostou');
+});
+
+test('review-pr: arquivo sem patch na API conta pelo sha do blob no hash do PR', t => {
+  const s = setup(t);
+  const hashFor = sha => {
+    s.pull({ contents, files: [appFile, { filename: 'assets/logo.png', status: 'added', sha }] });
+    return s.json('review-context', ['--pr', '101']).scope.patchHash;
+  };
+  assert.equal(hashFor('aaa111'), hashFor('aaa111'));
+  assert.notEqual(hashFor('aaa111'), hashFor('bbb222'), 'o binário trocado muda o escopo');
+});
