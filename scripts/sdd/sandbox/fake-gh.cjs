@@ -70,6 +70,7 @@ function serve() {
     if (failure.kind === 'json') return process.stdout.write('not JSON');
     throw new Error(`HTTP ${failure.code || 503}: sandbox API failure`);
   }
+  if (endpoint === 'graphql' && state.graphqlUnavailable) throw new Error('gh: GitHub GraphQL is not available from Claude Code sessions; use the REST API (HTTP 403)');
   if (endpoint === 'graphql') {
     assert.equal(method, 'POST');
     const { query, variables: v } = body;
@@ -158,6 +159,17 @@ function serve() {
       if (method === 'GET' && suffix === '/files?per_page=100') return output(pages(state.pullFiles[number] || []));
       if (method === 'GET' && suffix === '/commits?per_page=100') return output(pages(state.pullCommits?.[number] || []));
       if (method === 'GET' && suffix === '/comments?per_page=100') return output(pages(state.reviewComments[number] || []));
+      if (method === 'GET' && suffix === '/ccr/review_threads') {
+        return output((state.threads?.[number] || []).map(thread => ({ resolved: thread.isResolved, outdated: false, path: thread.path, line: thread.line ?? null, comment_ids: thread.comments })));
+      }
+      const restThread = suffix.match(/^\/(?:ccr\/)?comments\/(\d+)\/(resolve|replies)$/);
+      if (method === 'POST' && restThread) {
+        const thread = Object.values(state.threads || {}).flat().find(item => item.comments[0] === Number(restThread[1]));
+        assert.ok(thread, `unknown review comment ${restThread[1]}`);
+        if (restThread[2] === 'resolve') { thread.isResolved = true; save(); return output(null); }
+        assert.equal(typeof body.body, 'string');
+        return output(addReviewComment(number, { body: body.body, in_reply_to_id: thread.comments[0], path: thread.path, thread }));
+      }
       if (method === 'POST' && suffix === '/comments') {
         assert.equal(body.subject_type, 'file', 'only a file-level comment goes here');
         assert.equal(body.commit_id, pull.head.sha, 'comment must target the PR head');

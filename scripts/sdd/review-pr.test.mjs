@@ -171,6 +171,24 @@ test('review-pr: resolve a thread do achado baixo ou médio corrigido ou recusad
   assert.equal(security.isResolved, false, 'o achado de segurança só um gdev resolve');
 });
 
+test('review-pr: sem GraphQL na sessão, lê, responde e resolve as threads pelas rotas REST', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  s.change(state => { state.graphqlUnavailable = true; });
+  publish(s, { findings: [code('bugs')] });
+  const round = sequence(s, '001-pr-r1');
+  const fingerprint = round.findings[0].fingerprint;
+  const before = writes(s).length;
+  const { output } = publish(s, { verifications: [{ fingerprint, result: 'fixed' }] }, ['101', '--full']);
+  assert.match(output, /1 thread resolvida/);
+  const calls = writes(s).slice(before);
+  assert.ok(!calls.some(call => call.endpoint === 'graphql'), 'nenhuma chamada GraphQL');
+  const kinds = calls.map(call => call.endpoint.match(/\/(replies|resolve)$/)?.[1]).filter(Boolean);
+  assert.deepEqual(kinds, ['replies', 'resolve'], 'responde antes de resolver');
+  assert.ok(s.state().threads[101].every(thread => thread.isResolved));
+  assert.ok(s.state().reviewComments[101].some(comment => /Corrigido: a rodada 002/.test(comment.body)), 'a resposta entra na thread');
+});
+
 test('review-pr: se a thread não foi resolvida depois da resposta, a rodada seguinte só resolve, sem responder de novo', t => {
   const s = setup(t);
   s.pull({ contents });

@@ -90,7 +90,29 @@ const threadsQuery = `query($owner: String!, $name: String!, $number: Int!, $aft
     }
   } }
 }`;
+// Some sessions (Claude Code cloud) refuse GraphQL and offer REST routes for the same data.
+const graphqlUnavailable = error => /GraphQL is not available/.test(String(error?.message));
+const restThread = (number, commentId) => `rest:${number}:${commentId}`;
+const parseRestThread = thread => {
+  const match = /^rest:(\d+):(\d+)$/.exec(String(thread));
+  return match ? { number: Number(match[1]), commentId: Number(match[2]) } : null;
+};
+function restReviewThreads(number) {
+  const comments = new Map(reviewComments(number).map(comment => [comment.id, comment]));
+  return api(`repos/${repository}/pulls/${number}/ccr/review_threads`).map(thread => ({
+    id: restThread(number, thread.comment_ids[0]), isResolved: thread.resolved === true, path: thread.path, line: thread.line ?? null,
+    comments: { nodes: thread.comment_ids.flatMap(id => comments.has(id) ? [{ databaseId: id, body: comments.get(id).body, author: { login: comments.get(id).user?.login ?? null } }] : []) },
+  }));
+}
 export function reviewThreads(number) {
+  try {
+    return graphqlReviewThreads(number);
+  } catch (error) {
+    if (!graphqlUnavailable(error)) throw error;
+    return restReviewThreads(number);
+  }
+}
+function graphqlReviewThreads(number) {
   const threads = [];
   let after = null;
   for (;;) {
@@ -335,11 +357,19 @@ export const postFileComment = (number, { commitId, path, body }) => api(`repos/
 });
 export const postComment = (number, body) => api(`repos/${repository}/issues/${number}/comments`, { method: 'POST', body: { body } });
 export const editComment = (id, body) => api(`repos/${repository}/issues/comments/${id}`, { method: 'PATCH', body: { body } });
-export const replyToThread = (thread, body) => graphql(
-  'mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $thread, body: $body }) { comment { id databaseId } } }',
-  { thread, body },
-);
-export const resolveThread = thread => graphql(
-  'mutation($thread: ID!) { resolveReviewThread(input: { threadId: $thread }) { thread { id isResolved } } }',
-  { thread },
-);
+export function replyToThread(thread, body) {
+  const rest = parseRestThread(thread);
+  if (rest) return api(`repos/${repository}/pulls/${rest.number}/comments/${rest.commentId}/replies`, { method: 'POST', body: { body } });
+  return graphql(
+    'mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $thread, body: $body }) { comment { id databaseId } } }',
+    { thread, body },
+  );
+}
+export function resolveThread(thread) {
+  const rest = parseRestThread(thread);
+  if (rest) return api(`repos/${repository}/pulls/${rest.number}/ccr/comments/${rest.commentId}/resolve`, { method: 'POST' });
+  return graphql(
+    'mutation($thread: ID!) { resolveReviewThread(input: { threadId: $thread }) { thread { id isResolved } } }',
+    { thread },
+  );
+}

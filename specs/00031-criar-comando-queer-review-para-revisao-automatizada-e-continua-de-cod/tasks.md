@@ -429,6 +429,11 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   merge ou rebase desde ela, com risco maior, com commit inválido no registro (validado
   como ref simples, porque entra na URL da API) ou com `--full`. Testes em
   `review-remote.test.mjs`.
+- [x] T062 Em sessões que recusam GraphQL (Claude Code na nuvem), o `--pr` e o
+  `review-pr` leem, respondem e resolvem as threads pelas rotas REST (`ccr/review_threads`,
+  `comments/ID/replies`, `ccr/comments/ID/resolve`); o GraphQL segue sendo o caminho
+  padrão e a troca só ocorre quando o `gh` diz que ele não está disponível. Teste em
+  `review-pr.test.mjs`; a sandbox ganhou `graphqlUnavailable` e as três rotas.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
   registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada
