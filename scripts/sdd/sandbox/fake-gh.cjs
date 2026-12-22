@@ -234,7 +234,7 @@ function serve() {
         const [first, ...rest] = name.slice(prefix.length).split('/');
         entries.set(first, rest.length ? 'dir' : 'file');
       }
-      if (entries.size) return output([...entries].map(([name, type]) => ({ type, name, sha: type === 'file' ? crypto.createHash('sha1').update(state.contents[`${prefix}${name}`]).digest('hex') : 'tree' })));
+      if (entries.size) return output([...entries].map(([name, type]) => ({ type, name, sha: type === 'file' ? crypto.createHash('sha256').update(state.contents[`${prefix}${name}`]).digest('hex') : 'tree' })));
       throw new Error(`gh: Not Found (HTTP 404) ${key}`);
     }
     return output({ type: 'file', encoding: 'base64', content: Buffer.from(state.contents[key]).toString('base64') });
