@@ -107,8 +107,9 @@ export function assemble(run) {
   ]))).values()];
   for (const proposal of proposals) {
     const { reviewer, item } = proposal;
+    // A pre-existing finding does not cover a proposal that says the change introduced it.
     proposal.kept = findings.some(finding => identity(finding) === identity(item)
-      && (!moreSevere(item, finding) || (finding.reviewer === reviewer && finding.title === item.title)));
+      && ((!moreSevere(item, finding) && !(finding.preExisting && !item.preExisting)) || (finding.reviewer === reviewer && finding.title === item.title)));
   }
   const proposedIdentities = new Set(proposals.map(({ item }) => identity(item)));
   for (const finding of findings.filter(item => !proposedIdentities.has(identity(item)))) {

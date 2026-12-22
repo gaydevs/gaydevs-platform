@@ -214,6 +214,6 @@ main(() => {
   console.log([
     `PR #${number}: ${comments.length + fileComments.length} ${comments.length + fileComments.length === 1 ? 'comentário publicado' : 'comentários publicados'} (${comments.length} em linha, ${fileComments.length} em arquivo), ${fresh.length - comments.length - fileComments.length} no resumo, ${resolved.length} ${resolved.length === 1 ? 'thread resolvida' : 'threads resolvidas'}; ${summary}.`,
     // A comment does not trigger the check, which would stay green until the next push.
-    ...(!manifest.record && kept.some(finding => isBlocking(finding)) ? ['Há achado bloqueante só no resumo: rode de novo o check sdd-pr-check do PR para ele bloquear o merge.'] : []),
+    ...(!manifest.record && kept.some(finding => isBlocking(finding) && !finding.preExisting) ? ['Há achado bloqueante só no resumo: rode de novo o check sdd-pr-check do PR para ele bloquear o merge.'] : []),
   ].join('\n'));
 });

@@ -109,11 +109,15 @@ main(() => {
       preExisting: item.preExisting && !documentModes.includes(manifest.mode) && !touchedByChange(added, file, item.quote),
     };
     // Two reviewers can see the same passage with different severities: the worse one stays.
+    // If either says the change introduced it, it is not pre-existing: a pre-existing twin
+    // must not hide a finding that blocks.
     if (seen.has(id)) {
       const place = seen.get(id);
       const worse = moreSevere(finding, findings[place]);
       count(duplicates, worse ? findings[place].reviewer : item.reviewer);
+      const introduced = !finding.preExisting || !findings[place].preExisting;
       if (worse) findings[place] = finding;
+      if (introduced && findings[place].preExisting) findings[place] = { ...findings[place], preExisting: false };
       continue;
     }
     // What the registry already has is a repeat, unless it came back or is worse than recorded.

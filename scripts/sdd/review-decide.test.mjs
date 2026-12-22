@@ -40,6 +40,15 @@ test('review-decide: agente não decide achado alto, de segurança nem aceita ri
   assert.deepEqual(s.reviews(), ['001-spec-r1.json']);
 });
 
+test('review-decide: só um gdev reabre a decisão de um gdev', t => {
+  const s = withFindings(t, [proposal('spec-quality')]);
+  assert.equal(s.decide(['--fingerprint', s.ids[0], '--outcome', 'accepted-risk', '--reason', 'Aceito.', '--gdev', 'luvittor', '--human-approved']).status, 0);
+  const agent = s.decide(['--fingerprint', s.ids[0], '--outcome', 'reopen', '--reason', 'Quero recusar com outro motivo.']);
+  assert.equal(agent.status, 1);
+  assert.match(agent.stderr, /só um gdev reabre/);
+  assert.equal(s.decide(['--fingerprint', s.ids[0], '--outcome', 'reopen', '--reason', 'Reaberto.', '--gdev', 'luvittor', '--human-approved']).status, 0);
+});
+
 test('review-decide: decisão de gdev exige --human-approved e libera o achado alto', t => {
   const s = withFindings(t, [high]);
   assert.match(s.report(['--stage', 'plan']).blocking.join('\n'), /achado aberto/);

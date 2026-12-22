@@ -155,8 +155,15 @@ test('estado: agente recusa achado médio; gdev decide achado alto; reopen reabr
   assert.equal(first.findings.get(fp('a')).state, 'dismissed-by-agent');
   assert.equal(first.findings.get(fp('b')).state, 'decided-by-gdev');
   assert.deepEqual(first.errors, []);
-  const reopened = deriveFindings([...records, decision(4, { fingerprints: [fp('b')], outcome: 'reopen' })]);
+  // Only a gdev reopens a gdev decision: the agent's reopen is a registry error.
+  const byAgent = deriveFindings([...records, decision(4, { fingerprints: [fp('b')], outcome: 'reopen' })]);
+  assert.equal(byAgent.findings.get(fp('b')).state, 'decided-by-gdev');
+  assert.match(byAgent.errors.join('\n'), /004: agente não pode reabrir a decisão de um gdev/);
+  const reopened = deriveFindings([...records, decision(4, { fingerprints: [fp('b')], outcome: 'reopen', actor: 'gdev', gdev: 'luvittor', humanApproved: true })]);
   assert.equal(reopened.findings.get(fp('b')).state, 'open');
+  assert.deepEqual(reopened.errors, []);
+  const agentDecision = deriveFindings([...records, decision(4, { fingerprints: [fp('a')], outcome: 'reopen' })]);
+  assert.equal(agentDecision.findings.get(fp('a')).state, 'open');
 });
 test('decisão de agente sobre achado alto ou de segurança é erro e não muda o estado', () => {
   const records = [

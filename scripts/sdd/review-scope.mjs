@@ -151,8 +151,13 @@ export function branchFiles() {
 export function branchDiff() {
   return git(...diffArgs, `${baseRef()}...HEAD`, '--', '.', reviewsPathspec);
 }
+// The base is the merge base, the point the three-dot diff starts at: a fetch that moves
+// develop without a merge into the branch changes neither it nor the diff, so it does not
+// invalidate a round under way.
 export function branchScope() {
-  return { baseCommit: git('rev-parse', baseRef()), headCommit: headCommit(), diffHash: branchDiffHash(git, baseRef()) };
+  let base;
+  try { base = git('merge-base', baseRef(), 'HEAD'); } catch { base = git('rev-parse', baseRef()); }
+  return { baseCommit: base, headCommit: headCommit(), diffHash: branchDiffHash(git, baseRef()) };
 }
 
 function isAncestor(commit) {

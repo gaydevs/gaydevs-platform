@@ -157,6 +157,17 @@ test('review-run: o motivo do PR inteiro (incrementalNote) vai para checks.incre
   assert.equal(s.reviewJson('001-spec-r1.json').checks.incremental, 'Primeira rodada: o PR inteiro será revisado.');
 });
 
+test('review-run: um achado pré-existente no mesmo trecho não contabiliza o introduzido omitido', t => {
+  const s = setup(t);
+  const quote = 'Issue: https://example.invalid/27';
+  const old = proposal('spec-quality', { severity: 'high', category: 'security', title: 'Já existia', quote, preExisting: true });
+  const introduced = proposal('spec-fidelity', { severity: 'high', category: 'security', title: 'Introduzido agora', quote, preExisting: false });
+  const manifest = prepare(s, [old, introduced], { verifier: { findings: [old], dropped: [], verifications: [] } });
+  const refused = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /Introduzido agora/);
+});
+
 test('review-run: um achado baixo no mesmo trecho não contabiliza o achado alto de segurança omitido', t => {
   const s = setup(t);
   const quote = 'Issue: https://example.invalid/27';

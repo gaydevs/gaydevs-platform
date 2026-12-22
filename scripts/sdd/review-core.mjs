@@ -284,6 +284,11 @@ export function deriveFindings(records) {
         errors.push(`${pad(record.sequence)}: agente não pode decidir achado alto ou de segurança`);
         continue;
       }
+      // A gdev decision stands until a gdev reopens it (REQ-014).
+      if (record.actor === 'agent' && record.outcome === 'reopen' && entries.some(entry => entry.state === 'decided-by-gdev')) {
+        errors.push(`${pad(record.sequence)}: agente não pode reabrir a decisão de um gdev`);
+        continue;
+      }
       for (const entry of entries) {
         entry.changedAt = record.sequence;
         if (record.outcome === 'reopen') entry.state = 'open';

@@ -472,6 +472,8 @@ test('pr-check: achado bloqueante que só existe no resumo do PR bloqueia até e
     assert.match(failed(check(item)), new RegExp(`achado ${item.fingerprint} .*está só no resumo do PR`));
   }
   ok(check(outside({ severity: 'low', category: 'bug' })));
+  // A pre-existing finding never blocks, in the summary as in the registry.
+  ok(check(outside({ severity: 'medium', category: 'bug', preExisting: true })));
   ok(check(outside(), { author: { user: { login: 'de-fora' }, author_association: 'NONE' } }));
   // Taken over by a versioned round and decided by a gdev, it no longer blocks.
   const item = outside();
@@ -563,4 +565,25 @@ test('pr-check: falha de rede que cita 404 no caminho não vira arquivo ausente'
   publish(s, { records: fresh() });
   s.change(state => { state.failures = [{ endpoint: '/contents/', code: '503 em contents/specs/00404' }]; });
   assert.match(failed(s.cli('pr-check', [101])), /503/);
+});
+
+test('pr-check: citar no Refs outra Issue não tira do check a spec marcada da branch ou dos arquivos', t => {
+  const s = setup(t);
+  const records = fresh();
+  delete records['003-tasks-r1.json'];
+  publish(s, { records });
+  // A Bug without spec in the body; the branch is feat/00027-... and the spec is marked.
+  s.change(state => { state.pulls[101].body = 'Refs #28'; });
+  assert.match(failed(s.cli('pr-check', [101])), /também traz a spec 00027[\s\S]*tasks: revisão faltante/);
+  // The same through the files alone, from a branch without the SDD ID.
+  s.change(state => {
+    state.pulls[101].head.ref = 'conserto-rapido';
+    state.pullFiles[101] = [appFile, { filename: `${dir}/notas.md`, status: 'added', patch: '@@ -0,0 +1 @@\n+nota' }];
+  });
+  assert.match(failed(s.cli('pr-check', [101])), /também traz a spec 00027/);
+  // With its reviews up to date, the other spec does not block.
+  s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; state.pullFiles[101] = [appFile]; });
+  publish(s, { records: fresh() });
+  s.change(state => { state.pulls[101].body = 'Refs #28'; });
+  ok(s.cli('pr-check', [101]));
 });

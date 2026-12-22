@@ -38,6 +38,7 @@ function decide(options, target, records) {
     const entry = findings.get(id);
     if (!entry) throw new Error(`Impressão digital desconhecida: ${id}.`);
     if (outcome === 'reopen' && entry.state === 'open') throw new Error(`${id} já está aberto.`);
+    if (outcome === 'reopen' && !gdev && entry.state === 'decided-by-gdev') throw new Error(`${id} foi decidido por um gdev: só um gdev reabre (--gdev LOGIN --human-approved).`);
     if (outcome !== 'reopen' && entry.state !== 'open') throw new Error(`${id} não está aberto (${entry.state}).`);
     if (!gdev && outcome === 'accepted-risk') throw new Error('Aceitar o risco é decisão de gdev: use --gdev LOGIN --human-approved.');
     if (!gdev && outcome === 'dismissed' && blocksAsHuman(entry.finding)) {

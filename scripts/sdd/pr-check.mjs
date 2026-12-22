@@ -1,6 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { listPullRequestFiles, main, readPullRequest, validatePrContract } from './core.mjs';
-import { remoteReviewCheck } from './review-remote.mjs';
+import { otherSpecIds, remoteReviewCheck } from './review-remote.mjs';
 
 // Text from the PR stays on its own line: a line that starts with "::" is a command to Actions.
 const line = text => String(text).replace(/[\r\n]+/g, ' ');
@@ -23,6 +23,16 @@ main(() => {
   const { context, requiresSpec, specId } = validatePrContract(pr, { files });
   const spec = requiresSpec ? ` Spec: ${specId}.` : '';
   console.log(`PR #${number}: contrato SDD válido para Issue #${context.issue.number}.${spec}`);
+  // A marked spec the PR carries by its branch or its files is checked too, whatever Issue
+  // the body cites.
+  for (const id of otherSpecIds(pr, files, requiresSpec ? specId : undefined)) {
+    const other = remoteReviewCheck(pr, number, id);
+    if (other.exempt) continue;
+    if (other.blocking.length) {
+      throw new Error(`O PR também traz a spec ${id}, que tem SDD review (pela branch ou pelos arquivos), e o /sdd-review dela bloqueia (Risk: ${other.risk}):\n${other.blocking.map(item => `- ${line(item)}`).join('\n')}\nCite a Issue dessa spec no PR, rode /sdd-review nela ou peça a dispensa de um gdev.`);
+    }
+    if (other.bypass) announceBypass(other);
+  }
   if (!requiresSpec) return;
   // Marked specs also need their /sdd-review reviews, read from the PR head.
   const review = remoteReviewCheck(pr, number, specId);

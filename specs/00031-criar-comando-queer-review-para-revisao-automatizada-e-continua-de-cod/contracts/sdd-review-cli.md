@@ -50,8 +50,9 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
   registros em `reviews/` não contam), para que o revisado seja um commit.
 - Escopo de cada modo:
   - documentos: `{ artifact, path, contentHash }`;
-  - `--branch`: `{ baseCommit, headCommit, diffHash }`, com `baseCommit` igual a
-    `origin/develop` e o diff `origin/develop...HEAD`;
+  - `--branch`: `{ baseCommit, headCommit, diffHash }`, com `baseCommit` igual ao
+    merge base de `origin/develop` e `HEAD`, de onde parte o diff `origin/develop...HEAD`
+    (um fetch que só avança a `develop` não invalida a rodada em curso);
   - `--task ID`: `{ baseCommit, headCommit, diffHash }`. `baseCommit` é o
     `headCommit` da revisão de task anterior, se ele for ancestral de `HEAD`; senão,
     `origin/develop`. O diff cobre só os arquivos que a branch altera diretamente,

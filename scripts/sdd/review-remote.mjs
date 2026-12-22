@@ -177,6 +177,23 @@ export function remoteReviewCheck(pr, number, specId) {
   return withBypass(result, activeBypass(registry.records, bypassAtBase(pr, specId)));
 }
 
+// The other specs a PR may belong to: the SDD ID of its branch name and every spec folder
+// its files touch. The body names the Issue, and the author writes the body: a PR must not
+// leave a marked spec out of the check by citing another Issue.
+export function otherSpecIds(pr, files, citedId) {
+  const ids = new Set();
+  const branch = /^(?:feat|fix|refactor|techdebt)\/(\d{5,})-/.exec(pr.head?.ref ?? '');
+  if (branch) ids.add(branch[1]);
+  for (const file of files) {
+    for (const name of [file.filename, file.previous_filename]) {
+      const match = /^specs\/(\d{5,})-[^/]+\//.exec(name ?? '');
+      if (match) ids.add(match[1]);
+    }
+  }
+  ids.delete(citedId);
+  return [...ids].sort((a, b) => a.localeCompare(b));
+}
+
 // Tells whether the base already has a review record of this name, for this spec ID.
 function bypassAtBase(pr, specId) {
   let names;
@@ -239,7 +256,7 @@ function evaluateSpec({ pr, number, specId, files, directory, registry: { record
   // A finding outside the PR's files has no thread to resolve: when a round run off the branch
   // posts one, only the summary carries it until a versioned round takes it over.
   const known = deriveFindings(records).findings;
-  const pending = new Map(summaries.flatMap(({ findings }) => findings).filter(item => item.finding && isBlocking(item.finding) && isUnregistered(known.get(item.fingerprint), item)).map(({ fingerprint: id, finding }) => [id, finding]));
+  const pending = new Map(summaries.flatMap(({ findings }) => findings).filter(item => item.finding && isBlocking(item.finding) && !item.finding.preExisting && isUnregistered(known.get(item.fingerprint), item)).map(({ fingerprint: id, finding }) => [id, finding]));
   for (const [id, finding] of pending) {
     result.blocking.push(`achado ${id} (${finding.severity}, ${finding.category}) está só no resumo do PR; rode /sdd-review --pr na branch do PR para trazê-lo ao registro`);
   }

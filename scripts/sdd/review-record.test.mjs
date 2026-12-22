@@ -267,6 +267,24 @@ test('review-record recusa --branch quando um commit chega depois do contexto', 
   assert.deepEqual(s.reviews(), []);
 });
 
+test('review-record --branch grava quando só a develop andou depois do contexto (o diff é o mesmo)', t => {
+  const s = setup(t);
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('app', 'src/app.mjs');
+  const manifest = s.json('review-context', ['--branch']);
+  s.fill(manifest);
+  // A fetch moves origin/develop to a commit the branch does not have.
+  const branch = s.git('rev-parse', '--abbrev-ref', 'HEAD').trim();
+  s.git('switch', '-q', '-c', 'outro-trabalho', 'refs/remotes/origin/develop');
+  s.write('docs/other.md', 'outra mudança\n');
+  s.commit('develop advances', 'docs/other.md');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', branch);
+  const result = s.cli('review-record', ['--run', manifest.runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(s.reviews().filter(name => name.includes('-branch-')).length, 1);
+});
+
 test('review-record: em rodada de documento o preExisting declarado pelo revisor não vale', t => {
   const s = setup(t);
   const { result } = s.round('--spec', { findings: [proposal('spec-fidelity', { severity: 'high', title: 'Escopo diverge', quote: 'Issue: https://example.invalid/27', preExisting: true })] });
@@ -285,6 +303,25 @@ test('review-record: a mesma pasta de rodada não é gravada duas vezes', t => {
   assert.match(again.stderr, /já foi gravada/);
   assert.deepEqual(s.reviews(), ['001-spec-r1.json']);
   assert.equal(readFileSync(path.join(manifest.runDir, 'record.json'), 'utf8'), before);
+});
+
+test('review-record: no mesmo trecho, o achado que a mudança introduziu não some atrás do pré-existente, em qualquer ordem', t => {
+  const code = changes => ({ severity: 'high', category: 'security', title: 'Chamador expõe o token',
+    location: { path: 'src/app.mjs', startLine: 1, endLine: 1 }, quote: 'export const keep = 1;', evidence: 'x', suggestion: 'y', ...changes });
+  const old = code({ reviewer: 'general', preExisting: true });
+  const introduced = code({ reviewer: 'security', preExisting: false });
+  for (const findings of [[old, introduced], [introduced, old]]) {
+    const s = setup(t);
+    s.write('src/app.mjs', 'export const keep = 1;\n');
+    s.commit('base app', 'src/app.mjs');
+    s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+    s.write('src/app.mjs', 'export const keep = 1;\nexport const exposed = keep;\n');
+    s.commit('change app', 'src/app.mjs');
+    const { result } = s.round('--branch', { findings });
+    assert.equal(result.status, 0, result.stderr);
+    const round = s.reviewJson(s.reviews().find(name => name.includes('-branch-')));
+    assert.deepEqual(round.findings.map(item => [item.severity, item.preExisting]), [['high', false]]);
+  }
 });
 
 test('review-record: no mesmo trecho fica o achado mais grave, em qualquer ordem', t => {
