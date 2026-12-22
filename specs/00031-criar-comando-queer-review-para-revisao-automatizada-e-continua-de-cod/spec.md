@@ -698,7 +698,8 @@ decisão 7 do T051 abaixo:
 - os esclarecimentos de fallback do `--pr`, de `--staged` numa branch SDD, da base da
   primeira revisão de task e do bloqueio de etapa.
 
-Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
+Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente e registradas na
+Issue #31 (https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7961990269):
 
 - 2026-12-22, seção `## Aprovação humana`: só a linha de registro da aprovação (gdev,
   data e link) fica fora do hash do documento; qualquer outro texto na seção conta como
@@ -728,8 +729,8 @@ Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
   momento, que exigiria outro a cada push. Custo aceito: código enviado depois do bypass
   entra sem a revisão da IA.
 
-Ajustes feitos pelo agente depois da rodada 8, de 2026-12-22, para corrigir achados dela.
-Aguardam a confirmação de um gdev:
+Ajustes feitos pelo agente depois da rodada 8, para corrigir achados dela, e confirmados por
+`luvittor` em 2026-12-22 (itens 8 e 9 do mesmo comentário):
 
 - o REQ-048 (registro apagado ou alterado e arquivo estranho em `reviews/` bloqueiam);
 - a redução de risco comparada com o maior valor da base e da branch (REQ-031), que antes
