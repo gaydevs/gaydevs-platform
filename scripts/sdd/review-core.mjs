@@ -165,8 +165,9 @@ function validateDecision(record, where) {
 function validateWaiver(record, where) {
   onlyFields(record, ['schema', 'sequence', 'createdAt', 'stage', 'kind', 'coversScope', 'headCommit', 'gdev', 'humanApproved', 'reason'], where);
   check(record.headCommit === undefined || /^[0-9a-f]{7,64}$/.test(record.headCommit), `${where}: headCommit inválido`);
-  check(new RegExp(`^(?:${stagePattern}|risk)$`).test(record.stage ?? ''), `${where}: stage inválido`);
-  check(['missing', 'stale', 'risk-reduction'].includes(record.kind), `${where}: kind deve ser missing, stale ou risk-reduction`);
+  check(new RegExp(`^(?:${stagePattern}|risk|all)$`).test(record.stage ?? ''), `${where}: stage inválido`);
+  check(['missing', 'stale', 'risk-reduction', 'bypass'].includes(record.kind), `${where}: kind deve ser missing, stale, risk-reduction ou bypass`);
+  check((record.stage === 'all') === (record.kind === 'bypass'), `${where}: a etapa all e o kind bypass só valem juntos`);
   check(isText(record.coversScope), `${where}: coversScope obrigatório`);
   validateHuman(record, where);
   check(isText(record.reason), `${where}: reason obrigatório`);
@@ -202,7 +203,7 @@ export function loadRecords(directory) {
       else check(record.schema === `sdd-review/${parsed.kind}@1`, `${name}: tipo diverge do nome`);
       records.push(record);
     } catch (error) {
-      errors.push(error.message);
+      errors.push(error.message.includes(name) ? error.message : `${name}: ${error.message}`);
     }
   }
   records.sort((a, b) => a.sequence - b.sequence);
@@ -303,6 +304,24 @@ export function evaluateStages({ records, risk, current, until, errors = [] }) {
   return { stages, blocking, warnings, escalate };
 }
 
+// The gdev bypass of every /sdd-review rule, for one PR. A record the base branch already
+// has belongs to a merged PR, so it does not carry over to the next PR of the same spec.
+export const activeBypass = (records, atBase) => records
+  .filter(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'all' && !atBase(recordFileName(record))).at(-1);
+// Nothing blocks, but what the bypass let through stays visible as warnings.
+export function withBypass(result, bypass) {
+  if (!bypass || result.exempt) return result;
+  return {
+    ...result,
+    bypass: { sequence: bypass.sequence, gdev: bypass.gdev, reason: bypass.reason },
+    warnings: [
+      `revisão dispensada por ${bypass.gdev} em ${bypass.createdAt} (registro ${pad(bypass.sequence)}): ${bypass.reason}`,
+      ...result.blocking.map(item => `dispensado: ${item}`), ...result.warnings,
+    ],
+    blocking: [], escalate: [],
+  };
+}
+
 // Rounds count from the last gdev decision or waiver for the stage. The cost valve only
 // applies while the stage still has open blocking findings.
 function roundState(records, stage, derived = deriveFindings(records)) {
@@ -328,9 +347,10 @@ export const recordFileName = record => record.schema === 'sdd-review/round@1'
   : `${pad(record.sequence)}-${record.schema === 'sdd-review/decision@1' ? 'decision' : 'waiver'}.json`;
 
 // Records are immutable: the sequence is taken at write time and the file is never overwritten.
-export function writeRecord(directory, build) {
+// Only a bypass is written next to an invalid record: it is the way out of that state too.
+export function writeRecord(directory, build, { allowInvalid = false } = {}) {
   const { records, errors } = loadRecords(directory);
-  if (errors.length) throw new Error(`Corrija os registros de revisão antes de gravar:\n- ${errors.join('\n- ')}`);
+  if (errors.length && !allowInvalid) throw new Error(`Corrija os registros de revisão antes de gravar:\n- ${errors.join('\n- ')}`);
   const sequence = nextSequence(existsSync(directory) ? readdirSync(directory) : []);
   const record = validateRecord(build({ records, sequence }), 'novo registro');
   mkdirSync(directory, { recursive: true });

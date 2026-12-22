@@ -158,6 +158,15 @@ não está aberto recusam a gravação inteira.
 - Grava a dispensa da redução de risco, com `coversScope` `inicial->atual`
   calculado pelo script. Recusa se o risco não foi reduzido.
 
+### `review-decide.mjs --waive all --reason TEXTO --gdev LOGIN --human-approved`
+
+- Bypass: dispensa todas as regras do `/sdd-review` no PR da branch (REQ-047), inclusive
+  para código enviado depois. Não aceita `--kind` nem `--pr`.
+- Vale depois do commit e push do registro. `review-check` e `sdd-pr-check` passam, com
+  quem dispensou, o motivo e cada item dispensado como aviso.
+- O registro que já está em `develop` é de um PR anterior e não vale para o seguinte.
+- É a única gravação aceita quando há registro inválido na pasta.
+
 ### `review-check.mjs [--stage plan|tasks|implement|pr] [--json]`
 
 - `--stage` indica o ponto do fluxo que vai começar e verifica as etapas

@@ -97,8 +97,8 @@ Regras:
 | Campo | Notas |
 |---|---|
 | `schema` | `"sdd-review/waiver@1"` |
-| `stage` | etapa dispensada, ou `risk` para redução de risco |
-| `kind` | `missing` \| `stale` \| `risk-reduction` (com `coversScope` `inicial->atual`, por exemplo `high->low`) |
+| `stage` | etapa dispensada, `risk` para redução de risco ou `all` para o bypass |
+| `kind` | `missing` \| `stale` \| `bypass` (só com `stage` `all` e `coversScope` `all`; vale para o PR inteiro enquanto o registro não estiver na base) \| `risk-reduction` (com `coversScope` `inicial->atual`, por exemplo `high->low`) |
 | `coversScope` | o hash ou commit que a dispensa cobre. Uma mudança posterior volta a exigir revisão |
 | `headCommit` | opcional; na dispensa de `branch`, o HEAD em que o gdev a deu (o check remoto só a aceita se existir) |
 | `gdev`, `humanApproved`, `reason` | obrigatórios |

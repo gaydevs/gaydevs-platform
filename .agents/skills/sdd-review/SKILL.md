@@ -104,6 +104,8 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
   a decisão. `accepted-risk` é sempre decisão de gdev.
 - Decisão ou dispensa de gdev (`--gdev LOGIN --human-approved`, `--waive ...`) só com instrução humana explícita e o
   login informado por ela.
+- `--waive all` é o bypass: dispensa todas as revisões do PR de uma vez. Nunca o use nem o proponha para fugir de um
+  achado; só registre quando um gdev pedir.
 - **O que bloqueia.** Só achado `high`, `medium` ou de segurança aberto. Achado `low` é informativo: fica registrado e
   aparece no resumo, mas não bloqueia nem conta para o teto. A etapa termina quando não resta achado bloqueante
   aberto; continue o ciclo sozinho, sem pedir ninguém, até lá.

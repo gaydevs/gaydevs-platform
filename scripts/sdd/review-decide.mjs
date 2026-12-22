@@ -1,7 +1,8 @@
 // Records decisions on /sdd-review findings and gdev waivers of reviews.
 // The agent may dismiss low and medium findings outside security. High or security
 // findings, accepted risk and waivers are gdev decisions, recorded only with
-// --gdev LOGIN --human-approved given on explicit human instruction.
+// --gdev LOGIN --human-approved given on explicit human instruction. --waive all is the
+// bypass: it lifts every /sdd-review rule for the current PR.
 import path from 'node:path';
 import { main } from './core.mjs';
 import { currentPullRequestScope } from './review-github.mjs';
@@ -20,7 +21,7 @@ function parseArguments(args) {
     if (!value || value.startsWith('--')) throw new Error(`Informe um valor para ${flag}.`);
     options[flag] = value;
   }
-  if (Boolean(options['--fingerprint']) === Boolean(options['--waive'])) throw new Error('Use --fingerprint FP[,FP] --outcome ... ou --waive ETAPA --kind ....');
+  if (Boolean(options['--fingerprint']) === Boolean(options['--waive'])) throw new Error('Use --fingerprint FP[,FP] --outcome ... ou --waive ETAPA --kind ... ou --waive all.');
   if (!options['--reason']?.trim()) throw new Error('A justificativa (--reason) é obrigatória.');
   if (options.humanApproved && !options['--gdev']) throw new Error('--human-approved exige --gdev LOGIN.');
   if (options['--gdev'] && !options.humanApproved) throw new Error('Decisão de gdev exige --human-approved, dado só por instrução humana explícita.');
@@ -53,6 +54,13 @@ function waive(options, target, records) {
   if (!options['--gdev']) throw new Error('Dispensa de revisão é decisão de gdev: use --gdev LOGIN --human-approved.');
   const stage = options['--waive'];
   const kind = options['--kind'];
+  if (stage === 'all') {
+    if (kind || options['--pr']) throw new Error('--waive all dispensa todas as revisões do PR desta branch: não use --kind nem --pr.');
+    return {
+      schema: 'sdd-review/waiver@1', createdAt: new Date().toISOString(), stage, kind: 'bypass', coversScope: 'all',
+      gdev: options['--gdev'], humanApproved: true, reason: options['--reason'].trim(),
+    };
+  }
   let coversScope;
   if (stage === 'risk') {
     if (kind !== 'risk-reduction') throw new Error('A etapa risk só aceita --kind risk-reduction.');
@@ -60,7 +68,7 @@ function waive(options, target, records) {
     if (!riskReduced(initial, target.risk)) throw new Error(`O risco não foi reduzido na branch (inicial ${initial}, atual ${target.risk}).`);
     coversScope = `${initial}->${target.risk}`;
   } else {
-    if (!['spec', 'plan', 'tasks', 'branch', 'pr'].includes(stage)) throw new Error(`Dispensa disponível para spec, plan, tasks, branch, pr e risk, não para ${stage}.`);
+    if (!['spec', 'plan', 'tasks', 'branch', 'pr'].includes(stage)) throw new Error(`Dispensa disponível para spec, plan, tasks, branch, pr, risk e all (todas), não para ${stage}.`);
     if (stage === 'pr' && !options['--pr']) throw new Error('A dispensa de pr precisa do número do PR: --pr N.');
     if (stage !== 'pr' && options['--pr']) throw new Error('--pr só vale com --waive pr.');
     if (!['missing', 'stale'].includes(kind)) throw new Error('--kind deve ser missing ou stale (risk-reduction é só para --waive risk).');
@@ -87,6 +95,7 @@ main(() => {
   const target = reviewTarget();
   const { records } = loadRecords(target.reviews);
   const body = options['--waive'] ? waive(options, target, records) : decide(options, target, records);
-  const { name } = writeRecord(target.reviews, ({ sequence }) => ({ ...body, sequence }));
+  const { name } = writeRecord(target.reviews, ({ sequence }) => ({ ...body, sequence }), { allowInvalid: body.kind === 'bypass' });
   console.log(`Registro gravado: ${repoPath(path.join(target.reviews, name))}`);
+  if (body.kind === 'bypass') console.log('Faça commit e push do registro: ele dispensa todo o /sdd-review neste PR. A aprovação de outro gdev e os outros checks continuam valendo.');
 });

@@ -2,7 +2,7 @@
 // through the API (the check runs from the base checkout), and everything read is
 // untrusted data, validated before it counts.
 import { compareCommits, parsePrContract, specMarker, specRisk } from './core.mjs';
-import { deriveFindings, documentHash, evaluateStages, isBlocking, parseRecordName, riskReduced, validateRecord } from './review-core.mjs';
+import { activeBypass, deriveFindings, documentHash, evaluateStages, isBlocking, parseRecordName, riskReduced, validateRecord, withBypass } from './review-core.mjs';
 import { fileAt, isPublished, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles, readSummaries } from './review-github.mjs';
 
 const documents = ['spec', 'plan', 'tasks'];
@@ -150,6 +150,25 @@ export function remoteReviewCheck(pr, number, specId) {
     }
     return { exempt: true, spec: specId };
   }
+  const registry = readRecords(directory, headSha);
+  const result = evaluateSpec({ pr, number, specId, files, directory, registry });
+  return withBypass(result, activeBypass(registry.records, bypassAtBase(pr, specId)));
+}
+
+// Tells whether the base already has a review record of this name, for this spec ID.
+function bypassAtBase(pr, specId) {
+  let names;
+  return name => {
+    if (!names) {
+      const atBase = listDirectory('specs', pr.base.sha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`));
+      names = new Set(atBase ? listDirectory(`specs/${atBase.name}/reviews`, pr.base.sha).map(entry => entry.name) : []);
+    }
+    return names.has(name);
+  };
+}
+
+function evaluateSpec({ pr, number, specId, files, directory, registry: { records, errors } }) {
+  const headSha = pr.head.sha;
   const specPath = `${directory}/spec.md`;
   const specText = fileAt(specPath, headSha);
   const commits = prCommits(number);
@@ -162,7 +181,6 @@ export function remoteReviewCheck(pr, number, specId) {
   try { risk = specRisk(specText) ?? 'high'; } catch {
     return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: ['spec: a linha Risk: do spec.md é inválida (use Low, Medium ou High)'] };
   }
-  const { records, errors } = readRecords(directory, headSha);
   const current = {};
   for (const artifact of documents) {
     const text = fileAt(`${directory}/${artifact}.md`, headSha);

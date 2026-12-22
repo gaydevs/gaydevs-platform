@@ -198,6 +198,11 @@ apenas branch e PR.
   terminou (o resumo dela está no PR) e que nenhum achado bloqueante existe só num
   resumo, sem registro. Por isso, rode o `review-pr.mjs` antes de
   enviar o commit do registro. Specs sem a marcação e PRs sem spec ficam isentos.
+- Um gdev pode dispensar todas as revisões do PR de uma vez (bypass), com motivo:
+  `node scripts/sdd/review-decide.mjs --waive all --reason "MOTIVO" --gdev LOGIN --human-approved`,
+  seguido de commit e push do registro. O check passa e mostra o que foi dispensado.
+  Vale até o merge do PR, inclusive para código novo; testes, lint e a aprovação de
+  outro gdev continuam obrigatórios. O agente só registra quando um gdev pede.
 - A revisão não aprova, não faz merge e não substitui a revisão de outro gdev.
 
 Com Project indisponível, `--without-project` permite iniciar com aviso explícito

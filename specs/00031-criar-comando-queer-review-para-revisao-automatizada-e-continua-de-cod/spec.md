@@ -385,6 +385,14 @@ Cada achado tem, no mínimo:
   do PR vencida.
 - REQ-023: Uma revisão faltante ou vencida só pode ser dispensada por decisão de
   gdev, registrada com justificativa.
+- REQ-047: Um gdev deve poder dispensar todas as regras do `/sdd-review` num só comando,
+  com justificativa (bypass). Ele vale para o PR inteiro, inclusive para o código enviado
+  depois, e libera revisão faltante ou vencida, achado aberto, publicação incompleta,
+  registro inválido, redução de risco e marcação removida. O check passa e mostra quem
+  dispensou, por quê e cada item dispensado. O bypass não vale para outro PR: um registro
+  que a base já tem é ignorado. Ele não dispensa a aprovação de outro gdev nem os outros
+  checks, e o agente nunca o usa por conta própria. Limite: com a pasta da spec apagada
+  não há onde ler o registro, e ela precisa ser restaurada.
 - REQ-024: O check de CI deve falhar com revisão exigida faltante e sem dispensa
   (exceto revisões de task, que só geram aviso), com revisão do PR vencida ou com
   achado bloqueante (alto, médio ou de segurança) aberto, sem decisão de gdev nem
@@ -434,9 +442,8 @@ Cada achado tem, no mínimo:
   mas nunca escondem um achado do executor. Uma rodada `--pr` versionada recusa um checkout atrás do head do PR (sem os
   registros que o head já tem), para não repetir uma sequência.
 - REQ-045: A remoção da linha `SDD review: v1` de uma spec que já a tinha não isenta
-  a spec: o check de CI bloqueia, e o bloqueio só sai restaurando a linha (a decisão
-  de aceitar a spec sem a marcação é de um gdev, no PR, e não há dispensa registrada
-  para isso). Um PR que apaga a pasta inteira da spec marcada também não a isenta:
+  a spec: o check de CI bloqueia, e o bloqueio só sai restaurando a linha ou com o
+  bypass de um gdev (REQ-047). Um PR que apaga a pasta inteira da spec marcada também não a isenta:
   o check lê a marcação que ela tinha no base. O `review-check` local
   também deve comparar a presença da marcação com a do primeiro commit da branch
   que a tinha.
@@ -551,6 +558,9 @@ Cada achado tem, no mínimo:
   então ele falha até um gdev decidir.
 - Dado uma revisão do PR vencida por um commit que só corrige texto, quando um
   gdev registra a dispensa com justificativa, então o check de contrato SDD passa.
+- Dado um PR com revisões faltando e achado alto aberto, quando um gdev registra o
+  bypass com justificativa, então o check de contrato SDD passa e lista o que foi
+  dispensado; num PR seguinte da mesma spec, esse bypass não vale.
 - Dado a implantação concluída, quando a proteção de `develop` é relida via gh,
   então o check de contrato SDD aparece entre os checks obrigatórios.
 - Dado um achado de severidade baixa recusado pelo agente no PR, quando ele
@@ -652,22 +662,18 @@ Emenda de 2026-12-21 (critério de parada: bloqueiam alto, médio e segurança; 
 informativo; válvula de 10 rodadas), confirmada por `luvittor` em sessão de trabalho
 com agente e registrada na Issue #31:
 https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7923462072.
-Os ajustes de texto do REQ-024, do `--pr` em outra máquina e do risco fora de branch SDD,
-e a inclusão do `review-run.mjs` (script que monta `raw/` e `verified.json` a partir de
-`meta.json` e grava a rodada), estão no corpo desta spec como **proposta**, **pendente de
-gdev** (T051): valem como descrição do que foi implementado, mas só passam a ser parte
-da spec aprovada quando um gdev os confirmar. Se um gdev recusar algum, o trecho e o
-código correspondente são revistos antes do merge.
+Também entraram no corpo depois da aprovação de 2026-12-19, na implementação e nas
+rodadas de revisão da própria spec, e foram confirmados por `luvittor` em 2026-12-22, na
+decisão 7 do T051 abaixo:
 
-Também entraram no corpo depois da aprovação de 2026-12-19, por rodadas de revisão da
-própria spec, e são **proposta pendente de gdev** (T051), com a mesma regra acima: o
-REQ-039 (comportamento fora de branch SDD), o REQ-040 (sem segredo nem dado pessoal
-nos registros), o REQ-041 e o REQ-042 (item do resumo e leitura do CI), o REQ-043
-(rodada inválida não é gravada), o REQ-044 e o REQ-045 abaixo e os esclarecimentos de
-fallback do `--pr`,
-de `--staged` numa branch SDD, da base da primeira revisão de task e do bloqueio de
-etapa. Eles descrevem o comportamento já implantado ou fixam uma regra que a
-revisão apontou como lacuna; nada disso foi confirmado por um gdev.
+- os ajustes de texto do REQ-024, do `--pr` em outra máquina e do risco fora de branch SDD;
+- o `review-run.mjs`, script que monta `raw/` e `verified.json` a partir de `meta.json` e
+  grava a rodada;
+- o REQ-039 (comportamento fora de branch SDD), o REQ-040 (sem segredo nem dado pessoal
+  nos registros), o REQ-041 e o REQ-042 (item do resumo e leitura do CI), o REQ-043
+  (rodada inválida não é gravada), o REQ-044 e o REQ-045;
+- os esclarecimentos de fallback do `--pr`, de `--staged` numa branch SDD, da base da
+  primeira revisão de task e do bloqueio de etapa.
 
 Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
 
@@ -693,6 +699,11 @@ Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
   pode fazer o merge em `develop` depois da aprovação de outro gdev, mas não aprova PR.
   Intenção para o futuro, fora desta Issue: a IA também aprovar, obedecendo a todos os
   gates. Aprovar spec e plan juntos em High muda o item 7 e fica para outra Issue.
+- 2026-12-22, bloco final (decisão 7): confirmados os itens listados acima e as decisões
+  das Fases 4 e 5 em `tasks.md`, com uma mudança pedida pelo gdev: o bypass do REQ-047,
+  válido para o PR inteiro. Alternativa recusada: bypass só para o código daquele
+  momento, que exigiria outro a cada push. Custo aceito: código enviado depois do bypass
+  entra sem a revisão da IA.
 
 ## Aprovação humana
 

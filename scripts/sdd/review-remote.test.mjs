@@ -122,6 +122,41 @@ test('pr-check: remover a marcação do spec.md não isenta a spec', t => {
   assert.match(failed(s.cli('pr-check', [101])), /a marcação SDD review: v1 foi removida/);
 });
 
+test('pr-check: o bypass de um gdev libera tudo e deixa à vista o que foi dispensado', t => {
+  const s = setup(t);
+  const records = fresh();
+  delete records['003-tasks-r1.json'];
+  records['005-pr-r1.json'].findings = [finding()];
+  records['006-waiver.json'] = waiver(6, 'all', 'bypass', 'all');
+  publish(s, { records, summary: false });
+  const output = ok(s.cli('pr-check', [101]));
+  assert.match(output, /Aviso: revisão dispensada por luvittor/);
+  assert.match(output, /Aviso: dispensado: tasks: revisão faltante/);
+  assert.match(output, /Aviso: dispensado: achado aberto a{20}/);
+  assert.match(output, /Aviso: dispensado: pr: a publicação da rodada 005/);
+  assert.match(output, /\/sdd-review dispensado por luvittor neste PR/);
+  assert.doesNotMatch(output, /em dia/);
+});
+
+test('pr-check: o bypass libera a marcação removida', t => {
+  const s = setup(t);
+  publish(s, { records: { '001-waiver.json': waiver(1, 'all', 'bypass', 'all') }, spec: specText({ marker: false }), commits: [{ sha: 'c1', spec: specText() }] });
+  assert.match(ok(s.cli('pr-check', [101])), /dispensado: spec: a marcação[\s\S]*dispensado por luvittor/);
+});
+
+test('pr-check: o bypass que já está na base é de outro PR e não vale', t => {
+  const s = setup(t);
+  const bypass = waiver(1, 'all', 'bypass', 'all');
+  publish(s, { records: { '001-waiver.json': bypass }, base: { 'spec.md': specText(), 'reviews/001-waiver.json': JSON.stringify(bypass) } });
+  assert.match(failed(s.cli('pr-check', [101])), /spec: revisão faltante/);
+});
+
+test('pr-check: bypass sem aprovação humana é registro inválido', t => {
+  const s = setup(t);
+  publish(s, { records: { ...fresh(), '006-waiver.json': { ...waiver(6, 'all', 'bypass', 'all'), humanApproved: false } } });
+  assert.match(failed(s.cli('pr-check', [101])), /humanApproved deve ser true/);
+});
+
 test('pr-check: spec que nunca foi marcada é isenta', t => {
   const s = setup(t, { marker: false });
   publish(s, { records: {}, spec: specText({ marker: false }) });

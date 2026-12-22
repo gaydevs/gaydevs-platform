@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config, currentSddBranch, git, localSpecDirectory, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
-import { branchDiffHash, documentHash, documentsPathspec, reviewsPathspec, textHash } from './review-core.mjs';
+import { activeBypass, branchDiffHash, documentHash, documentsPathspec, reviewsPathspec, textHash } from './review-core.mjs';
 
 export const baseRef = () => `origin/${config.baseBranch}`;
 export const repoPath = file => path.relative(root, file).replaceAll('\\', '/');
@@ -81,6 +81,11 @@ export function currentScopes(target) {
   current.branch = branchDiffHash(git, baseRef());
   return current;
 }
+
+// The bypass in force for the PR of this branch, if a gdev recorded one.
+export const branchBypass = (target, records) => activeBypass(records, name => {
+  try { git('cat-file', '-e', `${baseRef()}:${target.relativeDirectory}/reviews/${name}`); return true; } catch { return false; }
+});
 
 export const headCommit = () => git('rev-parse', 'HEAD');
 

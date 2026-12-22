@@ -92,6 +92,12 @@ const waiver = (sequence, changes = {}) => ({
   coversScope: 'hash-plan', gdev: 'luvittor', humanApproved: true, reason: 'Plan trivial.', ...changes,
 });
 
+test('waiver: a etapa all e o kind bypass só valem juntos', () => {
+  assert.doesNotThrow(() => validateRecord(waiver(1, { stage: 'all', kind: 'bypass', coversScope: 'all' })));
+  assert.throws(() => validateRecord(waiver(1, { stage: 'all' })), /só valem juntos/);
+  assert.throws(() => validateRecord(waiver(1, { kind: 'bypass' })), /só valem juntos/);
+});
+
 test('registros válidos passam na validação', () => {
   assert.doesNotThrow(() => validateRecord(round(1, 'spec', 1, { findings: [goodFinding()] })));
   assert.doesNotThrow(() => validateRecord(decision(2)));

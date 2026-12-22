@@ -133,3 +133,39 @@ test('review-decide --waive branch: grava o headCommit e recusa alterações sem
   const waiver = s.reviewJson('001-waiver.json');
   assert.equal(waiver.headCommit, s.git('rev-parse', 'HEAD').trim());
 });
+
+test('review-decide --waive all: só gdev, e libera etapas, achados, registro inválido e marcação removida', t => {
+  const s = withFindings(t, [high]);
+  const agent = s.decide(['--waive', 'all', '--reason', 'Correção urgente.']);
+  assert.equal(agent.status, 1);
+  assert.match(agent.stderr, /gdev/);
+  const gdev = ['--reason', 'Correção urgente.', '--gdev', 'luvittor', '--human-approved'];
+  const withKind = s.decide(['--waive', 'all', '--kind', 'missing', ...gdev]);
+  assert.equal(withKind.status, 1);
+  assert.match(withKind.stderr, /não use --kind/);
+  s.write(`${dir}/reviews/002-spec-r2.json`, '{ não é json');
+  s.write(`${dir}/spec.md`, specText({ marker: false }));
+  assert.equal(s.report().status, 2);
+  const result = s.decide(['--waive', 'all', ...gdev]);
+  assert.equal(result.status, 0, result.stderr);
+  const record = s.reviewJson('003-waiver.json');
+  assert.deepEqual([record.stage, record.kind, record.gdev, record.reason], ['all', 'bypass', 'luvittor', 'Correção urgente.']);
+  assert.match(s.report().warnings.join('\n'), /dispensada por luvittor[\s\S]*dispensado: spec: a marcação/);
+  s.write(`${dir}/spec.md`, specText());
+  const report = s.report();
+  assert.equal(report.status, 0);
+  assert.deepEqual(report.blocking, []);
+  assert.match(report.warnings.join('\n'), /dispensado: 002-spec-r2\.json[\s\S]*dispensado: plan: revisão faltante[\s\S]*dispensado: achado aberto/);
+});
+
+test('review-decide --waive all: vale para código enviado depois, mas não depois do merge em develop', t => {
+  const s = setup(t);
+  assert.equal(s.cli('review-decide', ['--waive', 'all', '--reason', 'Urgente.', '--gdev', 'luvittor', '--human-approved']).status, 0);
+  s.write('src/later.mjs', 'export const later = 1;\n');
+  s.commit('later code', 'src/later.mjs', dir);
+  assert.equal(s.report().status, 0);
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  const next = s.report();
+  assert.equal(next.status, 2);
+  assert.match(next.blocking.join('\n'), /spec: revisão faltante/);
+});

@@ -74,7 +74,7 @@ Não interpretar falha de rede como credencial inválida sem verificar a causa.
   `review-pr.mjs`. `review-check.mjs --stage plan|tasks|implement|pr` mostra o que
   falta; `pr-create.mjs` e `pr-check.mjs` bloqueiam sem as revisões. O agente pode
   recusar achados baixos/médios com `review-decide.mjs`; achados altos ou de
-  segurança, `accepted-risk`, redução de risco e dispensa (`--waive`) só com um
+  segurança, `accepted-risk`, redução de risco, dispensa (`--waive ETAPA`) e bypass de tudo no PR (`--waive all`) só com um
   gdev (`--gdev` e `--human-approved`, nunca registrados em nome dele). A revisão
   não aprova, não faz merge e não substitui os gates humanos: o merge é um passo do
   agente ou do gdev, fora do comando.

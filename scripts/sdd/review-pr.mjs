@@ -186,7 +186,7 @@ main(() => {
     ...(kept.length ? ['### Fora do diff do PR (sem thread)', ...kept.flatMap(finding => [`- \`${finding.fingerprint}\` **${sentence(finding)}** — ${safe(finding.title)} (${where(finding.location)})`, `  ${findingMarker(finding.fingerprint)} ${dataMarker(finding)}`]), ''] : []),
     '### Decisões de gdev e dispensas',
     ...(gdev.length ? gdev.map(record => record.schema === 'sdd-review/waiver@1'
-      ? `- ${pad(record.sequence)} dispensa de \`${record.stage}\` (${record.kind}) por ${safe(record.gdev)}: ${safe(record.reason)}`
+      ? `- ${pad(record.sequence)} dispensa de ${record.stage === 'all' ? '**todas as revisões**' : `\`${record.stage}\``} (${record.kind}) por ${safe(record.gdev)}: ${safe(record.reason)}`
       : `- ${pad(record.sequence)} \`${record.outcome}\` por ${safe(record.gdev)} em ${record.fingerprints.map(id => `\`${id}\``).join(', ')}: ${safe(record.reason)}`) : ['Nenhuma.']),
     '',
     '_Este comentário é editado a cada rodada. O `/sdd-review` nunca aprova, pede mudanças, faz merge nem fecha o PR._',
