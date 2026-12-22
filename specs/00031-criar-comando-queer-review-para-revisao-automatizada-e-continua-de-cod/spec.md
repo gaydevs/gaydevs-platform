@@ -736,6 +736,10 @@ Ajustes feitos pelo agente depois da rodada 8, para corrigir achados dela, e con
 - a redução de risco comparada com o maior valor da base e da branch (REQ-031), que antes
   era comparada com o do início;
 - o achado que reaparece mais grave é reaberto (REQ-014);
+- confirmados por `luvittor` em sessão de trabalho com agente, também em 2026-12-22, depois do
+  comentário: o achado que uma revisão de task chamou de pré-existente e a própria branch
+  introduziu é reaberto, e, quando dois revisores citam o mesmo trecho com severidades
+  diferentes, fica a maior (REQ-014);
 - no REQ-047, os limites do bypass: vale antes do PR e para a branch até o merge, e não
   resolve as conversas do PR.
 
