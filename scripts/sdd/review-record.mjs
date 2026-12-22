@@ -97,7 +97,9 @@ main(() => {
       fingerprint: id, reviewer: item.reviewer, severity: item.severity, category: item.category, title: item.title,
       location: { ...item.location, path: file }, quote: item.quote, evidence: item.evidence, suggestion: item.suggestion,
       // A passage the change touched is never pre-existing.
-      preExisting: item.preExisting && !touchedByChange(added, file, item.quote),
+      // In a document round the whole document is the change, and there is no diff to check
+      // the claim against: nothing is pre-existing there.
+      preExisting: item.preExisting && !documentModes.includes(manifest.mode) && !touchedByChange(added, file, item.quote),
     });
   }
   // Findings posted by earlier, unversioned PR rounds: the registry takes them over if
@@ -110,7 +112,7 @@ main(() => {
       seen.add(item.fingerprint);
       findings.push({ fingerprint: item.fingerprint, reviewer: item.reviewer, severity: item.severity, category: item.category, title: item.title,
         location: item.location, quote: item.quote, evidence: item.evidence, suggestion: item.suggestion,
-        preExisting: item.preExisting && !touchedByChange(added, item.location.path, item.quote), prComment: item.prComment });
+        preExisting: item.preExisting && !documentModes.includes(manifest.mode) && !touchedByChange(added, item.location.path, item.quote), prComment: item.prComment });
     }
   }
   for (const { fingerprint: id } of verified.verifications) {

@@ -51,7 +51,7 @@ const safe = text => withoutLinks(stripMarkers(text))
   .replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b')
   .replace(/[ \t]+/g, ' ').trim();
 const pad = sequence => String(sequence).padStart(3, '0');
-const sentence = finding => `${finding.severity}/${finding.category} · ${isBlocking(finding) ? 'bloqueante' : 'informativo'}`;
+const sentence = finding => `${finding.severity}/${finding.category} · ${finding.preExisting ? 'informativo (pré-existente)' : isBlocking(finding) ? 'bloqueante' : 'informativo'}`;
 
 function findingBody(finding) {
   return [

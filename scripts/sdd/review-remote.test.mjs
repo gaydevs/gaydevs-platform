@@ -232,8 +232,18 @@ test('pr-check: avisa quando o PR altera código e não há revisão de task', t
 test('review-context --pr: o risco vem da spec no head do PR, não do checkout', t => {
   const s = setup(t, { risk: 'High' });
   publish(s, { records: fresh(specText({ risk: 'Medium' })), spec: specText({ risk: 'Medium' }) });
+  s.change(state => { state.pulls[101].head.ref = 'outra/branch'; state.pulls[101].body = 'Spec: 00027\nRefs #27'; });
   const manifest = s.json('review-context', ['--pr', '101']);
   assert.equal(manifest.risk, 'medium');
+});
+
+test('review-context --pr na branch do PR com o checkout atrás do head recusa a rodada versionada', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  s.change(state => { state.pulls[101].body = 'Spec: 00027\nRefs #27'; });
+  const result = s.cli('review-context', ['--pr', '101']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /checkout está atrás do head do PR: faltam os registros 001, 002, 003, 004, 005/);
 });
 
 test('review-context --pr fora da branch: achado recusado antes do PR vem do registro no head e não é repostado', t => {

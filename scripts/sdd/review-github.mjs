@@ -148,7 +148,7 @@ export function patchHash(files, headSha) {
   };
   const own = files.filter(file => !isReviewRecord(file.filename))
     .map(file => ({ file: file.filename, from: file.previous_filename ?? null, status: file.status, patch: patchOf(file) }))
-    .sort((a, b) => a.file.localeCompare(b.file));
+    .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   return textHash(JSON.stringify(own));
 }
 // Lines of the new side that the PR diff shows, which are the only ones GitHub lets a
@@ -181,19 +181,22 @@ export function place(finding, files) {
 // ---- what the PR already says ----------------------------------------------------
 // Finding comments, their threads and the single summary, from trusted authors only.
 export function readMarked(number) {
+  // A marker counts only when the person running the command wrote the comment: a trusted
+  // association also covers any member of the organization, and a marker copied into a
+  // member's comment would make a real finding look as already posted.
+  const me = authenticatedLogin();
   const threads = reviewThreads(number);
   const byComment = new Map(threads.flatMap(thread => thread.comments.nodes[0] ? [[thread.comments.nodes[0].databaseId, thread]] : []));
   const found = new Map();
   for (const comment of reviewComments(number)) {
-    if (!isTrusted(comment) || comment.in_reply_to_id) continue;
+    if (!isTrusted(comment) || comment.user?.login !== me || comment.in_reply_to_id) continue;
     for (const { fingerprint: id, finding } of parseMarkers(comment.body).findings) {
       if (found.has(id)) continue;
       const thread = byComment.get(comment.id);
       found.set(id, { fingerprint: id, kind: comment.subject_type === 'file' || comment.line == null ? 'file' : 'line', url: comment.html_url, thread: thread?.id ?? null, resolved: thread?.isResolved === true, finding });
     }
   }
-  const me = authenticatedLogin();
-  const summaries = issueComments(number).filter(comment => isTrusted(comment) && me && comment.user?.login === me && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
+  const summaries = issueComments(number).filter(comment => isTrusted(comment) && comment.user?.login === me && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
   const summary = summaries[0] ? { id: summaries[0].id, body: summaries[0].body, ...parseMarkers(summaries[0].body).summary } : null;
   if (summary) {
     for (const { fingerprint: id, finding } of parseMarkers(summary.body).findings) {

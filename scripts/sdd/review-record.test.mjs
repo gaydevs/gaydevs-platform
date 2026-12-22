@@ -252,3 +252,25 @@ test('review-record não sobrescreve nem reaproveita números de registros exist
   assert.equal(s.round('--spec').result.status, 0);
   assert.deepEqual(s.reviews(), ['001-spec-r1.json', '002-spec-r2.json']);
 });
+
+test('review-record recusa --branch quando um commit chega depois do contexto', t => {
+  const s = setup(t);
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('app', 'src/app.mjs');
+  const manifest = s.json('review-context', ['--branch']);
+  s.fill(manifest);
+  s.write('src/more.mjs', 'export const more = 2;\n');
+  s.commit('more', 'src/more.mjs');
+  const result = s.cli('review-record', ['--run', manifest.runDir]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /mudou depois do contexto/);
+  assert.deepEqual(s.reviews(), []);
+});
+
+test('review-record: em rodada de documento o preExisting declarado pelo revisor não vale', t => {
+  const s = setup(t);
+  const { result } = s.round('--spec', { findings: [proposal('spec-fidelity', { severity: 'high', title: 'Escopo diverge', quote: 'Issue: https://example.invalid/27', preExisting: true })] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(s.reviewJson('001-spec-r1.json').findings[0].preExisting, false);
+  assert.equal(s.report(['--stage', 'plan']).status, 2, 'o achado alto continua bloqueando');
+});

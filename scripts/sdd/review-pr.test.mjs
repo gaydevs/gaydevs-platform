@@ -378,7 +378,7 @@ test('review-pr: sem os prompts em develop a rodada usa os da branch e o resumo 
   assert.match(comments(s)[0].body, /bootstrap:\*\* os prompts dos revisores ainda não existem em `develop`/);
 });
 
-test('review-pr: marcador de achado de não-membro, ou numa resposta, não conta como já comentado', t => {
+test('review-pr: marcador de achado de não-membro, de outro membro ou numa resposta não conta como já comentado', t => {
   const probe = setup(t);
   probe.pull({ contents });
   publish(probe, { findings: [code('bugs')] });
@@ -388,7 +388,8 @@ test('review-pr: marcador de achado de não-membro, ou numa resposta, não conta
   s.change(state => {
     (state.reviewComments ||= {})[101] = [
       { id: 700, user: { login: 'estranho' }, author_association: 'NONE', path: 'src/app.mjs', line: 2, body: `ok <!-- sdd-review:finding ${id} -->` },
-      { id: 701, user: { login: 'membro' }, author_association: 'MEMBER', in_reply_to_id: 999, path: 'src/app.mjs', line: 2, body: `<!-- sdd-review:finding ${id} -->` },
+      { id: 701, user: { login: 'sandbox-bot' }, author_association: 'MEMBER', in_reply_to_id: 999, path: 'src/app.mjs', line: 2, body: `<!-- sdd-review:finding ${id} -->` },
+      { id: 702, user: { login: 'outro-membro' }, author_association: 'MEMBER', path: 'src/app.mjs', line: 2, body: `<!-- sdd-review:finding ${id} -->` },
     ];
   });
   publish(s, { findings: [code('bugs')] });
@@ -448,4 +449,18 @@ test('review-pr: falha ao ler o usuário autenticado interrompe, sem tratar como
   const result = s.cli('review-context', ['--pr', '101']);
   assert.notEqual(result.status, 0);
   assert.doesNotMatch(result.stdout, /runDir/);
+});
+
+test('review-pr: o hash do PR conta spec, plan e tasks pelo documento: caixa marcada não muda, texto novo muda', t => {
+  const s = setup(t);
+  const tasksFile = text => ({ filename: `${dir}/tasks.md`, status: 'added', patch: `@@ -0,0 +1 @@\n+${text.split('\n')[2]}` });
+  const hashFor = text => {
+    s.pull({ contents: { ...contents, [`${dir}/tasks.md`]: text }, files: [appFile, tasksFile(text)] });
+    return s.json('review-context', ['--pr', '101']).scope.patchHash;
+  };
+  const open = '# Tasks\n\n- [ ] T001 Criar o app.\n';
+  const done = '# Tasks\n\n- [x] T001 Criar o app.\n';
+  const changed = '# Tasks\n\n- [ ] T001 Criar o app e o teste.\n';
+  assert.equal(hashFor(done), hashFor(open), 'marcar a caixa não deixa a revisão do PR vencida');
+  assert.notEqual(hashFor(changed), hashFor(open), 'texto novo muda o escopo');
 });

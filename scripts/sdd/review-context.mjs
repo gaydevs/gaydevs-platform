@@ -103,6 +103,12 @@ main(() => {
   // Off the PR's branch the records come from the PR head, so what was decided before the
   // PR existed is known here too and is not posted again.
   const { records, errors } = target ? loadRecords(target.reviews) : { records: pull ? remoteRecords(pull.pr, pull.files) : [], errors: [] };
+  // A checkout behind the PR head lacks records the head already has: the next sequence
+  // would repeat one of them.
+  if (pull && target) {
+    const behind = remoteRecords(pull.pr, pull.files).filter(remote => !records.some(local => local.sequence === remote.sequence));
+    if (behind.length) throw new Error(`O checkout está atrás do head do PR: faltam os registros ${behind.map(record => String(record.sequence).padStart(3, '0')).join(', ')}. Atualize a branch (git pull) antes de uma rodada versionada.`);
+  }
   if (errors.length) throw new Error(`Corrija os registros de revisão antes de uma nova rodada:\n- ${errors.join('\n- ')}`);
 
   let stage = options.mode;

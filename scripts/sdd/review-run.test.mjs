@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setup, proposal } from './sandbox/review-fixture.mjs';
 
@@ -145,4 +145,14 @@ test('review-run: meta.checks que não é objeto recusa a rodada, sem gravar reg
     assert.match(result.stderr, /checks deve ser objeto/);
   }
   assert.deepEqual(s.reviews(), []);
+});
+
+test('review-run: o motivo do PR inteiro (incrementalNote) vai para checks.incremental do registro', t => {
+  const s = setup(t);
+  const manifest = prepare(s, []);
+  const file = path.join(manifest.runDir, 'manifest.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), incrementalNote: 'Primeira rodada: o PR inteiro será revisado.' }));
+  const result = s.cli('review-run', ['--run', manifest.runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(s.reviewJson('001-spec-r1.json').checks.incremental, 'Primeira rodada: o PR inteiro será revisado.');
 });

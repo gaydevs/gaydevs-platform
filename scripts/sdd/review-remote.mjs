@@ -38,7 +38,7 @@ function findSpecDirectory(files, sha, specId) {
   for (const entry of listDirectory('specs', sha)) if (entry.type === 'dir' && entry.name.startsWith(`${specId}-`)) found.add(`specs/${entry.name}`);
   // Two folders for one spec ID cannot be told apart: the local helpers refuse it too, and
   // picking one would let a PR hide the marked spec behind an unmarked twin.
-  if (found.size > 1) throw Object.assign(new Error(`spec: mais de uma pasta para o ID ${specId} (${[...found].sort().join(', ')})`), { ambiguousSpec: true });
+  if (found.size > 1) throw Object.assign(new Error(`spec: mais de uma pasta para o ID ${specId} (${[...found].sort((a, b) => a.localeCompare(b)).join(', ')})`), { ambiguousSpec: true });
   return [...found][0];
 }
 

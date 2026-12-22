@@ -335,7 +335,9 @@ Cada achado tem, no mínimo:
 - REQ-006: Cada achado deve conter impressão digital estável, revisor,
   severidade, categoria, localização, evidência, correção sugerida e estado.
 - REQ-007: Um bug introduzido pela mudança nunca deve ser marcado como
-  pré-existente.
+  pré-existente. O script confere a declaração do revisor contra o diff: o trecho
+  alterado nunca é pré-existente, e numa rodada de documento (`--spec`, `--plan`,
+  `--tasks`), em que o documento inteiro é a mudança, nada é pré-existente.
 - REQ-008: O agente só pode recusar achados de severidade baixa ou média, com
   justificativa registrada. Achados de severidade alta ou de segurança só podem
   ser recusados por decisão de um gdev.
@@ -413,7 +415,12 @@ Cada achado tem, no mínimo:
   revisão incremental vale só quando foi escrito por quem roda o comando (o usuário
   autenticado do `gh`), porque MEMBER inclui qualquer membro da organização, mesmo sem
   escrita no repositório: outro executor revisa o PR inteiro, com o motivo registrado, e
-  mantém o seu próprio resumo. Falha ao ler esse usuário interrompe o comando.
+  mantém o seu próprio resumo. O mesmo vale para os marcadores de achado: só os de
+  comentários do usuário autenticado deduplicam, e o de outro membro é ignorado (o
+  custo é que outro executor pode repostar um achado já comentado; o ganho é que um
+  marcador copiado não esconde um achado real). Falha ao ler esse usuário interrompe o
+  comando. Uma rodada `--pr` versionada recusa um checkout atrás do head do PR (sem os
+  registros que o head já tem), para não repetir uma sequência.
 - REQ-045: A remoção da linha `SDD review: v1` de uma spec que já a tinha não isenta
   a spec: o check de CI bloqueia, e o bloqueio só sai restaurando a linha (a decisão
   de aceitar a spec sem a marcação é de um gdev, no PR, e não há dispensa registrada
@@ -490,8 +497,9 @@ Cada achado tem, no mínimo:
 - Dado um achado recusado antes do PR, quando o `--pr` roda em outra máquina,
   então o achado não é postado no PR. O `--pr` lê o estado dos achados nos
   registros de `specs/NNNNN-*/reviews/` do head do PR, via gh; sem registros, ou
-  com leitura que falhe, nenhuma recusa é presumida (a deduplicação por marcador dos
-  comentários do PR continua valendo; Emenda de 2026-12-21: explicita o comportamento já implantado).
+  com leitura que falhe, o comando interrompe e não presume recusa (REQ-043; a
+  deduplicação por marcador dos comentários do PR continua valendo; Emenda de
+  2026-12-21: explicita o comportamento já implantado).
 - Dado um PR com comentários do `/sdd-review` e um push novo, quando o `--pr`
   roda, então só os commits novos são revisados, nenhum comentário existente é
   repostado e o comentário de resumo é atualizado.
@@ -551,6 +559,13 @@ Cada achado tem, no mínimo:
   aparece sem substituir os gates humanos.
 
 ## Dependências e questões abertas
+
+- **Seção `## Aprovação humana` fora do hash (decisão de gdev, T051).** O `documentHash`
+  ignora toda essa seção, para que registrar a aprovação não torne a revisão vencida
+  (REQ-033). O custo é que um texto de escopo escondido sob esse título não invalida a
+  revisão. As alternativas são hashear a seção e aceitar que cada aprovação exija nova
+  rodada, ou restringir o trecho ignorado a linhas de registro (gdev, data, referência,
+  caixas). Até um gdev decidir, a seção segue fora do hash.
 
 Issue #31 consultada via `node scripts/sdd/issue.mjs 31` em 2026-12-17: sem
 `blocked by` e sem Issues bloqueadas. Relacionadas: #156 (review automático do
