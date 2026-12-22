@@ -168,3 +168,14 @@ test('review-run: um achado baixo no mesmo trecho não contabiliza o achado alto
   assert.match(refused.stderr, /Exposição de dado/);
   assert.doesNotMatch(refused.stderr, /Detalhe menor/);
 });
+
+test('review-run: achado mantido de outra categoria não contabiliza o omitido, nem com severidade igual ou maior', t => {
+  const s = setup(t);
+  const quote = 'Issue: https://example.invalid/27';
+  const kept = proposal('spec-fidelity', { severity: 'high', category: 'spec', title: 'Escopo diverge', quote });
+  const omitted = proposal('spec-fidelity', { severity: 'medium', category: 'security', title: 'Dado exposto', quote });
+  const manifest = prepare(s, [kept, omitted], { verifier: { findings: [kept], dropped: [], verifications: [] } });
+  const refused = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /Dado exposto/);
+});

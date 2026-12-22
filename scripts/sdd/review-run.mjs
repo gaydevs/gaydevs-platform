@@ -90,16 +90,16 @@ export function assemble(run) {
   // Every finding a reviewer proposed ends up kept or dropped on the record: an omission in
   // meta.json would otherwise remove a finding (a high or security one included) without a
   // decision and without a trace. A drop also carries the severity and category it had.
-  // One passage can carry findings of different categories: a kept low one does not account
-  // for an omitted high or security one.
-  const rank = { low: 0, medium: 1, high: 2 };
+  // One passage can carry findings of different categories: a kept one accounts only for a
+  // proposal of its own category (genuine duplicates share it; a reclassified one keeps its
+  // title, which the fallback below matches), never for a distinct omitted proposal.
   const keptAt = new Map();
   for (const item of findings) {
     const key = `${item.location?.path}\n${normalizeQuote(item.quote ?? '')}`;
     keptAt.set(key, [...(keptAt.get(key) ?? []), item]);
   }
   const accounted = item => (keptAt.get(`${item.location.path}\n${normalizeQuote(item.quote)}`) ?? [])
-    .some(kept => kept.category === item.category || (item.category !== 'security' && rank[kept.severity] >= rank[item.severity]));
+    .some(kept => kept.category === item.category);
   const keptTitles = new Set(findings.map(item => `${item.reviewer}\n${item.title}\n${item.location?.path}`));
   const droppedTitles = new Map(dropped.map(item => [`${item.reviewer}\n${item.title}`, item]));
   const missing = [];

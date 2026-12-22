@@ -532,3 +532,13 @@ test('review-context --pr: falha da API de contents (503) ao ler a spec interrom
   assert.notEqual(result.status, 0);
   assert.doesNotMatch(result.stdout, /runDir/);
 });
+
+test('review-pr: evidência enorme de colchetes aninhados é limitada e não demora', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const started = Date.now();
+  publish(s, { findings: [code('bugs', { evidence: `${'['.repeat(40000)}x${'](u)'.repeat(40000)}` })] });
+  assert.ok(Date.now() - started < 15000, 'o trabalho é limitado');
+  const body = writes(s).find(call => call.endpoint === `${repo}/pulls/101/reviews`).body.comments[0].body;
+  assert.ok(body.length < 20000, 'o comentário fica bem abaixo do limite do GitHub');
+});

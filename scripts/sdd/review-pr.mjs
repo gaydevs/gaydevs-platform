@@ -39,9 +39,11 @@ function withoutLinks(text) {
     const open = text.indexOf('[', at);
     if (open < 0) break;
     const close = text.indexOf('](', open);
-    const end = close < 0 ? -1 : text.indexOf(')', close);
-    const label = close < 0 ? '' : text.slice(open + 1, close);
-    if (end < 0 || label.includes(']') || label.includes('[')) { out += text.slice(at, open + 1); at = open + 1; continue; }
+    if (close < 0) break; // no link starts after this point
+    const end = text.indexOf(')', close);
+    if (end < 0) break; // and none can close
+    const label = text.slice(open + 1, close);
+    if (label.includes(']') || label.includes('[')) { out += text.slice(at, open + 1); at = open + 1; continue; }
     out += text.slice(at, open).replace(/!$/, '') + label;
     at = end + 1;
   }
@@ -60,7 +62,8 @@ function neutralize(text) {
   // whatever marker is left unreadable instead.
   return stripMarkers(current).replaceAll('sdd-review:', 'sdd-review\u200b:');
 }
-const safe = text => neutralize(text)
+// Evidence has no length limit upstream: bound the work, since a PR comment cannot hold more anyway.
+const safe = text => neutralize(String(text).slice(0, 8000))
   .replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b')
   .replace(/[ \t]+/g, ' ').trim();
 const pad = sequence => String(sequence).padStart(3, '0');

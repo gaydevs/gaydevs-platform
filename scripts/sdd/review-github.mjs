@@ -34,7 +34,10 @@ export const findingMarker = id => `<!-- sdd-review:finding ${id} -->`;
 const findingFields = ['reviewer', 'severity', 'category', 'title', 'location', 'quote', 'evidence', 'suggestion', 'preExisting'];
 // The finding itself, so a later versioned round can take over a comment from an
 // unversioned one. It is validated again, and its fingerprint recomputed, on the way in.
-export const dataMarker = finding => `<!-- sdd-review:data ${Buffer.from(JSON.stringify(Object.fromEntries(findingFields.map(key => [key, finding[key]])))).toString('base64url')} -->`;
+// The long texts are cut: a comment cannot hold more than GitHub's limit, and the fingerprint
+// does not depend on them.
+const carried = (key, value) => (['evidence', 'suggestion'].includes(key) && typeof value === 'string' ? value.slice(0, 4000) : value);
+export const dataMarker = finding => `<!-- sdd-review:data ${Buffer.from(JSON.stringify(Object.fromEntries(findingFields.map(key => [key, carried(key, finding[key])])))).toString('base64url')} -->`;
 export const summaryMarker = ({ headSha, patchHash }) => `<!-- sdd-review:summary ${JSON.stringify({ headSha, patchHash })} -->`;
 
 const pairPattern = /<!-- sdd-review:finding ([0-9a-f]{20}) -->(?:\s*<!-- sdd-review:data ([A-Za-z0-9_-]+) -->)?/g;
