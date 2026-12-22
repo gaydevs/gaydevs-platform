@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, dir, specText, appFile, appText, ok, ranReviewers } from './sandbox/review-fixture.mjs';
 import { documentHash } from './review-core.mjs';
-import { patchHash, summaryMarker } from './review-github.mjs';
+import { dataMarker, findingMarker, patchHash, summaryMarker } from './review-github.mjs';
 import { fingerprint } from './review-core.mjs';
 
 // The command must fail; returns its stderr for the caller's assertion.
@@ -415,4 +415,31 @@ test('pr-check: revisão do PR dispensada não exige publicação', t => {
   records['005-waiver.json'] = waiver(5, 'pr', 'missing', patchHash([appFile]));
   publish(s, { records });
   ok(s.cli('pr-check', [101]));
+});
+
+test('pr-check: achado bloqueante que só existe no resumo do PR bloqueia até entrar no registro', t => {
+  const outside = (changes = {}) => {
+    const item = finding({ location: { path: 'docs/login.md', section: 'Login' }, quote: 'O login usa o token.', ...changes });
+    return { ...item, fingerprint: fingerprint({ path: item.location.path, section: item.location.section, category: item.category, quote: item.quote }) };
+  };
+  const s = setup(t);
+  const check = (item, { records = fresh(), author = {} } = {}) => {
+    publish(s, { records });
+    s.change(state => {
+      state.comments[101].push({ id: 701, user: { login: 'outro-membro' }, author_association: 'MEMBER', body: `${summaryMarker({ headSha: 'head-101', patchHash: patchHash([appFile]) })}\n${findingMarker(item.fingerprint)} ${dataMarker(item)}`, ...author });
+    });
+    return s.cli('pr-check', [101]);
+  };
+  for (const item of [outside(), outside({ severity: 'medium', category: 'bug' }), outside({ severity: 'low' })]) {
+    assert.match(failed(check(item)), new RegExp(`achado ${item.fingerprint} .*está só no resumo do PR`));
+  }
+  ok(check(outside({ severity: 'low', category: 'bug' })));
+  ok(check(outside(), { author: { user: { login: 'de-fora' }, author_association: 'NONE' } }));
+  // Taken over by a versioned round and decided by a gdev, it no longer blocks.
+  const item = outside();
+  const records = fresh();
+  records['005-pr-r1.json'].findings = [item];
+  assert.match(failed(check(item, { records })), new RegExp(`achado aberto ${item.fingerprint}`));
+  records['006-decision.json'] = { schema: 'sdd-review/decision@1', sequence: 6, createdAt: '2026-12-19T12:00:00Z', actor: 'gdev', gdev: 'luvittor', humanApproved: true, fingerprints: [item.fingerprint], outcome: 'dismissed', reason: 'Não se aplica.' };
+  ok(check(item, { records }));
 });

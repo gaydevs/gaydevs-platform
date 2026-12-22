@@ -2,8 +2,8 @@
 // through the API (the check runs from the base checkout), and everything read is
 // untrusted data, validated before it counts.
 import { compareCommits, parsePrContract, specMarker, specRisk } from './core.mjs';
-import { documentHash, evaluateStages, parseRecordName, riskReduced, validateRecord } from './review-core.mjs';
-import { fileAt, isPublished, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles } from './review-github.mjs';
+import { deriveFindings, documentHash, evaluateStages, isBlocking, parseRecordName, riskReduced, validateRecord } from './review-core.mjs';
+import { fileAt, isPublished, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles, readSummaries } from './review-github.mjs';
 
 const documents = ['spec', 'plan', 'tasks'];
 
@@ -187,9 +187,17 @@ export function remoteReviewCheck(pr, number, specId) {
   const result = evaluateStages({ records, risk, current, until: 'merge', errors });
   // The registry can be pushed with its publication cut short: whoever approves the PR would
   // see part of the findings under a green check. A waived review has nothing to publish.
+  const summaries = readSummaries(pr);
   const prRound = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'pr').at(-1);
-  if (result.stages.pr === 'ok' && !isPublished(pr, { sequence: prRound.sequence, patchHash: current.pr })) {
+  if (result.stages.pr === 'ok' && !isPublished(summaries, { sequence: prRound.sequence, patchHash: current.pr })) {
     result.blocking.push(`pr: a publicação da rodada ${String(prRound.sequence).padStart(3, '0')} no PR não terminou (falta o resumo dela); repita o review-pr.mjs e rode este check de novo`);
+  }
+  // A finding outside the PR's files has no thread to resolve: when a round run off the branch
+  // posts one, only the summary carries it until a versioned round takes it over.
+  const known = deriveFindings(records).findings;
+  const pending = new Map(summaries.flatMap(({ findings }) => findings).filter(({ fingerprint: id, finding }) => finding && isBlocking(finding) && !known.has(id)).map(({ fingerprint: id, finding }) => [id, finding]));
+  for (const [id, finding] of pending) {
+    result.blocking.push(`achado ${id} (${finding.severity}, ${finding.category}) está só no resumo do PR; rode /sdd-review --pr na branch do PR para trazê-lo ao registro`);
   }
   // Task reviews only warn: say so when the PR changes code and no task round exists.
   if (risk !== 'low' && !records.some(record => record.schema === 'sdd-review/round@1' && record.stage.startsWith('task-')) && files.some(file => !isReviewRecord(file.filename) && !file.filename.startsWith('specs/'))) {

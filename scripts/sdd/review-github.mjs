@@ -228,15 +228,16 @@ export function readMarked(number) {
   return { found, others, summary, threads };
 }
 
-// Whether the publication of a versioned round reached its last step, the summary. The PR
-// author counts too: the token of the CI check may not see a private organization membership.
-export function isPublished(pr, { sequence, patchHash: patch }) {
-  return issueComments(pr.number).some(comment => {
-    if (!isTrusted(comment) && comment.user?.login !== pr.user?.login) return false;
-    const { summary } = parseMarkers(comment.body);
-    return summary?.patchHash === patch && (summary.sequence ?? 0) >= sequence;
-  });
+// The /sdd-review summaries of a PR, for the CI check. The PR author counts too: the token
+// of the check may not see a private organization membership.
+export function readSummaries(pr) {
+  return issueComments(pr.number)
+    .filter(comment => isTrusted(comment) || (comment.user?.login && comment.user.login === pr.user?.login))
+    .map(comment => parseMarkers(comment.body))
+    .filter(markers => markers.summary);
 }
+// Whether the publication of a versioned round reached its last step, the summary.
+export const isPublished = (summaries, { sequence, patchHash: patch }) => summaries.some(({ summary }) => summary.patchHash === patch && (summary.sequence ?? 0) >= sequence);
 
 // The PR as a round sees it. `incrementalFrom` is the last reviewed head from the
 // summary, unless the whole PR is asked for or that commit is no longer behind the head.

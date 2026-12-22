@@ -211,9 +211,8 @@ Cada achado tem, no mínimo:
   - achado numa linha alterada → comentário na linha;
   - achado em arquivo do PR, fora das linhas alteradas → comentário no arquivo;
   - achado fora dos arquivos do PR → item no comentário de resumo, sem thread.
-    Nesse caso, um achado alto ou de segurança é barrado pelo check de CI assim que
-    está num registro de `reviews/` (rodada versionada); enquanto só existe como item
-    do resumo de uma rodada fora da branch (REQ-042), o CI não o conta.
+    Nesse caso, um achado alto, médio ou de segurança é barrado pelo check de CI, esteja
+    num registro de `reviews/` ou só no resumo de uma rodada fora da branch (REQ-042).
 - O agente responde e resolve as threads de achados baixos e médios que corrigiu
   (depois que a rodada seguinte confirma) ou recusou (com a justificativa na
   resposta). Threads de achados altos ou de segurança só são resolvidas por um
@@ -463,10 +462,12 @@ Cada achado tem, no mínimo:
   marcador oculto de impressão digital dentro do resumo e é deduplicado por ele; se o
   resumo for apagado, o item é reportado de novo.
 - REQ-042: O check de CI lê os achados nos registros de `reviews/`, não nos comentários
-  do PR; dos comentários ele só lê se a publicação da última rodada terminou (REQ-043).
-  Achado postado por rodada de `--pr` fora da branch só passa a contar no CI quando
-  a rodada versionada seguinte o incorpora; até lá vale a regra de `develop` de
-  resolver as conversas antes do merge.
+  do PR, com duas exceções lidas dos resumos: se a publicação da última rodada terminou
+  (REQ-043) e se há achado alto, médio ou de segurança que só existe no resumo, postado
+  por rodada de `--pr` fora da branch. Esse achado faz o check falhar até a rodada
+  versionada seguinte incorporá-lo. Achado com thread segue a regra de `develop` de
+  resolver as conversas antes do merge. Um comentário não dispara o check: quem posta de
+  fora da branch precisa rodá-lo de novo, e o comando avisa.
 - REQ-034: Cada revisão de task deve registrar o intervalo de commits revisado,
   encadeado com a revisão de task anterior, e só deve ser exigida para tasks que
   alteram arquivos.
@@ -545,9 +546,9 @@ Cada achado tem, no mínimo:
   gravada, então o achado é reaberto e a rodada registra a evidência de por que voltou.
 - Dado um valor de segredo no código, quando o `security` o reporta, então o
   registro e o comentário citam a localização sem o valor (REQ-040).
-- Dado um achado de `--pr` postado fora da branch e ainda não incorporado, quando o
-  check de CI roda, então ele não o conta (REQ-042) e a rodada versionada seguinte o
-  incorpora.
+- Dado um achado alto, médio ou de segurança que uma rodada de `--pr` fora da branch
+  deixou só no resumo do PR, quando o check de CI roda, então ele falha até uma rodada
+  versionada trazer o achado para o registro (REQ-042).
 - Dado um achado alto, médio ou de segurança aberto, quando o `pr-create` ou a
   verificação da etapa roda, então é recusado, e um achado baixo só aparece como
   aviso.
@@ -606,12 +607,6 @@ conjunto de artefatos, não cabe no contexto de um revisor, ainda não há regra
 gdev). Até lá o orquestrador relata ao gdev que o contexto não coube, em vez de
 tratar a rodada como revisão completa.
 
-Questão aberta (decisão de gdev): um achado alto ou de segurança fora dos arquivos do
-PR, postado por rodada de `--pr` fora da branch, só passa a bloquear o CI quando a
-rodada versionada seguinte o incorpora. Falta decidir se o check de CI deve também
-falhar diante de marcador de autor confiável sem registro correspondente. Até lá, o
-resumo do PR lista o item para o gdev que aprova o PR.
-
 Questões para o plan:
 
 - Como registrar a decisão de um gdev de forma que um agente não consiga
@@ -668,6 +663,9 @@ Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
 - 2026-12-22, publicação incompleta: o check do PR falha até a publicação da última
   rodada de `--pr` terminar (REQ-043). Alternativa recusada: manter o check lendo só os
   registros, com o merge possível sem os comentários no PR.
+- 2026-12-22, achado só no resumo do PR: um achado alto, médio ou de segurança que uma
+  rodada fora da branch deixou só no resumo faz o check falhar até entrar no registro
+  (REQ-042). Alternativa recusada: depender de quem aprova o PR ler o resumo.
 
 ## Aprovação humana
 
