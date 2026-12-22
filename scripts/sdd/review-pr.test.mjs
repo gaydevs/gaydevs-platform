@@ -259,6 +259,14 @@ test('review-pr: a rodada fora da branch do PR não é versionada e a seguinte i
   assert.deepEqual(record.findings.map(finding => finding.prComment.kind).sort(), ['line', 'summary']);
 });
 
+test('review-pr: a rodada fora da branch avisa para rodar o check de novo só quando deixa achado bloqueante no resumo', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  assert.doesNotMatch(publish(s, { findings: [code('bugs'), outside('general')] }).output, /rode de novo o check/);
+  const blocking = outside('bugs', { severity: 'medium', category: 'bug' });
+  assert.match(publish(s, { findings: [blocking] }, ['101', '--full']).output, /rode de novo o check sdd-pr-check/);
+});
+
 test('review-pr: achado bloqueante de thread resolvida antes da adoção é incorporado; o baixo resolvido não', t => {
   const s = setup(t);
   s.pull({ headRef: 'outra/branch', contents });
