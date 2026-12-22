@@ -130,18 +130,19 @@ export function branchScope() {
 function isAncestor(commit) {
   return git('log', '--format=%H', 'HEAD').split('\n').includes(commit);
 }
-export // A task review covers the commits since the previous task review (or since develop): the
+// The base of the next task review: the head of the previous one, else develop.
+export function taskBase(records) {
+  const last = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage.startsWith('task-')).at(-1);
+  const previous = last?.scope?.headCommit;
+  return previous && isAncestor(previous) ? previous : git('rev-parse', baseRef());
+}
+// A task review covers the commits since the previous task review (or since develop): the
 // patches of the branch's own commits (first parent, merge commits left out), so what a
 // merge of develop brings never leaks into the task, not even into a file both sides
 // changed, and a file restored to its develop content still shows up. The review records
 // under reviews/ are left out by the pathspec, since each round would otherwise change the
 // very diff it reviews, and spec.md, plan.md and tasks.md are left out too (checkbox, state and
 // approval edits are not work to review; the document reviews cover their text). Conflict resolutions inside a merge commit are not part of it (the branch review sees them).
-function taskBase(records) {
-  const last = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage.startsWith('task-')).at(-1);
-  const previous = last?.scope?.headCommit;
-  return previous && isAncestor(previous) ? previous : git('rev-parse', baseRef());
-}
 export function taskDiff(base) {
   return git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', '--no-color', '--no-ext-diff', ...prefixes, `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
 }
