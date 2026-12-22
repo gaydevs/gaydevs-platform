@@ -369,3 +369,13 @@ test('pr-check: spec marcada num commit do PR e apagada depois também não fica
   });
   assert.match(failed(s.cli('pr-check', [101])), /removeu a pasta da spec/);
 });
+
+test('pr-check: spec criada marcada e apagada dentro do PR, fora da lista de arquivos, também não fica isenta', t => {
+  const s = setup(t);
+  publish(s, { records: {}, commits: [{ sha: 'c1', spec: specText() }] });
+  s.change(state => {
+    for (const key of Object.keys(state.contents)) if (key.startsWith(`head-101:${dir}/`)) delete state.contents[key];
+    state.pullFiles[101] = [appFile];
+  });
+  assert.match(failed(s.cli('pr-check', [101])), /removeu a pasta da spec/);
+});

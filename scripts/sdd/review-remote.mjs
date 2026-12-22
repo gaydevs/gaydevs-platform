@@ -137,8 +137,15 @@ export function remoteReviewCheck(pr, number, specId) {
     // and removing the folder does not exempt it.
     const atBase = listDirectory('specs', pr.base.sha).find(entry => entry.type === 'dir' && entry.name.startsWith(`${specId}-`));
     const removed = files.filter(file => file.status === 'removed' && new RegExp(`^specs/${specId}-[^/]+/spec\\.md$`).test(file.filename)).map(file => file.filename);
-    const paths = [...new Set([...removed, ...(atBase ? [`specs/${atBase.name}/spec.md`] : [])])];
-    if (paths.length && initialMarked(paths, pr, prCommits(number))) {
+    const commits = prCommits(number);
+    const named = new Set([...removed, ...(atBase ? [`specs/${atBase.name}/spec.md`] : [])]);
+    // A folder created and deleted inside the PR is in neither the net file list nor the base:
+    // the commits that had it show its name.
+    for (const commit of commits) {
+      for (const entry of listDirectory('specs', commit.sha)) if (entry.type === 'dir' && entry.name.startsWith(`${specId}-`)) named.add(`specs/${entry.name}/spec.md`);
+    }
+    const paths = [...named];
+    if (paths.length && initialMarked(paths, pr, commits)) {
       return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: [`spec: o PR removeu a pasta da spec ${specId}, que tinha SDD review; a remoção não dispensa as revisões (peça a dispensa de um gdev)`] };
     }
     return { exempt: true, spec: specId };
