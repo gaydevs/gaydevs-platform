@@ -289,9 +289,9 @@ Os itens abaixo estão no contrato, mas não mudam comportamento aprovado:
   - Resultado: `node scripts/sdd/test.mjs` com 232 testes, 232 passando (12 novos
     em `review-pr.test.mjs`).
 
-### Decisões da Fase 4 pendentes de confirmação do gdev
+### Decisões da Fase 4, confirmadas pelo gdev
 
-Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
+Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-22 (T051).
 
 1. Só comentários de autores confiáveis (`author_association` OWNER, MEMBER ou
    COLLABORATOR) valem como marcador ou resumo.
@@ -343,9 +343,9 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
 - [x] T039 Rodar a suíte completa e registrar o resultado.
   - Resultado: `node scripts/sdd/test.mjs` com 246 testes, 246 passando.
 
-### Decisões da Fase 5 pendentes de confirmação do gdev
+### Decisões da Fase 5, confirmadas pelo gdev
 
-Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
+Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-22 (T051).
 
 1. O template do fluxo normal nasce com `Risk: High`; o gdev classifica depois.
 2. O fast-track grava `Risk:` e `Fast-track risk:` iguais, e a escalada reescreve os dois.
@@ -354,6 +354,7 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
    se nada fora de `reviews/` mudou desde o commit que ela viu (o hash de diff do
    git não é reproduzível pela API); branch vencida só avisa, como no check local.
 5. Remover a marcação do `spec.md` não isenta: o check olha a base e os commits do PR.
+   Só restaurar a linha ou o bypass de um gdev (`--waive all`, REQ-047) libera.
 6. A redução de risco é detectada pelo primeiro commit (ou base) em que a spec
    estava marcada.
 7. O `pr-check` exige a revisão `pr` em dia, então falha até o `--pr` rodar.
@@ -393,10 +394,12 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
   execução sem push não reposta nada.
 - [ ] T050 Rodar uma rodada completa com `review-run.mjs` (T054; `meta.json`) e conferir
   que o fluxo é simples na prática e que as estatísticas por revisor saem no registro.
-- [ ] T051 Gdev: decidir as pendências antes do merge: as decisões das Fases 4 e 5
-  (seções acima), a constituição 1.3.0 escrita pelo agente, a emenda do REQ-010 e a
-  revisão ou dispensa de spec, plan e tasks. O agente não registra isso por conta
-  própria.
+- [x] T051 Gdev: decidir as pendências antes do merge. As 7 decisões foram tomadas por
+  `luvittor` em 2026-12-22 e estão listadas nas emendas da `spec.md`. As revisões vencidas
+  de spec e tasks rodam junto com a próxima rodada `--branch`.
+- [x] T055 Bypass de um gdev para o PR inteiro (REQ-047): `review-decide --waive all`,
+  lido por `review-check`, `pr-create` e `pr-check`. Testes em `review-core.test.mjs`,
+  `review-decide.test.mjs` e `review-remote.test.mjs`. Suíte: 358 testes, 358 passando.
 - [x] T053 Critério de parada por severidade (emenda do REQ-010, decisão do gdev
   luvittor de 2026-12-21, `proposals/criterio-de-parada.md`): `isBlocking` e
   `maxRounds = 10` em `review-core.mjs`, `review-record`, `review-check`, resumo do
@@ -405,7 +408,7 @@ Tomadas pelo agente na implementação; nenhuma foi confirmada por um gdev.
   `review-run.test.mjs`: monta `raw/`, `verified.json` e chama `review-record` a
   partir do `meta.json` do orquestrador. Escopo adicionado na implementação para
   reduzir o trabalho manual do orquestrador (contrato em
-  `contracts/sdd-review-cli.md`); pendente de confirmação do gdev no T051.
+  `contracts/sdd-review-cli.md`); confirmado pelo gdev no T051.
 - [ ] T052 Antes do T045: abrir um PR de teste para `develop` depois do merge e
   conferir que o `sdd-pr-check` bloqueia sem revisão e passa com ela. O check roda
   do checkout da base, então só valida depois que `develop` tiver este código.

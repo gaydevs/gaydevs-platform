@@ -63,7 +63,7 @@ O orquestrador (o agente que roda o comando) executa os revisores e depois fecha
 rodada com o `review-run.mjs`, que valida a rodada antes de gravá-la. Os scripts, e
 não o modelo, calculam impressão digital, hash, sequência e estado. A mecânica da
 montagem (arquivos intermediários e entradas do `review-run.mjs`) fica no plan e no
-contrato da CLI. A inclusão do `review-run.mjs` é proposta, pendente de gdev (T051).
+contrato da CLI. A inclusão do `review-run.mjs` foi confirmada por um gdev (T051).
 
 | Revisor | Responsabilidade | Modos |
 |---|---|---|
