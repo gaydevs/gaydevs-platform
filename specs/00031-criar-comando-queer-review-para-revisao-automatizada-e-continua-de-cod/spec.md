@@ -459,7 +459,10 @@ Cada achado tem, no mínimo:
   sem o valor. Dois valores distintos que compartilham o mesmo trecho vizinho dão a
   mesma identidade (a impressão digital não inclui a localização, para seguir estável)
   e um arquivo só com o valor não tem trecho para citar: ambos ficam como limitação
-  conhecida, decidida por um gdev (T051). Se um valor vazar para um registro versionado,
+  conhecida, aceita por um gdev (T051). A barreira mecânica é a do GitHub (detecção e
+  bloqueio de push de segredos), ativada nas configurações do repositório por um gdev; os
+  scripts não têm verificador próprio. Ela não cobre senha sem formato conhecido nem
+  dado pessoal, e um comentário do PR só gera alerta depois de publicado. Se um valor vazar para um registro versionado,
   o gdev o expurga com um commit que remove o valor do registro e, quando o valor
   for um segredo, o revoga; o histórico imutável é uma exceção que só um gdev
   autoriza. Um valor que vazar para um comentário ou para o resumo do PR é removido
@@ -674,6 +677,10 @@ Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
   acima disso (REQ-046). Alternativa recusada: só recusar. Referências: a função de
   divisão do PR-Agent 0.34.1 tem teto padrão de 5 partes; o ultrareview do Claude Code
   recusa diff grande antes de começar. O tamanho da parte é estimativa, ajustável.
+- 2026-12-22, segredo nos registros: usar a detecção e o bloqueio de push do GitHub, que
+  um gdev ativa nas configurações do repositório, e aceitar os limites descritos no
+  REQ-040. Alternativas recusadas: só a instrução aos revisores e um verificador próprio
+  nos scripts.
 
 ## Aprovação humana
 
