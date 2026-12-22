@@ -342,12 +342,17 @@ test('review-pr: o resumo lista decisões e dispensas de gdev, e "Nenhuma." sem 
     schema: 'sdd-review/waiver@1', sequence: 2, createdAt: '2026-12-19T12:00:00Z', stage: 'plan', kind: 'missing', coversScope: 'e'.repeat(64),
     gdev: 'luvittor', humanApproved: true, reason: 'Plano dispensado no teste.',
   });
+  s.record('003-waiver.json', {
+    schema: 'sdd-review/waiver@1', sequence: 3, createdAt: '2026-12-19T12:00:00Z', stage: 'all', kind: 'bypass', coversScope: 'all',
+    gdev: 'luvittor', humanApproved: true, reason: 'Urgência no teste.',
+  });
   s.change(state => { state.pulls[101].head.sha = 'head-101b'; state.pullFiles[101] = state.pullFiles[101]; });
   const { manifest } = s.round('--pr', { findings: [] }, ['101', '--full']);
   assert.ok(manifest);
   const posted = s.cli('review-pr', ['--run', manifest.runDir]);
   assert.equal(posted.status, 0, posted.stderr);
   assert.match(comments(s)[0].body, /dispensa de `plan` \(missing\) por luvittor: Plano dispensado no teste\./);
+  assert.match(comments(s)[0].body, /003 dispensa de \*\*todas as revisões\*\* \(bypass\) por luvittor: Urgência no teste\./);
 });
 
 test('review-pr: menção, imagem e link no texto do achado não chegam ao PR com efeito', t => {
@@ -570,4 +575,120 @@ test('review-pr: evidência enorme de colchetes aninhados é limitada e não dem
   assert.ok(Date.now() - started < 15000, 'o trabalho é limitado');
   const body = writes(s).find(call => call.endpoint === `${repo}/pulls/101/reviews`).body.comments[0].body;
   assert.ok(body.length < 20000, 'o comentário fica bem abaixo do limite do GitHub');
+});
+
+const onBranch = s => s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; });
+const summaryOf = s => comments(s)[0].body;
+
+test('review-pr: achado só no resumo corrigido antes da rodada versionada entra no registro e pode sair corrigido na mesma rodada', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  publish(s, { findings: [outside('bugs', { severity: 'medium', category: 'bug' })] });
+  onBranch(s);
+  s.change(state => { state.contents['head-101:docs/outside.md'] = 'texto corrigido\n'; });
+  const manifest = s.json('review-context', ['--pr', '101', '--full']);
+  const [known] = JSON.parse(readFileSync(path.join(manifest.runDir, 'findings.json'), 'utf8'));
+  s.fill(manifest, { verifications: [{ fingerprint: known.fingerprint, result: 'fixed' }] });
+  const recorded = s.cli('review-record', ['--run', manifest.runDir]);
+  assert.equal(recorded.status, 0, recorded.stderr);
+  assert.equal(sequence(s, '001-pr-r1').findings.length, 1);
+  assert.equal(s.cli('review-pr', ['--run', manifest.runDir]).status, 0);
+  assert.match(summaryOf(s), /### Achados abertos \(0\)/);
+  assert.doesNotMatch(summaryOf(s), /sdd-review:finding/, 'e sai do resumo');
+});
+
+test('review-pr: sem o verifier confirmar, o achado incorporado sem o trecho continua aberto', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  publish(s, { findings: [outside('bugs', { severity: 'medium', category: 'bug' })] });
+  onBranch(s);
+  s.change(state => { state.contents['head-101:docs/outside.md'] = 'texto reescrito\n'; });
+  publish(s, { findings: [] }, ['101', '--full']);
+  assert.match(summaryOf(s), /### Achados abertos \(1\)/);
+});
+
+test('review-pr: a regressão vista fora da branch aparece no resumo e a rodada versionada seguinte a reabre, uma vez só', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs'), outside('bugs', { severity: 'medium', category: 'bug' })] });
+  const ids = sequence(s, '001-pr-r1').findings.map(finding => finding.fingerprint);
+  publish(s, { verifications: ids.map(fingerprint => ({ fingerprint, result: 'fixed' })) }, ['101', '--full']);
+  assert.match(summaryOf(s), /### Achados abertos \(0\)/);
+  // The registry as the PR head shows it, and a round of someone off the branch.
+  s.change(state => {
+    state.pulls[101].head.ref = 'outra/branch';
+    state.pulls[101].body = 'Spec: 00027\nRefs #27';
+    state.contents[`head-101:${dir}/spec.md`] = 'x';
+    for (const name of s.reviews()) state.contents[`head-101:${dir}/reviews/${name}`] = s.read(`${dir}/reviews/${name}`);
+  });
+  const off = publish(s, { findings: [code('bugs'), outside('bugs', { severity: 'medium', category: 'bug' })] }, ['101', '--full']);
+  assert.equal(off.manifest.record, false);
+  assert.match(summaryOf(s), /### Achados abertos \(2\)/);
+  assert.equal([...summaryOf(s).matchAll(/<!-- sdd-review:reported 2 -->/g)].length, 2);
+  onBranch(s);
+  publish(s, { findings: [] }, ['101', '--full']);
+  assert.deepEqual(sequence(s, '003-pr-r3').findings.map(finding => finding.fingerprint).sort(), [...ids].sort());
+  publish(s, { verifications: ids.map(fingerprint => ({ fingerprint, result: 'fixed' })) }, ['101', '--full']);
+  assert.match(summaryOf(s), /### Achados abertos \(0\)/);
+  publish(s, { findings: [] }, ['101', '--full']);
+  assert.deepEqual(sequence(s, '005-pr-r5').findings, [], 'corrigida depois do aviso, não volta sozinha');
+});
+
+test('review-pr: a caixa marcada que traz tasks.md para o PR não muda o hash; texto novo muda', t => {
+  const s = setup(t);
+  const base = '# Tasks\n\n- [ ] T001 Criar o app.\n';
+  const hashFor = text => {
+    s.pull({ contents: { ...contents, ...(text && { [`${dir}/tasks.md`]: text }) }, files: [appFile, ...(text ? [{ filename: `${dir}/tasks.md`, status: 'modified', patch: '@@' }] : [])] });
+    s.change(state => {
+      const { sha } = state.pulls[101].base;
+      state.contents[`merge-base:${dir}/tasks.md`] = base;
+      state.compares ||= {};
+      state.compares[`${sha}...head-101`] = { status: 'ahead', total_commits: 0, commits: [], files: [], merge_base_commit: { sha: 'merge-base' } };
+    });
+    return s.json('review-context', ['--pr', '101']).scope.patchHash;
+  };
+  assert.equal(hashFor(base.replace('[ ]', '[x]')), hashFor(null));
+  assert.notEqual(hashFor(base.replace('app', 'app e o teste')), hashFor(null));
+});
+
+test('review-pr: tag HTML e link por referência no texto do achado não chegam ao PR com efeito', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs', { evidence: 'Veja <img src="https://x.invalid/a.png"> e <a href="https://x.invalid">aqui</a>, se a < b.\n[ref]: https://x.invalid' })] });
+  const body = writes(s).find(call => call.endpoint === `${repo}/pulls/101/reviews`).body.comments[0].body;
+  assert.doesNotMatch(body, /<img|<a |<\/a|\[ref\]:/);
+  assert.match(body, /se a < b/);
+});
+
+test('review-pr: a thread do achado de outro membro, incorporado e corrigido, é respondida e resolvida', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  publish(s, { findings: [code('bugs')] });
+  s.change(state => { for (const comment of state.reviewComments[101]) comment.user = { login: 'outro-membro' }; });
+  onBranch(s);
+  publish(s, { findings: [] }, ['101', '--full']);
+  const [item] = sequence(s, '001-pr-r1').findings;
+  publish(s, { verifications: [{ fingerprint: item.fingerprint, result: 'fixed' }] }, ['101', '--full']);
+  assert.equal(s.state().threads[101][0].isResolved, true);
+});
+
+test('review-pr: o push que só tira arquivo do PR revisa o PR inteiro, em vez de ser recusado', t => {
+  const s = setup(t);
+  const extra = { filename: 'src/b.mjs', status: 'added', patch: '@@ -0,0 +1 @@\n+export const b = 1;' };
+  s.pull({ contents, files: [appFile, extra] });
+  publish(s, { findings: [] });
+  s.pull({ contents, headSha: 'head-102' });
+  s.change(state => { state.compares ||= {}; state.compares['head-101...head-102'] = { status: 'ahead', total_commits: 0, commits: [], files: [{ ...extra, status: 'removed' }] }; });
+  const manifest = s.json('review-context', ['--pr', '101']);
+  assert.equal(manifest.scope.incrementalFrom, null);
+  assert.match(manifest.incrementalNote, /só retiraram alterações/);
+  assert.deepEqual(manifest.files, ['src/app.mjs']);
+});
+
+test('review-context --pr: arquivo sem conteúdo no diff é listado e avisado aos revisores', t => {
+  const s = setup(t);
+  s.pull({ contents, files: [appFile, { filename: 'assets/logo.png', status: 'added', sha: 'a1' }] });
+  const manifest = s.json('review-context', ['--pr', '101']);
+  assert.deepEqual(manifest.withoutDiff, ['assets/logo.png']);
+  assert.match(readFileSync(path.join(manifest.runDir, 'context', 'general.md'), 'utf8'), /sem o conteúdo no diff .*`assets\/logo\.png`/);
 });

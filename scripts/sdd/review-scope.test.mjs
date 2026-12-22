@@ -25,9 +25,10 @@ ${expression};`);
 const round = (stage, headCommit) => ({ schema: 'sdd-review/round@1', stage, scope: { baseCommit: 'x', headCommit, diffHash: 'h' } });
 const promptFile = id => `.agents/skills/sdd-review/reviewers/${id}.md`;
 
-test('review-scope: touchesReviewer reconhece só os arquivos da skill', t => {
+test('review-scope: touchesReviewer reconhece os arquivos da skill e os scripts da revisão', t => {
   const s = setup(t);
-  assert.equal(call(s, 'm.touchesReviewer(["src/app.mjs", "scripts/sdd/core.mjs"])'), false);
+  assert.equal(call(s, 'm.touchesReviewer(["src/app.mjs", "scripts/sdd/issue.mjs"])'), false);
+  for (const file of ['scripts/sdd/review-scope.mjs', 'scripts/sdd/core.mjs', 'scripts/sdd/pr-check.mjs']) assert.equal(call(s, `m.touchesReviewer(["${file}"])`), true, file);
   assert.equal(call(s, `m.touchesReviewer(["src/app.mjs", "${promptFile('general')}"])`), true);
   assert.equal(call(s, 'm.touchesReviewer([".agents/skills/sdd-review/SKILL.md"])'), true);
   assert.equal(call(s, 'm.touchesReviewer([".claude/skills/sdd-review/SKILL.md"])'), true);
@@ -174,4 +175,19 @@ test('review-scope: reviewedContent lê o commit revisado, não a árvore de tra
   assert.equal(call(s, `m.reviewedContent('branch', ${scope}, 'src/nao-existe.mjs')`), null);
   assert.match(call(s, `m.reviewedContent('spec', ${scope}, '${dir}/spec.md')`), /./, 'documentos vêm da árvore de trabalho');
   assert.equal(call(s, `m.reviewedContent('spec', ${scope}, '${dir}/nada.md')`), null);
+});
+
+test('review-scope: branchFiles traz o nome literal com acento e as duas pontas de um arquivo renomeado', t => {
+  const s = setup(t);
+  const text = 'export const stable = "conteúdo estável o bastante para o Git ver a renomeação";\n';
+  s.write(promptFile('general'), text);
+  s.commit('prompt', promptFile('general'));
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('rm', '-q', '--', promptFile('general'));
+  s.write('docs/general.md', text);
+  s.write('src/ação.mjs', 'export const a = 1;\n');
+  s.commit('move the prompt away', 'docs', 'src');
+  const files = call(s, 'm.branchFiles()');
+  for (const file of [promptFile('general'), 'docs/general.md', 'src/ação.mjs']) assert.ok(files.includes(file), file);
+  assert.equal(s.json('review-context', ['--branch']).touchesReviewer, true);
 });

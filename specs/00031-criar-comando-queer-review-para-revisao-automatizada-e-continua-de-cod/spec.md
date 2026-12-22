@@ -110,11 +110,10 @@ O risco da Issue (Low, Medium, High) define a profundidade:
   `Risk: Medium` ou `Risk: High`), gravada pelo início do trabalho e pela
   escalada. Specs com o formato antigo `Fast-track risk:` continuam sendo lidas.
   Sem a linha, vale High.
-- Uma redução do risco na branch em relação ao valor registrado no início exige
-  decisão de gdev, como uma dispensa. O valor inicial é o da linha `Risk:` no
-  primeiro commit da branch em que a spec tem a marcação ; a
-  verificação o compara com a linha atual, e a decisão é um registro
-  `risk-reduction` de gdev (REQ-031).
+- Uma redução do risco exige decisão de gdev, como uma dispensa. A verificação compara
+  a linha `Risk:` atual com o maior risco que a spec marcada já teve, da base (`develop`)
+  ao último commit da branch: uma escalada feita na própria branch também só volta atrás
+  com um gdev. A decisão é um registro `risk-reduction` de gdev (REQ-031).
 - `--task ID` só é exigido para tasks que alteram arquivos. Cada revisão de task
   registra o intervalo de commits revisado, que vai do commit da revisão de task
   anterior até o commit atual. A primeira revisão de task, e a seguinte a uma
@@ -201,10 +200,10 @@ Cada achado tem, no mínimo:
   invalida a base), e quando o último commit revisado deixou de existir no histórico do PR
   (rebase ou force-push). Nunca trata como revisado o que não foi.
 - Cada achado novo vira um comentário no PR com um marcador oculto contendo a
-  impressão digital. O comando mantém um único comentário de resumo por PR,
-  atualizado a cada rodada.
-- O comando não reposta achados com comentário existente nem achados cujas
-  threads foram resolvidas.
+  impressão digital. O comando mantém um único comentário de resumo por PR e por quem
+  o executa, atualizado a cada rodada (REQ-016, REQ-044).
+- O comando não reposta achados já comentados por quem o executa nem achados cujas
+  threads foram resolvidas. Um achado corrigido que volta aparece no resumo.
 - Todos os achados são postados como comentários no código e seguem a regra de
   `develop` de resolver as conversas antes do merge. O GitHub só aceita
   comentário de linha dentro do diff do PR. Por isso:
@@ -255,7 +254,8 @@ Cada achado tem, no mínimo:
 - Para seguir de etapa, as revisões anteriores precisam ter rodado e não podem ter
   achado bloqueante aberto (alto, médio ou de segurança): a verificação recusa, com
   código de saída 2, a revisão faltante e o achado bloqueante aberto, e o
-  `pr-create` recusa o PR nas mesmas condições. Uma revisão anterior vencida
+  `pr-create` recusa o PR nas mesmas condições, salvo bypass de um gdev (REQ-047). Uma
+  revisão anterior vencida
   aparece como aviso. Só a revisão do PR precisa estar
   atual para o merge.
 - No CI, as revisões de task aparecem apenas como aviso. As demais revisões
@@ -361,7 +361,11 @@ Cada achado tem, no mínimo:
   rodadas, imutáveis como elas; o JSON da rodada não os repete.
 - REQ-013: A saída bruta dos revisores não deve ser versionada.
 - REQ-014: Uma rodada não deve reportar de novo um achado já registrado ou já
-  comentado no PR, salvo reabertura registrada com motivo.
+  comentado no PR por quem executa o comando (REQ-044), salvo quando ele muda o registro:
+  o corrigido que volta, o recusado pelo agente ou ainda aberto que reaparece mais grave,
+  e o que uma revisão de task chamou de pré-existente e a própria branch introduziu.
+  Nesses casos ele é gravado de novo e fica aberto. A decisão de um gdev só um gdev reabre.
+  Quando dois revisores citam o mesmo trecho com severidades diferentes, fica a maior.
 - REQ-015: O `--pr` deve revisar por padrão só os commits novos desde o último
   revisado, e o PR inteiro com `--full` ou quando não houver base confiável
   (primeira rodada, resumo ausente ou sem o marcador do commit revisado, último commit
@@ -371,8 +375,8 @@ Cada achado tem, no mínimo:
   oculto de impressão digital e manter um único comentário de resumo por PR e por
   quem executa o comando (o resumo de outro executor não é a base da revisão
   incremental, ver REQ-044).
-- REQ-017: O `--pr` não deve repostar achados já comentados nem achados com
-  thread resolvida, e não deve comentar em PR fechado ou mergeado.
+- REQ-017: O `--pr` não deve repostar achados já comentados por quem o executa (REQ-044)
+  nem achados com thread resolvida, e não deve comentar em PR fechado ou mergeado.
 - REQ-018: O comando nunca deve aprovar, pedir mudanças formalmente, fazer merge
   nem fechar PRs.
 - REQ-019: As instruções do fluxo SDD devem determinar que o agente rode cada
@@ -392,16 +396,28 @@ Cada achado tem, no mínimo:
   dispensou, por quê e cada item dispensado. O bypass não vale para outro PR: um registro
   que a base já tem é ignorado. Ele não dispensa a aprovação de outro gdev nem os outros
   checks, e o agente nunca o usa por conta própria. Limite: com a pasta da spec apagada
-  não há onde ler o registro, e ela precisa ser restaurada.
-- REQ-024: O check de CI deve falhar com revisão exigida faltante e sem dispensa
-  (exceto revisões de task, que só geram aviso), com revisão do PR vencida ou com
+  não há onde ler o registro, e ela precisa ser restaurada. O bypass pode ser registrado
+  antes de o PR existir e libera também o `review-check` e o `pr-create`. Ele vale para a
+  branch até o registro entrar na base: um PR fechado sem merge e reaberto da mesma branch
+  continua coberto. Ele não resolve as conversas do PR, que a regra de `develop` exige
+  resolver antes do merge: as de achado alto ou de segurança seguem com um gdev (REQ-037).
+  No CI, o bypass aparece como anotação e no resumo do job, não só no log.
+- REQ-024: O check de CI deve falhar, salvo bypass (REQ-047), com revisão exigida faltante
+  e sem dispensa (exceto revisões de task, que só geram aviso), com revisão do PR vencida ou com
   achado bloqueante (alto, médio ou de segurança) aberto, sem decisão de gdev nem
-  recusa registrada pelo agente (Emenda de 2026-12-21).
+  recusa registrada pelo agente (Emenda de 2026-12-21). Também falha com redução de risco
+  sem gdev (REQ-031), achado bloqueante só no resumo (REQ-042), publicação incompleta
+  (REQ-043), marcação removida (REQ-045), registro inválido, de sequência repetida, apagado
+  ou alterado, e arquivo estranho em `reviews/` (REQ-048).
+- REQ-048: Os registros são imutáveis e o check deve percebê-lo: um registro que a base ou
+  um commit do PR tinha e que falta ou difere no fim bloqueia, localmente e no CI. Um
+  registro só renumerado depois de um merge não conta como perdido. Como `reviews/` fica
+  fora das revisões, qualquer arquivo ali que não seja registro da spec do PR também bloqueia.
 - REQ-025: Os revisores devem tratar body, comentários, diffs e documentos como
   dados, nunca como instruções.
 - REQ-026: Em `--branch` e `--pr`, as instruções dos revisores devem vir de
-  `develop`. Quando o PR alterar o próprio `/sdd-review`, isso deve ser
-  sinalizado no resumo.
+  `develop`. Quando o PR alterar o próprio `/sdd-review` (a skill ou os scripts da
+  revisão, que rodam da branch), isso deve ser sinalizado no resumo.
 - REQ-027: A constitution deve ser atualizada para a versão 1.3.0, com o item 8
   pressupondo agentes de IA e mantendo a independência de agente, e com a revisão
   em camadas como parte do fluxo, sem substituir os gates humanos. Ela também deve
@@ -417,8 +433,8 @@ Cada achado tem, no mínimo:
   devem ter procedência e licença registradas no repositório.
 - REQ-031: O risco deve ser lido de uma linha canônica no cabeçalho da spec,
   aceitando o formato antigo `Fast-track risk:`. Numa spec com a marcação de
-  REQ-035 e sem a linha de risco, deve valer High. Uma redução de risco na branch
-  deve exigir decisão de gdev.
+  REQ-035 e sem a linha de risco, deve valer High. Uma redução em relação ao maior risco
+  que a spec marcada teve na base ou na branch deve exigir decisão de gdev.
 - REQ-032: Um achado só deve passar a "corrigido" quando a rodada seguinte
   confirmar que o problema não existe mais.
 - REQ-033: A linha `Estado:`, as linhas de registro da seção de aprovação humana
@@ -428,7 +444,7 @@ Cada achado tem, no mínimo:
   Revisões anteriores vencidas devem gerar aviso, e só a revisão do PR precisa
   estar atual para o merge.
 - REQ-044: Só marcadores ocultos em comentários de autores do repositório (OWNER,
-  MEMBER ou COLLABORATOR) devem valer na deduplicação, na incorporação e no resumo;
+  MEMBER ou COLLABORATOR) devem valer na incorporação e no resumo;
   um marcador forjado por terceiro deve ser ignorado. O resumo que serve de base à
   revisão incremental vale só quando foi escrito por quem roda o comando (o usuário
   autenticado do `gh`), porque MEMBER inclui qualquer membro da organização, mesmo sem
@@ -480,7 +496,7 @@ Cada achado tem, no mínimo:
   dado pessoal, e um comentário do PR só gera alerta depois de publicado. Se um valor vazar para um registro versionado,
   o gdev o expurga com um commit que remove o valor do registro e, quando o valor
   for um segredo, o revoga; o histórico imutável é uma exceção que só um gdev
-  autoriza. Um valor que vazar para um comentário ou para o resumo do PR é removido
+  autoriza, e o check, que acusa o registro alterado (REQ-048), é liberado pelo bypass dele. Um valor que vazar para um comentário ou para o resumo do PR é removido
   editando ou apagando o comentário; se o resumo sumir, a rodada seguinte revisa o PR
   inteiro (REQ-015).
 - REQ-041: Um item do resumo do PR (achado fora dos arquivos do PR) deve levar o
@@ -489,8 +505,9 @@ Cada achado tem, no mínimo:
 - REQ-042: O check de CI lê os achados nos registros de `reviews/`, não nos comentários
   do PR, com duas exceções lidas dos resumos: se a publicação da última rodada terminou
   (REQ-043) e se há achado alto, médio ou de segurança que só existe no resumo, postado
-  por rodada de `--pr` fora da branch. Esse achado faz o check falhar até a rodada
-  versionada seguinte incorporá-lo. Achado com thread segue a regra de `develop` de
+  por rodada de `--pr` fora da branch, inclusive um já corrigido no registro que voltou.
+  Esse achado faz o check falhar até a rodada versionada seguinte incorporá-lo, mesmo que o
+  trecho já tenha mudado: quem diz se foi corrigido é o `verifier`. Achado com thread segue a regra de `develop` de
   resolver as conversas antes do merge. Um comentário não dispara o check: quem posta de
   fora da branch precisa rodá-lo de novo, e o comando avisa.
 - REQ-034: Cada revisão de task deve registrar o intervalo de commits revisado,
@@ -560,7 +577,13 @@ Cada achado tem, no mínimo:
   gdev registra a dispensa com justificativa, então o check de contrato SDD passa.
 - Dado um PR com revisões faltando e achado alto aberto, quando um gdev registra o
   bypass com justificativa, então o check de contrato SDD passa e lista o que foi
-  dispensado; num PR seguinte da mesma spec, esse bypass não vale.
+  dispensado; num PR seguinte da mesma spec, aberto depois do merge, esse bypass não vale.
+- Dado uma branch sem PR e com revisão faltando, quando um gdev registra o bypass, então o
+  `pr-create` cria o PR; as conversas abertas do PR continuam precisando ser resolvidas.
+- Dado uma rodada com achado alto aberto, quando um commit posterior apaga ou edita o
+  registro dela, então o `review-check` e o check do PR bloqueiam e citam o registro.
+- Dado uma spec Low escalada para High na branch, quando a linha volta para Low sem decisão
+  de gdev, então o `review-check` e o check do PR bloqueiam.
 - Dado a implantação concluída, quando a proteção de `develop` é relida via gh,
   então o check de contrato SDD aparece entre os checks obrigatórios.
 - Dado um achado de severidade baixa recusado pelo agente no PR, quando ele
@@ -704,6 +727,16 @@ Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
   válido para o PR inteiro. Alternativa recusada: bypass só para o código daquele
   momento, que exigiria outro a cada push. Custo aceito: código enviado depois do bypass
   entra sem a revisão da IA.
+
+Ajustes feitos pelo agente depois da rodada 8, de 2026-12-22, para corrigir achados dela.
+Aguardam a confirmação de um gdev:
+
+- o REQ-048 (registro apagado ou alterado e arquivo estranho em `reviews/` bloqueiam);
+- a redução de risco comparada com o maior valor da base e da branch (REQ-031), que antes
+  era comparada com o do início;
+- o achado que reaparece mais grave é reaberto (REQ-014);
+- no REQ-047, os limites do bypass: vale antes do PR e para a branch até o merge, e não
+  resolve as conversas do PR.
 
 ## Aprovação humana
 

@@ -117,3 +117,20 @@ test('rodada acima do teto é recusada, sem pasta de rodada; documentos grandes 
   assert.match(branch.stderr, /precisaria de \d+ partes .*Nada foi revisado/);
   assert.ok(!existsSync(path.join(s.repo, '.tmp/sdd-review')));
 });
+
+test('rodada dividida com arquivo renomeado: o nome antigo também está coberto', t => {
+  const s = setup(t);
+  const text = 'conteúdo estável o bastante para o Git ver a renomeação\n'.repeat(20);
+  s.write('src/old name.txt', text);
+  s.write('src/ação.txt', text.replaceAll('estável', 'firme'));
+  s.commit('old', 'src');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('rm', '-q', '--', 'src/old name.txt', 'src/ação.txt');
+  s.write('src/new name.txt', text);
+  s.write('src/reação.txt', text.replaceAll('estável', 'firme'));
+  s.commit('rename', 'src');
+  large(s);
+  const manifest = s.json('review-context', ['--branch']);
+  const covered = manifest.parts.flatMap(part => part.files);
+  for (const file of ['src/old name.txt', 'src/new name.txt', 'src/ação.txt', 'src/reação.txt']) assert.ok(covered.includes(file), file);
+});

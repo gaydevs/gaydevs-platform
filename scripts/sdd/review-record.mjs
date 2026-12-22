@@ -8,7 +8,7 @@ import { currentPullRequestScope, fileAt, prFiles, readPr } from './review-githu
 import { assertCovered, isDivided, partName } from './review-parts.mjs';
 import { remoteRecords } from './review-remote.mjs';
 import {
-  addedLines, blocksAsHuman, deriveFindings, isBlocking, fingerprint, loadRecords, maxRounds, nextRound, quoteFound, touchedByChange,
+  addedLines, blocksAsHuman, deriveFindings, isBlocking, isUnregistered, fingerprint, loadRecords, maxRounds, moreSevere, nextRound, quoteFound, supersedes, touchedByChange,
   validateRecord, validateReviewerOutput, validateVerified, writeRecord,
 } from './review-core.mjs';
 import {
@@ -41,6 +41,11 @@ main(() => {
   const { run } = parseArguments(process.argv.slice(2));
   const manifest = readJson(path.join(run, 'manifest.json'), 'manifest.json');
   if (manifest.version !== 1 || !Array.isArray(manifest.reviewers) || typeof manifest.record !== 'boolean') throw new Error('manifest.json inválido.');
+  // A second run would record a round nobody did, with every finding counted as a repeat, and
+  // hide the ones still to be published.
+  if (existsSync(path.join(run, 'record.json'))) {
+    throw new Error(`Esta rodada já foi gravada (${path.join(run, 'record.json')}).${manifest.mode === 'pr' ? ' Para concluir a publicação, repita só o review-pr.mjs.' : ''} Para outra rodada, rode review-context de novo.`);
+  }
   const target = reviewTarget({ required: manifest.record });
   if (manifest.record && target.id !== manifest.spec) throw new Error(`A rodada é da spec ${manifest.spec}, mas a branch atual é da spec ${target.id}.`);
   if (JSON.stringify(currentScope(manifest, target)) !== JSON.stringify(manifest.scope)) {
@@ -50,7 +55,7 @@ main(() => {
   // A round off the PR's branch has no registry to write to, but it must still know what the
   // PR head's registry decided (fixed, dismissed): that is what keeps it from reposting.
   const { records, errors } = manifest.record ? loadRecords(target.reviews)
-    : { records: manifest.mode === 'pr' ? remoteRecords(readPr(manifest.scope.number), prFiles(manifest.scope.number)) : [], errors: [] };
+    : manifest.mode === 'pr' ? remoteRecords(readPr(manifest.scope.number), prFiles(manifest.scope.number)) : { records: [], errors: [] };
   if (errors.length) throw new Error(`Corrija os registros de revisão antes de gravar:\n- ${errors.join('\n- ')}`);
   // In a split round every part must have been answered by every reviewer that reads the diff.
   if (manifest.parts) {
@@ -83,7 +88,9 @@ main(() => {
   const byQuote = new Map();
   const duplicates = new Map();
   const count = (map, id) => map.set(id, (map.get(id) ?? 0) + 1);
-  const seen = new Set();
+  // Where each finding of this round is in `findings`.
+  const seen = new Map();
+  const commented = new Map(pullContext.incorporate.map(item => [item.fingerprint, item]));
   for (const item of verified.findings) {
     const file = item.location.path.replaceAll('\\', '/');
     const content = contentOf(file);
@@ -93,31 +100,39 @@ main(() => {
       continue;
     }
     const id = fingerprint({ path: file, section: item.location.section ?? '', category: item.category, quote: item.quote });
-    // A finding the registry has as fixed that comes back is recorded again (a regression), even
-    // though the PR still carries its old comment; otherwise it is a repeat.
-    const state = derived.findings.get(id)?.state;
-    if (seen.has(id) || (state ? state !== 'fixed' : known.has(id))) {
-      count(duplicates, item.reviewer);
-      continue;
-    }
-    seen.add(id);
-    findings.push({
+    const finding = {
       fingerprint: id, reviewer: item.reviewer, severity: item.severity, category: item.category, title: item.title,
       location: { ...item.location, path: file }, quote: item.quote, evidence: item.evidence, suggestion: item.suggestion,
       // A passage the change touched is never pre-existing.
       // In a document round the whole document is the change, and there is no diff to check
       // the claim against: nothing is pre-existing there.
       preExisting: item.preExisting && !documentModes.includes(manifest.mode) && !touchedByChange(added, file, item.quote),
-    });
+    };
+    // Two reviewers can see the same passage with different severities: the worse one stays.
+    if (seen.has(id)) {
+      const place = seen.get(id);
+      const worse = moreSevere(finding, findings[place]);
+      count(duplicates, worse ? findings[place].reviewer : item.reviewer);
+      if (worse) findings[place] = finding;
+      continue;
+    }
+    // What the registry already has is a repeat, unless it came back or is worse than recorded.
+    const entry = derived.findings.get(id);
+    if (entry ? !supersedes(entry, finding) : known.has(id) && !(commented.has(id) && moreSevere(finding, commented.get(id)))) {
+      count(duplicates, item.reviewer);
+      continue;
+    }
+    seen.set(id, findings.push(finding) - 1);
   }
-  // Findings posted by earlier, unversioned PR rounds: the registry takes them over if
-  // their quote is still at the head. They were verified when they were posted.
+  // Findings posted by earlier, unversioned PR rounds: the registry takes them over. They were
+  // verified when they were posted. A passage that is gone does not prove a fix: the verifier
+  // says so, in this round or in the next one, as for any open finding.
+  const takenOver = new Set();
   if (manifest.record) {
     for (const item of pullContext.incorporate) {
-      const content = contentOf(item.location.path);
-      if (derived.findings.has(item.fingerprint) || seen.has(item.fingerprint)) continue;
-      if (content === null || !quoteFound(content, item.quote)) continue;
-      seen.add(item.fingerprint);
+      if (seen.has(item.fingerprint) || !isUnregistered(derived.findings.get(item.fingerprint), { finding: item, reportedAt: item.reportedAt })) continue;
+      takenOver.add(item.fingerprint);
+      seen.set(item.fingerprint, findings.length);
       findings.push({ fingerprint: item.fingerprint, reviewer: item.reviewer, severity: item.severity, category: item.category, title: item.title,
         location: item.location, quote: item.quote, evidence: item.evidence, suggestion: item.suggestion,
         preExisting: item.preExisting && !documentModes.includes(manifest.mode) && !touchedByChange(added, item.location.path, item.quote), prComment: item.prComment });
@@ -125,7 +140,7 @@ main(() => {
   }
   for (const { fingerprint: id } of verified.verifications) {
     const state = derived.findings.get(id)?.state;
-    if (state !== 'open') throw new Error(`Verificação de ${id}: o achado ${state ? `não está aberto (${state})` : 'é desconhecido'}.`);
+    if (state !== 'open' && !takenOver.has(id)) throw new Error(`Verificação de ${id}: o achado ${state ? `não está aberto (${state})` : 'é desconhecido'}.`);
   }
 
   const { round, exceeded } = nextRound(records, manifest.stage);

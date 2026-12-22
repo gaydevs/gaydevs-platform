@@ -274,3 +274,83 @@ test('review-record: em rodada de documento o preExisting declarado pelo revisor
   assert.equal(s.reviewJson('001-spec-r1.json').findings[0].preExisting, false);
   assert.equal(s.report(['--stage', 'plan']).status, 2, 'o achado alto continua bloqueando');
 });
+
+test('review-record: a mesma pasta de rodada não é gravada duas vezes', t => {
+  const s = setup(t);
+  const { manifest, result } = s.round('--spec', { findings: [proposal('spec-quality')] });
+  assert.equal(result.status, 0, result.stderr);
+  const before = readFileSync(path.join(manifest.runDir, 'record.json'), 'utf8');
+  const again = s.cli('review-record', ['--run', manifest.runDir]);
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /já foi gravada/);
+  assert.deepEqual(s.reviews(), ['001-spec-r1.json']);
+  assert.equal(readFileSync(path.join(manifest.runDir, 'record.json'), 'utf8'), before);
+});
+
+test('review-record: no mesmo trecho fica o achado mais grave, em qualquer ordem', t => {
+  const low = proposal('spec-quality', { severity: 'low', title: 'Detalhe' });
+  const high = proposal('spec-fidelity', { severity: 'high', title: 'Escopo diverge' });
+  for (const findings of [[low, high], [high, low]]) {
+    const s = setup(t);
+    const { result } = s.round('--spec', { findings });
+    assert.equal(result.status, 0, result.stderr);
+    const record = s.reviewJson('001-spec-r1.json');
+    assert.deepEqual(record.findings.map(item => item.title), ['Escopo diverge']);
+    assert.equal(record.reviewers.find(item => item.id === 'spec-quality').duplicates, 1);
+  }
+});
+
+test('review-record: o achado recusado pelo agente que volta mais grave é gravado e reaberto', t => {
+  const s = setup(t);
+  assert.equal(s.round('--spec', { findings: [proposal('spec-quality', { severity: 'low' })] }).result.status, 0);
+  const id = s.reviewJson('001-spec-r1.json').findings[0].fingerprint;
+  assert.equal(s.cli('review-decide', ['--fingerprint', id, '--outcome', 'dismissed', '--reason', 'Detalhe.']).status, 0);
+  assert.equal(s.round('--spec', { findings: [proposal('spec-quality', { severity: 'high' })] }).result.status, 0);
+  assert.match(s.report().blocking.join('\n'), new RegExp(`achado aberto ${id} \\(high`));
+});
+
+test('review-record: o que a branch introduziu e a revisão de task chamou de pré-existente bloqueia na revisão da branch', t => {
+  const s = setup(t);
+  s.write('src/app.mjs', 'export const b = a == 1;\n');
+  s.commit('T001', 'src/app.mjs');
+  assert.equal(s.round('--task', {}, ['T001']).result.status, 0);
+  s.write('src/other.mjs', 'export const c = 1;\n');
+  s.commit('T002', 'src/other.mjs');
+  const bug = preExisting => ({ reviewer: 'general', severity: 'medium', category: 'bug', title: 'Comparação frouxa',
+    location: { path: 'src/app.mjs', startLine: 1, endLine: 1 }, quote: 'export const b = a == 1;', evidence: 'x', suggestion: 'y', preExisting });
+  assert.equal(s.round('--task', { findings: [bug(true)] }, ['T002']).result.status, 0);
+  assert.doesNotMatch(s.report().blocking.join('\n'), /achado aberto/);
+  const { manifest, result } = s.round('--branch', { findings: [bug(true)] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(manifest.runDir, 'findings.json'), 'utf8')), [], 'os revisores da branch não recebem o pré-existente como conhecido');
+  assert.match(s.report().blocking.join('\n'), /achado aberto [0-9a-f]{20} \(medium, bug\)/);
+});
+
+test('review-record --staged confere o trecho no índice e recusa o que mudou depois do contexto', t => {
+  const s = setup(t);
+  s.write('src/new.mjs', 'export const staged = 1;\n');
+  s.git('add', '--', 'src/new.mjs');
+  s.write('src/new.mjs', 'export const working = 2;\n');
+  const item = { reviewer: 'general', severity: 'low', category: 'quality', title: 'Nome', location: { path: 'src/new.mjs', startLine: 1, endLine: 1 },
+    quote: 'export const staged = 1;', evidence: 'x', suggestion: 'y', preExisting: false };
+  const { result } = s.round('--staged', { findings: [item] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(s.reviewJson('001-staged-r1.json').findings.map(found => found.title), ['Nome']);
+  const manifest = s.json('review-context', ['--staged']);
+  s.fill(manifest);
+  s.git('add', '--', 'src/new.mjs');
+  assert.match(s.cli('review-record', ['--run', manifest.runDir]).stderr, /mudou depois do contexto/);
+});
+
+test('review-record: diff.noprefix e diff.mnemonicPrefix do usuário não mudam o que conta como alterado', t => {
+  for (const key of ['diff.noprefix', 'diff.mnemonicPrefix']) {
+    const s = setup(t, { risk: 'Low' });
+    s.git('config', key, 'true');
+    s.write('src/app.mjs', 'export const added = 1;\n');
+    s.commit('app', 'src/app.mjs');
+    const { result } = s.round('--branch', { findings: [{ reviewer: 'general', severity: 'medium', category: 'bug', title: 'Novo',
+      location: { path: 'src/app.mjs', startLine: 1, endLine: 1 }, quote: 'export const added = 1;', evidence: 'x', suggestion: 'y', preExisting: true }] });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(s.reviewJson('001-branch-r1.json').findings[0].preExisting, false, key);
+  }
+});

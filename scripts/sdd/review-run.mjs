@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { main } from './core.mjs';
 import { isDivided, partName } from './review-parts.mjs';
-import { normalizeQuote, validateReviewerOutput, validateVerified } from './review-core.mjs';
+import { moreSevere, normalizeQuote, validateReviewerOutput, validateVerified } from './review-core.mjs';
 
 const usage = 'Use: review-run.mjs --run DIR [--assemble-only]';
 const timingKeys = ['durationMs', 'tokens', 'agent', 'model', 'effort'];
@@ -94,7 +94,8 @@ export function assemble(run) {
   // meta.json would otherwise remove a finding (a high or security one included) without a
   // decision and without a trace. A drop also carries the severity and category it had.
   // A kept finding covers the proposals it is identical to (place, passage and category, so
-  // genuine duplicates count once). One that is identical to none was reclassified or
+  // genuine duplicates count once), but not a more severe one from another proposal: that one
+  // has to be dropped with a reason. One that is identical to none was reclassified or
   // requoted on the way: it covers a single proposal of its reviewer under the same title
   // and place, the one with its passage when there is one. A drop names only reviewer and
   // title, so it covers a single proposal too. Anything left was omitted.
@@ -104,8 +105,11 @@ export function assemble(run) {
   const proposals = [...new Map(proposing.flatMap(id => raw.get(id).findings.map(item => [
     `${id}\n${item.title}\n${identity(item)}`, { reviewer: id, item, kept: false },
   ]))).values()];
-  const keptIdentities = new Set(findings.map(identity));
-  for (const proposal of proposals) proposal.kept = keptIdentities.has(identity(proposal.item));
+  for (const proposal of proposals) {
+    const { reviewer, item } = proposal;
+    proposal.kept = findings.some(finding => identity(finding) === identity(item)
+      && (!moreSevere(item, finding) || (finding.reviewer === reviewer && finding.title === item.title)));
+  }
   const proposedIdentities = new Set(proposals.map(({ item }) => identity(item)));
   for (const finding of findings.filter(item => !proposedIdentities.has(identity(item)))) {
     const candidates = proposals.filter(({ reviewer, item, kept: covered }) => !covered && reviewer === finding.reviewer && item.title === finding.title && place(item) === place(finding));

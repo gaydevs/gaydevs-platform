@@ -9,9 +9,10 @@ Não conceder aprovação em nome do gdev.
 
 Spec com `SDD review: v1`: antes de implementar, execute
 `node scripts/sdd/review-check.mjs --stage implement`. Em Medium e High, rode
-`/sdd-review --task ID` a cada task que altere arquivos e `/sdd-review --branch` ao
-final, antes de `pr-create.mjs`, que roda o `review-check` completo e recusa o PR
-em caso de bloqueio.
+`/sdd-review --task ID` a cada task que altere arquivos. Em qualquer risco, inclusive
+Low, rode `/sdd-review --branch` ao final, antes de `pr-create.mjs`, que roda o
+`review-check` completo e recusa o PR em caso de bloqueio, e `/sdd-review --pr N`,
+seguido de `review-pr.mjs`, depois de abrir o PR e a cada push.
 
 ## User Input
 

@@ -5,10 +5,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { main } from './core.mjs';
-import { blocksAsHuman, deriveFindings, isBlocking, loadRecords, validateRecord } from './review-core.mjs';
+import { blocksAsHuman, deriveFindings, isBlocking, isUnregistered, loadRecords, supersedes, validateRecord } from './review-core.mjs';
 import {
   patchHash, dataMarker, editComment, findingMarker, place, postComment, postFileComment, postReview, prFiles, readMarked, readPr, replyToThread,
-  resolveThread, summaryMarker,
+  reportedMarker, resolveThread, summaryMarker,
 } from './review-github.mjs';
 import { remoteRecords } from './review-remote.mjs';
 import { reviewTarget } from './review-scope.mjs';
@@ -63,7 +63,10 @@ function neutralize(text) {
   return stripMarkers(current).replaceAll('sdd-review:', 'sdd-review\u200b:');
 }
 // Evidence has no length limit upstream: bound the work, since a PR comment cannot hold more anyway.
+// HTML tags and link definitions are broken the same way as mentions: the text stays readable.
 const safe = text => neutralize(String(text).slice(0, 8000))
+  .replace(/<(?=[A-Za-z/!?])/g, '<\u200b')
+  .replaceAll(']:', ']\u200b:')
   .replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b')
   .replace(/[ \t]+/g, ' ').trim();
 const pad = sequence => String(sequence).padStart(3, '0');
@@ -102,7 +105,7 @@ main(() => {
   const files = prFiles(number);
   // A push of the review records alone does not change what was reviewed: a publication cut
   // short can still be finished after it.
-  if (pr.head.sha !== manifest.scope.headSha && patchHash(files, pr.head.sha) !== manifest.scope.patchHash) throw new Error(`O PR recebeu commits depois do contexto (${manifest.scope.headSha} → ${pr.head.sha}). Rode review-context e review-record de novo.`);
+  if (pr.head.sha !== manifest.scope.headSha && patchHash(files, pr.head.sha, pr.base.sha) !== manifest.scope.patchHash) throw new Error(`O PR recebeu commits depois do contexto (${manifest.scope.headSha} → ${pr.head.sha}). Rode review-context e review-record de novo.`);
 
   const marked = readMarked(number);
   // The registry whose decisions this publication uses must be the one of the recorded round:
@@ -110,7 +113,8 @@ main(() => {
   // head's for a round recorded off the PR's branch.
   const target = manifest.record ? reviewTarget({ required: true }) : null;
   if (target && target.id !== manifest.spec) throw new Error(`A rodada é da spec ${manifest.spec}, mas a branch atual é da spec ${target.id}.`);
-  const records = target ? loadRecords(target.reviews).records : remoteRecords(pr, files);
+  const { records, errors } = target ? loadRecords(target.reviews) : remoteRecords(pr, files);
+  if (errors.length) throw new Error(`Corrija os registros de revisão antes de publicar:\n- ${errors.join('\n- ')}`);
   const derived = deriveFindings(records).findings;
 
   // 1. New findings: a comment on the line, on the file, or an item of the summary.
@@ -119,12 +123,21 @@ main(() => {
   const comments = [];
   const fileComments = [];
   const summaryItems = new Map();
-  for (const [id, item] of marked.found) if (item.kind === 'summary' && item.finding) summaryItems.set(id, { ...item.finding, fingerprint: id });
+  for (const [id, item] of marked.found) if ((item.kind === 'summary' || item.reportedAt) && item.finding) summaryItems.set(id, { ...item.finding, fingerprint: id, reportedAt: item.reportedAt });
   for (const finding of fresh) {
     const spot = place(finding, files);
     if (spot.kind === 'summary') { summaryItems.set(finding.fingerprint, finding); continue; }
     if (spot.kind === 'line') comments.push({ path: spot.path, line: spot.line, side: 'RIGHT', ...(spot.startLine && { start_line: spot.startLine, start_side: 'RIGHT' }), body: findingBody(finding) });
     else fileComments.push({ path: spot.path, body: findingBody(finding) });
+  }
+  // A finding the registry had settled and this round saw again goes to the summary even when
+  // the PR has its old comment, whose thread may be resolved. Off the branch the registry cannot
+  // record it, so the summary also says up to which record this round knew.
+  const before = manifest.record ? deriveFindings(records.filter(record => record.sequence < recorded.sequence)).findings : derived;
+  const lastSequence = records.at(-1)?.sequence;
+  for (const finding of recorded.findings) {
+    const entry = before.get(finding.fingerprint);
+    if (entry && supersedes(entry, finding)) summaryItems.set(finding.fingerprint, { ...finding, reportedAt: manifest.record ? undefined : lastSequence });
   }
   if (comments.length) {
     postReview(number, { commitId: manifest.scope.headSha, body: `Revisão do \`/sdd-review\`: ${comments.length} ${comments.length === 1 ? 'comentário' : 'comentários'}.`, comments });
@@ -136,7 +149,8 @@ main(() => {
   // agent. A high or security finding is never resolved here: only a gdev does that.
   const decisions = records.filter(record => record.schema === 'sdd-review/decision@1');
   const resolved = [];
-  for (const [id, item] of marked.found) {
+  // The threads of other members' findings count too, once the registry took them over.
+  for (const [id, item] of [...marked.others, ...marked.found]) {
     const entry = derived.get(id);
     // Only a versioned round answers and resolves threads: the decision is the branch owner's.
     if (!manifest.record || !item.thread || item.resolved || !entry || blocksAsHuman(entry.finding)) continue;
@@ -153,7 +167,7 @@ main(() => {
     const marker = replyMarker(id, entry.state);
     const thread = marked.threads.find(candidate => candidate.id === item.thread);
     const author = thread?.comments.nodes[0]?.author?.login;
-    const replied = Boolean(author) && thread.comments.nodes.some(comment => comment.author?.login === author && String(comment.body).includes(marker));
+    const replied = Boolean(author) && thread.comments.nodes.some(comment => [author, marked.me].includes(comment.author?.login) && String(comment.body).includes(marker));
     if (!replied) replyToThread(item.thread, `${reply}\n\n${marker}`);
     resolveThread(item.thread);
     resolved.push(id);
@@ -166,8 +180,10 @@ main(() => {
   for (const entry of derived.values()) if (entry.state === 'open') openById.set(entry.finding.fingerprint, entry.finding);
   for (const item of marked.found.values()) if (item.finding && !item.resolved && !derived.has(item.fingerprint)) openById.set(item.fingerprint, { ...item.finding, fingerprint: item.fingerprint });
   for (const finding of fresh) if (!derived.has(finding.fingerprint)) openById.set(finding.fingerprint, finding);
+  const unregistered = finding => isUnregistered(derived.get(finding.fingerprint), { finding, reportedAt: finding.reportedAt });
+  for (const finding of summaryItems.values()) if (derived.has(finding.fingerprint) && unregistered(finding)) openById.set(finding.fingerprint, finding);
   const open = [...openById.values()];
-  const kept = [...summaryItems.values()].filter(finding => derived.get(finding.fingerprint)?.state === 'open' || !derived.has(finding.fingerprint));
+  const kept = [...summaryItems.values()].filter(finding => derived.get(finding.fingerprint)?.state === 'open' || unregistered(finding));
   const gdev = records.filter(record => (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev') || record.schema === 'sdd-review/waiver@1');
   // An unversioned round that edits the summary keeps the versioned round it already closed.
   const closed = marked.summary?.patchHash === manifest.scope.patchHash ? marked.summary.sequence : undefined;
@@ -178,12 +194,12 @@ main(() => {
     `Último commit revisado: \`${manifest.scope.headSha}\` · patch \`${manifest.scope.patchHash.slice(0, 12)}\` · ${manifest.scope.incrementalFrom ? `incremental desde \`${manifest.scope.incrementalFrom}\`` : 'PR inteiro'}.`,
     `Risco ${manifest.risk} · independência ${recorded.independence}${manifest.record ? '' : ' · rodada não versionada (fora da branch do PR)'}.`,
     ...(manifest.bootstrap ? ['', '> **bootstrap:** os prompts dos revisores ainda não existem em `develop`; esta rodada usou os da branch.'] : []),
-    ...(manifest.touchesReviewer ? ['', '> **touchesReviewer:** o PR altera o próprio `/sdd-review`. Os prompts usados vêm de `develop`.'] : []),
+    ...(manifest.touchesReviewer ? ['', '> **touchesReviewer:** o PR altera o próprio `/sdd-review`. Os prompts usados vêm de `develop`; os scripts, da branch de quem rodou.'] : []),
     '',
     `### Achados abertos (${open.length})`,
     ...(open.length ? open.map(finding => `- \`${finding.fingerprint}\` **${sentence(finding)}** — ${safe(finding.title)} (${where(finding.location)})`) : ['Nenhum.']),
     '',
-    ...(kept.length ? ['### Fora do diff do PR (sem thread)', ...kept.flatMap(finding => [`- \`${finding.fingerprint}\` **${sentence(finding)}** — ${safe(finding.title)} (${where(finding.location)})`, `  ${findingMarker(finding.fingerprint)} ${dataMarker(finding)}`]), ''] : []),
+    ...(kept.length ? ['### Fora do diff do PR, ou problema que voltou (sem thread aberta)', ...kept.flatMap(finding => [`- \`${finding.fingerprint}\` **${sentence(finding)}** — ${safe(finding.title)} (${where(finding.location)})`, `  ${findingMarker(finding.fingerprint)} ${dataMarker(finding)}${finding.reportedAt ? ` ${reportedMarker(finding.reportedAt)}` : ''}`]), ''] : []),
     '### Decisões de gdev e dispensas',
     ...(gdev.length ? gdev.map(record => record.schema === 'sdd-review/waiver@1'
       ? `- ${pad(record.sequence)} dispensa de ${record.stage === 'all' ? '**todas as revisões**' : `\`${record.stage}\``} (${record.kind}) por ${safe(record.gdev)}: ${safe(record.reason)}`

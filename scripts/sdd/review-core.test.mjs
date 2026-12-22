@@ -2,6 +2,7 @@ import './sandbox/guard.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  lostRecords, strayReviewFiles,
   branchDiffHash, documentHash, fingerprint, parseRecordName, validateRecord, deriveFindings,
   requiredStages, evaluateStages, riskReduced, reviewersFor, nextRound, nextSequence,
   validateReviewerOutput, validateVerified, quoteFound, addedLines, touchedByChange, isBlocking, maxRounds,
@@ -345,4 +346,44 @@ test('branchDiffHash: documento só com caixa marcada em relação à base não 
   assert.equal(branchDiffHash(fake(true), 'base'), branchDiffHash(fake(false), 'base'));
   blobs['HEAD:specs/00001-x/tasks.md'] = '# T\n\n- [x] T001 a mais\n';
   assert.notEqual(branchDiffHash(fake(true), 'base'), branchDiffHash(fake(false), 'base'));
+});
+
+test('deriveFindings: um achado repetido mais grave reabre o recusado pelo agente e sobe o aberto; a decisão de gdev fica', () => {
+  const id = 'c'.repeat(20);
+  const item = (severity, changes = {}) => goodFinding({ fingerprint: id, severity, category: 'bug', ...changes });
+  const again = (sequence, severity, changes) => round(sequence, 'branch', sequence, { findings: [item(severity, changes)] });
+  const decided = (actor, extra = {}) => ({ schema: 'sdd-review/decision@1', sequence: 2, createdAt: 'x', fingerprints: [id], outcome: 'dismissed', actor, reason: 'r', ...extra });
+  const state = records => { const entry = deriveFindings(records).findings.get(id); return [entry.state, entry.finding.severity]; };
+  assert.deepEqual(state([again(1, 'low'), decided('agent'), again(3, 'high')]), ['open', 'high']);
+  assert.deepEqual(state([again(1, 'low'), decided('agent'), again(3, 'low')]), ['dismissed-by-agent', 'low']);
+  assert.deepEqual(state([again(1, 'low'), again(2, 'high')]), ['open', 'high']);
+  assert.deepEqual(state([again(1, 'high'), again(2, 'low')]), ['open', 'high']);
+  assert.deepEqual(state([again(1, 'low'), decided('gdev', { gdev: 'g', humanApproved: true }), again(3, 'high')]), ['decided-by-gdev', 'low']);
+  assert.deepEqual(state([again(1, 'medium', { preExisting: true }), again(2, 'medium', { preExisting: true })]), ['pre-existing', 'medium']);
+  assert.deepEqual(state([again(1, 'medium', { preExisting: true }), again(2, 'medium')]), ['open', 'medium']);
+});
+
+test('nextRound: o bypass de um gdev também reinicia a contagem de rodadas', () => {
+  const rounds = Array.from({ length: 10 }, (_, i) => round(i + 1, 'spec', i + 1, { findings: i ? [] : [goodFinding({ severity: 'high' })] }));
+  assert.equal(nextRound(rounds, 'spec').exceeded, true);
+  const bypass = { schema: 'sdd-review/waiver@1', sequence: 11, createdAt: 'x', stage: 'all', kind: 'bypass', coversScope: 'all', gdev: 'g', humanApproved: true, reason: 'r' };
+  assert.deepEqual(nextRound([...rounds, bypass], 'spec'), { round: 1, exceeded: false });
+});
+
+test('lostRecords: aponta registro apagado ou alterado, não o renumerado nem o que não é registro', () => {
+  const texts = { old: '{"sequence":1,"a":1}', renumbered: '{"sequence":2,"a":1}', edited: '{"sequence":1,"a":2}' };
+  const history = [{ name: '001-spec-r1.json', sha: 'old', where: 'c1' }, { name: 'nota.txt', sha: 'n', where: 'c1' }];
+  const lost = (name, sha) => lostRecords(history, name ? [{ name, sha }] : [], where => texts[where ? 'old' : sha]);
+  assert.deepEqual(lost('001-spec-r1.json', 'old'), []);
+  assert.deepEqual(lost('002-spec-r1.json', 'renumbered'), []);
+  assert.match(lost('001-spec-r1.json', 'edited').join(), /001-spec-r1\.json: registro apagado ou alterado/);
+  assert.equal(lost().length, 1);
+});
+
+test('strayReviewFiles: só registro com nome válido, direto na pasta da própria spec', () => {
+  const own = 'specs/00027-x/reviews';
+  assert.deepEqual(strayReviewFiles([`${own}/001-spec-r1.json`, `${own}/002-decision.json`, 'src/app.mjs', 'specs/00027-x/spec.md'], '00027'), []);
+  for (const file of [`${own}/evil.mjs`, `${own}/001-evil.json`, `${own}/sub/001-spec-r1.json`, 'specs/00099-y/reviews/001-spec-r1.json']) {
+    assert.equal(strayReviewFiles([file], '00027').length, 1, file);
+  }
 });

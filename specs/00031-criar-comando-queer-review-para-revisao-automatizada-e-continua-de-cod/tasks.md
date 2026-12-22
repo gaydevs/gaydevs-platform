@@ -325,6 +325,8 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   - falhar com revisão exigida faltante, revisão do PR vencida, achado alto ou
     de segurança sem decisão, redução de risco ou sequência repetida;
   - isentar specs sem marcação e PRs sem spec.
+  Emendas: o médio também bloqueia (REQ-024, T053); publicação incompleta e achado
+  bloqueante só no resumo bloqueiam (REQ-042 e REQ-043). Testes em `review-remote.test.mjs`.
 - [x] T034 Adicionar os gatilhos ao "Gate local obrigatório" de
   `.specify/commands/speckit.specify.md`, `speckit.plan.md`, `speckit.tasks.md`
   e `speckit.implement.md`, conforme a tabela de gatilhos do plan.
@@ -400,6 +402,18 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
 - [x] T055 Bypass de um gdev para o PR inteiro (REQ-047): `review-decide --waive all`,
   lido por `review-check`, `pr-create` e `pr-check`. Testes em `review-core.test.mjs`,
   `review-decide.test.mjs` e `review-remote.test.mjs`. Suíte: 358 testes, 358 passando.
+- [x] T056 Divisão de mudança grande em partes (REQ-046): `review-parts.mjs`, usado por
+  `review-context`, `review-run` e `review-record`; teto de 5 partes de até 300 mil
+  caracteres e recusa sem a resposta de alguma parte. Testes em `review-parts.test.mjs`.
+- [x] T057 Achados da rodada 8 (2026-12-22): registro apagado ou alterado e arquivo estranho
+  em `reviews/` bloqueiam (REQ-048); maior risco da branch (REQ-031); achado repetido mais
+  grave, pré-existente de task e regressão vista fora da branch (REQ-014, REQ-042); rodada
+  gravada uma vez só; renomeação em mudança dividida; hash do PR com edição administrativa;
+  HTML neutralizado; bypass visível no CI. Cada correção tem teste.
+- [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
+  Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
+  registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada
+  (`secret_scanning`), bloqueio de push desativado (`secret_scanning_push_protection`).
 - [x] T053 Critério de parada por severidade (emenda do REQ-010, decisão do gdev
   luvittor de 2026-12-21, `proposals/criterio-de-parada.md`): `isBlocking` e
   `maxRounds = 10` em `review-core.mjs`, `review-record`, `review-check`, resumo do

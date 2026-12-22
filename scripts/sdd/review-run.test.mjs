@@ -238,3 +238,26 @@ test('review-run: um achado reclassificado, com o mesmo título e lugar, continu
   const result = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('review-run: sem a resposta do triage a rodada é recusada', t => {
+  const s = setup(t);
+  const manifest = prepare(s, [], { triage: undefined });
+  const result = s.cli('review-run', ['--run', manifest.runDir]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /falta a resposta do triage/);
+  assert.deepEqual(s.reviews(), []);
+});
+
+test('review-run: a proposta mais grave do mesmo trecho não some atrás da mais leve; o verifier pode reclassificar a própria', t => {
+  const s = setup(t);
+  const quote = 'Issue: https://example.invalid/27';
+  const low = proposal('spec-quality', { severity: 'low', title: 'Detalhe menor', quote });
+  const high = proposal('spec-fidelity', { severity: 'high', title: 'Escopo diverge', quote });
+  const run = (proposals, verifier) => s.cli('review-run', ['--run', prepare(s, proposals, { verifier }).runDir, '--assemble-only']);
+  const refused = run([low, high], { findings: [low] });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /spec-fidelity: Escopo diverge/);
+  assert.equal(run([low, high], { findings: [low], dropped: [{ reviewer: 'spec-fidelity', title: 'Escopo diverge', reason: 'Só o detalhe procede.' }] }).status, 0);
+  assert.equal(run([low, high], { findings: [high] }).status, 0);
+  assert.equal(run([high], { findings: [{ ...high, severity: 'medium' }] }).status, 0);
+});

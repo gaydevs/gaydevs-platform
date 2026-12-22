@@ -55,7 +55,8 @@ Peças:
    `COMMENT`. Há marcadores ocultos, um resumo único editado a cada rodada e
    threads resolvidas pelo agente só para achados baixos e médios (D6).
 6. **Corte e risco:** `SDD review: v1` e `Risk:` no cabeçalho das novas specs. A
-   redução de risco exige decisão. A 00031 fica isenta e serve de dogfood (D7).
+   redução de risco exige decisão. A 00031 também
+   recebeu a marcação e segue as regras, como dogfood (D7).
 7. **Gatilhos:** instruções no "Gate local obrigatório" dos comandos
    `speckit.*`, no AGENTS.md e na documentação. A exigência fica no
    `review-check.mjs`, no `pr-create.mjs` e no `pr-check.mjs` (D8).

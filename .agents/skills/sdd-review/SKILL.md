@@ -78,7 +78,8 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
      `verifications: [{ fingerprint, result }]`, só de achados abertos). Nos achados mantidos (`findings`) não precisa
      marcar o revisor de origem: o script o deduz de `raw/`, e se dois revisores citaram o mesmo trecho, mantenha o
      `reviewer` certo em cada achado (a rodada é recusada se a origem ficar ambígua). Nos descartes (`dropped`)
-     mantenha sempre `reviewer`, `title` e `reason`; o `by` o script marca.
+     mantenha sempre `reviewer`, `title` e `reason`; o `by` o script marca. Se dois revisores citaram o mesmo trecho
+     com severidades diferentes, mantenha a maior ou descarte a mais grave com o motivo.
    `node scripts/sdd/review-run.mjs --run <runDir>` completa `raw/<id>.json` com os tempos, grava `verified.json`
    e chama o `review-record`. A validação é estrita: campo desconhecido, revisor fora da rodada ou verificação de
    achado que não está aberto recusam a gravação inteira. Corrija `meta.json` e rode de novo, sem refazer os
@@ -86,7 +87,7 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
 6. **O que o registro faz.** O `review-record.mjs` confere cada `quote`, descarta o que não bate, calcula as
    impressões digitais, remove duplicatas, aplica as verificações e grava
    `specs/NNNNN-*/reviews/NNN-<etapa>-rN.json` quando `record` é verdadeiro. Um achado já `fixed` que volta é
-   gravado de novo e reabre. Leia o resumo: novos, abertos, descartados, bloqueantes. Os registros são
+   gravado de novo e reabre. Cada pasta de rodada é gravada uma vez só. Leia o resumo: novos, abertos, descartados, bloqueantes. Os registros são
    imutáveis; nunca os edite.
 7. **PR.** Em `--pr`, depois do registro, `node scripts/sdd/review-pr.mjs --run <runDir>` publica os comentários e o
    resumo. **Publique antes de enviar o commit do registro:** o `sdd-pr-check` roda a cada push e falha enquanto o
@@ -113,7 +114,9 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
   gdev. Só isso exige humano no meio do ciclo.
 - **Válvula de custo: 10 rodadas por etapa.** Depois de 10 rodadas desde a última decisão ou dispensa de gdev, com
   achado bloqueante ainda aberto, **pare** e peça a decisão de um gdev. O `review-record` recusa a rodada seguinte.
-- Redução de risco exige dispensa de gdev (`review-decide --waive risk --kind risk-reduction`).
+- Redução de risco exige dispensa de gdev (`review-decide --waive risk --kind risk-reduction`), inclusive para desfazer
+  uma escalada feita na própria branch.
+- Não apague, edite nem ponha outros arquivos em `reviews/`: o check bloqueia.
 
 ## Verificação das etapas
 
@@ -125,6 +128,6 @@ Spec sem `SDD review: v1` fica isenta.
 
 Ficam em `reviewers/<id>.md`: `general`, `bugs`, `acceptance`, `tests`, `security`, `pr-threads`, `spec-fidelity`,
 `spec-quality`, `plan`, `tasks`, `triage`, `verifier`. Em `--branch` e `--pr`, o `review-context` os lê de
-`origin/develop`, para que uma mudança não afrouxe o próprio revisor. Se o diff altera a skill, o manifesto traz
+`origin/develop`, para que uma mudança não afrouxe o próprio revisor. Se o diff altera a skill ou os scripts da revisão, o manifesto traz
 `touchesReviewer: true`; se `origin/develop` ainda não os tem, `bootstrap: true`. Informe os dois a quem pediu a
 revisão. A procedência dos prompts está em `PROVENANCE.md`.

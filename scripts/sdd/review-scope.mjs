@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config, currentSddBranch, git, localSpecDirectory, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
-import { activeBypass, branchDiffHash, documentHash, documentsPathspec, reviewsPathspec, textHash } from './review-core.mjs';
+import { activeBypass, branchDiffHash, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
 
 export const baseRef = () => `origin/${config.baseBranch}`;
 export const repoPath = file => path.relative(root, file).replaceAll('\\', '/');
@@ -52,19 +52,41 @@ export function markerRemoved(target) {
     try { return specMarker(git('cat-file', '-p', `${commit}:${relativeSpec}`)); } catch { return false; }
   });
 }
-// The risk recorded when the marked spec first appeared on the branch history.
-export function initialRisk(target) {
+// The base of the branch and the branch's own commits that touched a path. A base with no
+// common ancestor (a shallow clone) falls back to develop itself.
+function branchCommits(file) {
+  let base;
+  try { base = git('merge-base', baseRef(), 'HEAD'); } catch { base = git('rev-parse', baseRef()); }
+  return [base, ...git('log', '--reverse', '--format=%H', `${base}..HEAD`, '--', file).split('\n').filter(Boolean)];
+}
+// The highest risk the marked spec had, from the base of the branch to its last commit: an
+// escalation made on the branch cannot be undone without a gdev.
+export function highestRisk(target) {
   const relativeSpec = `${target.relativeDirectory}/spec.md`;
-  const commits = git('log', '--reverse', '--format=%H', '--', relativeSpec).split('\n').filter(Boolean);
-  for (const commit of commits) {
+  let highest = target.risk;
+  for (const commit of branchCommits(relativeSpec)) {
     let text;
-    // A commit that deleted the spec has no file to read: the next one is the one that counts.
+    // A commit without the spec (not created yet, or deleted) has no risk to compare.
     try { text = git('cat-file', '-p', `${commit}:${relativeSpec}`); } catch { continue; }
-    if (specMarker(text)) {
-      try { return specRisk(text); } catch { return 'high'; }
-    }
+    if (!specMarker(text)) continue;
+    let risk;
+    try { risk = specRisk(text) ?? 'high'; } catch { risk = 'high'; }
+    if (riskReduced(risk, highest)) highest = risk;
   }
-  return target.risk;
+  return highest;
+}
+
+// What breaks the registry on this branch: a record deleted or edited after it was committed,
+// or a file under reviews/ that is not a record of this spec (it would escape every review).
+export function registryErrors(target) {
+  const reviews = `${target.relativeDirectory}/reviews`;
+  const entries = commit => git('ls-tree', '-z', commit, '--', `${reviews}/`).split('\0').filter(Boolean).map(line => {
+    const [, sha, file] = /^\S+ \S+ (\S+)\t(.+)$/s.exec(line);
+    return { name: file.slice(reviews.length + 1), sha, where: commit };
+  });
+  const read = (commit, name) => git('cat-file', '-p', `${commit ?? 'HEAD'}:${reviews}/${name}`);
+  const added = git('diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', `${baseRef()}...HEAD`, '--', ':(glob)specs/*/reviews/**').split('\0').filter(Boolean);
+  return [...lostRecords(branchCommits(reviews).flatMap(entries), entries('HEAD'), read), ...strayReviewFiles(added, target.id)];
 }
 
 export function documentScope(target, artifact) {
@@ -90,9 +112,10 @@ export const branchBypass = (target, records) => activeBypass(records, name => {
 export const headCommit = () => git('rev-parse', 'HEAD');
 
 // The reviewers' own rules. In --branch and --pr they are read from develop, so a
-// change under review cannot loosen the review of itself (D4).
+// change under review cannot loosen the review of itself (D4). The scripts do run from the
+// branch, so a change to them is flagged too.
 export const reviewerPromptDirectory = '.agents/skills/sdd-review/reviewers';
-export const reviewerPaths = ['.agents/skills/sdd-review/', '.claude/skills/sdd-review/'];
+export const reviewerPaths = ['.agents/skills/sdd-review/', '.claude/skills/sdd-review/', 'scripts/sdd/review-', 'scripts/sdd/core.mjs', 'scripts/sdd/pr-check.mjs'];
 export const touchesReviewer = files => files.some(file => reviewerPaths.some(prefix => file.startsWith(prefix)));
 export function developPrompt(id) {
   try {

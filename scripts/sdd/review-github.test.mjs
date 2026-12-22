@@ -49,8 +49,8 @@ test('place: linha única, intervalo todo visível, intervalo que cruza linha fo
   assert.deepEqual(place(at(2, 2), files), { kind: 'line', path: 'src/a.mjs', line: 2 });
   assert.deepEqual(place(at(2, 4), files), { kind: 'line', path: 'src/a.mjs', line: 4, startLine: 2 });
   assert.deepEqual(place(at(3, 9), files), { kind: 'file', path: 'src/a.mjs' }, 'o fim está fora do diff');
-  const crossing = place(at(1, 5), files);
-  assert.equal(crossing.kind, 'line');
+  const split = [{ filename: 'src/a.mjs', patch: '@@ -1,1 +1,2 @@\n a\n+b\n@@ -9,1 +10,2 @@\n c\n+d' }];
+  assert.deepEqual(place(at(1, 11), split), { kind: 'line', path: 'src/a.mjs', line: 11 }, 'sem startLine quando há um buraco entre os hunks');
   assert.deepEqual(place({ location: { path: 'src/a.mjs', section: 'Intro' } }, files), { kind: 'file', path: 'src/a.mjs' });
   assert.deepEqual(place({ location: { path: 'docs/fora.md', startLine: 1, endLine: 1 } }, files), { kind: 'summary' });
   assert.equal(place({ location: { path: 'src/novo.mjs', startLine: 1, endLine: 1 } }, files).kind, 'line');
@@ -62,6 +62,9 @@ test('patchHash: ignora reviews/ e a ordem dos arquivos', () => {
   const record = { filename: 'specs/00027-x/reviews/001-pr-r1.json', status: 'added', patch: '+{}' };
   assert.equal(patchHash([a, b]), patchHash([b, a, record]));
   assert.notEqual(patchHash([a, b]), patchHash([a]));
+  const moved = previous => ({ filename: 'specs/00027-x/reviews/002-decision.json', previous_filename: previous, status: 'renamed' });
+  assert.notEqual(patchHash([a, b, moved('src/app.mjs')]), patchHash([a, b]), 'código movido para reviews/ conta');
+  assert.equal(patchHash([a, b, moved('specs/00027-x/reviews/003-decision.json')]), patchHash([a, b]));
 });
 
 test('reviewThreads: pagina por mais de 100 threads', t => {

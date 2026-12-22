@@ -1,5 +1,20 @@
+import { appendFileSync } from 'node:fs';
 import { listPullRequestFiles, main, readPullRequest, validatePrContract } from './core.mjs';
 import { remoteReviewCheck } from './review-remote.mjs';
+
+// Text from the PR stays on its own line: a line that starts with "::" is a command to Actions.
+const line = text => String(text).replace(/[\r\n]+/g, ' ');
+// Whoever approves the PR reads the checks, not their logs: the bypass goes to an annotation
+// and to the summary of the job.
+function announceBypass(review) {
+  const text = line(`/sdd-review dispensado por ${review.bypass.gdev} neste PR (registro ${String(review.bypass.sequence).padStart(3, '0')}): ${review.bypass.reason}`);
+  if (process.env.GITHUB_ACTIONS === 'true') console.log(`::warning title=/sdd-review dispensado::${text.replaceAll('%', '%25')}`);
+  else console.log(text);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const plain = value => line(value).replace(/[<>&[\]`*_@|\\]/g, char => `&#${char.charCodeAt(0)};`);
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, [`## ⚠️ ${plain(text)}`, '', 'O que foi dispensado:', ...review.warnings.filter(item => item.startsWith('dispensado: ')).map(item => `- ${plain(item.slice(12))}`), ''].join('\n'));
+  }
+}
 
 main(() => {
   const [number] = process.argv.slice(2);
@@ -12,10 +27,10 @@ main(() => {
   // Marked specs also need their /sdd-review reviews, read from the PR head.
   const review = remoteReviewCheck(pr, number, specId);
   if (review.exempt) return console.log(`Spec ${specId} sem a marcação SDD review: v1: isenta das regras do /sdd-review.`);
-  for (const warning of review.warnings) console.log(`Aviso: ${warning}`);
+  for (const warning of review.warnings) console.log(`Aviso: ${line(warning)}`);
   if (review.blocking.length) {
-    throw new Error(`O /sdd-review bloqueia o PR (Risk: ${review.risk}):\n${review.blocking.map(item => `- ${item}`).join('\n')}\nRode /sdd-review nas etapas indicadas ou peça a dispensa de um gdev (review-decide --waive ETAPA, ou --waive all para todas).`);
+    throw new Error(`O /sdd-review bloqueia o PR (Risk: ${review.risk}):\n${review.blocking.map(item => `- ${line(item)}`).join('\n')}\nRode /sdd-review nas etapas indicadas ou peça a dispensa de um gdev (review-decide --waive ETAPA, ou --waive all para todas).`);
   }
-  if (review.bypass) return console.log(`/sdd-review dispensado por ${review.bypass.gdev} neste PR.`);
+  if (review.bypass) return announceBypass(review);
   console.log(`/sdd-review em dia (Risk: ${review.risk}).`);
 });

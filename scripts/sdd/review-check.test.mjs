@@ -111,7 +111,7 @@ test('review-check: redução de risco na branch bloqueia até uma decisão de g
   s.commit('lower risk', `${dir}/spec.md`);
   const blocked = s.report(['--stage', 'pr']);
   assert.equal(blocked.status, 2);
-  assert.equal(blocked.initialRisk, 'high');
+  assert.equal(blocked.highestRisk, 'high');
   assert.equal(blocked.risk, 'low');
   assert.match(blocked.blocking.join('\n'), /redução de high para low/);
   s.record('001-waiver.json', waiverFor(1, 'risk', 'risk-reduction', 'high->low'));
@@ -160,4 +160,56 @@ test('review-check: etapa desconhecida é recusada', t => {
   const result = s.check(['--stage', 'deploy']);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Etapa/);
+});
+
+test('review-check: risco elevado na branch não volta ao valor inicial sem gdev', t => {
+  const s = setup(t, { risk: 'Low' });
+  for (const risk of ['High', 'Low']) { s.write(`${dir}/spec.md`, specText({ risk })); s.commit(`risk ${risk}`, `${dir}/spec.md`); }
+  assert.match(s.report().blocking.join('\n'), /redução de high para low/);
+  const waived = s.cli('review-decide', ['--waive', 'risk', '--kind', 'risk-reduction', '--reason', 'Escalada por engano.', '--gdev', 'luvittor', '--human-approved']);
+  assert.equal(waived.status, 0, waived.stderr);
+  assert.doesNotMatch(s.report().blocking.join('\n'), /redução/);
+});
+
+test('review-check: redução em relação à base bloqueia mesmo com histórico antigo mais baixo, e a spec apagada e recriada conta', t => {
+  const s = setup(t, { risk: 'Medium' });
+  s.write(`${dir}/spec.md`, specText({ risk: 'High' }));
+  s.commit('escalated in another PR', `${dir}/spec.md`);
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('rm', '-q', '--', `${dir}/spec.md`);
+  s.git('commit', '-q', '-m', 'delete the spec');
+  s.write(`${dir}/spec.md`, specText({ risk: 'Medium' }));
+  s.commit('recreate', `${dir}/spec.md`);
+  assert.match(s.report().blocking.join('\n'), /redução de high para medium/);
+});
+
+test('review-check: spec apagada e recriada na branch compara com o maior risco dela', t => {
+  const s = setup(t, { marker: false });
+  s.git('rm', '-q', '--', `${dir}/spec.md`);
+  s.git('commit', '-q', '-m', 'delete');
+  for (const risk of ['High', 'Medium']) { s.write(`${dir}/spec.md`, specText({ risk })); s.commit(risk, `${dir}/spec.md`); }
+  assert.match(s.report().blocking.join('\n'), /redução de high para medium/);
+});
+
+test('review-check: registro apagado ou editado depois do commit bloqueia, e o bypass libera', t => {
+  const s = setup(t);
+  assert.equal(s.round('--spec', { findings: [] }).result.status, 0);
+  const name = '001-spec-r1.json';
+  s.commit('record', `${dir}/reviews`);
+  assert.doesNotMatch(s.report().blocking.join('\n'), /apagado ou alterado/);
+  s.record(name, { ...s.reviewJson(name), independence: 'reduced' });
+  s.commit('edit the record', `${dir}/reviews`);
+  assert.match(s.report().blocking.join('\n'), /001-spec-r1\.json: registro apagado ou alterado/);
+  s.git('rm', '-q', '--', `${dir}/reviews/${name}`);
+  s.git('commit', '-q', '-m', 'delete the record');
+  assert.match(s.report().blocking.join('\n'), /001-spec-r1\.json: registro apagado ou alterado/);
+  assert.equal(s.cli('review-decide', ['--waive', 'all', '--reason', 'Expurgo.', '--gdev', 'luvittor', '--human-approved']).status, 0);
+  assert.equal(s.report().status, 0);
+});
+
+test('review-check: arquivo que não é registro da spec dentro de uma pasta reviews/ bloqueia', t => {
+  const s = setup(t);
+  s.write('specs/00099-outra/reviews/evil.mjs', 'export const x = 1;\n');
+  s.commit('hide code', 'specs/00099-outra');
+  assert.match(s.report().blocking.join('\n'), /specs\/00099-outra\/reviews\/evil\.mjs: não é registro de revisão da spec 00027/);
 });

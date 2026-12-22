@@ -7,7 +7,7 @@ import path from 'node:path';
 import { main } from './core.mjs';
 import { currentPullRequestScope } from './review-github.mjs';
 import { blocksAsHuman, deriveFindings, loadRecords, riskReduced, scopeHash, writeRecord } from './review-core.mjs';
-import { assertCommitted, currentScopes, headCommit, initialRisk, repoPath, reviewTarget } from './review-scope.mjs';
+import { assertCommitted, currentScopes, headCommit, highestRisk, repoPath, reviewTarget } from './review-scope.mjs';
 
 const valued = ['--fingerprint', '--outcome', '--reason', '--gdev', '--waive', '--kind', '--pr'];
 function parseArguments(args) {
@@ -64,9 +64,9 @@ function waive(options, target, records) {
   let coversScope;
   if (stage === 'risk') {
     if (kind !== 'risk-reduction') throw new Error('A etapa risk só aceita --kind risk-reduction.');
-    const initial = initialRisk(target);
-    if (!riskReduced(initial, target.risk)) throw new Error(`O risco não foi reduzido na branch (inicial ${initial}, atual ${target.risk}).`);
-    coversScope = `${initial}->${target.risk}`;
+    const highest = highestRisk(target);
+    if (!riskReduced(highest, target.risk)) throw new Error(`O risco não foi reduzido na branch (maior ${highest}, atual ${target.risk}).`);
+    coversScope = `${highest}->${target.risk}`;
   } else {
     if (!['spec', 'plan', 'tasks', 'branch', 'pr'].includes(stage)) throw new Error(`Dispensa disponível para spec, plan, tasks, branch, pr, risk e all (todas), não para ${stage}.`);
     if (stage === 'pr' && !options['--pr']) throw new Error('A dispensa de pr precisa do número do PR: --pr N.');

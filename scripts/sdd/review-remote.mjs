@@ -2,8 +2,8 @@
 // through the API (the check runs from the base checkout), and everything read is
 // untrusted data, validated before it counts.
 import { compareCommits, parsePrContract, specMarker, specRisk } from './core.mjs';
-import { activeBypass, deriveFindings, documentHash, evaluateStages, isBlocking, parseRecordName, riskReduced, validateRecord, withBypass } from './review-core.mjs';
-import { fileAt, isPublished, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles, readSummaries } from './review-github.mjs';
+import { activeBypass, deriveFindings, documentHash, evaluateStages, isBlocking, isUnregistered, lostRecords, parseRecordName, riskReduced, strayReviewFiles, validateRecord, withBypass } from './review-core.mjs';
+import { commitsTouching, fileAt, isPublished, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles, readSummaries } from './review-github.mjs';
 
 const documents = ['spec', 'plan', 'tasks'];
 
@@ -52,19 +52,35 @@ function specPathsBefore(files, specPath, specId, pr) {
   return [...paths];
 }
 
-// The risk of the first commit (base included) in which the spec carried the marker,
-// wherever the spec was called at that commit.
-function initialMarked(specPaths, pr, commits) {
-  for (const sha of [pr.base.sha, ...commits.map(commit => commit.sha)]) {
+// The base and the PR's commits that touched any of the paths: the only ones worth reading.
+function relevantCommits(paths, pr, commits) {
+  const touched = new Set(commits.length ? paths.flatMap(item => [...commitsTouching(item, pr.head.sha)]) : []);
+  return [pr.base.sha, ...commits.map(commit => commit.sha).filter(sha => touched.has(sha))];
+}
+// The highest risk the spec had while it carried the marker, from the base to the last commit
+// of the PR and wherever the spec was called; null when it never carried it. An escalation
+// made in the PR cannot be undone without a gdev.
+function highestMarkedRisk(specPaths, pr, commits) {
+  let highest = null;
+  for (const sha of relevantCommits(specPaths, pr, commits)) {
     for (const specPath of specPaths) {
       const text = fileAt(specPath, sha);
-      if (text && specMarker(text)) {
-        // A risk line that does not parse counts as High, never as a crash of the check.
-        try { return { sha, risk: specRisk(text) ?? 'high' }; } catch { return { sha, risk: 'high' }; }
-      }
+      if (!text || !specMarker(text)) continue;
+      let risk;
+      // A risk line that does not parse counts as High, never as a crash of the check.
+      try { risk = specRisk(text) ?? 'high'; } catch { risk = 'high'; }
+      if (highest === null || riskReduced(risk, highest)) highest = risk;
     }
   }
-  return null;
+  return highest;
+}
+// A record deleted or edited after an earlier commit of the PR (or the base) had it.
+function lostAtHead(directory, specPaths, pr, commits) {
+  const reviews = [...new Set([directory, ...specPaths.map(item => item.replace(/\/spec\.md$/, ''))])].map(item => `${item}/reviews`);
+  const head = listDirectory(`${directory}/reviews`, pr.head.sha);
+  const history = relevantCommits(reviews, pr, commits)
+    .flatMap(sha => reviews.flatMap(folder => listDirectory(folder, sha).map(entry => ({ ...entry, where: { sha, folder } }))));
+  return lostRecords(history, head, (where, name) => fileAt(`${where?.folder ?? `${directory}/reviews`}/${name}`, where?.sha ?? pr.head.sha));
 }
 
 // The spec ID a PR body names; a body that does not parse names none.
@@ -73,13 +89,19 @@ function prSpecId(pr) {
 }
 
 // The records of the PR's spec as its head shows them, for a /sdd-review --pr run on a
-// checkout that is not the PR's branch. A missing file or spec means no records; a failed
+// checkout that is not the PR's branch, with the errors of the ones that cannot be read (the
+// caller decides if they stop it). A missing file or spec means no records; a failed
 // GitHub read is an error, so it never looks like an empty registry.
 export function remoteRecords(pr, files) {
   const specId = prSpecId(pr);
-  if (!specId) return [];
-  const directory = findSpecDirectory(files, pr.head.sha, specId);
-  return directory ? readRecords(directory, pr.head.sha).records : [];
+  const directory = specId && findSpecDirectory(files, pr.head.sha, specId);
+  return directory ? readRecords(directory, pr.head.sha) : { records: [], errors: [] };
+}
+// The spec of the PR ({ id, directory }) as its head has it, for the reviewers to read.
+export function remoteSpec(pr, files) {
+  const id = prSpecId(pr);
+  const directory = id && findSpecDirectory(files, pr.head.sha, id);
+  return directory ? { id, directory } : null;
 }
 
 // The risk the spec carries at the PR head, which is what a /sdd-review --pr round must use
@@ -145,8 +167,8 @@ export function remoteReviewCheck(pr, number, specId) {
       for (const entry of listDirectory('specs', commit.sha)) if (entry.type === 'dir' && entry.name.startsWith(`${specId}-`)) named.add(`specs/${entry.name}/spec.md`);
     }
     const paths = [...named];
-    if (paths.length && initialMarked(paths, pr, commits)) {
-      return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: [`spec: o PR removeu a pasta da spec ${specId}, que tinha SDD review; a remoção não dispensa as revisões (peça a dispensa de um gdev)`] };
+    if (paths.length && highestMarkedRisk(paths, pr, commits)) {
+      return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: [`spec: o PR removeu a pasta da spec ${specId}, que tinha SDD review; a remoção não dispensa as revisões. Restaure a pasta; para dispensar as revisões, um gdev registra o bypass nela`] };
     }
     return { exempt: true, spec: specId };
   }
@@ -172,9 +194,10 @@ function evaluateSpec({ pr, number, specId, files, directory, registry: { record
   const specPath = `${directory}/spec.md`;
   const specText = fileAt(specPath, headSha);
   const commits = prCommits(number);
-  const initial = initialMarked(specPathsBefore(files, specPath, specId, pr), pr, commits);
+  const specPaths = specPathsBefore(files, specPath, specId, pr);
+  const highest = highestMarkedRisk(specPaths, pr, commits);
   const marked = specText !== null && specMarker(specText);
-  if (!marked && !initial) return { exempt: true, spec: specId };
+  if (!marked && !highest) return { exempt: true, spec: specId };
   if (!marked) return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: ['spec: a marcação SDD review: v1 foi removida do spec.md'] };
 
   let risk;
@@ -186,7 +209,7 @@ function evaluateSpec({ pr, number, specId, files, directory, registry: { record
     const text = fileAt(`${directory}/${artifact}.md`, headSha);
     if (text !== null) current[artifact] = documentHash(text);
   }
-  current.pr = patchHash(files, headSha);
+  current.pr = patchHash(files, headSha, pr.base.sha);
   // The branch scope is a git diff the API cannot reproduce: it counts as current while
   // nothing outside the review records changed after the commit the round saw.
   const branchRound = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
@@ -202,7 +225,10 @@ function evaluateSpec({ pr, number, specId, files, directory, registry: { record
   if (branchWaiver && branchWaiver.sequence > (branchRound?.sequence ?? 0) && current.branch !== branchRound?.scope?.diffHash) {
     if (branchWaiver.headCommit && onlyAdministrativeSince(branchWaiver.headCommit, headSha)) current.branch = branchWaiver.coversScope;
   }
-  const result = evaluateStages({ records, risk, current, until: 'merge', errors });
+  const result = evaluateStages({ records, risk, current, until: 'merge', errors: [
+    ...errors, ...lostAtHead(directory, specPaths, pr, commits),
+    ...strayReviewFiles(files.filter(file => file.status !== 'removed').map(file => file.filename), specId),
+  ] });
   // The registry can be pushed with its publication cut short: whoever approves the PR would
   // see part of the findings under a green check. A waived review has nothing to publish.
   const summaries = readSummaries(pr);
@@ -213,7 +239,7 @@ function evaluateSpec({ pr, number, specId, files, directory, registry: { record
   // A finding outside the PR's files has no thread to resolve: when a round run off the branch
   // posts one, only the summary carries it until a versioned round takes it over.
   const known = deriveFindings(records).findings;
-  const pending = new Map(summaries.flatMap(({ findings }) => findings).filter(({ fingerprint: id, finding }) => finding && isBlocking(finding) && !known.has(id)).map(({ fingerprint: id, finding }) => [id, finding]));
+  const pending = new Map(summaries.flatMap(({ findings }) => findings).filter(item => item.finding && isBlocking(item.finding) && isUnregistered(known.get(item.fingerprint), item)).map(({ fingerprint: id, finding }) => [id, finding]));
   for (const [id, finding] of pending) {
     result.blocking.push(`achado ${id} (${finding.severity}, ${finding.category}) está só no resumo do PR; rode /sdd-review --pr na branch do PR para trazê-lo ao registro`);
   }
@@ -221,10 +247,10 @@ function evaluateSpec({ pr, number, specId, files, directory, registry: { record
   if (risk !== 'low' && !records.some(record => record.schema === 'sdd-review/round@1' && record.stage.startsWith('task-')) && files.some(file => !isReviewRecord(file.filename) && !file.filename.startsWith('specs/'))) {
     result.warnings.push('task: o PR altera código e não há revisão de task registrada');
   }
-  if (initial && riskReduced(initial.risk, risk)) {
-    const scope = `${initial.risk}->${risk}`;
+  if (highest && riskReduced(highest, risk)) {
+    const scope = `${highest}->${risk}`;
     const waived = records.some(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'risk' && record.kind === 'risk-reduction' && record.coversScope === scope);
-    if (!waived) result.blocking.push(`risk: redução de ${initial.risk} para ${risk} sem decisão de gdev`);
+    if (!waived) result.blocking.push(`risk: redução de ${highest} para ${risk} sem decisão de gdev`);
   }
   return { exempt: false, spec: specId, risk, ...result };
 }

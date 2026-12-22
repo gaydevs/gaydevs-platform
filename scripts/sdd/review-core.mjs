@@ -59,6 +59,7 @@ export function branchDiffHash(git, base) {
   return textHash(documents.length ? `${raw}\n\0documents ${JSON.stringify(documents)}` : raw);
 }
 
+const severities = ['low', 'medium', 'high'];
 export function normalizeQuote(quote) {
   return String(quote).replace(/\s+/g, ' ').trim();
 }
@@ -78,7 +79,6 @@ export function parseRecordName(name) {
   return { sequence, kind: 'round', stage: match[3], round: Number(match[4]) };
 }
 
-const severities = ['low', 'medium', 'high'];
 const droppedBy = ['triage', 'verifier', 'quote'];
 const categories = ['bug', 'acceptance', 'tests', 'quality', 'security', 'spec', 'plan', 'tasks', 'thread'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -210,12 +210,57 @@ export function loadRecords(directory) {
   return { records, errors };
 }
 
+// Records are immutable: each one an earlier commit had must still be at the head, unchanged.
+// `history` lists the records ({ name, sha, where }) of the base and of the branch's commits,
+// `head` those of the head. A record renumbered after a merge (same content, another sequence)
+// is not missing: `read(where, name)` gives the text to compare.
+export function lostRecords(history, head, read) {
+  const atHead = new Map(head.map(entry => [entry.name, entry.sha]));
+  const content = text => {
+    try { const { sequence, ...rest } = JSON.parse(text); return JSON.stringify(rest); } catch { return null; }
+  };
+  const lost = new Map();
+  let kept;
+  for (const { name, sha, where } of history) {
+    if (!parseRecordName(name) || atHead.get(name) === sha || lost.has(`${name} ${sha}`)) continue;
+    kept ??= new Set(head.map(entry => content(read(null, entry.name))));
+    const original = content(read(where, name));
+    if (original === null || !kept.has(original)) lost.set(`${name} ${sha}`, name);
+  }
+  return [...new Set(lost.values())].sort((a, b) => a.localeCompare(b))
+    .map(name => `${name}: registro apagado ou alterado depois de gravado (os registros são imutáveis); restaure-o ou peça o bypass de um gdev`);
+}
+// Files under reviews/ are left out of every review, so only this spec's records may be there.
+export const strayReviewFiles = (files, specId) => files
+  .filter(file => /^specs\/[^/]+\/reviews\//.test(file))
+  .filter(file => {
+    const [, folder, , name, ...deeper] = file.split('/');
+    return !folder.startsWith(`${specId}-`) || deeper.length > 0 || !parseRecordName(name);
+  })
+  .map(file => `${file}: não é registro de revisão da spec ${specId}, e a pasta reviews/ fica fora das revisões; retire o arquivo`);
+
 // Only a gdev may dismiss a high or security finding.
 export const blocksAsHuman = finding => finding.severity === 'high' || finding.category === 'security';
 // What blocks a stage: high, medium and security findings. A low finding is informative
 // (Google's "Nit:", Conventional Comments' "non-blocking"). A pre-existing finding never
 // reaches the "open" state, so it never blocks either.
 export const isBlocking = finding => blocksAsHuman(finding) || finding.severity === 'medium';
+
+const severityRank = finding => severities.indexOf(finding.severity);
+export const moreSevere = (finding, other) => severityRank(finding) > severityRank(other);
+// Whether a finding reported again changes what the registry holds, instead of being a repeat:
+// a fixed one came back, a later round found it introduced by the change, or it is worse than
+// recorded. A gdev decision stands: only a gdev reopens it.
+export function supersedes(entry, finding) {
+  if (entry.state === 'fixed') return true;
+  if (entry.state === 'pre-existing') return !finding.preExisting;
+  return entry.state !== 'decided-by-gdev' && moreSevere(finding, entry.finding);
+}
+// Whether something the PR carries is still missing from the registry: a finding it never had,
+// or one a round off the branch saw come back (`reportedAt` is the last record that round knew)
+// and no later record dealt with.
+export const isUnregistered = (entry, { finding, reportedAt }) => !entry
+  || (reportedAt !== undefined && Boolean(finding) && supersedes(entry, finding) && entry.changedAt <= reportedAt);
 
 export function deriveFindings(records) {
   const findings = new Map();
@@ -224,13 +269,12 @@ export function deriveFindings(records) {
     if (record.schema === 'sdd-review/round@1') {
       for (const finding of record.findings) {
         const known = findings.get(finding.fingerprint);
-        // A finding already fixed that a later round reports again is a regression: it opens again.
-        if (known) { if (known.state === 'fixed') { known.state = 'open'; known.finding = finding; } continue; }
-        findings.set(finding.fingerprint, { finding, stage: record.stage, sequence: record.sequence, state: finding.preExisting ? 'pre-existing' : 'open' });
+        if (known) { if (supersedes(known, finding)) { known.state = 'open'; known.finding = finding; known.changedAt = record.sequence; } continue; }
+        findings.set(finding.fingerprint, { finding, stage: record.stage, sequence: record.sequence, changedAt: record.sequence, state: finding.preExisting ? 'pre-existing' : 'open' });
       }
       for (const { fingerprint: id, result } of record.verifications) {
         const entry = findings.get(id);
-        if (entry?.state === 'open' && result === 'fixed') entry.state = 'fixed';
+        if (entry?.state === 'open' && result === 'fixed') { entry.state = 'fixed'; entry.changedAt = record.sequence; }
       }
     } else if (record.schema === 'sdd-review/decision@1') {
       const entries = record.fingerprints.map(id => findings.get(id));
@@ -241,6 +285,7 @@ export function deriveFindings(records) {
         continue;
       }
       for (const entry of entries) {
+        entry.changedAt = record.sequence;
         if (record.outcome === 'reopen') entry.state = 'open';
         else entry.state = record.actor === 'gdev' ? 'decided-by-gdev' : 'dismissed-by-agent';
       }
@@ -326,7 +371,7 @@ export function withBypass(result, bypass) {
 // applies while the stage still has open blocking findings.
 function roundState(records, stage, derived = deriveFindings(records)) {
   const resetAt = Math.max(0, ...records.filter(record =>
-    (record.schema === 'sdd-review/waiver@1' && record.stage === stage) ||
+    (record.schema === 'sdd-review/waiver@1' && [stage, 'all'].includes(record.stage)) ||
     (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev' && record.fingerprints.some(id => derived.findings.get(id)?.stage === stage)),
   ).map(record => record.sequence));
   const count = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === stage && record.sequence > resetAt).length;

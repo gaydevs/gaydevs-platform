@@ -18,9 +18,15 @@ function sections(diff) {
     if (line.startsWith('diff --git ')) {
       const match = /^diff --git (?:"a\/.*"|a\/.+) ("b\/.*"|b\/.+)$/.exec(line);
       if (!match) throw new Error(`Cabeçalho de diff não reconhecido: ${line}`);
-      found.push({ file: diffPath(match[1]), lines: [] });
+      found.push({ file: diffPath(match[1]), names: [diffPath(match[1])], lines: [], header: true });
     }
-    found.at(-1)?.lines.push(line);
+    const section = found.at(-1);
+    if (!section) continue;
+    if (line.startsWith('@@ ')) section.header = false;
+    // The old name of a renamed file is part of the change too: the file list has both ends.
+    const from = section.header && /^rename from (.+)$/.exec(line)?.[1];
+    if (from) section.names.push(diffPath(from.startsWith('"') ? `"b/${from.slice(1)}` : `b/${from}`));
+    section.lines.push(line);
   }
   return found;
 }
@@ -28,8 +34,8 @@ const sizeOf = lines => lines.reduce((total, line) => total + line.length + 1, 0
 
 // A file larger than a part is cut between lines; each piece repeats the file header and
 // says where it resumes.
-function pieces({ file, lines }, limit) {
-  if (sizeOf(lines) <= limit) return [{ file, lines }];
+function pieces({ file, names, lines }, limit) {
+  if (sizeOf(lines) <= limit) return [{ file, names, lines }];
   const first = lines.findIndex(line => line.startsWith('@@ '));
   const header = first === -1 ? [] : lines.slice(0, first);
   const result = [];
@@ -40,7 +46,7 @@ function pieces({ file, lines }, limit) {
   for (const line of lines.slice(header.length)) {
     const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(line);
     if (size + line.length + 1 > limit && current.length > header.length) {
-      result.push({ file, lines: current });
+      result.push({ file, names, lines: current });
       current = [...header, ...(hunk ? [] : [`@@ -${before} +${after} @@ continuação`])];
       size = sizeOf(current);
     }
@@ -51,7 +57,7 @@ function pieces({ file, lines }, limit) {
       if (line.startsWith(' ') || line.startsWith('+')) after += 1;
     }
   }
-  result.push({ file, lines: current });
+  result.push({ file, names, lines: current });
   return result;
 }
 
@@ -72,7 +78,7 @@ export function splitDiff(diff, { limit = partLimit, max = maxParts } = {}) {
   }
   if (parts.length > max) throw tooLarge(`precisaria de ${parts.length} partes de até ${limit} caracteres, e o máximo é ${max}`);
   return parts.map((items, index) => ({
-    number: index + 1, files: [...new Set(items.map(item => item.file))], patch: items.map(item => item.lines.join('\n')).join('\n'),
+    number: index + 1, files: [...new Set(items.flatMap(item => item.names))], patch: items.map(item => item.lines.join('\n')).join('\n'),
   }));
 }
 export function assertDocumentsFit(size, limit = partLimit) {

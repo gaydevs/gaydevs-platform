@@ -64,7 +64,8 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
   `touchesReviewer: false`. Em `--branch` e `--pr`, usa o de `origin/develop`; um
   prompt que `develop` ainda não tem vem da árvore de trabalho e marca
   `bootstrap: true`. `touchesReviewer` é `true` quando o diff altera
-  `.agents/skills/sdd-review/` ou `.claude/skills/sdd-review/`.
+  `.agents/skills/sdd-review/`, `.claude/skills/sdd-review/` ou os scripts da revisão
+  (`scripts/sdd/review-*`, `core.mjs` e `pr-check.mjs`), que rodam da branch.
 
 #### Mudança grande
 
@@ -104,12 +105,14 @@ não está aberto recusam a gravação inteira.
 - Completa `raw/<id>.json` com os tempos, grava `verified.json` (revisor de origem de cada achado pelo `raw/`, `by` dos
   descartes pelo papel) e chama `review-record`. Recusa se faltar tempo de revisor ou a resposta do `triage` ou do `verifier`.
 - Recusa a rodada se algum achado proposto por um revisor não estiver em `findings` nem em `dropped` do `meta.json`
-  (um achado alto ou de segurança não some sem decisão e sem rastro). Cada descarte grava a `severity` e a `category`
+  (um achado alto ou de segurança não some sem decisão e sem rastro), nem atrás de outro mais leve do mesmo trecho. Cada descarte grava a `severity` e a `category`
   que o achado tinha. Quando o `--pr` não revisa só os commits novos, o motivo (`incrementalNote`) vai para `checks.incremental`.
 - `--assemble-only` monta os arquivos e não grava o registro.
 
 ### `review-record.mjs --run DIR`
 
+- Recusa uma pasta de rodada que já tem `record.json`: para concluir a publicação de um
+  `--pr`, basta repetir o `review-pr.mjs`.
 - Lê `raw/` e `verified.json` em `DIR`. Recusa se faltar a saída de algum revisor
   do manifesto.
 - Recusa se o conteúdo revisado mudou depois do contexto (escopo recalculado
@@ -119,7 +122,7 @@ não está aberto recusam a gravação inteira.
   motivo, o que não confere.
 - Copia `tokens`, `agent`, `model` e `effort` de cada `raw/<revisor>.json` para o registro e
   calcula, por revisor, `droppedByTriage`, `droppedByVerifier`, `droppedByQuote` e `duplicates`.
-- Calcula as impressões digitais, remove duplicatas contra o estado derivado (um achado `fixed` que volta não é duplicata: é gravado de novo e reabre),
+- Calcula as impressões digitais, remove duplicatas contra o estado derivado (não são duplicatas, e reabrem: um achado `fixed` que volta, um recusado pelo agente que volta mais grave e um pré-existente de task que a branch introduziu; no mesmo trecho, fica a maior severidade),
   aplica as verificações, calcula a sequência e o `rN` e valida o registro.
 - Um achado cujo trecho contém linha adicionada pelo diff nunca é gravado como
   pré-existente.
@@ -173,13 +176,13 @@ não está aberto recusam a gravação inteira.
   anteriores a ele. O padrão é `pr`. A etapa `pr` (revisão do PR atual) é
   avaliada pelo `pr-check.mjs`, no PR.
 - Uma redução de risco é liberada por uma dispensa com `stage: risk`,
-  `kind: risk-reduction` e `coversScope` `inicial->atual`.
+  `kind: risk-reduction` e `coversScope` `maior->atual` (o maior risco da base e da branch).
 
 - Determinístico e sem IA. Lê a spec (marcação, risco), `reviews/` e o estado do
   git.
 - Informa, para a etapa pedida ou para todas: exigidas, presentes, faltantes,
-  vencidas, dispensadas, achados bloqueantes, redução de risco e sequências
-  repetidas.
+  vencidas, dispensadas, achados bloqueantes, redução de risco, sequências
+  repetidas, registros apagados ou alterados e arquivos estranhos em `reviews/`.
 - Código de saída 2 quando há bloqueio. Spec sem `SDD review: v1` → isenta,
   código 0.
 
@@ -214,13 +217,15 @@ não está aberto recusam a gravação inteira.
 | `from-issue.mjs` + template de spec | gravam `SDD review: v1` e `Risk:` |
 | `fast-track.mjs` | `escalate` reescreve `Risk:` |
 | `pr-create.mjs` | executa `review-check` completo antes de criar o PR e recusa se houver bloqueio |
-| `pr-check.mjs` | para specs marcadas: lê `reviews/` e `spec.md` do head do PR pela API, valida os schemas (dado não confiável), avalia faltantes, `pr` vencida, publicação da última rodada de `pr` não concluída, achado bloqueante que só existe num resumo do PR, achados bloqueantes e redução de risco, e falha com a lista |
+| `pr-check.mjs` | para specs marcadas: lê `reviews/` e `spec.md` do head do PR pela API, valida os schemas (dado não confiável), avalia faltantes, `pr` vencida, registro apagado ou alterado, arquivo estranho em `reviews/`, publicação da última rodada de `pr` não concluída, achado bloqueante que só existe num resumo do PR, achados bloqueantes e redução de risco, e falha com a lista. No Actions, o bypass sai como anotação e no resumo do job |
 | `sdd-pr-check.yml` | sem mudança de gatilho. Permissões de leitura já bastam |
 
 ## Marcadores
 
 - Cabeçalho da spec: `SDD review: v1`, `Risk: Low|Medium|High`.
 - Comentário de achado: `<!-- sdd-review:finding <fingerprint> -->`.
+- Achado do resumo que o registro já tinha encerrado e uma rodada fora da branch viu de novo:
+  `<!-- sdd-review:reported N -->` ao lado do marcador do achado, com `N` igual ao último registro que ela conhecia.
 - Comentário de resumo: `<!-- sdd-review:summary {"headSha":"…","patchHash":"…","sequence":N} -->`.
   `sequence` é a rodada versionada cuja publicação o resumo encerra; falta numa rodada
   não versionada sem publicação versionada anterior do mesmo patch.

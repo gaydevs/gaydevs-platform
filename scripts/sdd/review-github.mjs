@@ -41,7 +41,11 @@ export const dataMarker = finding => `<!-- sdd-review:data ${Buffer.from(JSON.st
 // `sequence` is the versioned round whose publication this summary closes (it is posted last).
 export const summaryMarker = ({ headSha, patchHash, sequence }) => `<!-- sdd-review:summary ${JSON.stringify({ headSha, patchHash, ...(sequence && { sequence }) })} -->`;
 
-const pairPattern = /<!-- sdd-review:finding ([0-9a-f]{20}) -->(?:\s*<!-- sdd-review:data ([A-Za-z0-9_-]+) -->)?/g;
+// A finding the registry had settled and a round off the branch saw again, with the last
+// record that round knew.
+export const reportedMarker = sequence => `<!-- sdd-review:reported ${sequence} -->`;
+
+const pairPattern = /<!-- sdd-review:finding ([0-9a-f]{20}) -->(?:\s*<!-- sdd-review:data ([A-Za-z0-9_-]+) -->)?(?:\s*<!-- sdd-review:reported (\d{1,9}) -->)?/g;
 const summaryPattern = /<!-- sdd-review:summary (\{[^{}]*\}) -->/;
 
 function decodeFinding(encoded, id) {
@@ -61,7 +65,7 @@ function decodeFinding(encoded, id) {
 // Markers of one comment body: fingerprints (with the finding, when it checks out) and
 // the "last reviewed" summary marker, if any.
 export function parseMarkers(body = '') {
-  const findings = [...String(body).matchAll(pairPattern)].map(match => ({ fingerprint: match[1], finding: decodeFinding(match[2], match[1]) }));
+  const findings = [...String(body).matchAll(pairPattern)].map(match => ({ fingerprint: match[1], finding: decodeFinding(match[2], match[1]), ...(match[3] && { reportedAt: Number(match[3]) }) }));
   let summary = null;
   try {
     const parsed = JSON.parse(summaryPattern.exec(body)?.[1] ?? 'null');
@@ -109,28 +113,32 @@ export function checkSummary(number, sha) {
   };
 }
 
+// Only the status gh reports counts: a network failure can quote a path or a commit with "404" in it.
+const notFound = error => /\(HTTP 404\)/.test(error.message);
 // The content of a file at a commit, or null when it is not there.
 export function fileAt(file, ref) {
   try {
     const answer = api(`repos/${repository}/contents/${encodePath(file)}?ref=${encodeURIComponent(ref)}`);
     return answer?.encoding === 'base64' ? Buffer.from(answer.content, 'base64').toString('utf8') : null;
   } catch (error) {
-    if (/404|Not Found/.test(error.message)) return null;
+    if (notFound(error)) return null;
     throw error;
   }
 }
 
-// The entries ({ name, type }) of a directory at a commit, or [] when it is not there.
+// The entries ({ name, type, sha }) of a directory at a commit, or [] when it is not there.
 export function listDirectory(directory, ref) {
   try {
     const answer = api(`repos/${repository}/contents/${encodePath(directory)}?ref=${encodeURIComponent(ref)}`);
-    return Array.isArray(answer) ? answer.map(entry => ({ name: entry.name, type: entry.type })) : [];
+    return Array.isArray(answer) ? answer.map(entry => ({ name: entry.name, type: entry.type, sha: entry.sha })) : [];
   } catch (error) {
-    if (/404|Not Found/.test(error.message)) return [];
+    if (notFound(error)) return [];
     throw error;
   }
 }
 export const prCommits = number => api(`repos/${repository}/pulls/${number}/commits?per_page=100`, { paginate: true });
+// The commits reachable from `sha` that touched a path (a file or a directory, deleted or not).
+export const commitsTouching = (file, sha) => new Set(api(`repos/${repository}/commits?sha=${encodeURIComponent(sha)}&path=${encodeURIComponent(file)}&per_page=100`, { paginate: true }).map(commit => commit.sha));
 
 // ---- diffs -----------------------------------------------------------------------
 export function unifiedDiff(files) {
@@ -147,15 +155,24 @@ export function unifiedDiff(files) {
 // Same hash for the same PR changes, whatever else develop did: only the PR's own
 // files count, and the records the flow writes are left out.
 // spec.md, plan.md and tasks.md count by their documentHash at the head (when it is given):
-// a task checkbox, the state line or the approval section must not make the PR review stale.
+// a task checkbox, the state line or the approval section must not make the PR review stale,
+// not even when that edit is what brings the document into the PR.
 const isSddDocument = file => /^specs\/[^/]+\/(spec|plan|tasks)\.md$/.test(file);
-export function patchHash(files, headSha) {
+export function patchHash(files, headSha, baseSha) {
+  let base;
+  const administrative = file => {
+    if (!headSha || !baseSha || file.status !== 'modified' || !isSddDocument(file.filename)) return false;
+    // The PR's diff starts at the merge base, not at the tip of develop.
+    base ??= api(`repos/${repository}/compare/${baseSha}...${headSha}?per_page=1`).merge_base_commit?.sha ?? baseSha;
+    const before = fileAt(file.filename, base);
+    return before !== null && documentHash(before) === documentHash(fileAt(file.filename, headSha) ?? '');
+  };
   const patchOf = file => {
     // Binary or large files come without a patch: their blob sha stands for the content.
     if (!headSha || !isSddDocument(file.filename)) return file.patch ?? `sem-patch:${file.sha ?? ''}`;
     return file.status === 'removed' ? '' : `documento:${documentHash(fileAt(file.filename, headSha) ?? '')}`;
   };
-  const own = files.filter(file => !isRegistryChange(file))
+  const own = files.filter(file => !isRegistryChange(file) && !administrative(file))
     .map(file => ({ file: file.filename, from: file.previous_filename ?? null, status: file.status, patch: patchOf(file) }))
     .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   return textHash(JSON.stringify(own));
@@ -210,22 +227,24 @@ export function readMarked(number) {
       target.set(id, { fingerprint: id, kind: comment.subject_type === 'file' || comment.line == null ? 'file' : 'line', url: comment.html_url, thread: thread?.id ?? null, resolved: thread?.isResolved === true, finding });
     }
   }
+  // A finding that came back is listed in the summary next to its old comment: the summary's
+  // version is the current one.
+  const fromSummary = (target, { fingerprint: id, finding, reportedAt }) => {
+    if (!target.has(id)) target.set(id, { fingerprint: id, kind: 'summary', url: null, thread: null, resolved: false, finding, ...(reportedAt && { reportedAt }) });
+    else if (reportedAt) Object.assign(target.get(id), { finding, reportedAt });
+  };
   const summaryComments = issueComments(number).filter(comment => isTrusted(comment) && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
   // Only the executor's own summary is the baseline and the one to edit; the findings other
   // members keep only in their summaries (outside the diff) are still there to be taken over.
   for (const comment of summaryComments.filter(item => item.user?.login !== me)) {
-    for (const { fingerprint: id, finding } of parseMarkers(comment.body).findings) {
-      if (!others.has(id)) others.set(id, { fingerprint: id, kind: 'summary', url: null, thread: null, resolved: false, finding });
-    }
+    for (const item of parseMarkers(comment.body).findings) fromSummary(others, item);
   }
   const summaries = summaryComments.filter(comment => comment.user?.login === me);
   const summary = summaries[0] ? { id: summaries[0].id, body: summaries[0].body, ...parseMarkers(summaries[0].body).summary } : null;
   if (summary) {
-    for (const { fingerprint: id, finding } of parseMarkers(summary.body).findings) {
-      if (!found.has(id)) found.set(id, { fingerprint: id, kind: 'summary', url: null, thread: null, resolved: false, finding });
-    }
+    for (const item of parseMarkers(summary.body).findings) fromSummary(found, item);
   }
-  return { found, others, summary, threads };
+  return { me, found, others, summary, threads };
 }
 
 // The /sdd-review summaries of a PR, for the CI check. The PR author counts too: the token
@@ -269,7 +288,14 @@ export function loadPullRequest(number, { full = false } = {}) {
       reviewed = files;
     }
   }
-  const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patchHash(files, headSha), incrementalFrom };
+  const patch = patchHash(files, headSha, pr.base.sha);
+  // A push that only takes files out of the PR leaves nothing in the comparison, but the PR changed.
+  if (incrementalFrom && marked.summary.patchHash !== patch && reviewed.every(isRegistryChange)) {
+    note = 'Os commits novos só retiraram alterações do PR: o PR inteiro será revisado.';
+    incrementalFrom = null;
+    reviewed = files;
+  }
+  const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patch, incrementalFrom };
   return {
     pr, files, marked, scope, note,
     reviewedFiles: reviewed.filter(file => !isRegistryChange(file)),
@@ -280,7 +306,7 @@ export function loadPullRequest(number, { full = false } = {}) {
 export function currentPullRequestScope(number, incrementalFrom) {
   const pr = readPr(number);
   if (pr.state !== 'open' || pr.merged) throw new Error(`O PR #${number} está fechado ou mergeado.`);
-  return { number: pr.number, baseSha: pr.base.sha, headSha: pr.head.sha, patchHash: patchHash(prFiles(number), pr.head.sha), incrementalFrom };
+  return { number: pr.number, baseSha: pr.base.sha, headSha: pr.head.sha, patchHash: patchHash(prFiles(number), pr.head.sha, pr.base.sha), incrementalFrom };
 }
 
 // ---- writes (the only ones the command makes) -------------------------------------

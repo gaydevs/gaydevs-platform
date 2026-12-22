@@ -1,6 +1,7 @@
 // Stateful gh boundary for tests only. Every response comes from local fixtures.
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const base = process.env.SDD_SANDBOX_BASE;
 if (!base || process.env.GH_BIN !== path.join(base, 'fake-gh')) throw new Error('Mandatory fake gh missing');
@@ -233,10 +234,18 @@ function serve() {
         const [first, ...rest] = name.slice(prefix.length).split('/');
         entries.set(first, rest.length ? 'dir' : 'file');
       }
-      if (entries.size) return output([...entries].map(([name, type]) => ({ type, name })));
-      throw new Error(`HTTP 404: Not Found (${key})`);
+      if (entries.size) return output([...entries].map(([name, type]) => ({ type, name, sha: type === 'file' ? crypto.createHash('sha1').update(state.contents[`${prefix}${name}`]).digest('hex') : 'tree' })));
+      throw new Error(`gh: Not Found (HTTP 404) ${key}`);
     }
     return output({ type: 'file', encoding: 'base64', content: Buffer.from(state.contents[key]).toString('base64') });
+  }
+  // GitHub lists the commits that touched the path; the fixture answers every commit of the PR
+  // with that head, which is a superset.
+  const touching = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/commits\?sha=([^&]+)&path=([^&]+)&per_page=100$/);
+  if (touching) {
+    assert.equal(method, 'GET');
+    const pull = Object.values(state.pulls).find(item => item.head?.sha === decodeURIComponent(touching[1]));
+    return output(pages(state.pullCommits?.[pull?.number] || []));
   }
   const checksMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/commits\/([^/]+)\/check-runs\?per_page=100$/);
   if (checksMatch) {

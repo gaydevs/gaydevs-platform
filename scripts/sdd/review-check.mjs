@@ -2,7 +2,7 @@
 // needs before a point of the flow. Exit code 2 means something blocks.
 import { main } from './core.mjs';
 import { checkpoints, evaluateStages, loadRecords, riskReduced, withBypass } from './review-core.mjs';
-import { branchBypass, currentScopes, initialRisk, markerRemoved, reviewTarget, uncoveredTaskChanges } from './review-scope.mjs';
+import { branchBypass, currentScopes, highestRisk, markerRemoved, registryErrors, reviewTarget, uncoveredTaskChanges } from './review-scope.mjs';
 
 function parseArguments(args) {
   const options = { stage: 'pr', json: false };
@@ -35,19 +35,19 @@ function evaluate(target, { records, errors }, options) {
   }
 
   const { risk } = target;
-  const startRisk = initialRisk(target);
+  const highest = highestRisk(target);
   const current = currentScopes(target);
-  const result = evaluateStages({ records, risk, current, until: options.stage, errors });
+  const result = evaluateStages({ records, risk, current, until: options.stage, errors: [...errors, ...registryErrors(target)] });
   // Task reviews only warn, and only for code the branch changed after the last one.
   if (risk !== 'low' && options.stage === 'pr' && uncoveredTaskChanges(records)) {
     result.warnings.push('task: alterações sem revisão de task desde a última revisão de task');
   }
-  if (riskReduced(startRisk, risk)) {
-    const scope = `${startRisk}->${risk}`;
+  if (riskReduced(highest, risk)) {
+    const scope = `${highest}->${risk}`;
     const waived = records.some(record => record.schema === 'sdd-review/waiver@1' && record.stage === 'risk' && record.kind === 'risk-reduction' && record.coversScope === scope);
-    if (!waived) result.blocking.push(`risk: redução de ${startRisk} para ${risk} sem decisão de gdev`);
+    if (!waived) result.blocking.push(`risk: redução de ${highest} para ${risk} sem decisão de gdev`);
   }
-  return { exempt: false, spec: target.id, risk, initialRisk: startRisk, stage: options.stage, current, ...result };
+  return { exempt: false, spec: target.id, risk, highestRisk: highest, stage: options.stage, current, ...result };
 }
 
 main(() => {

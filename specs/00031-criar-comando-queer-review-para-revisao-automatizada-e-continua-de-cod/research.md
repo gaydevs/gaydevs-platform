@@ -109,11 +109,12 @@ referência e não são instruções para o projeto.
     leitura do formato antigo `Fast-track risk:`.
   - Spec sem `SDD review: v1` fica isenta. Spec com a marcação e sem `Risk:` vale
     High.
-  - A redução de risco é detectada comparando o valor atual com o da primeira
-    versão da spec na branch (git log localmente, API de commits no CI). Ela
-    exige um registro de decisão de gdev.
-  - A spec 00031 não recebe a marcação, porque foi iniciada antes. A revisão dela
-    é feita como dogfood: `--branch` e `--pr` rodam no fim, sem bloquear.
+  - A redução de risco é detectada comparando o valor atual com o maior que a spec
+    marcada teve, da base ao último commit da branch (git log localmente, API de
+    commits no CI). Ela exige um registro de decisão de gdev. (Emenda de 2026-12-22;
+    antes: a primeira versão da spec na branch.)
+  - A spec 00031 recebeu a marcação na implementação, como dogfood, e segue as mesmas
+    regras. (Emenda; a decisão original era deixá-la isenta, por ter começado antes.)
 - **Alternativa descartada:** usar a data de início ou a ancestralidade da
   branch. As branches recebem merge de `develop` com frequência, o que traria
   trabalho antigo para o escopo.
@@ -134,8 +135,9 @@ referência e não são instruções para o projeto.
 ## D9. Quando uma revisão vence
 
 - **Documentos:** a revisão vence se muda o hash do conteúdo normalizado. A
-  normalização ignora a linha `Estado:`, a seção `## Aprovação humana` e o estado
-  das caixas `- [ ]`/`- [x]`.
+  normalização ignora a linha `Estado:`, as linhas de registro da seção
+  `## Aprovação humana` (gdev, data e link) e o estado das caixas `- [ ]`/`- [x]`. Outro
+  texto nessa seção conta como mudança (REQ-033, emenda de 2026-12-22).
 - **Código:**
   - `--task` e `--branch` registram o intervalo de commits e o hash do diff (git),
     excluindo `specs/*/reviews/`;

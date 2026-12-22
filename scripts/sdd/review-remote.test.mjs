@@ -1,6 +1,8 @@
 // pr-check with /sdd-review: the same rules as review-check, read from the PR head by API.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { setup, dir, specText, appFile, appText, ok, ranReviewers } from './sandbox/review-fixture.mjs';
 import { documentHash } from './review-core.mjs';
 import { dataMarker, findingMarker, patchHash, summaryMarker } from './review-github.mjs';
@@ -478,4 +480,87 @@ test('pr-check: achado bloqueante que só existe no resumo do PR bloqueia até e
   assert.match(failed(check(item, { records })), new RegExp(`achado aberto ${item.fingerprint}`));
   records['006-decision.json'] = { schema: 'sdd-review/decision@1', sequence: 6, createdAt: '2026-12-19T12:00:00Z', actor: 'gdev', gdev: 'luvittor', humanApproved: true, fingerprints: [item.fingerprint], outcome: 'dismissed', reason: 'Não se aplica.' };
   ok(check(item, { records }));
+});
+
+const commitState = (s, sha, entries) => s.change(state => {
+  state.pullCommits[101].push({ sha });
+  for (const [name, content] of Object.entries(entries)) state.contents[`${sha}:${dir}/${name}`] = typeof content === 'string' ? content : JSON.stringify(content);
+});
+
+test('pr-check: risco elevado num commit do PR não volta ao inicial sem gdev', t => {
+  const s = setup(t);
+  const low = specText({ risk: 'Low' });
+  const commits = [{ sha: 'c1', spec: low }, { sha: 'c2', spec: specText() }, { sha: 'c3', spec: low }];
+  publish(s, { records: fresh(low), spec: low, commits });
+  assert.match(failed(s.cli('pr-check', [101])), /risk: redução de high para low sem decisão de gdev/);
+});
+
+test('pr-check: registro apagado ou alterado depois de um commit do PR ou da base bloqueia; renumerado não', t => {
+  const s = setup(t);
+  const lost = finding();
+  const old = round(6, 'branch', { baseCommit: 'base', headCommit: 'x', diffHash: 'e'.repeat(64) }, { findings: [lost] });
+  publish(s, { records: fresh() });
+  commitState(s, 'c1', { 'reviews/006-branch-r1.json': old });
+  assert.match(failed(s.cli('pr-check', [101])), /006-branch-r1\.json: registro apagado ou alterado/);
+  publish(s, { records: fresh(), base: { 'spec.md': specText(), 'reviews/001-spec-r1.json': { ...fresh()['001-spec-r1.json'], findings: [lost] } } });
+  s.change(state => { const key = `${state.pulls[101].base.sha}:${dir}/reviews/001-spec-r1.json`; state.contents[key] = JSON.stringify(state.contents[key]); });
+  assert.match(failed(s.cli('pr-check', [101])), /001-spec-r1\.json: registro apagado ou alterado/);
+  const renumbered = setup(t);
+  const decision = sequence => ({ schema: 'sdd-review/waiver@1', sequence, createdAt: 'x', stage: 'plan', kind: 'missing', coversScope: 'z', gdev: 'g', humanApproved: true, reason: 'r' });
+  publish(renumbered, { records: { ...fresh(), '007-waiver.json': decision(7) } });
+  commitState(renumbered, 'c1', { 'reviews/006-waiver.json': decision(6) });
+  assert.match(ok(renumbered.cli('pr-check', [101])), /em dia/);
+});
+
+test('pr-check: arquivo que não é registro da spec dentro de reviews/ bloqueia', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  s.change(state => { state.pullFiles[101] = [appFile, { filename: `${dir}/reviews/sub/evil.mjs`, status: 'added', patch: '@@ -0,0 +1 @@\n+x' }]; });
+  assert.match(failed(s.cli('pr-check', [101])), /reviews\/sub\/evil\.mjs: não é registro de revisão da spec 00027/);
+});
+
+test('pr-check: depois da rodada de branch, só registros e caixas marcadas a mantêm em dia', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  s.change(state => {
+    state.contents[`branch-head:${dir}/tasks.md`] = '# Tasks\n\n- [x] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n';
+    state.compares['branch-head...head-101'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'x' }], files: [
+      { filename: `${dir}/reviews/004-branch-r1.json`, status: 'added' }, { filename: `${dir}/tasks.md`, status: 'modified' }] };
+  });
+  const output = ok(s.cli('pr-check', [101]));
+  assert.match(output, /em dia/);
+  assert.doesNotMatch(output, /branch: revisão vencida/);
+});
+
+test('pr-check: no Actions o bypass vira anotação e resumo do job, sem deixar o motivo injetar comando', t => {
+  const s = setup(t);
+  const summary = path.join(s.base, 'step-summary.md');
+  publish(s, { records: { '001-waiver.json': { ...waiver(1, 'all', 'bypass', 'all'), reason: 'Urgente 100%\n::error::falso <img src=x>' } } });
+  const output = ok(s.cli('pr-check', [101], { GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summary }));
+  assert.match(output, /^::warning title=\/sdd-review dispensado::.*luvittor.*registro 001.*Urgente 100%25 ::error::falso/m);
+  assert.doesNotMatch(output, /^::error::/m);
+  const text = readFileSync(summary, 'utf8');
+  assert.match(text, /dispensado por luvittor/);
+  assert.match(text, /spec: revisão faltante/);
+  assert.doesNotMatch(text, /<img/);
+});
+
+test('review-context --pr fora da branch: informa a spec do PR, vale High com Risk ilegível e recusa registro inválido', t => {
+  const s = setup(t);
+  publish(s, { records: {}, spec: specText({ risk: 'Critical' }) });
+  s.change(state => { state.pulls[101].head.ref = 'outra/branch'; });
+  const manifest = s.json('review-context', ['--pr', '101']);
+  assert.equal(manifest.risk, 'high');
+  assert.equal(manifest.record, false);
+  assert.equal(manifest.specDirectory, dir);
+  assert.match(readFileSync(path.join(manifest.runDir, 'context', 'acceptance.md'), 'utf8'), /spec do PR: `specs\/00027-technical-fixture-27\/`; leia os arquivos no commit `head-101`/);
+  s.change(state => { state.contents[`head-101:${dir}/reviews/001-spec-r1.json`] = '{'; });
+  assert.match(failed(s.cli('review-context', ['--pr', '101'])), /Corrija os registros[\s\S]*001-spec-r1\.json/);
+});
+
+test('pr-check: falha de rede que cita 404 no caminho não vira arquivo ausente', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  s.change(state => { state.failures = [{ endpoint: '/contents/', code: '503 em contents/specs/00404' }]; });
+  assert.match(failed(s.cli('pr-check', [101])), /503/);
 });
