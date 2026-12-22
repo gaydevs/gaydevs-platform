@@ -523,3 +523,12 @@ test('review-pr: achado só no resumo de outro membro é incorporado ao registro
   const context = JSON.parse(readFileSync(path.join(manifest.runDir, 'pr-context.json'), 'utf8'));
   assert.deepEqual(context.incorporate.map(item => item.title), ['Comparação frouxa']);
 });
+
+test('review-context --pr: falha da API de contents (503) ao ler a spec interrompe a rodada, sem cair no risco alto', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  s.change(state => { state.failures = [{ endpoint: '/contents/', code: 503 }]; });
+  const result = s.cli('review-context', ['--pr', '101']);
+  assert.notEqual(result.status, 0);
+  assert.doesNotMatch(result.stdout, /runDir/);
+});
