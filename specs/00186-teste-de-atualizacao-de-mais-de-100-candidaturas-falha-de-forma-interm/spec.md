@@ -10,7 +10,9 @@ Teste de atualização de mais de 100 candidaturas falha de forma intermitente n
 
 ## Escopo
 
-Somente `frontend/src/features/applications/AdminApplicationsLive.test.tsx`. O componente está correto e não muda.
+- `frontend/src/features/applications/AdminApplicationsLive.test.tsx`. O componente está correto e não muda.
+- `backend/composer.lock`: `league/commonmark` 2.10.12 → 2.11.1, incluído a pedido de um gdev em 2026-12-22. O aviso
+  GHSA-3jp3-hwvj-8g9p (`>=2.6.0,<2.11.1`, severidade média) fazia o Backend Audit, e com ele o `CI Required`, falhar.
 
 ## Causa
 
@@ -25,6 +27,7 @@ contava o intervalo do próprio `waitFor`, e a espera passava sem o intervalo do
 - O teste passa em muitas execuções repetidas sob carga de CPU.
 - Nenhum teste é pulado, colocado em quarentena ou enfraquecido.
 - A suíte completa do frontend passa.
+- `composer audit` não aponta avisos e os testes do backend passam.
 - O risco permanece no nível registrado ou é escalado antes de continuar.
 
 ## Aprovação
