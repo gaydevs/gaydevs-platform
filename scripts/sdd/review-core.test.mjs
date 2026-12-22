@@ -2,7 +2,7 @@ import './sandbox/guard.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  documentHash, fingerprint, parseRecordName, validateRecord, deriveFindings,
+  branchDiffHash, documentHash, fingerprint, parseRecordName, validateRecord, deriveFindings,
   requiredStages, evaluateStages, riskReduced, reviewersFor, nextRound, nextSequence,
   validateReviewerOutput, validateVerified, quoteFound, addedLines, touchedByChange, isBlocking, maxRounds,
 } from './review-core.mjs';
@@ -308,4 +308,17 @@ test('pré-existente: trecho que contém linha adicionada pela mudança não é 
   assert.equal(touchedByChange(added, 'src/app.mjs', 'export const a = 1;\nexport const b = a == 2;'), true);
   assert.equal(touchedByChange(added, 'src/app.mjs', 'export const a = 1;'), false);
   assert.equal(touchedByChange(added, 'src/outro.mjs', 'export const b = a == 2;'), false);
+});
+
+test('branchDiffHash: documento só com caixa marcada em relação à base não entra no hash', () => {
+  const blobs = { 'base:specs/00001-x/tasks.md': '# T\n\n- [ ] T001 a\n', 'HEAD:specs/00001-x/tasks.md': '# T\n\n- [x] T001 a\n' };
+  const fake = changed => (...args) => {
+    if (args[0] === 'diff' && args.includes('--name-only')) return changed ? 'specs/00001-x/tasks.md\0' : '';
+    if (args[0] === 'diff') return '';
+    if (args[0] === 'cat-file') return blobs[args[2]] ?? (() => { throw new Error('ausente'); })();
+    throw new Error(args.join(' '));
+  };
+  assert.equal(branchDiffHash(fake(true), 'base'), branchDiffHash(fake(false), 'base'));
+  blobs['HEAD:specs/00001-x/tasks.md'] = '# T\n\n- [x] T001 a mais\n';
+  assert.notEqual(branchDiffHash(fake(true), 'base'), branchDiffHash(fake(false), 'base'));
 });

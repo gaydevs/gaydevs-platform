@@ -179,3 +179,16 @@ test('review-run: achado mantido de outra categoria não contabiliza o omitido, 
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /Dado exposto/);
 });
+
+test('review-run: mesmo trecho e categoria em seções diferentes são achados distintos', t => {
+  const s = setup(t);
+  const quote = 'Issue: https://example.invalid/27';
+  const kept = proposal('spec-fidelity', { severity: 'high', category: 'spec', title: 'Escopo diverge', quote });
+  const omitted = proposal('spec-fidelity', { severity: 'high', category: 'spec', title: 'Escopo diverge em outra seção', quote });
+  kept.location.section = 'Requisitos';
+  omitted.location.section = 'Aprovação';
+  const manifest = prepare(s, [kept, omitted], { verifier: { findings: [kept], dropped: [], verifications: [] } });
+  const refused = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /outra seção/);
+});

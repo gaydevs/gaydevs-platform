@@ -38,9 +38,12 @@ export const documentsPathspec = documentGlobs.map(glob => `:(exclude,glob)${glo
 export function branchDiffHash(git, base) {
   const raw = git('diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
   const changed = git('diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
-  const documents = changed.map(file => {
-    try { return [file, documentHash(git('cat-file', '-p', `HEAD:${file}`))]; } catch { return [file, null]; }
-  });
+  const hashAt = (ref, file) => {
+    try { return documentHash(git('cat-file', '-p', `${ref}:${file}`)); } catch { return null; }
+  };
+  // A document whose only change is administrative (a checkbox, the state line) hashes like
+  // the base: it adds nothing, so the branch review does not go stale (REQ-033).
+  const documents = changed.map(file => [file, hashAt('HEAD', file)]).filter(([file, hash]) => hash === null || hash !== hashAt(base, file));
   return textHash(documents.length ? `${raw}\n\0documents ${JSON.stringify(documents)}` : raw);
 }
 

@@ -95,12 +95,12 @@ export function assemble(run) {
   // title, which the fallback below matches), never for a distinct omitted proposal.
   const keptAt = new Map();
   for (const item of findings) {
-    const key = `${item.location?.path}\n${normalizeQuote(item.quote ?? '')}`;
+    const key = `${item.location?.path}\n${item.location?.section ?? ''}\n${normalizeQuote(item.quote ?? '')}`;
     keptAt.set(key, [...(keptAt.get(key) ?? []), item]);
   }
-  const accounted = item => (keptAt.get(`${item.location.path}\n${normalizeQuote(item.quote)}`) ?? [])
+  const accounted = item => (keptAt.get(`${item.location.path}\n${item.location.section ?? ''}\n${normalizeQuote(item.quote)}`) ?? [])
     .some(kept => kept.category === item.category);
-  const keptTitles = new Set(findings.map(item => `${item.reviewer}\n${item.title}\n${item.location?.path}`));
+  const keptTitles = new Set(findings.map(item => `${item.reviewer}\n${item.title}\n${item.location?.path}\n${item.location?.section ?? ''}`));
   const droppedTitles = new Map(dropped.map(item => [`${item.reviewer}\n${item.title}`, item]));
   const missing = [];
   for (const id of proposing) {
@@ -108,7 +108,7 @@ export function assemble(run) {
       const key = `${id}\n${item.title}`;
       const proposed = droppedTitles.get(key);
       if (proposed) { proposed.severity = item.severity; proposed.category = item.category; continue; }
-      if (!accounted(item) && !keptTitles.has(`${key}\n${item.location.path}`)) missing.push(`${id}: ${item.title}`);
+      if (!accounted(item) && !keptTitles.has(`${key}\n${item.location.path}\n${item.location.section ?? ''}`)) missing.push(`${id}: ${item.title}`);
     }
   }
   if (missing.length) throw new Error(`meta.json: ${missing.length} achado(s) proposto(s) por revisores não estão em findings nem em dropped:\n- ${missing.join('\n- ')}`);
