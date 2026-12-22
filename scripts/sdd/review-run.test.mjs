@@ -215,3 +215,26 @@ test('review-run: a proposta mantida não gasta o descarte da outra com o mesmo 
   const [drop] = JSON.parse(readFileSync(path.join(manifest.runDir, 'verified.json'), 'utf8')).dropped;
   assert.deepEqual([drop.severity, drop.category], ['low', 'security']);
 });
+
+test('review-run: um achado mantido não cobre outra proposta com o mesmo título, arquivo e seção', t => {
+  const s = setup(t);
+  const kept = proposal('spec-fidelity', { severity: 'low', category: 'spec', title: 'Escopo diverge', quote: 'Issue: https://example.invalid/27' });
+  const omitted = proposal('spec-fidelity', { severity: 'high', category: 'security', title: 'Escopo diverge', quote: 'Escopo do trabalho' });
+  const assembleWith = findings => {
+    const manifest = prepare(s, [kept, omitted], { verifier: { findings, dropped: [], verifications: [] } });
+    return s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  };
+  for (const finding of [kept, { ...kept, category: 'consistency' }]) {
+    const refused = assembleWith([finding]);
+    assert.equal(refused.status, 1, `${finding.category}: ${refused.stdout}`);
+    assert.match(refused.stderr, /1 achado\(s\) proposto\(s\)/);
+  }
+});
+
+test('review-run: um achado reclassificado, com o mesmo título e lugar, continua contabilizando a sua proposta', t => {
+  const s = setup(t);
+  const original = proposal('spec-fidelity', { severity: 'medium', category: 'security', title: 'Escopo diverge', quote: 'Issue: https://example.invalid/27' });
+  const manifest = prepare(s, [original], { verifier: { findings: [{ ...original, category: 'spec' }], dropped: [], verifications: [] } });
+  const result = s.cli('review-run', ['--run', manifest.runDir, '--assemble-only']);
+  assert.equal(result.status, 0, result.stderr);
+});

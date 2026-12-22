@@ -90,36 +90,35 @@ export function assemble(run) {
   // Every finding a reviewer proposed ends up kept or dropped on the record: an omission in
   // meta.json would otherwise remove a finding (a high or security one included) without a
   // decision and without a trace. A drop also carries the severity and category it had.
-  // One passage can carry findings of different categories: a kept one accounts only for a
-  // proposal of its own category (genuine duplicates share it; a reclassified one keeps its
-  // title, which the fallback below matches), never for a distinct omitted proposal.
-  const keptAt = new Map();
-  for (const item of findings) {
-    const key = `${item.location?.path}\n${item.location?.section ?? ''}\n${normalizeQuote(item.quote ?? '')}`;
-    keptAt.set(key, [...(keptAt.get(key) ?? []), item]);
+  // A kept finding covers the proposals it is identical to (place, passage and category, so
+  // genuine duplicates count once). One that is identical to none was reclassified or
+  // requoted on the way: it covers a single proposal of its reviewer under the same title
+  // and place, the one with its passage when there is one. A drop names only reviewer and
+  // title, so it covers a single proposal too. Anything left was omitted.
+  const place = item => `${item.location?.path}\n${item.location?.section ?? ''}`;
+  const passage = item => `${place(item)}\n${normalizeQuote(item.quote ?? '')}`;
+  const identity = item => `${passage(item)}\n${item.category}`;
+  const proposals = [...new Map(proposing.flatMap(id => raw.get(id).findings.map(item => [
+    `${id}\n${item.title}\n${identity(item)}`, { reviewer: id, item, kept: false },
+  ]))).values()];
+  const keptIdentities = new Set(findings.map(identity));
+  for (const proposal of proposals) proposal.kept = keptIdentities.has(identity(proposal.item));
+  const proposedIdentities = new Set(proposals.map(({ item }) => identity(item)));
+  for (const finding of findings.filter(item => !proposedIdentities.has(identity(item)))) {
+    const candidates = proposals.filter(({ reviewer, item, kept: covered }) => !covered && reviewer === finding.reviewer && item.title === finding.title && place(item) === place(finding));
+    const match = candidates.find(({ item }) => passage(item) === passage(finding)) ?? candidates[0];
+    if (match) match.kept = true;
   }
-  const accounted = item => (keptAt.get(`${item.location.path}\n${item.location.section ?? ''}\n${normalizeQuote(item.quote)}`) ?? [])
-    .some(kept => kept.category === item.category);
-  const keptTitles = new Set(findings.map(item => `${item.reviewer}\n${item.title}\n${item.location?.path}\n${item.location?.section ?? ''}`));
-  // A drop names only reviewer and title, so it accounts for one proposal: two distinct
-  // proposals under one title need two drops, or a kept finding for one of them.
   const drops = new Map();
   for (const item of dropped) {
     const key = `${item.reviewer}\n${item.title}`;
     drops.set(key, [...(drops.get(key) ?? []), item]);
   }
   const missing = [];
-  for (const id of proposing) {
-    const isKept = item => accounted(item) || keptTitles.has(`${id}\n${item.title}\n${item.location.path}\n${item.location.section ?? ''}`);
-    // The same proposal written twice (same title, place, category and passage) is one.
-    const proposals = new Map(raw.get(id).findings.map(item => [
-      JSON.stringify([item.title, item.location.path, item.location.section ?? '', item.category, normalizeQuote(item.quote)]), { item, kept: isKept(item) },
-    ]));
-    // Those no kept finding covers take the drops first, whatever their order in raw/.
-    for (const { item, kept: covered } of [...proposals.values()].sort((x, y) => x.kept - y.kept)) {
-      const drop = drops.get(`${id}\n${item.title}`)?.shift();
-      if (drop) { drop.severity = item.severity; drop.category = item.category; } else if (!covered) missing.push(`${id}: ${item.title}`);
-    }
+  // Proposals no kept finding covers take the drops first, whatever their order in raw/.
+  for (const { reviewer, item, kept: covered } of proposals.sort((x, y) => x.kept - y.kept)) {
+    const drop = drops.get(`${reviewer}\n${item.title}`)?.shift();
+    if (drop) { drop.severity = item.severity; drop.category = item.category; } else if (!covered) missing.push(`${reviewer}: ${item.title}`);
   }
   if (missing.length) throw new Error(`meta.json: ${missing.length} achado(s) proposto(s) por revisores não estão em findings nem em dropped:\n- ${missing.join('\n- ')}`);
   if (meta.checks !== undefined && (meta.checks === null || typeof meta.checks !== 'object' || Array.isArray(meta.checks))) throw new Error('meta.json: checks deve ser objeto (nome: resultado).');
