@@ -410,6 +410,13 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   grave, pré-existente de task e regressão vista fora da branch (REQ-014, REQ-042); rodada
   gravada uma vez só; renomeação em mudança dividida; hash do PR com edição administrativa;
   HTML neutralizado; bypass visível no CI. Cada correção tem teste.
+- [x] T059 Achados da rodada 9 (2026-12-22): só um gdev reabre a decisão de um gdev
+  (REQ-014); o `pr-check` confere a spec marcada que o PR traz pela branch ou pelos
+  arquivos, cite o `Refs` a Issue que citar; no mesmo trecho, o achado introduzido não some
+  atrás do pré-existente; pré-existente só no resumo não bloqueia; a base da rodada de branch
+  é o merge base. Os outros 13 achados ficaram para a Issue #189. Cada correção tem teste.
+- [x] T060 `--branch` incremental depois da primeira rodada, com `--full` para a branch
+  inteira (REQ-001). Testes em `review-context.test.mjs` e `review-record.test.mjs`.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
   registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada

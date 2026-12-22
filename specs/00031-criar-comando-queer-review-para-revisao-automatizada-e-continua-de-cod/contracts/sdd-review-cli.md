@@ -42,7 +42,13 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
     `--branch` e `--pr` (D4);
   - os artefatos ou o diff;
   - os achados existentes, com o estado derivado;
-  - no `--pr`, os comentários e threads com marcador.
+  - no `--pr`, os comentários e threads com marcador;
+  - no `--branch` incremental, `diff.patch` com o que mudou desde o `headCommit` da
+    última rodada de branch e `full.patch` com a branch inteira (o `review-record` o
+    usa para saber o que a branch introduziu). Sem rodada anterior, com `--full`, com
+    o commit anterior fora do histórico ou com merge desde ele, revisa a branch
+    inteira; o motivo vai para `incrementalNote`. Sem nada novo, recusa e orienta o
+    `--full`.
 - Imprime o manifesto em stdout.
 - Recusa `--spec`, `--plan` e `--tasks` em Low, porque a revisão de documentos
   não existe nesse risco.
@@ -107,7 +113,7 @@ não está aberto recusam a gravação inteira.
   descartes pelo papel) e chama `review-record`. Recusa se faltar tempo de revisor ou a resposta do `triage` ou do `verifier`.
 - Recusa a rodada se algum achado proposto por um revisor não estiver em `findings` nem em `dropped` do `meta.json`
   (um achado alto ou de segurança não some sem decisão e sem rastro), nem atrás de outro mais leve do mesmo trecho. Cada descarte grava a `severity` e a `category`
-  que o achado tinha. Quando o `--pr` não revisa só os commits novos, o motivo (`incrementalNote`) vai para `checks.incremental`.
+  que o achado tinha. O `incrementalNote` do `--pr` e do `--branch` (incremental, ou o motivo de revisar tudo) vai para `checks.incremental`.
 - `--assemble-only` monta os arquivos e não grava o registro.
 
 ### `review-record.mjs --run DIR`

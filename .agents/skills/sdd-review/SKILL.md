@@ -31,7 +31,7 @@ e `specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-d
 | `--spec`, `--plan`, `--tasks` | `spec.md`, `plan.md`, `tasks.md` da spec da branch (não rodam em Low) |
 | `--task ID` | alterações de uma task que altera arquivos (ex.: `--task T003`) |
 | `--staged` | alterações preparadas para commit; sem registro versionado fora de branch SDD |
-| `--branch` | a branch inteira contra `origin/develop` |
+| `--branch [--full]` | a branch contra `origin/develop`: a primeira rodada revisa a branch inteira; as seguintes, só o que mudou desde a anterior, conferindo os achados abertos; `--full` revisa tudo de novo |
 | `--pr NUMERO [--full]` | um PR existente, incremental; `--full` revisa o PR inteiro |
 
 Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por conta própria.

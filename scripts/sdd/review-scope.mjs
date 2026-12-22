@@ -160,6 +160,22 @@ export function branchScope() {
   return { baseCommit: base, headCommit: headCommit(), diffHash: branchDiffHash(git, baseRef()) };
 }
 
+// The commit the last branch round reviewed, when the next round can review only what came
+// after it (CodeRabbit's per-push review): { base } for an incremental round, or { reason }
+// for the whole branch. A merge since then brings develop's changes and its conflict
+// resolutions, which no per-commit diff separates: the whole branch is reviewed again.
+export function branchIncrement(records) {
+  const previous = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1)?.scope?.headCommit;
+  if (!previous) return {};
+  if (!/^[0-9a-f]{40}$/.test(previous) || !isAncestor(previous)) return { reason: `o commit da última revisão da branch (${String(previous).slice(0, 12)}) não está no histórico (rebase?): revisão da branch inteira` };
+  if (git('log', '--merges', '--format=%H', `${previous}..HEAD`)) return { reason: 'há merge na branch desde a última revisão da branch: revisão da branch inteira' };
+  return { base: previous };
+}
+// What changed on the branch since that commit, with the same paths as the branch diff.
+export function incrementDiff(base) {
+  return git(...diffArgs, base, 'HEAD', '--', '.', reviewsPathspec);
+}
+
 function isAncestor(commit) {
   return git('log', '--format=%H', 'HEAD').split('\n').includes(commit);
 }

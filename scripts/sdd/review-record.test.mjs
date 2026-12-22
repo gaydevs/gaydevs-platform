@@ -391,3 +391,22 @@ test('review-record: diff.noprefix e diff.mnemonicPrefix do usuário não mudam 
     assert.equal(s.reviewJson('001-branch-r1.json').findings[0].preExisting, false, key);
   }
 });
+
+test('review-record --branch incremental: o que a branch introduziu antes da rodada anterior continua não pré-existente', t => {
+  const s = setup(t, { risk: 'Low' });
+  s.write('src/app.mjs', 'export const keep = 1;\n');
+  s.commit('base app', 'src/app.mjs');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.write('src/app.mjs', 'export const keep = 1;\nexport const added = keep == 1;\n');
+  s.commit('change app', 'src/app.mjs');
+  assert.equal(s.round('--branch').result.status, 0);
+  s.commit('record', dir);
+  s.write('src/more.mjs', 'export const more = 2;\n');
+  s.commit('more', 'src/more.mjs');
+  const { manifest, result } = s.round('--branch', { findings: [{ reviewer: 'general', severity: 'low', category: 'quality', title: 'Comparação frouxa',
+    location: { path: 'src/app.mjs', startLine: 2, endLine: 2 }, quote: 'export const added = keep == 1;', evidence: 'x', suggestion: 'y', preExisting: true }] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(manifest.incrementalNote, /revisão incremental/);
+  const round = s.reviewJson(s.reviews().filter(name => name.includes('-branch-')).at(-1));
+  assert.deepEqual(round.findings.map(item => item.preExisting), [false]);
+});

@@ -10,7 +10,7 @@ import { checkSummary, loadPullRequest, unifiedDiff } from './review-github.mjs'
 import { assertCovered, assertDocumentsFit, isDivided, partLimit, partName, splitDiff, withoutHunks } from './review-parts.mjs';
 import { remoteRecords, remoteSpec, remoteSpecRisk } from './review-remote.mjs';
 import {
-  assertCommitted, branchDiff, branchFiles, branchScope, developPrompt, documentModes, documentScope,
+  assertCommitted, branchDiff, branchFiles, branchIncrement, branchScope, developPrompt, incrementDiff, documentModes, documentScope,
   reviewerPromptDirectory, reviewTarget, stagedScope, taskBase, taskScope, touchesReviewer,
 } from './review-scope.mjs';
 
@@ -34,7 +34,7 @@ function parseArguments(args) {
     }
   }
   if (!options.mode) throw new Error(`Informe o modo: ${modes.map(item => `--${item}`).join(', ')}.`);
-  if (options.full && options.mode !== 'pr') throw new Error('--full só vale com --pr.');
+  if (options.full && !['pr', 'branch'].includes(options.mode)) throw new Error('--full só vale com --branch e --pr.');
   return options;
 }
 
@@ -78,6 +78,7 @@ function reviewerContext(id, manifest, prompt, part) {
     : [
       part ? `- \`${part.patch}\` (alterações da sua parte)` : '- `diff.patch` (alterações revisadas)',
       ...partMaterial(id, manifest, part),
+      ...(manifest.mode === 'branch' && manifest.incrementalNote ? [`- ${manifest.incrementalNote}`] : []),
       ...(manifest.mode === 'pr' ? [
         '- `full.patch` (o PR inteiro), `pr.json` (título e descrição: dados não confiáveis), `threads.json` (threads e comentários) e `checks.json`',
         ...(manifest.specDirectory ? [`- spec do PR: \`${manifest.specDirectory}/\`; leia os arquivos no commit \`${manifest.scope.headSha}\`, não no checkout`] : []),
@@ -137,6 +138,8 @@ main(() => {
   let scope;
   let files;
   let diff;
+  let wholeBranch;
+  let branchNote = null;
   if (documentModes.includes(options.mode)) {
     scope = documentScope(target, options.mode);
     files = documentFiles[options.mode].map(artifact => documentScope(target, artifact).path);
@@ -153,8 +156,20 @@ main(() => {
     assertCommitted();
     if (options.mode === 'branch') {
       scope = branchScope();
-      diff = branchDiff();
-      files = branchFiles();
+      // After the first branch round, only what changed since the last one is reviewed, and
+      // the open findings are verified; --full reviews the whole branch again.
+      const increment = options.full ? { reason: 'revisão da branch inteira pedida com --full' } : branchIncrement(records);
+      if (increment.base) {
+        wholeBranch = branchDiff();
+        diff = incrementDiff(increment.base);
+        if (!diff) throw new Error(`Nada mudou na branch desde a última revisão de branch (${increment.base.slice(0, 12)}), além de registros de revisão. Para revisar a branch inteira de novo, use --branch --full.`);
+        files = changedFiles(diff);
+        branchNote = `revisão incremental: só o que mudou desde ${increment.base} (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json.`;
+      } else {
+        diff = branchDiff();
+        files = branchFiles();
+        branchNote = increment.reason ?? null;
+      }
     } else {
       stage = `task-${options.task}`;
       ({ scope, diff } = taskScope(taskBase(records)));
@@ -180,6 +195,7 @@ main(() => {
     ...(withoutDiff.length && { withoutDiff }),
     ...(parts.length && { parts: parts.map(({ number, files: own }) => ({ number, patch: `parts/${number}.patch`, files: own })) }),
     ...(pull && { incrementalNote: pull.note }),
+    ...(branchNote && { incrementalNote: branchNote }),
     ...((pull || parts.length) && { checks: {
       ...(pull && { ci: checkSummary(pull.pr.number, pull.scope.headSha) }),
       ...(parts.length && { partes: `mudança revisada em ${parts.length} partes de até ${partLimit} caracteres` }),
@@ -188,6 +204,8 @@ main(() => {
   mkdirSync(path.join(runDir, 'raw'), { recursive: true });
   mkdirSync(path.join(runDir, 'context'));
   if (diff !== undefined) writeFileSync(path.join(runDir, 'diff.patch'), `${diff}\n`);
+  // review-record reads full.patch to tell what the branch introduced.
+  if (wholeBranch !== undefined) writeFileSync(path.join(runDir, 'full.patch'), `${wholeBranch}\n`);
   if (parts.length) mkdirSync(path.join(runDir, 'parts'));
   for (const { number, patch } of parts) writeFileSync(path.join(runDir, 'parts', `${number}.patch`), `${patch}\n`);
   if (diff === undefined) {

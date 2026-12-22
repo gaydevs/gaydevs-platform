@@ -46,7 +46,7 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
 | `--tasks` | `tasks.md` da spec atual |
 | `--task ID` | as alterações de uma task de `tasks.md` (por exemplo, `T003`) |
 | `--staged` | as alterações preparadas para commit |
-| `--branch` | a branch inteira comparada com `develop` |
+| `--branch` | a branch comparada com `develop`: a primeira rodada revisa a branch inteira; as seguintes, só o que mudou desde a anterior |
 | `--pr NUMERO` | um PR existente, de forma incremental |
 
 - O comando resolve a spec pela branch SDD atual, como os helpers existentes.
@@ -55,7 +55,13 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
   Sem spec não há linha `Risk:`: o risco vale High, com a profundidade da coluna
   High (`--staged` usa os revisores de código de `--branch`; `--pr` usa os de
   `--pr`). Emenda de 2026-12-21: explicita o comportamento já implantado.
-- `--full` força o `--pr` a revisar o PR inteiro, ignorando o incremental.
+- `--full` força o `--pr` a revisar o PR inteiro, ignorando o incremental, e o
+  `--branch` a revisar a branch inteira.
+- Depois da primeira rodada `--branch`, as seguintes revisam só o diff desde o commit
+  da rodada anterior e conferem os achados abertos, como o `--pr`. A branch inteira
+  volta a ser revisada com `--full`, quando o commit da rodada anterior saiu do
+  histórico (rebase) ou quando há merge desde ela. O escopo registrado continua sendo
+  o da branch inteira, e o motivo vai para `checks.incremental`.
 
 ### Revisores
 
@@ -327,7 +333,7 @@ Cada achado tem, no mínimo:
 
 - REQ-001: O comando `/sdd-review` deve oferecer os modos `--spec`, `--plan`,
   `--tasks`, `--task ID`, `--staged`, `--branch` e `--pr NUMERO`, e `--full`
-  para o `--pr`.
+  para o `--branch` e o `--pr`.
 - REQ-002: O comando deve funcionar pelo menos com Claude Code e Codex, sem exigir
   a instalação de frameworks externos de revisão.
 - REQ-003: Cada modo deve executar os revisores definidos para ele e para o
@@ -742,6 +748,13 @@ Ajustes feitos pelo agente depois da rodada 8, para corrigir achados dela, e con
   diferentes, fica a maior (REQ-014);
 - no REQ-047, os limites do bypass: vale antes do PR e para a branch até o merge, e não
   resolve as conversas do PR.
+
+Ajuste da rodada 9, confirmado por `luvittor` em sessão de trabalho com agente em
+2026-12-22: o `--branch` passa a ser incremental depois da primeira rodada (REQ-001),
+porque reler a branch inteira a cada correção fazia cada rodada achar problemas novos
+em código já revisado. É a prática do CodeRabbit, que revisa a cada push só os commits
+novos e deixa a revisão completa para um comando à parte. Os 13 achados aceitos da
+rodada 9 ficaram para a Issue #189.
 
 ## Aprovação humana
 

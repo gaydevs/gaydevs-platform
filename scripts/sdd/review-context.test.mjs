@@ -209,3 +209,51 @@ test('review-context --staged numa branch SDD sem spec (Bug, Refactor, Tech Debt
   assert.equal(refused.status, 1, 'os modos de etapa continuam exigindo a spec');
   assert.match(refused.stderr, /Spec 00028 não encontrada/);
 });
+
+test('review-context --branch depois da primeira rodada revisa só o que mudou desde ela; --full revisa a branch inteira', t => {
+  const s = setup(t);
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('app', 'src/app.mjs');
+  const first = s.round('--branch');
+  assert.equal(first.result.status, 0, first.result.stderr);
+  assert.equal(first.manifest.incrementalNote, undefined, 'a primeira rodada revisa a branch inteira');
+  s.commit('record', dir);
+  const reviewed = first.manifest.scope.headCommit;
+  s.write('src/more.mjs', 'export const more = 2;\n');
+  s.commit('more', 'src/more.mjs');
+
+  const next = s.json('review-context', ['--branch']);
+  assert.deepEqual(next.files, ['src/more.mjs']);
+  assert.match(next.incrementalNote, new RegExp(`revisão incremental: só o que mudou desde ${reviewed}`));
+  const diff = readFileSync(path.join(next.runDir, 'diff.patch'), 'utf8');
+  assert.match(diff, /src\/more\.mjs/);
+  assert.doesNotMatch(diff, /src\/app\.mjs/);
+  assert.match(readFileSync(path.join(next.runDir, 'full.patch'), 'utf8'), /src\/app\.mjs[\s\S]*src\/more\.mjs|src\/more\.mjs[\s\S]*src\/app\.mjs/);
+  assert.match(readFileSync(path.join(next.runDir, 'context', 'general.md'), 'utf8'), /revisão incremental/);
+  // The scope is still the whole branch's, so the stage goes current as before.
+  assert.equal(next.scope.diffHash, s.report(['--stage', 'pr']).current.branch);
+
+  const full = s.json('review-context', ['--branch', '--full']);
+  assert.ok(full.files.includes('src/app.mjs') && full.files.includes('src/more.mjs'));
+  assert.match(full.incrementalNote, /--full/);
+  assert.equal(existsSync(path.join(full.runDir, 'full.patch')), false);
+});
+
+test('review-context --branch: sem nada novo desde a última rodada recusa; commit da última rodada fora do histórico revisa a branch inteira', t => {
+  const s = setup(t);
+  s.write('src/app.mjs', 'export const value = 1;\n');
+  s.commit('app', 'src/app.mjs');
+  assert.equal(s.round('--branch').result.status, 0);
+  s.commit('record', dir);
+  const nothing = s.cli('review-context', ['--branch']);
+  assert.equal(nothing.status, 1);
+  assert.match(nothing.stderr, /Nada mudou na branch[\s\S]*--branch --full/);
+  // A round whose commit is gone (a rebase) cannot anchor an increment.
+  const [name] = s.reviews();
+  const record = s.reviewJson(name);
+  s.record('002-branch-r2.json', { ...record, sequence: 2, round: 2, scope: { ...record.scope, headCommit: 'f'.repeat(40) } });
+  s.commit('stale round', dir);
+  const whole = s.json('review-context', ['--branch']);
+  assert.match(whole.incrementalNote, /não está no histórico/);
+  assert.ok(whole.files.includes('src/app.mjs'));
+});
