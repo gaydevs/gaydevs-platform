@@ -56,7 +56,8 @@ recomendável. O processo também funciona executando os comandos manualmente.
    desde que informe as mesmas referências. Não use `Closes`, `Fixes` ou
    `Resolves` para a Issue SDD nesse PR. O check `SDD PR contract` valida o
    contrato, mas a revisão de outro gdev continua sendo o gate humano antes do
-   merge. Use **Create a merge commit**.
+   merge. Depois dela, com os checks obrigatórios verdes, um agente ou um gdev faz o
+   merge em `develop`. Use **Create a merge commit**.
 7. Depois do PR aberto, mergeado ou fechado, um agente/gdev executa
    `node scripts/sdd/pr-sync.mjs PR_NUMERO` para sincronizar o Project.
    Merge em `develop` deixa a Issue aberta em `Ready for Release`.

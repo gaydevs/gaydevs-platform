@@ -300,6 +300,12 @@ Cada achado tem, no mínimo:
 - O item 8 da constitution passa a dizer que o processo pressupõe agentes de IA e
   continua agnóstico de agente. A revisão automatizada em camadas passa a fazer
   parte do fluxo, sem substituir os gates humanos. A versão sobe para 1.3.0.
+- O item 13 diz o que a IA conduz sozinha e quando ela para e chama um gdev. Por
+  enquanto, a IA não aprova PR; o merge em `develop` pode ser feito pela IA ou por um
+  gdev, depois da aprovação de outro gdev e com os checks obrigatórios verdes.
+- O item 14 manda a IA seguir com o que não depende da resposta do gdev e entregar as
+  decisões juntas, no fim, sem antecipar os gates do item 7. É orientação: nenhum
+  script confere.
 - AGENTS.md, `.specify/UPSTREAM.md` e a documentação para gdevs refletem o novo
   fluxo, os gatilhos, as regras de decisão e a verificação das etapas.
 
@@ -390,7 +396,9 @@ Cada achado tem, no mínimo:
   sinalizado no resumo.
 - REQ-027: A constitution deve ser atualizada para a versão 1.3.0, com o item 8
   pressupondo agentes de IA e mantendo a independência de agente, e com a revisão
-  em camadas como parte do fluxo, sem substituir os gates humanos.
+  em camadas como parte do fluxo, sem substituir os gates humanos. Ela também deve
+  dizer quando a IA para e chama um gdev, quem pode fazer o merge em `develop` e que
+  as decisões são entregues juntas.
 - REQ-028: AGENTS.md, `.specify/UPSTREAM.md` e a documentação para gdevs devem
   descrever o comando, os gatilhos, as regras de decisão e a verificação das
   etapas.
@@ -582,7 +590,7 @@ Cada achado tem, no mínimo:
   PR com GitHub simulado, sem rede e sem escrita real.
 - Dado a constitution atualizada, quando lida, então está na versão 1.3.0, o item
   8 pressupõe agentes de IA e continua agnóstico de agente, e a revisão em camadas
-  aparece sem substituir os gates humanos.
+  aparece sem substituir os gates humanos, com quem aprova e quem pode fazer o merge.
 
 ## Dependências e questões abertas
 
@@ -681,6 +689,10 @@ Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:
   um gdev ativa nas configurações do repositório, e aceitar os limites descritos no
   REQ-040. Alternativas recusadas: só a instrução aos revisores e um verificador próprio
   nos scripts.
+- 2026-12-22, constitution 1.3.0: texto dos itens 8, 13 e 14 aprovado (REQ-027). A IA
+  pode fazer o merge em `develop` depois da aprovação de outro gdev, mas não aprova PR.
+  Intenção para o futuro, fora desta Issue: a IA também aprovar, obedecendo a todos os
+  gates. Aprovar spec e plan juntos em High muda o item 7 e fica para outra Issue.
 
 ## Aprovação humana
 

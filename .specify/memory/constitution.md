@@ -40,12 +40,16 @@ Versão 1.3.0 · ratificada em 2026-09-30; fast-track trivial aprovado em 2026-1
     Rejected e Canceled encerram a Issue como Not planned: Rejected para demandas
     analisadas e recusadas, Canceled para demandas aceitas/iniciadas e depois
     interrompidas.
-13. Specs marcadas com `SDD review: v1` têm revisão em camadas pelo `/sdd-review`,
-    por revisores isolados, com verificação e registro versionado em
-    `specs/NNNNN-*/reviews/`. A revisão automatizada complementa os gates humanos e
-    nunca os substitui: agentes não aprovam, não fazem merge e não registram decisão
-    de gdev; achados altos ou de segurança, redução de risco e dispensa de revisão
-    só um gdev decide. Specs sem a marcação ficam isentas.
+13. Specs marcadas com `SDD review: v1` passam pelo `/sdd-review`, que revisa e
+    registra o resultado em `specs/NNNNN-*/reviews/`. As demais ficam isentas. A IA
+    conduz a revisão sozinha e só para quando a decisão é de um gdev: recusar achado
+    alto ou de segurança, aceitar um risco, reduzir o Risk, dispensar uma revisão ou
+    resolver um impasse. Por enquanto, a IA não aprova PR. O merge em `develop` pode
+    ser feito pela IA ou por um gdev, sempre depois da aprovação de outro gdev e com
+    os checks obrigatórios verdes.
+14. Ao precisar de um gdev, a IA segue com tudo que não depende da resposta e
+    entrega as decisões juntas, no fim, cada uma com recomendação. Os gates do
+    item 7 continuam valendo.
 
 Governança: esta constitution prevalece sobre defaults do Spec Kit. Mudanças
 exigem revisão humana; não atribuir aprovação com base apenas em execução de script.
