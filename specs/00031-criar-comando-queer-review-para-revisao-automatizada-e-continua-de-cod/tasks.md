@@ -576,3 +576,26 @@ gravado de novo e reabre em vez de contar como duplicata. Suíte: 271 testes.
 Critério de parada (decisão do gdev `luvittor`, 2026-12-21, `proposals/criterio-de-parada.md`):
 `isBlocking` (alto, médio e segurança), baixo informativo, válvula de custo de 10 rodadas,
 spec emendada (REQ-010), resumo do PR com bloqueante/informativo. Suíte: 273 testes.
+
+## Ajuste de 2026-12-23: um comentário de resumo novo a cada rodada (REQ-051)
+
+- [ ] T075 `review-github.mjs`: o resumo do executor passa a ser o mais recente válido por
+  `created_at` (desempate pelo maior id), com o anterior válido se o mais recente foi apagado
+  ou perdeu o marcador, e `summaryFor(identidade)` para achar o da mesma rodada. Os itens
+  abertos fora do PR vêm só do mais recente. Testes e mutações (REQ-051).
+- [ ] T076 `review-pr.mjs`: posta um resumo novo quando nenhum resumo do executor tem a
+  identidade da rodada (sequência e commit; fora da branch, commit, hash do PR e executor) e
+  atualiza o de mesma identidade quando o corpo mudou. Rodapé novo. Os itens abertos do
+  resumo anterior entram no novo. Testes e mutações.
+- [ ] T077 `review-remote.mjs` (check de CI): os itens "só no resumo" vêm só do resumo mais
+  recente válido de cada executor. Testes e mutações.
+- [ ] T078 `fake-gh.cjs`: `created_at` nos comentários (inclusive igual) e a ordem dos ids,
+  para os cenários de aceite do REQ-051. Os testes da T075 a T077 usam este suporte.
+- [ ] T079 Contrato (`sdd-review-cli.md`: o resumo novo por rodada e a leitura do mais
+  recente), `SKILL.md` e `quickstart.md`, com os cenários do REQ-051.
+- [ ] T080 Conferir com o gh real, só leitura, o que dá para conferir sem postar: que o
+  `review-context.mjs --pr 168` lê o resumo mais recente do #168 (o único existente, editado)
+  como resumo anterior. Publicar um segundo resumo no #168 só se o usuário pedir.
+- [ ] T081 Fase 13 do plan (REQ-051): suíte completa da sandbox
+  (`node scripts/sdd/test.mjs`, em dois grupos paralelos), com o número de testes e de
+  falhas registrado aqui.

@@ -328,5 +328,6 @@ Aprovado por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platfo
 Ajuste de 2026-12-23 (REQ-050, seção acima): spec aprovada por `luvittor` em sessão de trabalho com agente ("Aprovo a spec"); plan aprovado por `luvittor` na mesma sessão ("Aprovo o plan"). Referência verificável: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499.
 
 Ajuste de 2026-12-23 (REQ-051, seção acima): spec aprovada por `luvittor` em sessão de
-trabalho com agente ("Aprovo a spec"). Plan **ainda não aprovado**: sem a aprovação de gdev,
-o ajuste não segue para as tasks.
+trabalho com agente ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma
+sessão ("Aprovo o plan"), em 2026-12-23. Referência verificável: ainda não há comentário na
+Issue #31 registrando as aprovações do REQ-051; até lá a única fonte é a sessão.
