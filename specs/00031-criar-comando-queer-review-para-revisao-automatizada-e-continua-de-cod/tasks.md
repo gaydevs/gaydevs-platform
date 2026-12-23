@@ -455,7 +455,7 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   com diff vazio ou cuja ponta contém o head, a ordem por arquivos, linhas e commit mais
   recente, e a exigência de menos arquivos que a branch contra `develop`. Teste
   `review-origin.test.mjs` com uma mutação por regra.
-- [ ] T064 `--pr`: o adaptador de API em `review-github.mjs` (lista de branches paginada,
+- [x] T064 `--pr`: o adaptador de API em `review-github.mjs` (lista de branches paginada,
   `compare` por candidata, data da ponta só no empate) liga `chooseOrigin` ao `branchBase`
   de `review-context.mjs`, sem a volta por merge para a base vinda da origem; o `fake-gh.cjs`
   lista branches e devolve `status`, `ahead_by`, `files` e `merge_base_commit`. Testes em

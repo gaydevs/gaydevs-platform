@@ -715,3 +715,146 @@ test('review-context --pr: sem rodada de branch, com merge desde ela, com risco 
   assert.equal(first.scope.incrementalFrom, null);
   assert.match(first.incrementalNote, /primeira rodada/);
 });
+
+// ---- the first round of a PR built on another work branch (REQ-049) ---------------------------
+// No branch round recorded, so the origin is looked for among the other work branches.
+const noBranchRounds = () => { const records = fresh(); delete records['004-branch-r1.json']; delete records['005-pr-r1.json']; return records; };
+const sha = char => char.repeat(40);
+const codeFile = index => ({ filename: `src/f${index}.mjs`, status: 'added', additions: 1, deletions: 0, patch: `@@ -0,0 +1 @@\n+export const f${index} = ${index};` });
+const diffOf = (indexes, extra = {}) => ({ status: 'ahead', ahead_by: 1, total_commits: 1, commits: [{ sha: 'head-101' }], files: indexes.map(codeFile), ...extra });
+const work = (name, tip = 'b') => ({ name, commit: { sha: sha(tip) } });
+// A PR with `own` code files plus the app file, off its own branch (so the records come from the PR head).
+function built(t, { own = 6, branches = [], compares = {}, records = noBranchRounds(), extra = {} } = {}) {
+  const s = setup(t);
+  publish(s, { records });
+  if (s.git('rev-parse', '--abbrev-ref', 'HEAD').trim() === branch) s.git('switch', '-q', '-c', 'outro-trabalho');
+  s.change(state => {
+    state.pullFiles[101] = [appFile, ...Array.from({ length: own }, (_, index) => codeFile(index))];
+    state.branches = [{ name: 'develop', commit: { sha: sha('d') } }, { name: 'main', commit: { sha: sha('e') } }, { name: branch, commit: { sha: 'head-101' } }, ...branches];
+    Object.assign(state.compares, compares);
+    Object.assign(state, extra);
+  });
+  return s;
+}
+const onto = (name, indexes, base, extra = {}) => ({ [`${name}...head-101`]: diffOf(indexes, { merge_base_commit: { sha: sha(base) }, ...extra }) });
+const comparedWith = s => s.calls().filter(call => call.endpoint.includes('/compare/feat/')).map(call => call.endpoint.split('/compare/')[1].split('...')[0]);
+
+test('review-context --pr: o PR empilhado sobre outra branch de trabalho revisa só o que acrescentou a ela', t => {
+  const s = built(t, {
+    branches: [work('feat/00031-base')],
+    compares: { ...onto('feat/00031-base', [0, 1], 'a'), [`${sha('a')}...head-101`]: diffOf([0, 1]) },
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, sha('a'));
+  assert.deepEqual(out.files, ['src/f0.mjs', 'src/f1.mjs']);
+  assert.match(out.incrementalNote, /parte da branch feat\/00031-base[\s\S]*desde a{40}/);
+  // The hash still covers the whole PR, and the date of the tip is not read without a tie.
+  assert.equal(out.scope.patchHash, patchHash([appFile, ...Array.from({ length: 6 }, (_, index) => codeFile(index))], 'head-101', s.state().pulls[101].base.sha));
+  assert.ok(!s.calls().some(call => /\/commits\/[0-9a-f]{40}$/.test(call.endpoint)));
+});
+
+test('review-context --pr: entre as branches de trabalho escolhe a de menor diff, e a camada de baixo não importa', t => {
+  const s = built(t, {
+    branches: [work('feat/00031-base'), work('feat/00150-meio', 'c')],
+    compares: {
+      ...onto('feat/00031-base', [0, 1, 2, 3, 4], 'a'), ...onto('feat/00150-meio', [0, 1], 'f'),
+      [`${sha('f')}...head-101`]: diffOf([0, 1]),
+    },
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, sha('f'));
+  assert.match(out.incrementalNote, /feat\/00150-meio/);
+  assert.deepEqual(comparedWith(s).sort(), ['feat/00031-base', 'feat/00150-meio']);
+});
+
+test('review-context --pr: o PR que parte direto de develop não muda', t => {
+  const s = built(t, { branches: [{ name: 'dependabot/npm-1', commit: { sha: sha('b') } }] });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, null);
+  assert.match(out.incrementalNote, /Sem comentário de resumo/);
+  assert.equal(out.files.length, 7);
+  assert.deepEqual(comparedWith(s), []);
+});
+
+test('review-context --pr: a origem que não reduz o diff, a descendente e a de diff vazio voltam ao PR inteiro', t => {
+  const same = built(t, { branches: [work('feat/00031-base')], compares: onto('feat/00031-base', [0, 1, 2, 3, 4, 5, 6], 'a') });
+  const equal = same.json('review-context', ['--pr', '101']);
+  assert.equal(equal.scope.incrementalFrom, null);
+  assert.match(equal.incrementalNote, /feat\/00031-base\) não reduz o diff[\s\S]*PR inteiro/);
+  assert.equal(equal.files.length, 7);
+  const child = built(t, {
+    branches: [work('feat/00200-filha'), work('feat/00201-igual', 'c')],
+    compares: { ...onto('feat/00200-filha', [0], 'a', { status: 'behind' }), ...onto('feat/00201-igual', [], 'a', { status: 'identical' }) },
+  });
+  const none = child.json('review-context', ['--pr', '101']);
+  assert.equal(none.scope.incrementalFrom, null);
+  assert.match(none.incrementalNote, /nenhuma outra branch de trabalho serve de origem[\s\S]*PR inteiro/);
+});
+
+test('review-context --pr: mais de 20 candidatas voltam ao PR inteiro sem medir nenhuma', t => {
+  const names = Array.from({ length: 21 }, (_, index) => work(`feat/${10000 + index}-x`));
+  const s = built(t, { branches: names });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, null);
+  assert.match(out.incrementalNote, /21 branches de trabalho[\s\S]*limite de 20[\s\S]*PR inteiro/);
+  assert.deepEqual(comparedWith(s), []);
+  // At the limit it still measures.
+  const exact = built(t, { branches: names.slice(0, 20), compares: Object.fromEntries(names.slice(0, 20).flatMap(item => Object.entries(onto(item.name, [0, 1, 2, 3, 4, 5, 6], 'a')))) });
+  exact.json('review-context', ['--pr', '101']);
+  assert.equal(comparedWith(exact).length, 20);
+});
+
+test('review-context --pr: a lista de branches é lida página a página', t => {
+  const filler = Array.from({ length: 130 }, (_, index) => ({ name: `dependabot/npm-${index}`, commit: { sha: sha('b') } }));
+  const s = built(t, {
+    branches: [...filler, work('feat/00031-base')],
+    compares: { ...onto('feat/00031-base', [0], 'a'), [`${sha('a')}...head-101`]: diffOf([0]) },
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.deepEqual(s.state().branchPages, [1, 2]);
+  assert.equal(out.scope.incrementalFrom, sha('a'));
+});
+
+test('review-context --pr: erro de API e comparação truncada voltam ao PR inteiro com o motivo', t => {
+  const missing = built(t, { branches: [work('feat/00031-base')] });
+  const failedApi = missing.json('review-context', ['--pr', '101']);
+  assert.equal(failedApi.scope.incrementalFrom, null);
+  assert.match(failedApi.incrementalNote, /não deu para achar a branch de origem[\s\S]*PR inteiro/);
+  const long = built(t, { branches: [work('feat/00031-base')], compares: onto('feat/00031-base', Array.from({ length: 300 }, (_, index) => index), 'a') });
+  const truncated = long.json('review-context', ['--pr', '101']);
+  assert.equal(truncated.scope.incrementalFrom, null);
+  assert.match(truncated.incrementalNote, /pode estar truncada[\s\S]*PR inteiro/);
+});
+
+test('review-context --pr: no empate de arquivos e linhas vale o commit mais recente, e só aí a data é lida', t => {
+  const s = built(t, {
+    branches: [work('feat/00031-a', '1'), work('feat/00150-b', '2')],
+    compares: {
+      ...onto('feat/00031-a', [0, 1], 'a'), ...onto('feat/00150-b', [0, 1], 'f'), [`${sha('f')}...head-101`]: diffOf([0, 1]),
+    },
+    extra: { commitInfo: { [sha('1')]: { commit: { committer: { date: '2026-12-01T00:00:00Z' } } }, [sha('2')]: { commit: { committer: { date: '2026-12-20T00:00:00Z' } } } } },
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, sha('f'));
+  assert.match(out.incrementalNote, /feat\/00150-b/);
+});
+
+test('review-context --pr: o merge desde a origem não faz voltar ao PR inteiro, e a rodada de branch ou o --full dispensam a origem', t => {
+  const merge = { sha: 'm1', parents: [{ sha: 'x' }, { sha: 'y' }] };
+  const s = built(t, {
+    branches: [work('feat/00031-base')],
+    compares: { ...onto('feat/00031-base', [0, 1], 'a'), [`${sha('a')}...head-101`]: diffOf([0, 1], { commits: [merge, { sha: 'head-101' }], total_commits: 2 }) },
+  });
+  assert.equal(s.json('review-context', ['--pr', '101']).scope.incrementalFrom, sha('a'));
+  // --full reviews the whole PR and does not even list the branches.
+  s.clearCalls();
+  const full = s.json('review-context', ['--pr', '101', '--full']);
+  assert.equal(full.scope.incrementalFrom, null);
+  assert.ok(!s.calls().some(call => call.endpoint.includes('/branches')));
+  // With a branch round recorded the chain of the branch rounds wins and no branch is listed.
+  const chained = built(t, { branches: [work('feat/00031-base')], records: branchRounds() });
+  chained.change(state => { state.compares['branch-head...head-101'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'head-101' }], files: [] }; });
+  chained.clearCalls();
+  assert.equal(chained.json('review-context', ['--pr', '101']).scope.incrementalFrom, 'branch-head');
+  assert.ok(!chained.calls().some(call => call.endpoint.includes('/branches')));
+});

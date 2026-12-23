@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from 'node:path';
 import { git, main, root } from './core.mjs';
 import { deriveFindings, diffPath, isBlocking, isUnregistered, loadRecords, reviewersFor, riskReduced } from './review-core.mjs';
-import { checkSummary, loadPullRequest, unifiedDiff } from './review-github.mjs';
+import { checkSummary, loadPullRequest, originBase, unifiedDiff } from './review-github.mjs';
 import { assertCovered, assertDocumentsFit, isDivided, partLimit, partName, splitDiff, withoutHunks } from './review-parts.mjs';
 import { plainRef, remoteRecords, remoteSpec, remoteSpecRisk } from './review-remote.mjs';
 import {
@@ -117,7 +117,8 @@ function reviewerContext(id, manifest, prompt, part) {
 // head, unless there is none or the risk went up since it (then the whole PR is reviewed).
 function lastBranchRound(pr, files) {
   const last = remoteRecords(pr, files).records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
-  if (!last?.scope?.headCommit) return null;
+  // No branch round: the PR may still have been built on another work branch (REQ-049).
+  if (!last?.scope?.headCommit) return originBase(pr, files);
   // The record is data the PR author controls and the value goes into an API path.
   if (!plainRef(last.scope.headCommit)) return { reason: 'a última revisão da branch registra um commit inválido' };
   const current = remoteSpecRisk(pr, files);
