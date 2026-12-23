@@ -287,7 +287,8 @@ Onde isso acontece hoje, e o que muda:
   tiraria justamente os arquivos de um merge antigo que a origem mudou depois): uma única
   leitura da árvore da ponta (`git/trees/<ponta>?recursive=1`, com o SHA de blob de cada
   caminho) e, para cada arquivo da rodada, o SHA de blob no head (campo `sha` da lista de
-  arquivos do PR; ausente se o arquivo foi removido) é comparado ao da árvore (caminho
+  arquivos do PR, não da comparação; "ausente" é decidido por `status: removed`, nunca pela
+  falta de `sha`, porque o GitHub traz o `sha` do blob antigo também para o removido) é comparado ao da árvore (caminho
   ausente vale "ausente"). Só sai da rodada o arquivo com o mesmo blob nos dois ou ausente
   nos dois. Ficam sempre na rodada, mesmo com blob igual: o arquivo renomeado
   (`status: renamed`, o nome anterior não é conferido), o binário ou sem texto comparável
@@ -310,7 +311,8 @@ por rodada incremental), com o mesmo limite do REQ-050.
 
 Fases (após a 13, no fim): 14. fake-gh e testes primeiro (PR empilhado com rodada anterior
 e merge da origem, arquivo alterado pelo PR, remoção e renomeação, sem origem, comparação
-falha, árvore cortada ou 300 arquivos, origem que avançou depois do merge, arquivo
+falha, árvore cortada ou 300 arquivos, `sha` devolvido para arquivo removido e o texto de
+checks.incremental (origem, ponta de 7 caracteres, arquivos excluídos e o motivo quando não corta, com mutação), origem que avançou depois do merge, arquivo
 removido só na origem, renomeado e binário com blob igual ao da ponta, `--full`, primeira rodada); 15. `originDiff` e o corte em
 `loadPullRequest`; 16. `review-context.mjs` e o registro em `checks.incremental`; 17.
 contrato, `SKILL.md`, quickstart e conferência real (só leitura) no #192: deve listar só
