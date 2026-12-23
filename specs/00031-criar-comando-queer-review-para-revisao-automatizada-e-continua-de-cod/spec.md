@@ -837,7 +837,15 @@ arquivos em 3 partes, contra 9 arquivos e 1 commit à frente da branch de origem
 que a base da primeira rodada só vinha de rodadas de `--branch` da própria spec. O
 diff de três pontos contra a branch de origem é o que o GitHub mostra como "o que este
 lado acrescentou". Escolher a origem pelo menor diff evita adivinhar o pai e, na dúvida,
-revisa a mais, nunca a menos.
+revisa a mais quando duvida.
+
+Limite do REQ-049: o que a branch importou da origem não é revisado aqui, e esta rodada
+não confere se a origem foi revisada nem se está protegida. Essa revisão é a da própria
+branch ou PR de origem. A nota da rodada (`checks.incremental`) registra qual origem foi
+usada e a partir de que commit, para o gdev conferir. Se a origem ainda não foi revisada, a
+revisão dela é pré-requisito para o merge e entra na lista de pendências do gdev. Só a
+dúvida sobre qual é a origem leva a revisar a mais; um import de origem não revisada
+continua sem revisão neste PR.
 
 Implementado em T063 a T065 (`review-origin.mjs`, adaptador de API no `--pr`, adaptador de
 git no `--branch`). A conferência com o gh real no PR #192 fica para o gdev, em T066.
@@ -845,3 +853,9 @@ git no `--branch`). A conferência com o gh real no PR #192 fica para o gdev, em
 ## Aprovação humana
 
 Aprovada por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862
+
+Ajuste de 2026-12-23 (REQ-049 e a extensão do REQ-015 ao `--branch`): aprovado por
+`luvittor` em sessão de trabalho com agente, nas frases "Aprovo, inclui o branch" (spec) e
+"Aprovo o plan" (plan). Referência verificável: ainda não há comentário na Issue #31
+registrando esta aprovação; pendente de um gdev registrá-la. Até lá, a única fonte é a
+sessão, e este texto não a substitui.
