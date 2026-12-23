@@ -284,13 +284,18 @@ Onde isso acontece hoje, e o que muda:
   `originBase` (mesmas candidatas, filtro das integradas e limite, REQ-049 e REQ-050; sai
   refatorada para devolver também o nome e a ponta da origem). A igualdade é **por arquivo
   contra a ponta atual**, não por comparação de três pontos (que usaria o merge-base e
-  tiraria justamente os arquivos de um merge antigo que a origem mudou depois): para cada
-  arquivo da rodada, o SHA de blob no head (campo `sha` da lista de arquivos do PR; ausente
-  se o arquivo foi removido) é comparado ao da ponta (`contents/<arquivo>?ref=<ponta>`; 404
-  vale "ausente"). Só sai da rodada o arquivo com o mesmo blob nos dois ou ausente nos dois.
-  Qualquer dúvida mantém o arquivo: erro da API, resposta que não é arquivo, sem SHA,
-  renomeado (o nome anterior também é conferido), e a rodada com 300 arquivos ou mais (a lista pode estar
-  cortada: nada é cortado e a nota diz o motivo, como na spec).
+  tiraria justamente os arquivos de um merge antigo que a origem mudou depois): uma única
+  leitura da árvore da ponta (`git/trees/<ponta>?recursive=1`, com o SHA de blob de cada
+  caminho) e, para cada arquivo da rodada, o SHA de blob no head (campo `sha` da lista de
+  arquivos do PR; ausente se o arquivo foi removido) é comparado ao da árvore (caminho
+  ausente vale "ausente"). Só sai da rodada o arquivo com o mesmo blob nos dois ou ausente
+  nos dois. Ficam sempre na rodada, mesmo com blob igual: o arquivo renomeado
+  (`status: renamed`, o nome anterior não é conferido), o binário ou sem texto comparável
+  (sem `patch` na lista do PR) e o que não tem `sha`. Custo: uma leitura da árvore por
+  rodada incremental, além das da escolha da origem (REQ-050). Árvore cortada
+  (`truncated`), erro da API ou limite de taxa: nada é cortado e a nota diz o motivo, sem
+  nova tentativa; a rodada com 300 arquivos ou mais também não corta (a lista pode estar
+  incompleta, como na spec).
 - `review-context.mjs`: passa `originFiles` a `loadPullRequest` junto com `--max-candidates`.
   `checks.incremental` já é a nota da rodada (`manifest.incrementalNote`, texto, REQ-049);
   segue texto, sem mudar o formato nem o `validateRecord`: o texto passa a dizer também a
@@ -305,8 +310,8 @@ por rodada incremental), com o mesmo limite do REQ-050.
 
 Fases (após a 13, no fim): 14. fake-gh e testes primeiro (PR empilhado com rodada anterior
 e merge da origem, arquivo alterado pelo PR, remoção e renomeação, sem origem, comparação
-falha ou 300 arquivos, origem que avançou depois do merge, arquivo removido só
-na origem, `--full`, primeira rodada); 15. `originDiff` e o corte em
+falha, árvore cortada ou 300 arquivos, origem que avançou depois do merge, arquivo
+removido só na origem, renomeado e binário com blob igual ao da ponta, `--full`, primeira rodada); 15. `originDiff` e o corte em
 `loadPullRequest`; 16. `review-context.mjs` e o registro em `checks.incremental`; 17.
 contrato, `SKILL.md`, quickstart e conferência real (só leitura) no #192: deve listar só
 `ApplicationPage.tsx`, o teste e o `plan.md` da spec 00184 (se o head do PR ainda não tiver o
