@@ -173,7 +173,7 @@ main(() => {
     resolved.push(id);
   }
 
-  // 3. The single summary comment, created or edited in place.
+  // 3. This round's summary comment: a new one, or the one of the same round updated (REQ-051).
   // Open means open in the registry, plus what the PR carries or this round found that the
   // registry does not know yet.
   const openById = new Map();
@@ -185,7 +185,7 @@ main(() => {
   const open = [...openById.values()];
   const kept = [...summaryItems.values()].filter(finding => derived.get(finding.fingerprint)?.state === 'open' || unregistered(finding));
   const gdev = records.filter(record => (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev') || record.schema === 'sdd-review/waiver@1');
-  // An unversioned round that edits the summary keeps the versioned round it already closed.
+  // An unversioned round on the commit of a versioned one carries the sequence that round closed.
   const closed = marked.summary?.patchHash === manifest.scope.patchHash ? marked.summary.sequence : undefined;
   const body = [
     summaryMarker({ headSha: manifest.scope.headSha, patchHash: manifest.scope.patchHash, sequence: manifest.record ? recorded.sequence : closed }),
