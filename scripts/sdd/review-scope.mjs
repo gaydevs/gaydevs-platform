@@ -204,8 +204,10 @@ function firstRoundIncrement() {
   }
 }
 // What changed on the branch since that commit, with the same paths as the branch diff.
-export function incrementDiff(base) {
-  return git(...diffArgs, base, 'HEAD', '--', '.', reviewsPathspec);
+// `only` limits it to the branch's own files: when the base is the point where the branch left
+// another work branch, a merge of develop since then would otherwise bring develop's files in.
+export function incrementDiff(base, only = null) {
+  return git(...diffArgs, base, 'HEAD', '--', ...(only ? only.map(file => `:(literal)${file}`) : ['.']), reviewsPathspec);
 }
 
 function isAncestor(commit) {

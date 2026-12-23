@@ -359,14 +359,22 @@ test('review-context --branch: entre várias candidatas escolhe a de menor diff,
   const near = s.json('review-context', ['--branch']);
   assert.deepEqual(near.files, ['src/own.mjs']);
   assert.match(near.incrementalNote, /feat\/00150-perto/);
-  // Same point, so same files and lines: the most recent tip wins.
-  s.git('switch', '-q', '-c', 'velha', tip);
-  s.git('commit', '-q', '--allow-empty', '--date=2020-01-01T00:00:00Z', '-m', 'velha');
-  s.git('switch', '-q', branch);
-  remoteBranch(s, 'feat/00031-longe', first);
-  remoteBranch(s, 'feat/00150-perto', tip);
-  remoteBranch(s, 'feat/00160-igual', tip);
+  // Same point, so same files and lines: the tip with the most recent commit wins, in either order.
+  const dated = (name, date) => {
+    s.git('switch', '-q', '-c', `lado-${name}`, tip);
+    s.run('git', ['commit', '-q', '--allow-empty', '-m', name], s.repo, { GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date });
+    const commit = sha(s);
+    s.git('switch', '-q', branch);
+    return commit;
+  };
+  s.git('update-ref', '-d', 'refs/remotes/origin/feat/00031-longe');
+  s.git('update-ref', '-d', 'refs/remotes/origin/feat/00150-perto');
+  remoteBranch(s, 'feat/00160-velha', dated('velha', '2020-01-01T00:00:00Z'));
+  remoteBranch(s, 'feat/00170-nova', dated('nova', '2030-01-01T00:00:00Z'));
   const tied = s.json('review-context', ['--branch']);
   assert.deepEqual(tied.files, ['src/own.mjs']);
-  assert.match(tied.incrementalNote, /parte de feat\/00(150-perto|160-igual)/);
+  assert.match(tied.incrementalNote, /parte de feat\/00170-nova/);
+  s.git('update-ref', '-d', 'refs/remotes/origin/feat/00170-nova');
+  remoteBranch(s, 'feat/00170-nova', dated('nova2', '2010-01-01T00:00:00Z'));
+  assert.match(s.json('review-context', ['--branch']).incrementalNote, /parte de feat\/00160-velha/);
 });

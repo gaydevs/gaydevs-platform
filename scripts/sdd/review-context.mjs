@@ -175,7 +175,7 @@ main(() => {
       const increment = options.full ? { reason: 'revisão da branch inteira pedida com --full' } : branchIncrement(records, risk);
       if (increment.base) {
         wholeBranch = branchDiff();
-        diff = incrementDiff(increment.base);
+        diff = incrementDiff(increment.base, increment.origin ? branchFiles() : null);
         if (!diff) throw new Error(`Nada mudou na branch desde a última revisão de branch (${increment.base.slice(0, 12)}), além de registros de revisão. Para revisar a branch inteira de novo, use --branch --full.`);
         files = changedFiles(diff);
         branchNote = increment.origin

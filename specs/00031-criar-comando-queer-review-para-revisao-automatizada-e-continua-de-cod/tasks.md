@@ -474,6 +474,12 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   são equivalentes e ficam sem teste: o `contains` no git (a descendente já tem diff vazio
   e cai em `files > 0`) e o nome da própria branch fora do padrão (a ferramenta já recusa
   a branch fora do padrão SDD antes).
+  Rodada 063-branch-r8: o `--branch` com origem agora limita o diff incremental aos arquivos
+  da própria branch (`incrementDiff(base, only)`), para que um merge de develop depois da
+  separação não traga arquivos de develop; testado em `review-scope.test.mjs`. A chamada em
+  `review-context.mjs` não tem teste de ponta a ponta, porque a sandbox não libera `git merge`
+  e sem merge o diff da origem já cai dentro dos arquivos da branch (mutação equivalente).
+  O desempate por data agora é exercitado com datas de commit controladas.
 - [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem
   da spec e o resultado do #192 como caso real: conferir, com o gh real, que a primeira
   rodada do `--pr 192` revisa só o que ele acrescentou à branch da #31.
