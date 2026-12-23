@@ -212,6 +212,16 @@ Cada achado tem, no mínimo:
   e grava o hash do PR. Volta ao PR inteiro, com o motivo, sem rodada de branch, depois
   de rebase, de merge desde essa rodada ou quando o risco subiu desde ela. O hash do PR
   continua cobrindo o PR inteiro.
+- O `--pr` não revisa o que o PR importou de outra branch de trabalho. Na primeira
+  rodada, sem comentário de resumo e sem rodada de `--branch` registrada no head, ele
+  procura a branch de onde o trabalho veio: entre as outras branches remotas de trabalho
+  (nome com o ID de outra spec, `tipo/NNNNN-...`), escolhe a que dá o menor diff de três
+  pontos contra o head (`outra...head`, o que o PR acrescentou a ela) e revisa só esse
+  diff, registrando a base na nota. Só vale se esse diff for menor que o do PR contra
+  `develop`. Sem candidata que reduza o diff, com mais candidatas que o limite, ou com
+  erro ao listar ou comparar, revisa o PR inteiro e registra o motivo. Um PR que parte
+  direto de `develop` não muda de comportamento, e `--full` revisa o PR inteiro. O hash
+  do PR continua cobrindo o PR inteiro.
 - Cada achado novo vira um comentário no PR com um marcador oculto contendo a
   impressão digital. O comando mantém um único comentário de resumo por PR e por quem
   o executa, atualizado a cada rodada (REQ-016, REQ-044).
@@ -385,7 +395,11 @@ Cada achado tem, no mínimo:
   revisado fora do histórico), registrando o motivo. Na primeira rodada, em vez do PR
   inteiro, parte do commit da última rodada de `--branch` (ajuste de 2026-12-22,
   confirmado por `luvittor` em sessão de trabalho com agente), com as mesmas voltas ao PR
-  inteiro.
+  inteiro. Sem rodada de `--branch`, a primeira rodada também não revisa o que o PR
+  importou de outra branch de trabalho: parte do diff de três pontos contra a branch de
+  origem, escolhida pelo menor diff entre as branches de outras specs, e volta ao PR
+  inteiro, com o motivo, sem candidata que reduza o diff, com candidatas demais ou com
+  erro de API (ajuste de 2026-12-23, proposto, aguardando aprovação de `luvittor`).
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
   oculto de impressão digital e manter um único comentário de resumo por PR e por
@@ -633,6 +647,14 @@ Cada achado tem, no mínimo:
   do PR, quando o comando roda, então revisa só o que mudou desde o commit dessa rodada
   (sem arquivos de código novos, só publica) e o hash do PR continua cobrindo o PR
   inteiro (REQ-015).
+- Dado um `--pr` sem comentário de resumo e sem rodada de `--branch` no head, de um PR
+  cuja branch parte de outra branch de trabalho (outra spec), quando o comando roda,
+  então revisa só o que o PR acrescentou a ela (`outra...head`), registra a base na nota
+  e o hash do PR continua cobrindo o PR inteiro (REQ-015).
+- Dado o mesmo `--pr`, mas sem outra branch de trabalho que reduza o diff, com
+  candidatas demais ou com erro ao listar ou comparar, quando o comando roda, então
+  revisa o PR inteiro e registra o motivo. Um PR que parte direto de `develop` mantém o
+  comportamento de antes (REQ-015).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
@@ -780,6 +802,16 @@ revisão local como outro sistema; aqui a revisão da branch já leu esse códig
 CI refaz. Fontes lidas: documentação do CodeRabbit (visão geral do review de PR,
 auto review, comandos, CLI e IDE, pre-merge checks) e do GitHub (comparação de
 branches, branches protegidos, check runs).
+
+Ajuste proposto em 2026-12-23, aguardando aprovação de `luvittor`: a regra que ele definiu
+desde o começo, revisar só o que a branch fez e não o que importou de outra branch, não
+valia para um PR empilhado sobre outra branch de trabalho. No PR #192 (spec 00184, criado
+a partir da branch desta spec), a primeira rodada do `--pr` trouxe o PR inteiro: 77
+arquivos em 3 partes, contra 9 arquivos e 1 commit à frente da branch de origem. A causa é
+que a base da primeira rodada só vinha de rodadas de `--branch` da própria spec. O
+diff de três pontos contra a branch de origem é o que o GitHub mostra como "o que este
+lado acrescentou". Escolher a origem pelo menor diff evita adivinhar o pai e, na dúvida,
+revisa a mais, nunca a menos.
 
 ## Aprovação humana
 
