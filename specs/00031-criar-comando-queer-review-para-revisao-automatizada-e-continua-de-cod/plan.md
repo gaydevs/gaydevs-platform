@@ -126,7 +126,7 @@ Cada fase termina com a sandbox verde e pode ser revisada isoladamente.
 
 ### Ajuste de 2026-12-23: trabalho importado de outra branch (REQ-049)
 
-Proposto, aguardando a aprovação de `luvittor`. O motivo é o PR #192, empilhado sobre esta
+Aprovado por `luvittor` em 2026-12-23. O motivo é o PR #192, empilhado sobre esta
 branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acrescentou.
 
 - **Escolha da origem, uma função pura** em `scripts/sdd/review-origin.mjs`
@@ -217,6 +217,6 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
 
 ## Aprovação humana
 
-Ajuste de 2026-12-23 (REQ-049, seção acima): aguardando a aprovação de `luvittor`.
+Ajuste de 2026-12-23 (REQ-049, seção acima): aprovado por `luvittor` em sessão de trabalho com agente ("Aprovo o plan"), em 2026-12-23.
 
 Aprovado por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562

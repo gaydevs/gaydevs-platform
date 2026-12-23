@@ -450,6 +450,24 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   `review-pr.test.mjs`; a sandbox ganhou `graphqlUnavailable` e as rotas. Origem: pedido
   de `luvittor` em sessão de trabalho com agente, em 2026-12-22 ("Trocar para REST"), para
   poder rodar a `--pr` na sessão de nuvem; não muda os requisitos da spec.
+- [ ] T063 `scripts/sdd/review-origin.mjs` (REQ-049): `chooseOrigin` pura, com o limite de
+  20 candidatas, o padrão de nome `tipo/NNNNN-...` de outra spec, o descarte de candidata
+  com diff vazio ou cuja ponta contém o head, a ordem por arquivos, linhas e commit mais
+  recente, e a exigência de menos arquivos que a branch contra `develop`. Teste
+  `review-origin.test.mjs` com uma mutação por regra.
+- [ ] T064 `--pr`: o adaptador de API em `review-github.mjs` (lista de branches paginada,
+  `compare` por candidata, data da ponta só no empate) liga `chooseOrigin` ao `branchBase`
+  de `review-context.mjs`, sem a volta por merge para a base vinda da origem; o `fake-gh.cjs`
+  lista branches e devolve `status`, `ahead_by`, `files` e `merge_base_commit`. Testes em
+  `review-remote.test.mjs`: empilhado (uma e duas camadas), direto de `develop`, sem
+  candidata, mais de 20, candidata descendente, compare truncado, erro de API e `--full`.
+- [ ] T065 `--branch`: o adaptador com git real em `review-scope.mjs` (`for-each-ref`,
+  `diff --numstat candidata...HEAD`, `merge-base --is-ancestor`) liga `chooseOrigin` ao
+  `branchIncrement` na primeira rodada, com o motivo ou a base em `checks.incremental`.
+  Testes com git real em `review-context.test.mjs`, com as mesmas variações.
+- [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem
+  da spec e o resultado do #192 como caso real: conferir, com o gh real, que a primeira
+  rodada do `--pr 192` revisa só o que ele acrescentou à branch da #31.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
   registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada
