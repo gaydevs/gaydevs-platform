@@ -485,23 +485,27 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   candidata. O achado de segurança médio (a origem escolhida por nome de branch pode esconder
   código do PR) segue aberto: só um gdev recusa ou aceita o risco, ver a decisão da spec
   ("Limite do REQ-049").
-- [ ] T068 `review-origin.mjs` (REQ-050): `defaultLimit = 40`, `maxLimit = 200`,
+- [x] T068 `review-origin.mjs` (REQ-050): `defaultLimit = 40`, `maxLimit = 200`,
   `maxVerified = 200`; `originCandidates` devolve as branches de outras specs e só desiste
   acima de `maxVerified`; `limitCandidates(names, integrated, limit)` tira as integradas,
   conta as ignoradas e devolve o motivo (candidatas, limite, `--max-candidates`) acima do
   limite, sem cortar a lista; `parseLimit` valida o inteiro de 1 a 200. Testes puros em
   `review-origin.test.mjs`, uma mutação por regra.
-- [ ] T069 `--pr`: `isIntegrated` em `review-github.mjs` (`compare/develop...branch` com
+- [x] T069 `--pr`: `isIntegrated` em `review-github.mjs` (`compare/develop...branch` com
   `per_page=1`, `behind` ou `identical`), `originBase` com o limite e a contagem das
   integradas na nota, erro de API = PR inteiro com o motivo. `fake-gh.cjs` responde o
   compare contra `develop`. Testes em `review-remote.test.mjs`, uma mutação por regra.
-- [ ] T070 `--branch`: `firstRoundIncrement` em `review-scope.mjs` com o limite e
+- [x] T070 `--branch`: `firstRoundIncrement` em `review-scope.mjs` com o limite e
   `git branch --remotes --merged origin/develop --format=%(refname)` para as integradas.
   Testes em `review-context.test.mjs` com git real (branches num ancestral de `develop`,
   sem `git merge`).
-- [ ] T071 `--max-candidates N` em `review-context.mjs`: `parseArguments`, recusa fora de
+  Feito em 2026-12-23. Uma mutação sobrevive e é equivalente no resultado: medir também as
+  branches integradas (`picked.names` no lugar de `limited.names`) só gasta chamadas de git,
+  porque uma integrada tem o mesmo diff da branch e perde a escolha.
+- [x] T071 `--max-candidates N` em `review-context.mjs`: `parseArguments`, recusa fora de
   `--branch` e `--pr` e valor fora de 1 a 200, e o limite passado a `originBase` e
   `firstRoundIncrement`. Testes em `review-context.test.mjs`.
+  Feito em 2026-12-23: cada comportamento novo (T068 a T071) tem uma mutação que o teste derruba.
 - [ ] T072 Contrato (`review-context.mjs`, a opção e o filtro), `SKILL.md` e o texto de
   limite do contrato do REQ-049. Fecha o achado baixo da rodada 071 (plan).
 - [ ] T073 Conferir com o gh real, só leitura, que `review-context.mjs --pr 192` revisa só o
@@ -509,6 +513,8 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
 - [ ] T074 Fase 8 do plan (REQ-050): suíte completa da sandbox
   (`node scripts/sdd/test.mjs`, em dois grupos paralelos), com o número de testes e de
   falhas registrado aqui.
+  Suíte lida em 2026-12-23 após T071: 316 + 125 = 441 testes, 0 falhas. Fica aberta até a T072
+  e a T073.
 - [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem
   da spec e o resultado do #192 como caso real: conferir, com o gh real, que a primeira
   rodada do `--pr 192` revisa só o que ele acrescentou à branch da #31.

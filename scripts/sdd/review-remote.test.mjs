@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { setup, dir, branch, specText, appFile, appText, ok, ranReviewers } from './sandbox/review-fixture.mjs';
 import { documentHash } from './review-core.mjs';
-import { dataMarker, findingMarker, patchHash, summaryMarker } from './review-github.mjs';
+import { dataMarker, findingMarker, originBase, patchHash, summaryMarker } from './review-github.mjs';
 import { fingerprint } from './review-core.mjs';
 
 // The command must fail; returns its stderr for the caller's assertion.
@@ -791,17 +791,96 @@ test('review-context --pr: a origem que não reduz o diff, a descendente e a de 
   assert.match(none.incrementalNote, /nenhuma outra branch de trabalho serve de origem[\s\S]*PR inteiro/);
 });
 
-test('review-context --pr: mais de 20 candidatas voltam ao PR inteiro sem medir nenhuma', t => {
-  const names = Array.from({ length: 21 }, (_, index) => work(`feat/${10000 + index}-x`));
+const measured = s => s.calls().filter(call => /\/compare\//.test(call.endpoint) && !call.endpoint.includes('/compare/develop...') && !/\/compare\/[0-9a-f]{40}\./.test(call.endpoint)).map(call => call.endpoint.split('/compare/')[1].split('...')[0]);
+const developChecks = s => s.calls().filter(call => call.endpoint.includes('/compare/develop...')).map(call => call.endpoint);
+const fillerBranches = (count, from = 10000) => Array.from({ length: count }, (_, index) => work(`feat/${from + index}-x`));
+
+test('review-context --pr: as branches já integradas em develop ficam de fora e não contam para o limite (REQ-050)', t => {
+  const merged = fillerBranches(53);
+  const open = [work('feat/00031-base'), work('feat/00115-notas'), work('techdebt/00095-auditar')];
+  const s = built(t, {
+    branches: [...merged, ...open],
+    compares: { ...onto('feat/00031-base', [0, 1], 'a'), ...onto('feat/00115-notas', [0, 1, 2, 3], 'b'), ...onto('techdebt/00095-auditar', [0, 1, 2, 3, 4], 'c'), [`${sha('a')}...head-101`]: diffOf([0, 1]) },
+    extra: { integrated: merged.map(item => item.name) },
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, sha('a'));
+  assert.match(out.incrementalNote, /feat\/00031-base[\s\S]*53 branches já integradas em develop foram ignoradas/);
+  assert.deepEqual([...new Set(measured(s))].sort(), ['feat/00031-base', 'feat/00115-notas', 'techdebt/00095-auditar']);
+  assert.equal(developChecks(s).length, 56);
+  assert.ok(developChecks(s).every(endpoint => endpoint.endsWith('?per_page=1')), 'a checagem pede uma página de um item');
+});
+
+test('review-context --pr: mais candidatas fora de develop que o limite voltam ao PR inteiro sem medir nenhuma', t => {
+  const names = fillerBranches(41);
   const s = built(t, { branches: names });
   const out = s.json('review-context', ['--pr', '101']);
   assert.equal(out.scope.incrementalFrom, null);
-  assert.match(out.incrementalNote, /21 branches de trabalho[\s\S]*limite de 20[\s\S]*PR inteiro/);
+  assert.match(out.incrementalNote, /41 branches de trabalho de outras specs ainda fora de develop, mais que o limite de 40; use --max-candidates N \(até 200\)[\s\S]*PR inteiro/);
   assert.deepEqual(comparedWith(s), []);
-  // At the limit it still measures.
-  const exact = built(t, { branches: names.slice(0, 20), compares: Object.fromEntries(names.slice(0, 20).flatMap(item => Object.entries(onto(item.name, [0, 1, 2, 3, 4, 5, 6], 'a')))) });
+  // At the limit it still measures; the ones in develop do not count.
+  const exact = built(t, { branches: names.slice(0, 40), compares: Object.fromEntries(names.slice(0, 40).flatMap(item => Object.entries(onto(item.name, [0, 1, 2, 3, 4, 5, 6], 'a')))) });
   exact.json('review-context', ['--pr', '101']);
-  assert.equal(comparedWith(exact).length, 20);
+  assert.equal(comparedWith(exact).length, 40);
+  const withMerged = built(t, { branches: [...names, ...fillerBranches(15, 20000)], extra: { integrated: fillerBranches(15, 20000).map(item => item.name) } });
+  assert.match(withMerged.json('review-context', ['--pr', '101']).incrementalNote, /41 branches de trabalho/);
+});
+
+test('review-context --pr: o limite vem de quem chama, e o teto de verificação não se passa', t => {
+  const names = fillerBranches(41);
+  const raised = built(t, { branches: names, compares: { ...Object.fromEntries(names.flatMap((item, index) => Object.entries(onto(item.name, index ? [0, 1] : [0], 'a')))), [`${sha('a')}...head-101`]: diffOf([0, 1]) } });
+  const result = originBase({ head: { ref: branch, sha: 'head-101' } }, Array.from({ length: 7 }, (_, index) => `src/f${index}.mjs`), {
+    branches: () => names.map(item => ({ name: item.name, sha: item.commit.sha })), integrated: () => false, measure: () => ({ name: 'x', files: 1, lines: 1, contains: false, mergeBase: sha('a') }), limit: 41,
+  });
+  assert.equal(result.from, sha('a'));
+  assert.match(originBase({ head: { ref: branch, sha: 'head-101' } }, [], { branches: () => names.map(item => ({ name: item.name, sha: item.commit.sha })), integrated: () => false, limit: 40 }).reason, /mais que o limite de 40/);
+  assert.equal(raised.json('review-context', ['--pr', '101']).scope.incrementalFrom, null);
+  // --max-candidates reaches the PR adapter: 41 candidates are measured at a limit of 41.
+  assert.equal(raised.json('review-context', ['--pr', '101', '--max-candidates', '41']).scope.incrementalFrom, sha('a'));
+  assert.equal(comparedWith(raised).length, 41);
+  assert.equal(raised.json('review-context', ['--pr', '101', '--max-candidates', '40']).scope.incrementalFrom, null);
+  const refused = raised.cli('review-context', ['--pr', '101', '--max-candidates', '201']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /--max-candidates exige um inteiro de 1 a 200/);
+  const huge = built(t, { branches: fillerBranches(201) });
+  const out = huge.json('review-context', ['--pr', '101']);
+  assert.match(out.incrementalNote, /201 branches de trabalho de outras specs para verificar, mais que o teto de 200[\s\S]*PR inteiro/);
+  assert.deepEqual(developChecks(huge), []);
+  assert.deepEqual(comparedWith(huge), []);
+});
+
+test('review-context --pr: igual a develop também é integrada, e só a que ainda tem trabalho é medida (REQ-050)', t => {
+  const s = built(t, {
+    branches: [work('feat/00150-igual'), work('feat/00160-atras'), work('feat/00031-base')],
+    compares: { ...onto('feat/00031-base', [0, 1], 'a'), [`${sha('a')}...head-101`]: diffOf([0, 1]), 'develop...feat/00150-igual': { status: 'identical', ahead_by: 0, total_commits: 0, commits: [], files: [] } },
+    extra: { integrated: ['feat/00160-atras'] },
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, sha('a'));
+  assert.deepEqual([...new Set(measured(s))], ['feat/00031-base']);
+  assert.match(out.incrementalNote, /2 branches já integradas em develop foram ignoradas/);
+});
+
+test('review-context --pr: erro ao ver se uma branch está em develop volta ao PR inteiro com o motivo', t => {
+  const s = built(t, {
+    branches: [work('feat/00031-base'), work('feat/00150-outra')],
+    compares: { ...onto('feat/00031-base', [0, 1], 'a'), ...onto('feat/00150-outra', [0, 1, 2], 'b') },
+    extra: { failures: [{ endpoint: '/compare/develop...feat/00150-outra' }] },
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, null);
+  assert.match(out.incrementalNote, /não deu para achar a branch de origem[\s\S]*PR inteiro/);
+  assert.deepEqual(comparedWith(s), []);
+});
+
+test('review-context --pr: se todas as outras branches de trabalho já estão em develop, nada muda para o PR (REQ-050)', t => {
+  const merged = fillerBranches(12);
+  const s = built(t, { branches: merged, extra: { integrated: merged.map(item => item.name) } });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, null);
+  assert.match(out.incrementalNote, /^Sem comentário de resumo do \/sdd-review/);
+  assert.doesNotMatch(out.incrementalNote, /ignoradas|limite/);
+  assert.deepEqual(comparedWith(s), []);
 });
 
 test('review-context --pr: a lista de branches é lida página a página', t => {
