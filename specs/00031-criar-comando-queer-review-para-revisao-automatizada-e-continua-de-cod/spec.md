@@ -234,8 +234,8 @@ Cada achado tem, no mínimo:
   direto de `develop` não muda de comportamento, e `--full` revisa o PR inteiro. O hash
   do PR continua cobrindo o PR inteiro.
 - Cada achado novo vira um comentário no PR com um marcador oculto contendo a
-  impressão digital. O comando mantém um único comentário de resumo por PR e por quem
-  o executa, atualizado a cada rodada (REQ-016, REQ-044).
+  impressão digital. O comando publica um comentário de resumo novo a cada rodada, por quem
+  o executa, sem editar o anterior (REQ-016, REQ-044, REQ-051).
 - O comando não reposta achados já comentados por quem o executa nem achados cujas
   threads foram resolvidas. Um achado corrigido que volta aparece no resumo.
 - Todos os achados são postados como comentários no código e seguem a regra de
@@ -413,9 +413,9 @@ Cada achado tem, no mínimo:
   o diff, com mais candidatas que o limite (REQ-050) ou com erro de API (ajuste de 2026-12-23, aprovado por `luvittor`).
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
-  oculto de impressão digital e manter um único comentário de resumo por PR e por
-  quem executa o comando (o resumo de outro executor não é a base da revisão
-  incremental, ver REQ-044).
+  oculto de impressão digital e publicar um comentário de resumo novo a cada rodada, por
+  quem executa o comando, sem editar o anterior (REQ-051; o resumo de outro executor não
+  é a base da revisão incremental, ver REQ-044).
 - REQ-017: O `--pr` não deve repostar achados já comentados por quem o executa (REQ-044)
   nem achados com thread resolvida, e não deve comentar em PR fechado ou mergeado.
 - REQ-018: O comando nunca deve aprovar, pedir mudanças formalmente, fazer merge
@@ -538,8 +538,8 @@ Cada achado tem, no mínimo:
   o gdev o expurga com um commit que remove o valor do registro e, quando o valor
   for um segredo, o revoga; o histórico imutável é uma exceção que só um gdev
   autoriza, e o check, que acusa o registro alterado (REQ-048), é liberado pelo bypass dele. Um valor que vazar para um comentário ou para o resumo do PR é removido
-  editando ou apagando o comentário; se o resumo sumir, a rodada seguinte revisa o PR
-  inteiro (REQ-015).
+  editando ou apagando cada comentário que o contém; se todos os resumos sumirem, a rodada
+  seguinte revisa o PR inteiro (REQ-015, REQ-051).
 - REQ-041: Um item do resumo do PR (achado fora dos arquivos do PR) deve levar o
   marcador oculto de impressão digital dentro do resumo e é deduplicado por ele; se o
   resumo for apagado, o item é reportado de novo.
@@ -591,6 +591,20 @@ Cada achado tem, no mínimo:
   verificar se uma delas está em `develop`, também revisa tudo com o motivo. A escolha da
   origem entre as candidatas restantes, e o PR ou a branch que parte direto de `develop`,
   não mudam (ajuste de 2026-12-23, aprovado por `luvittor`).
+- REQ-051: Cada rodada de `--pr` deve publicar um comentário de resumo novo em vez de
+  editar o anterior, para o PR mostrar o histórico das rodadas. O resumo mantém o
+  marcador oculto (commit revisado, hash do PR e sequência) e o rodapé deixa de dizer que
+  o comentário é editado: diz que cada rodada publica um comentário novo e que os
+  anteriores ficam como histórico. A base da revisão incremental é o resumo mais recente
+  de quem roda o comando (REQ-044) que ainda existe e tem marcador válido; se o mais
+  recente foi apagado ou perdeu o marcador, vale o anterior mais recente com marcador
+  válido (revisa-se mais, nunca menos); sem nenhum, valem as regras da primeira rodada
+  (REQ-015). Publicar de novo a mesma rodada (mesma sequência e mesmo commit) atualiza o
+  resumo daquela rodada, sem criar outro. Cada resumo é completo: traz os itens ainda
+  abertos fora dos arquivos do PR (REQ-041), de modo que o mais recente basta para ler o
+  estado, e apagar todos os resumos faz esses itens serem reportados de novo. Os resumos já
+  existentes, editados em rodadas antigas, valem como resumos anteriores. Os comentários
+  de achado e suas threads (REQ-016, REQ-017) não mudam.
 
 ## Critérios de aceite
 
@@ -620,7 +634,7 @@ Cada achado tem, no mínimo:
   2026-12-21: explicita o comportamento já implantado).
 - Dado um PR com comentários do `/sdd-review` e um push novo, quando o `--pr`
   roda, então só os commits novos são revisados, nenhum comentário existente é
-  repostado e o comentário de resumo é atualizado.
+  repostado e um comentário de resumo novo é publicado, sem editar o anterior (REQ-051).
 - Dado uma thread de achado resolvida no PR, quando o `--pr` roda de novo, então o
   achado não é repostado.
 - Dado um PR mergeado ou fechado, quando o `--pr` roda, então nenhum comentário
@@ -703,6 +717,18 @@ Cada achado tem, no mínimo:
   (REQ-050).
 - Dado `--max-candidates` com valor que não é inteiro de 1 a 200, ou fora de `--branch` e
   `--pr`, quando o comando roda, então é recusado com a mensagem de uso (REQ-050).
+- Dado um PR com um resumo da rodada 1 e um push novo, quando o `--pr` roda, então um
+  segundo comentário de resumo é publicado, o primeiro fica como estava e o rodapé diz
+  que cada rodada publica um comentário novo (REQ-051).
+- Dado um PR com dois resumos do executor, quando o `--pr` roda, então a base é o
+  commit do mais recente; se o mais recente foi apagado ou perdeu o marcador, a base é a
+  do anterior, e sem nenhum resumo válido o PR inteiro é revisado com o motivo (REQ-051).
+- Dado a mesma rodada publicada duas vezes (mesma sequência e mesmo commit), quando o
+  `review-pr` roda de novo, então o resumo daquela rodada é atualizado e nenhum comentário
+  novo é criado (REQ-051).
+- Dado um resumo editado de uma rodada antiga, sem mudança de formato, quando o `--pr`
+  roda, então ele vale como resumo anterior e a nova rodada publica um comentário novo
+  (REQ-051).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
@@ -886,3 +912,8 @@ Ajuste de 2026-12-23 (REQ-050, limite e branches integradas na detecção da ori
 pedido por `luvittor` numa sessão de trabalho com agente, que pediu ignorar as branches
 já integradas em `develop`, subir o limite para 40 e permitir limites maiores. Aprovado
 por `luvittor` na mesma sessão, na frase "Aprovo a spec". Referência verificável: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499 (aprovações do REQ-050, inclusive a regra da candidata truncada).
+
+Ajuste de 2026-12-23 (REQ-051, um comentário de resumo novo a cada rodada do `--pr`):
+pedido por `luvittor` numa sessão de trabalho com agente, depois de ver o PR #192, que
+preferiu comentários novos a editar o resumo. Spec escrita pelo agente e **ainda não
+aprovada**: sem a aprovação de gdev, o ajuste não segue para o plan.
