@@ -237,7 +237,7 @@ Cada achado tem, no mínimo:
 - Cada achado novo vira um comentário no PR com um marcador oculto contendo a
   impressão digital. [Proposta REQ-051, pendente de aprovação: até a aprovação vale o resumo único atualizado
   a cada rodada.] O comando publica um comentário de resumo novo a cada rodada, por quem
-  o executa, sem editar o anterior (REQ-016, REQ-044, REQ-051).
+  o executa, sem editar o de outra rodada; só o da mesma identidade é atualizado (REQ-016, REQ-044, REQ-051).
 - O comando não reposta achados já comentados por quem o executa nem achados cujas
   threads foram resolvidas. Um achado corrigido que volta aparece no resumo.
 - Todos os achados são postados como comentários no código e seguem a regra de
@@ -416,7 +416,7 @@ Cada achado tem, no mínimo:
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
   oculto de impressão digital e publicar um comentário de resumo novo a cada rodada, por
-  quem executa o comando, sem editar o anterior (proposta REQ-051, pendente de aprovação; até lá, um único resumo atualizado a cada rodada; o resumo de outro executor não
+  quem executa o comando, sem editar o de outra rodada (só o da mesma identidade é atualizado; proposta REQ-051, pendente de aprovação; até lá, um único resumo atualizado a cada rodada; o resumo de outro executor não
   é a base da revisão incremental, ver REQ-044).
 - REQ-017: O `--pr` não deve repostar achados já comentados por quem o executa (REQ-044)
   nem achados com thread resolvida, e não deve comentar em PR fechado ou mergeado.
@@ -616,7 +616,10 @@ Cada achado tem, no mínimo:
   rodada, ou rodar o `--pr` outra vez no mesmo commit fora da branch, atualiza o resumo
   com essa identidade, sem criar outro. Cada resumo é completo: traz os itens ainda
   abertos fora dos arquivos do PR (REQ-041), de modo que o mais recente basta para ler o
-  estado, e apagar todos os resumos faz esses itens serem reportados de novo. O check de
+  estado: cada rodada relê os itens abertos do resumo anterior do executor e os mantém
+  até o `verifier` confirmar a correção, e uma rodada incremental não pode liberar o
+  check só por não relistar um item. Apagar todos os resumos faz esses itens serem
+  reportados de novo. O check de
   CI (REQ-042, REQ-043) lê só o resumo mais recente válido de cada executor: o item que
   uma rodada deixou de listar, por corrigido ou já incorporado a um registro, não conta
   mesmo que ainda conste de um resumo anterior, e o "resumo dessa rodada" do REQ-043 é o
@@ -738,16 +741,19 @@ Cada achado tem, no mínimo:
   `--pr`, quando o comando roda, então é recusado com a mensagem de uso (REQ-050).
 - Dado um PR com um resumo da rodada 1 e um push novo, quando o `--pr` roda, então um
   segundo comentário de resumo é publicado, o primeiro fica como estava e o rodapé diz
-  que cada rodada publica um comentário novo (REQ-051).
+  que cada rodada publica um comentário novo (proposta REQ-051, pendente de aprovação).
 - Dado um PR com dois resumos do executor, quando o `--pr` roda, então a base é o
   commit do mais recente; se o mais recente foi apagado ou perdeu o marcador, a base é a
-  do anterior, e sem nenhum resumo válido o PR inteiro é revisado com o motivo (REQ-051).
+  do anterior, e sem nenhum resumo válido o PR inteiro é revisado com o motivo (proposta REQ-051, pendente de aprovação).
 - Dado `--pr` com uma candidata cuja comparação chega a 300 arquivos e outra com menos
   arquivos que o PR, quando o comando roda, então a de 300 é descartada e a outra pode ser
   escolhida; se o PR tem 300 arquivos ou mais, revisa o PR inteiro com o motivo (REQ-050).
 - Dado um PR com resumos de rodadas versionadas e de uma rodada fora da branch, e um resumo
   antigo editado, quando o `--pr` roda, então vale como base o de criação mais recente
   com marcador válido, e a sequência não decide a ordem (proposta REQ-051).
+- Dado um resumo anterior com um item alto fora dos arquivos do PR ainda não corrigido,
+  quando uma rodada incremental publica o resumo novo, então o item continua listado e o
+  check de CI continua falhando até o `verifier` confirmar a correção (proposta REQ-051).
 - Dado dois resumos do executor, o mais antigo com um item fora dos arquivos do PR que o
   mais recente já não lista (corrigido), quando o check de CI roda, então só o mais recente
   vale e esse item não o faz falhar (REQ-051).
@@ -756,10 +762,10 @@ Cada achado tem, no mínimo:
   criado (REQ-051).
 - Dado a mesma rodada publicada duas vezes (mesma sequência e mesmo commit), quando o
   `review-pr` roda de novo, então o resumo daquela rodada é atualizado e nenhum comentário
-  novo é criado (REQ-051).
+  novo é criado (proposta REQ-051, pendente de aprovação).
 - Dado um resumo editado de uma rodada antiga, sem mudança de formato, quando o `--pr`
   roda, então ele vale como resumo anterior e a nova rodada publica um comentário novo
-  (REQ-051).
+  (proposta REQ-051, pendente de aprovação).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
