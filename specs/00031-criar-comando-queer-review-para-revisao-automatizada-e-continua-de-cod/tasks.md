@@ -465,10 +465,15 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   sem a volta por merge (um head com commit de merge da branch de origem continua
   revisando só `origem...head`, e uma base vinda de rodada com merge continua voltando ao
   PR inteiro).
-- [ ] T065 `--branch`: o adaptador com git real em `review-scope.mjs` (`for-each-ref`,
-  `diff --numstat candidata...HEAD`, `merge-base --is-ancestor`) liga `chooseOrigin` ao
-  `branchIncrement` na primeira rodada, com o motivo ou a base em `checks.incremental`.
-  Testes com git real em `review-context.test.mjs`, com as mesmas variações.
+- [x] T065 `--branch`: o adaptador com git real em `review-scope.mjs` (`branch --remotes`,
+  `diff --numstat candidata...HEAD`, `merge-base`) liga `chooseOrigin` ao `branchIncrement`
+  na primeira rodada, com o motivo ou a base em `checks.incremental`. Testes com git real em
+  `review-context.test.mjs`, com as mesmas variações. A sandbox só libera certos comandos do
+  git; `branch --remotes` serve no lugar de `for-each-ref`, sem mexer na guarda. Mutações
+  que o teste derruba: sem candidata, limite de 20, "não reduz o diff", base errada. Duas
+  são equivalentes e ficam sem teste: o `contains` no git (a descendente já tem diff vazio
+  e cai em `files > 0`) e o nome da própria branch fora do padrão (a ferramenta já recusa
+  a branch fora do padrão SDD antes).
 - [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem
   da spec e o resultado do #192 como caso real: conferir, com o gh real, que a primeira
   rodada do `--pr 192` revisa só o que ele acrescentou à branch da #31.

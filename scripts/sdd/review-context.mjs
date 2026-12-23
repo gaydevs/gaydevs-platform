@@ -178,7 +178,9 @@ main(() => {
         diff = incrementDiff(increment.base);
         if (!diff) throw new Error(`Nada mudou na branch desde a última revisão de branch (${increment.base.slice(0, 12)}), além de registros de revisão. Para revisar a branch inteira de novo, use --branch --full.`);
         files = changedFiles(diff);
-        branchNote = `revisão incremental: só o que mudou desde ${increment.base} (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json.`;
+        branchNote = increment.origin
+          ? `revisão incremental: a branch parte de ${increment.origin} e só o que ela acrescentou a essa branch é revisado, desde ${increment.base}, em diff.patch; a branch inteira contra develop está em full.patch, para consulta.`
+          : `revisão incremental: só o que mudou desde ${increment.base} (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json.`;
       } else {
         diff = branchDiff();
         files = branchFiles();
