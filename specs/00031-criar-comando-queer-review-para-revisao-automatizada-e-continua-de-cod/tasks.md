@@ -506,15 +506,21 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   `--branch` e `--pr` e valor fora de 1 a 200, e o limite passado a `originBase` e
   `firstRoundIncrement`. Testes em `review-context.test.mjs`.
   Feito em 2026-12-23: cada comportamento novo (T068 a T071) tem uma mutação que o teste derruba.
-- [ ] T072 Contrato (`review-context.mjs`, a opção e o filtro), `SKILL.md` e o texto de
+- [x] T072 Contrato (`review-context.mjs`, a opção e o filtro), `SKILL.md` e o texto de
   limite do contrato do REQ-049. Fecha o achado baixo da rodada 071 (plan).
-- [ ] T073 Conferir com o gh real, só leitura, que `review-context.mjs --pr 192` revisa só o
+  Feito em 2026-12-23: contrato e `SKILL.md` descrevem `--max-candidates` e o filtro.
+- [x] T073 Conferir com o gh real, só leitura, que `review-context.mjs --pr 192` revisa só o
   que o #192 acrescentou à branch da #31 (REQ-050).
-- [ ] T074 Fase 8 do plan (REQ-050): suíte completa da sandbox
+  Feito em 2026-12-23 com o gh real (só leitura): a primeira tentativa ainda caía no PR
+  inteiro (77 arquivos), porque a comparação com `feat/00115-...` passa de 300 arquivos e
+  era tratada como erro. Ajuste: candidata truncada (300 arquivos ou mais) é descartada, pois
+  não pode reduzir um PR que cabe na lista; se o próprio PR chega a 300, volta ao PR inteiro
+  com o motivo. Depois: 8 arquivos (3 em `frontend/src/features/applications`, 2 em backend e 3 de
+  `specs/00184`), origem `feat/00031-...`, 53 branches ignoradas.
+- [x] T074 Fase 8 do plan (REQ-050): suíte completa da sandbox
   (`node scripts/sdd/test.mjs`, em dois grupos paralelos), com o número de testes e de
   falhas registrado aqui.
-  Suíte lida em 2026-12-23 após T071: 316 + 125 = 441 testes, 0 falhas. Fica aberta até a T072
-  e a T073.
+  Suíte lida em 2026-12-23 após T073: 316 + 125 = 441 testes, 0 falhas.
 - [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem
   da spec e o resultado do #192 como caso real: conferir, com o gh real, que a primeira
   rodada do `--pr 192` revisa só o que ele acrescentou à branch da #31.

@@ -902,7 +902,20 @@ test('review-context --pr: erro de API e comparação truncada voltam ao PR inte
   const long = built(t, { branches: [work('feat/00031-base')], compares: onto('feat/00031-base', Array.from({ length: 300 }, (_, index) => index), 'a') });
   const truncated = long.json('review-context', ['--pr', '101']);
   assert.equal(truncated.scope.incrementalFrom, null);
-  assert.match(truncated.incrementalNote, /pode estar truncada[\s\S]*PR inteiro/);
+  assert.match(truncated.incrementalNote, /nenhuma outra branch de trabalho serve de origem[\s\S]*PR inteiro/);
+  // A PR that itself fills the list cannot tell whether a cut-off candidate is smaller.
+  const big = built(t, { own: 300, branches: [work('feat/00031-base')], compares: onto('feat/00031-base', Array.from({ length: 300 }, (_, index) => index), 'a') });
+  const unsure = big.json('review-context', ['--pr', '101']);
+  assert.equal(unsure.scope.incrementalFrom, null);
+  assert.match(unsure.incrementalNote, /pode estar truncada[\s\S]*PR inteiro/);
+  // A far-away candidate does not hide a good one.
+  const mixed = built(t, {
+    branches: [work('feat/00031-base', '1'), work('feat/00115-longe', '2')],
+    compares: { ...onto('feat/00031-base', [0], 'a'), ...onto('feat/00115-longe', Array.from({ length: 300 }, (_, index) => index), 'b'), [`${sha('a')}...head-101`]: diffOf([0]) },
+  });
+  const picked = mixed.json('review-context', ['--pr', '101']);
+  assert.equal(picked.scope.incrementalFrom, sha('a'));
+  assert.match(picked.incrementalNote, /feat\/00031-base/);
 });
 
 test('review-context --pr: no empate de arquivos e linhas vale o commit mais recente, e só aí a data é lida', t => {

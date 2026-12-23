@@ -99,8 +99,10 @@ export function measureCandidate(name, headSha) {
     files.push(...(comparison.files ?? []));
     if ((comparison.files ?? []).length < 100) break;
   }
-  if (files.length >= 300) throw new Error(`a comparação com ${name} pode estar truncada`);
+  // At 300 the list may be cut: the size is unknown, only that it is at least that.
+  const truncated = files.length >= 300;
   return {
+    truncated,
     name, files: files.length, lines: files.reduce((sum, file) => sum + (file.additions ?? 0) + (file.deletions ?? 0), 0),
     contains: ['behind', 'identical'].includes(first.status), mergeBase: first.merge_base_commit?.sha ?? null,
   };
@@ -126,7 +128,12 @@ export function originBase(pr, files, { branches = listBranches, measure = measu
     if (limited.reason) return { reason: limited.reason };
     if (!limited.names.length) return null;
     const tips = new Map(all.map(branch => [branch.name, branch.sha]));
-    const candidates = limited.names.map(name => measure(name, pr.head.sha));
+    const measured = limited.names.map(name => measure(name, pr.head.sha));
+    // A candidate with 300 files or more is certainly bigger than a PR that fits in the list,
+    // so it cannot reduce the diff: it is dropped, not a reason to give up on the others.
+    // When the PR itself reaches that size the comparison is not conclusive.
+    if (files.length >= 300 && measured.some(candidate => candidate.truncated)) throw new Error('a comparação com uma candidata pode estar truncada');
+    const candidates = measured.filter(candidate => !candidate.truncated);
     const chosen = chooseOrigin({ candidates, ownFiles: files.length, date: candidate => (tips.get(candidate.name) ? date(tips.get(candidate.name)) : null) });
     if (chosen.reason) return { reason: chosen.reason };
     if (!plainRefSha(chosen.origin.mergeBase)) return { reason: `a base de ${chosen.origin.name} não é um commit válido` };
