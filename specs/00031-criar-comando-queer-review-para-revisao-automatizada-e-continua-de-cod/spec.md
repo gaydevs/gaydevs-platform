@@ -217,9 +217,12 @@ Cada achado tem, no mínimo:
   procura a branch de onde o trabalho veio: entre as outras branches remotas de trabalho
   (nome com o ID de outra spec, `tipo/NNNNN-...`), escolhe a que dá o menor diff de três
   pontos contra o head (`outra...head`, o que o PR acrescentou a ela) e revisa só esse
-  diff, registrando a base na nota. Só vale se esse diff for menor que o do PR contra
-  `develop`. Sem candidata que reduza o diff, com mais candidatas que o limite, ou com
-  erro ao listar ou comparar, revisa o PR inteiro e registra o motivo. Um PR que parte
+  diff, registrando a base na nota. O menor diff é o de menos arquivos alterados; o
+  empate vai para o de menos linhas (adições mais remoções) e, persistindo, para a
+  branch com o commit mais recente. Só vale se esse diff tiver menos arquivos que o do
+  PR contra `develop`. Sem candidata que reduza o diff, com mais de 20 candidatas, com
+  origem fora do padrão de nome ou com erro ao listar ou comparar, revisa o PR inteiro
+  e registra o motivo. Um PR que parte
   direto de `develop` não muda de comportamento, e `--full` revisa o PR inteiro. O hash
   do PR continua cobrindo o PR inteiro.
 - Cada achado novo vira um comentário no PR com um marcador oculto contendo a
@@ -397,9 +400,9 @@ Cada achado tem, no mínimo:
   confirmado por `luvittor` em sessão de trabalho com agente), com as mesmas voltas ao PR
   inteiro. Sem rodada de `--branch`, a primeira rodada também não revisa o que o PR
   importou de outra branch de trabalho: parte do diff de três pontos contra a branch de
-  origem, escolhida pelo menor diff entre as branches de outras specs, e volta ao PR
-  inteiro, com o motivo, sem candidata que reduza o diff, com candidatas demais ou com
-  erro de API (ajuste de 2026-12-23, proposto, aguardando aprovação de `luvittor`).
+  origem, escolhida pelo menor diff (menos arquivos, depois menos linhas) entre as
+  branches de outras specs, e volta ao PR inteiro, com o motivo, sem candidata que reduza
+  o diff, com mais de 20 candidatas ou com erro de API (ajuste de 2026-12-23, proposto, aguardando aprovação de `luvittor`).
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
   oculto de impressão digital e manter um único comentário de resumo por PR e por
@@ -652,7 +655,7 @@ Cada achado tem, no mínimo:
   então revisa só o que o PR acrescentou a ela (`outra...head`), registra a base na nota
   e o hash do PR continua cobrindo o PR inteiro (REQ-015).
 - Dado o mesmo `--pr`, mas sem outra branch de trabalho que reduza o diff, com
-  candidatas demais ou com erro ao listar ou comparar, quando o comando roda, então
+  mais de 20 candidatas ou com erro ao listar ou comparar, quando o comando roda, então
   revisa o PR inteiro e registra o motivo. Um PR que parte direto de `develop` mantém o
   comportamento de antes (REQ-015).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,

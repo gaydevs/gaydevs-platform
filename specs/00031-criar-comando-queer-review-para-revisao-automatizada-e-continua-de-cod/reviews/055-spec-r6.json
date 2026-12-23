@@ -1,0 +1,255 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 6,
+  "createdAt": "2026-12-23T12:47:59.019Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "33cdba6eb0d496651568b8eb33f4842494827c47c5b78bbde32d0dcf6a6917e9"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 45809,
+      "tokens": 121837,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 23962,
+      "tokens": 89037,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 8837,
+      "tokens": 80688,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 72408,
+      "tokens": 129633,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "ba6e8390e602d86999cb",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Limite de candidatas e medida do 'menor diff' do REQ-015 não são definidos, o que impede verificar a regra",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR"
+      },
+      "quote": "com mais candidatas que o limite, ou com",
+      "evidence": "A regra de base do --pr empilhado depende de um 'limite' de candidatas sem valor na spec, de 'menor diff' sem dizer se mede arquivos, linhas ou commits, e sem desempate para diffs iguais. Os critérios de aceite repetem 'candidatas demais' sem número, então o comportamento não é testável nem reprodutível entre execuções.",
+      "suggestion": "Definir o limite numérico, a métrica do menor diff (por exemplo arquivos e depois linhas), o desempate (voltar ao PR inteiro) e acrescentar um critério de aceite para o caso de empate e de limite excedido.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "75d64ac96f2861083718",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "A regra de revisar só o que a branch fez não cobre o --branch de uma branch empilhada sobre outra branch de trabalho",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Modos de revisão"
+      },
+      "quote": "a branch comparada com `develop`: a primeira rodada revisa a branch inteira; as seguintes, só o que mudou desde a anterior",
+      "evidence": "O ajuste de 2026-12-23 justifica-se pela regra do gdev de revisar só o que a branch fez, não o que importou de outra branch. Mas a primeira rodada de `--branch` compara com `develop` e revisa a branch inteira, trazendo os mesmos commits importados num caso empilhado. A nova regra só vale para a primeira rodada do `--pr` sem rodada de `--branch`; com a rodada de `--branch` registrada, a base do `--pr` herda o excesso.",
+      "suggestion": "Dizer se a primeira rodada de `--branch` também parte da branch de origem, ou declarar que a limitação fica de fora do escopo.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Limite de candidatas e critério de menor diff do --pr empilhado não estão definidos",
+      "reason": "Duplicata do achado de spec-quality sobre limite de candidatas e menor diff do REQ-015 (mesmo trecho, mesma causa); mantido o de maior severidade.",
+      "by": "triage",
+      "severity": "low",
+      "category": "spec"
+    },
+    {
+      "reviewer": "spec-quality",
+      "title": "O --branch compara com develop e revisa na primeira rodada o que a branch importou de outra branch de trabalho",
+      "reason": "Duplicata do achado de spec-fidelity sobre o --branch empilhado não coberto pela regra (mesma causa).",
+      "by": "triage",
+      "severity": "low",
+      "category": "spec"
+    },
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Ajuste de 2026-12-23 do --pr empilhado entra no corpo e nos critérios como regra, sem aprovação nem registro na Issue #31",
+      "reason": "A própria spec já declara o ajuste como proposto e pendente de aprovação em REQ-015 e na seção de emendas; o gate de aprovação de emenda é esse, e o corpo seguir o mesmo padrão das emendas anteriores não é falha da spec.",
+      "by": "verifier",
+      "severity": "low",
+      "category": "spec"
+    },
+    {
+      "reviewer": "spec-quality",
+      "title": "Branch de origem só é reconhecida pelo nome com ID de outra spec; origem fora desse padrão não tem tratamento declarado",
+      "reason": "A spec já trata o caso: sem candidata que reduza o diff (origem removida, não publicada ou fora do padrão de nome) o --pr revisa o PR inteiro e registra o motivo, e há critério de aceite para isso (Dado o mesmo --pr, mas sem outra branch de trabalho que reduza o diff).",
+      "by": "verifier",
+      "severity": "low",
+      "category": "spec"
+    }
+  ],
+  "sequence": 55
+}
