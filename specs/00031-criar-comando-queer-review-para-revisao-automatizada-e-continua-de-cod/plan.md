@@ -138,12 +138,16 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
   da própria spec) ficam no mesmo módulo.
 - **Dois adaptadores medem as candidatas**, um por modo:
   - `--pr` (API, `review-github.mjs`): lista as branches com `GET .../branches`, página a
-    página (`per_page=100&page=N`), filtra pelo nome e, para cada candidata (no máximo 20),
-    lê `compare/candidata...head` (arquivos, linhas, `status`, `merge_base_commit`). Um
-    compare com os arquivos truncados, ou qualquer erro de API, vira o motivo "PR inteiro".
+    página (`per_page=100&page=N`), filtra pelo nome e, para cada candidata, lê
+    `compare/candidata...head` (arquivos, linhas, `status`, `merge_base_commit`). Mais de 20
+    candidatas não se cortam nem se ordenam: o `--pr` revisa o PR inteiro, com o motivo.
+    Um compare com os arquivos truncados, ou qualquer erro de API, também vira "PR inteiro".
+    O desempate pelo commit mais recente só se paga quando há empate em arquivos e linhas:
+    aí lê `GET .../commits/{sha da ponta}` das empatadas e compara a data do commit.
   - `--branch` (git local, `review-scope.mjs`): lê `origin/*` com `git for-each-ref`, mede
     cada candidata com `git diff --numstat candidata...HEAD` e descarta as que contêm o
-    head (`merge-base --is-ancestor`).
+    head (`merge-base --is-ancestor`). O limite é o mesmo: mais de 20 candidatas, a branch
+    inteira, com o motivo. A data do commit vem de `git log -1 --format=%cI`.
 - **A base incremental é o merge-base** da origem com o head. Ela entra pelo mesmo ponto que
   já existe: o `branchBase` do `--pr` (hoje a última rodada de `--branch`) e o
   `branchIncrement` do `--branch` (hoje a rodada anterior). A origem só é tentada quando
@@ -184,7 +188,10 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
 ## Validação
 
 - Automática: `node scripts/sdd/test.mjs`, com os cenários de
-  [quickstart.md](quickstart.md). Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037.
+  [quickstart.md](quickstart.md). Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037 e
+  REQ-049 (a escolha da origem em `review-origin.mjs`, e a primeira rodada do `--pr` e do
+  `--branch` com o gh simulado e o git real). O ajuste do REQ-015 (primeira rodada do
+  `--pr` que continua da rodada de `--branch`, T061) já tem seus testes.
 - Manual (dogfood): Claude Code e Codex nesta Issue. Cobre REQ-001 a 004,
   REQ-019 e REQ-025 (instruções em comentário tratadas como dado).
 - Revisão documental: constitution, AGENTS.md, UPSTREAM e docs. Cobre REQ-027,
