@@ -839,6 +839,9 @@ diff de três pontos contra a branch de origem é o que o GitHub mostra como "o 
 lado acrescentou". Escolher a origem pelo menor diff evita adivinhar o pai e, na dúvida,
 revisa a mais, nunca a menos.
 
+Implementado em T063 a T065 (`review-origin.mjs`, adaptador de API no `--pr`, adaptador de
+git no `--branch`). A conferência com o gh real no PR #192 fica para o gdev, em T066.
+
 ## Aprovação humana
 
 Aprovada por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862

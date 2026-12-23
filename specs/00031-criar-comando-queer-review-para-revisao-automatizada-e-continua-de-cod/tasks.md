@@ -477,9 +477,13 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
 - [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem
   da spec e o resultado do #192 como caso real: conferir, com o gh real, que a primeira
   rodada do `--pr 192` revisa só o que ele acrescentou à branch da #31.
+  Feito em 2026-12-23: contrato, `SKILL.md` e nota da spec. Falta só a conferência real com
+  o gh (a sessão do agente não tem o GraphQL e não pode confirmar o resultado ao vivo).
 - [ ] T067 Fase 7 do plan (REQ-049): fechar com a suíte completa da sandbox
   (`node scripts/sdd/test.mjs`, em dois grupos paralelos) e conferir que T063 a T066 estão
   marcadas, com o número de testes e de falhas registrado aqui.
+  Suíte lida em 2026-12-23 após T065: 303 + 125 = 428 testes, 0 falhas. Fica aberta até a
+  conferência real da T066 e a suíte final.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
   registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada

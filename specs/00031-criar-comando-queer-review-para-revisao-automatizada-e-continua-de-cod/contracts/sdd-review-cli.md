@@ -45,7 +45,13 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
   - no `--pr`, os comentários e threads com marcador;
   - no `--branch` incremental, `diff.patch` com o que mudou desde o `headCommit` da
     última rodada de branch e `full.patch` com a branch inteira (o `review-record` o
-    usa para saber o que a branch introduziu). Sem rodada anterior, com `--full`, com
+    usa para saber o que a branch introduziu). Na primeira rodada, se a branch foi
+    empilhada sobre outra branch de trabalho (`tipo/NNNNN-...` de outra spec), o diff
+    parte do ponto em que se separaram (REQ-049): entre as branches remotas candidatas
+    vale a de menor diff de três pontos (menos arquivos, depois menos linhas, depois o
+    commit mais recente), só se tiver menos arquivos que a branch contra develop, sem
+    descendente nem diff vazio. Sem candidata que reduza, com mais de 20 candidatas ou
+    com erro, revisa a branch inteira com o motivo. Sem rodada anterior, com `--full`, com
     o commit anterior fora do histórico, com merge desde ele ou com o risco acima do
     da rodada anterior, revisa a branch inteira; o motivo vai para `incrementalNote`.
     O `touchesReviewer` olha a branch inteira. Sem nada novo, recusa e orienta o
@@ -114,7 +120,7 @@ não está aberto recusam a gravação inteira.
   descartes pelo papel) e chama `review-record`. Recusa se faltar tempo de revisor ou a resposta do `triage` ou do `verifier`.
 - Recusa a rodada se algum achado proposto por um revisor não estiver em `findings` nem em `dropped` do `meta.json`
   (um achado alto ou de segurança não some sem decisão e sem rastro), nem atrás de outro mais leve do mesmo trecho. Cada descarte grava a `severity` e a `category`
-  que o achado tinha. Sem GraphQL na sessão, as threads do PR vêm das rotas REST (T062). Na primeira rodada do `--pr`, a base é o `headCommit` da última rodada de branch no head do PR (incremental de branch para PR); sem nada novo além de registros, a rodada tem `files` vazio e só publica. O `incrementalNote` do `--pr` e do `--branch` (incremental, ou o motivo de revisar tudo) vai para `checks.incremental`.
+  que o achado tinha. Sem GraphQL na sessão, as threads do PR vêm das rotas REST (T062). Na primeira rodada do `--pr`, a base é o `headCommit` da última rodada de branch no head do PR (incremental de branch para PR); sem ela, é o ponto em que o PR se separou da outra branch de trabalho escolhida pelo menor diff (REQ-049), e o merge desde essa base não faz voltar ao PR inteiro; sem nada novo além de registros, a rodada tem `files` vazio e só publica. O `incrementalNote` do `--pr` e do `--branch` (incremental, ou o motivo de revisar tudo) vai para `checks.incremental`.
 - `--assemble-only` monta os arquivos e não grava o registro.
 
 ### `review-record.mjs --run DIR`
