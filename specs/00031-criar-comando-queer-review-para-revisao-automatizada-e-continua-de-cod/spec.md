@@ -46,7 +46,7 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
 | `--tasks` | `tasks.md` da spec atual |
 | `--task ID` | as alterações de uma task de `tasks.md` (por exemplo, `T003`) |
 | `--staged` | as alterações preparadas para commit |
-| `--branch` | a branch comparada com `develop`: a primeira rodada revisa a branch inteira; as seguintes, só o que mudou desde a anterior |
+| `--branch` | a branch comparada com `develop`, sem o que ela importou de outra branch de trabalho: a primeira rodada revisa a branch inteira; as seguintes, só o que mudou desde a anterior |
 | `--pr NUMERO` | um PR existente, de forma incremental |
 
 - O comando resolve a spec pela branch SDD atual, como os helpers existentes.
@@ -63,6 +63,11 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
   histórico (rebase), quando há merge desde ela ou quando o risco subiu desde ela
   (os revisores do novo nível leem tudo). O escopo registrado continua sendo
   o da branch inteira, e o motivo vai para `checks.incremental`.
+- Na primeira rodada, o `--branch` também não revisa o que a branch importou de outra
+  branch de trabalho: a branch de origem é escolhida pela mesma regra do `--pr` (menor
+  diff de três pontos, `outra...HEAD`, entre as outras branches remotas de trabalho),
+  com as mesmas voltas à branch inteira, e o motivo vai para `checks.incremental`. Uma
+  branch que parte direto de `develop` não muda de comportamento.
 
 ### Revisores
 
@@ -402,7 +407,7 @@ Cada achado tem, no mínimo:
   importou de outra branch de trabalho: parte do diff de três pontos contra a branch de
   origem, escolhida pelo menor diff (menos arquivos, depois menos linhas) entre as
   branches de outras specs, e volta ao PR inteiro, com o motivo, sem candidata que reduza
-  o diff, com mais de 20 candidatas ou com erro de API (ajuste de 2026-12-23, proposto, aguardando aprovação de `luvittor`).
+  o diff, com mais de 20 candidatas ou com erro de API (ajuste de 2026-12-23, aprovado por `luvittor`).
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
   oculto de impressão digital e manter um único comentário de resumo por PR e por
@@ -561,6 +566,14 @@ Cada achado tem, no mínimo:
   checks obrigatórios de `develop`, com a configuração relida via gh.
 - REQ-039: Fora de uma branch SDD, só `--staged` e `--pr` devem rodar, sem versionar o
   resultado e com o risco High por padrão; os demais modos devem ser recusados.
+- REQ-049: A primeira rodada do `--branch` e do `--pr` não deve revisar o que a branch
+  importou de outra branch de trabalho. A origem é a branch remota de outra spec (nome
+  com outro ID) cujo diff de três pontos contra o head (`outra...head`) tem o menor número
+  de arquivos, depois o menor número de linhas, depois o commit mais recente. Só vale se o
+  diff tiver menos arquivos que o da branch contra `develop`. Sem candidata que reduza o
+  diff, com mais de 20 candidatas, com origem fora do padrão de nome ou com erro de API,
+  a rodada revisa tudo e registra o motivo. O hash do PR continua cobrindo o PR inteiro
+  (ajuste de 2026-12-23, aprovado por `luvittor`).
 
 ## Critérios de aceite
 
@@ -658,6 +671,11 @@ Cada achado tem, no mínimo:
   mais de 20 candidatas ou com erro ao listar ou comparar, quando o comando roda, então
   revisa o PR inteiro e registra o motivo. Um PR que parte direto de `develop` mantém o
   comportamento de antes (REQ-015).
+- Dado um `--branch` na primeira rodada, de uma branch criada a partir de outra branch
+  de trabalho, quando o comando roda, então revisa só o que a branch acrescentou a ela
+  (`outra...HEAD`) e registra a base em `checks.incremental`. Sem candidata que reduza o
+  diff, com mais de 20 candidatas ou com erro de API, revisa a branch inteira e registra o
+  motivo (REQ-049).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
@@ -806,7 +824,7 @@ CI refaz. Fontes lidas: documentação do CodeRabbit (visão geral do review de 
 auto review, comandos, CLI e IDE, pre-merge checks) e do GitHub (comparação de
 branches, branches protegidos, check runs).
 
-Ajuste proposto em 2026-12-23, aguardando aprovação de `luvittor`: a regra que ele definiu
+Ajuste de 2026-12-23, aprovado por `luvittor` em sessão de trabalho com agente ("Aprovo, inclui o branch"), para o `--pr` e para o `--branch` (REQ-049): a regra que ele definiu
 desde o começo, revisar só o que a branch fez e não o que importou de outra branch, não
 valia para um PR empilhado sobre outra branch de trabalho. No PR #192 (spec 00184, criado
 a partir da branch desta spec), a primeira rodada do `--pr` trouxe o PR inteiro: 77
