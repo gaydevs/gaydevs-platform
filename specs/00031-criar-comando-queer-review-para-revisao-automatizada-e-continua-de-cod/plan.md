@@ -278,17 +278,23 @@ Onde isso acontece hoje, e o que muda:
   é a comparação `incrementalFrom...head` restrita aos arquivos do PR (`reviewed`). Passa a
   receber uma função `originFiles(pr, files)` (injetável, como `branchBase`) e, só quando o
   PR tem origem e a rodada é incremental e sem `--full`, cortar de `reviewed` os arquivos
-  que a origem não lista como diferentes. Sem origem, com falha ou com 300 arquivos, nada
+  que têm o mesmo blob na ponta da origem. Sem origem, com falha ou com 300 arquivos, nada
   é cortado e a nota diz o motivo.
-- `review-github.mjs`, nova `originDiff(pr, files, options)`: reaproveita a escolha de
+- `review-github.mjs`, nova `originDiff(pr, reviewed, options)`: reaproveita a escolha de
   `originBase` (mesmas candidatas, filtro das integradas e limite, REQ-049 e REQ-050; sai
-  refatorada para devolver também o nome e a ponta da origem) e lê `compare/<origem>...<head>`
-  com paginação. O conjunto de arquivos dessa comparação são os que o head ainda tem
-  diferentes da ponta da origem; arquivo removido, renomeado ou binário aparece nela e por
-  isso permanece. Comparação com 300 arquivos ou mais, ou erro, não corta nada.
-- `review-context.mjs`: passa `originFiles` a `loadPullRequest` junto com `--max-candidates`
-  e grava em `manifest.checks.incremental` (nova chave, ao lado de `ci`) a origem, a ponta
-  usada e os arquivos excluídos; a nota do manifesto também cita a quantidade.
+  refatorada para devolver também o nome e a ponta da origem). A igualdade é **por arquivo
+  contra a ponta atual**, não por comparação de três pontos (que usaria o merge-base e
+  tiraria justamente os arquivos de um merge antigo que a origem mudou depois): para cada
+  arquivo da rodada, o SHA de blob no head (campo `sha` da lista de arquivos do PR; ausente
+  se o arquivo foi removido) é comparado ao da ponta (`contents/<arquivo>?ref=<ponta>`; 404
+  vale "ausente"). Só sai da rodada o arquivo com o mesmo blob nos dois ou ausente nos dois.
+  Qualquer dúvida mantém o arquivo: erro da API, resposta que não é arquivo, sem SHA,
+  renomeado (o nome anterior também é conferido), e a rodada com 300 arquivos ou mais (a lista pode estar
+  cortada: nada é cortado e a nota diz o motivo, como na spec).
+- `review-context.mjs`: passa `originFiles` a `loadPullRequest` junto com `--max-candidates`.
+  `checks.incremental` já é a nota da rodada (`manifest.incrementalNote`, texto, REQ-049);
+  segue texto, sem mudar o formato nem o `validateRecord`: o texto passa a dizer também a
+  origem, a ponta usada (7 caracteres) e a lista dos arquivos excluídos por virem da origem.
 - Não mudam: a primeira rodada, o `--full`, o PR sem origem (REQ-049 já cobre a primeira
   rodada) e o hash do PR, que continua cobrindo o PR inteiro.
 
@@ -299,7 +305,8 @@ por rodada incremental), com o mesmo limite do REQ-050.
 
 Fases (após a 13, no fim): 14. fake-gh e testes primeiro (PR empilhado com rodada anterior
 e merge da origem, arquivo alterado pelo PR, remoção e renomeação, sem origem, comparação
-falha ou com 300 arquivos, `--full`, primeira rodada); 15. `originDiff` e o corte em
+falha ou 300 arquivos, origem que avançou depois do merge, arquivo removido só
+na origem, `--full`, primeira rodada); 15. `originDiff` e o corte em
 `loadPullRequest`; 16. `review-context.mjs` e o registro em `checks.incremental`; 17.
 contrato, `SKILL.md`, quickstart e conferência real (só leitura) no #192: deve listar só
 `ApplicationPage.tsx`, o teste e o `plan.md` da spec 00184 (se o head do PR ainda não tiver o
