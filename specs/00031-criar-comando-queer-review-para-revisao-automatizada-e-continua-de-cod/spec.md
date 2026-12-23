@@ -590,7 +590,7 @@ Cada achado tem, no mínimo:
   ordenada para caber. Mais de 200 branches de outras specs a verificar, ou erro ao
   verificar se uma delas está em `develop`, também revisa tudo com o motivo. A escolha da
   origem entre as candidatas restantes, e o PR ou a branch que parte direto de `develop`,
-  não mudam (proposto em 2026-12-23, aguardando aprovação de um gdev).
+  não mudam (ajuste de 2026-12-23, aprovado por `luvittor`).
 
 ## Critérios de aceite
 
@@ -883,6 +883,7 @@ Ajuste de 2026-12-23 (REQ-049 e a extensão do REQ-015 ao `--branch`): aprovado 
 
 
 Ajuste de 2026-12-23 (REQ-050, limite e branches integradas na detecção da origem):
-proposto por `luvittor` numa sessão de trabalho com agente, que pediu ignorar as branches
-já integradas em `develop`, subir o limite para 40 e permitir limites maiores. Ainda sem
-aprovação: a spec aguarda a aprovação de um gdev antes do plan.
+pedido por `luvittor` numa sessão de trabalho com agente, que pediu ignorar as branches
+já integradas em `develop`, subir o limite para 40 e permitir limites maiores. Aprovado
+por `luvittor` na mesma sessão, na frase "Aprovo a spec". Referência verificável: ainda não
+há comentário na Issue #31 registrando esta aprovação; até lá a única fonte é a sessão.
