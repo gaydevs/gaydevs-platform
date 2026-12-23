@@ -450,7 +450,7 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   `review-pr.test.mjs`; a sandbox ganhou `graphqlUnavailable` e as rotas. Origem: pedido
   de `luvittor` em sessão de trabalho com agente, em 2026-12-22 ("Trocar para REST"), para
   poder rodar a `--pr` na sessão de nuvem; não muda os requisitos da spec.
-- [ ] T063 `scripts/sdd/review-origin.mjs` (REQ-049): `chooseOrigin` pura, com o limite de
+- [x] T063 `scripts/sdd/review-origin.mjs` (REQ-049): `chooseOrigin` pura, com o limite de
   20 candidatas, o padrão de nome `tipo/NNNNN-...` de outra spec, o descarte de candidata
   com diff vazio ou cuja ponta contém o head, a ordem por arquivos, linhas e commit mais
   recente, e a exigência de menos arquivos que a branch contra `develop`. Teste
