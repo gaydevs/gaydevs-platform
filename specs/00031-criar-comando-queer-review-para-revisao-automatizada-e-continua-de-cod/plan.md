@@ -260,7 +260,10 @@ spec; não há mitigação além de documentar.
 Fases (após a 8, no fim): 9. leitura do mais recente e identidade da rodada no
 `review-github.mjs`; 10. publicação nova ou atualização no `review-pr.mjs`; 11. leitura do
 CI no `review-remote.mjs`; 12. fake-gh (datas de criação), testes e mutações; 13. contrato,
-`SKILL.md` e conferência real (só leitura) no #192. Cada fase de 9 a 12 termina com a sandbox
+`SKILL.md` e conferência real (só leitura) no #192. A ordem de execução é a das tasks T075 a T082: o suporte do fake-gh (fase 12) vem
+primeiro, porque os testes das outras fases dependem dele, e a conferência da fase 13 só
+prova a leitura de um resumo editado (os PRs reais só têm um), a regra do mais recente fica
+provada pelos testes com o gh simulado. Cada fase de 9 a 12 termina com a sandbox
 verde (`node scripts/sdd/test.mjs`) e cada regra nova com uma mutação derrubada pelo teste; a
 fase 13 termina com a conferência no #192 relatada.
 
