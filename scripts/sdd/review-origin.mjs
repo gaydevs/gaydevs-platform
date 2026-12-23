@@ -4,9 +4,23 @@
 // candidates and this decides. When in doubt the answer is a reason, and the caller
 // reviews everything.
 
-// More candidates than this and the round reviews everything: the list is never cut or
-// sorted, because a cut list could drop the real origin.
-export const maxCandidates = 20;
+// The limit of candidates that are still to be told apart (those not yet in develop): 40
+// unless --max-candidates says otherwise, up to maxLimit. The list is never cut or sorted,
+// because a cut list could drop the real origin. maxVerified bounds the checks of "is it in
+// develop" (one call each), so a huge repository still fails with a reason, not a crawl.
+export const defaultLimit = 40;
+export const maxLimit = 200;
+export const maxVerified = 200;
+
+// The value of --max-candidates: an integer from 1 to maxLimit, nothing else.
+export function parseLimit(value) {
+  const text = String(value ?? '').trim();
+  const limit = Number(text);
+  if (!/^\d{1,3}$/.test(text) || !Number.isInteger(limit) || limit < 1 || limit > maxLimit) {
+    throw new Error(`--max-candidates exige um inteiro de 1 a ${maxLimit}.`);
+  }
+  return limit;
+}
 
 const workBranchName = /^[A-Za-z][A-Za-z0-9-]*\/(\d{5,})-[A-Za-z0-9._-]*$/;
 
@@ -20,8 +34,20 @@ export function branchSpec(name) {
 // branch to a spec, so an origin outside it is not recognised).
 export function originCandidates(names, spec, head = null) {
   const found = [...new Set(names)].filter(name => name !== head && (branchSpec(name) ?? spec) !== spec);
-  if (found.length > maxCandidates) return { reason: `há ${found.length} branches de trabalho de outras specs, mais que o limite de ${maxCandidates}` };
+  if (found.length > maxVerified) return { reason: `há ${found.length} branches de trabalho de outras specs para verificar, mais que o teto de ${maxVerified}` };
   return { names: found };
+}
+
+// Which of those are still candidates: the ones already in develop (`integrated`, a Set of
+// names) are not, and do not count against the limit. Over the limit the answer is a reason
+// that says how many there are and how to raise it. `ignored` is how many were left out.
+export function limitCandidates(names, integrated, limit = defaultLimit) {
+  const left = names.filter(name => !integrated.has(name));
+  const ignored = names.length - left.length;
+  if (left.length > limit) {
+    return { ignored, reason: `há ${left.length} branches de trabalho de outras specs ainda fora de develop, mais que o limite de ${limit}; use --max-candidates N (até ${maxLimit})` };
+  }
+  return { names: left, ignored };
 }
 
 // candidates: { name, files, lines, contains, date? } measured as the three-dot diff

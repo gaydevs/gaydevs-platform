@@ -7,7 +7,7 @@
 // "last reviewed commit" by pasting a marker.
 import { api, compareCommits, config, graphql, listPullRequestFiles, readPullRequest } from './core.mjs';
 import { documentHash, fingerprint, textHash, validateProposal } from './review-core.mjs';
-import { branchSpec, chooseOrigin, originCandidates } from './review-origin.mjs';
+import { branchSpec, chooseOrigin, defaultLimit, limitCandidates, originCandidates } from './review-origin.mjs';
 
 const repository = config.repository;
 const [owner, name] = repository.split('/');
@@ -99,19 +99,24 @@ export function measureCandidate(name, headSha) {
     files.push(...(comparison.files ?? []));
     if ((comparison.files ?? []).length < 100) break;
   }
-  if (files.length >= 300) throw new Error(`a comparação com ${name} pode estar truncada`);
+  // At 300 the list may be cut: the size is unknown, only that it is at least that.
+  const truncated = files.length >= 300;
   return {
+    truncated,
     name, files: files.length, lines: files.reduce((sum, file) => sum + (file.additions ?? 0) + (file.deletions ?? 0), 0),
     contains: ['behind', 'identical'].includes(first.status), mergeBase: first.merge_base_commit?.sha ?? null,
   };
 }
+// Whether a branch is already in develop (REQ-050): then it is not an origin, its work is
+// done and merged, and it does not count against the limit.
+const isIntegrated = name => ['behind', 'identical'].includes(api(`repos/${repository}/compare/develop...${name}?per_page=1`).status);
 const tipDate = sha => api(`repos/${repository}/commits/${sha}`).commit?.committer?.date ?? null;
 
 // Where the first round of a PR starts when no branch round was recorded: the point where it
 // left the other work branch it was built on (REQ-049), so that what it imported from there
 // is not reviewed. Null when there is nothing to choose from; a reason when something was
 // considered and the whole PR comes back.
-export function originBase(pr, files, { branches = listBranches, measure = measureCandidate, date = tipDate } = {}) {
+export function originBase(pr, files, { branches = listBranches, measure = measureCandidate, date = tipDate, integrated = isIntegrated, limit = defaultLimit } = {}) {
   const spec = branchSpec(pr.head.ref);
   if (!spec) return null;
   try {
@@ -119,12 +124,20 @@ export function originBase(pr, files, { branches = listBranches, measure = measu
     const picked = originCandidates(all.map(branch => branch.name), spec, pr.head.ref);
     if (picked.reason) return { reason: picked.reason };
     if (!picked.names.length) return null;
+    const limited = limitCandidates(picked.names, new Set(picked.names.filter(name => integrated(name))), limit);
+    if (limited.reason) return { reason: limited.reason };
+    if (!limited.names.length) return null;
     const tips = new Map(all.map(branch => [branch.name, branch.sha]));
-    const candidates = picked.names.map(name => measure(name, pr.head.sha));
+    const measured = limited.names.map(name => measure(name, pr.head.sha));
+    // A candidate with 300 files or more is certainly bigger than a PR that fits in the list,
+    // so it cannot reduce the diff: it is dropped, not a reason to give up on the others.
+    // When the PR itself reaches that size the comparison is not conclusive.
+    if (files.length >= 300 && measured.some(candidate => candidate.truncated)) throw new Error('a comparação com uma candidata pode estar truncada');
+    const candidates = measured.filter(candidate => !candidate.truncated);
     const chosen = chooseOrigin({ candidates, ownFiles: files.length, date: candidate => (tips.get(candidate.name) ? date(tips.get(candidate.name)) : null) });
     if (chosen.reason) return { reason: chosen.reason };
     if (!plainRefSha(chosen.origin.mergeBase)) return { reason: `a base de ${chosen.origin.name} não é um commit válido` };
-    return { from: chosen.origin.mergeBase, origin: chosen.origin.name };
+    return { from: chosen.origin.mergeBase, origin: chosen.origin.name, ignored: limited.ignored };
   } catch (error) {
     return { reason: `não deu para achar a branch de origem (${error.message})` };
   }
@@ -355,7 +368,7 @@ export function loadPullRequest(number, { full = false, branchBase = () => null 
       fromBranch = true;
       origin = base.origin ?? null;
       note = origin
-        ? `Primeira rodada do PR, sem revisão de branch registrada: o PR parte da branch ${origin} e só o que ele acrescentou a ela é revisado, desde ${base.from}. O hash do PR continua cobrindo o PR inteiro.`
+        ? `Primeira rodada do PR, sem revisão de branch registrada: o PR parte da branch ${origin} e só o que ele acrescentou a ela é revisado, desde ${base.from}.${base.ignored ? ` ${base.ignored} branches já integradas em develop foram ignoradas.` : ''} O hash do PR continua cobrindo o PR inteiro.`
         : `Primeira rodada do PR, na sequência da última revisão da branch: só o que mudou desde ${base.from}. O hash do PR continua cobrindo o PR inteiro.`;
     } else {
       note = base?.reason ? `${base.reason}: o PR inteiro será revisado.` : 'Sem comentário de resumo do /sdd-review do autor (primeira rodada, resumo apagado ou sem marcador): o PR inteiro será revisado.';

@@ -30,7 +30,7 @@ Fluxo que a skill descreve:
 Todos saem com código 1 e mensagem em português quando há erro, pelo `main()` de
 `core.mjs`. Nenhum lê ponteiro ou cache.
 
-### `review-context.mjs <modo> [--task ID] [--pr N] [--full]`
+### `review-context.mjs <modo> [--task ID] [--pr N] [--full] [--max-candidates N]`
 
 - Resolve a spec pela branch, como os helpers existentes. Sem branch SDD, aceita
   só `--staged` e `--pr`, com `record: false`.
@@ -50,8 +50,12 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
     parte do ponto em que se separaram (REQ-049): entre as branches remotas candidatas
     vale a de menor diff de três pontos (menos arquivos, depois menos linhas, depois o
     commit mais recente), só se tiver menos arquivos que a branch contra develop, sem
-    descendente nem diff vazio. Sem candidata que reduza, com mais de 20 candidatas ou
-    com erro, revisa a branch inteira com o motivo. Sem rodada anterior, com `--full`, com
+    descendente nem diff vazio. Branches já integradas em develop (REQ-050) não são
+    candidatas nem contam para o limite; a nota informa quantas foram ignoradas. O limite
+    é 40 candidatas ainda fora de develop e `--max-candidates N` (inteiro de 1 a 200,
+    só com `--branch` e `--pr`) o muda; acima de 200 branches a verificar, não há
+    como escolher. Sem candidata que reduza, com mais candidatas que o limite ou com
+    erro, revisa a branch inteira com o motivo. Sem rodada anterior, com `--full`, com
     o commit anterior fora do histórico, com merge desde ele ou com o risco acima do
     da rodada anterior, revisa a branch inteira; o motivo vai para `incrementalNote`.
     O `touchesReviewer` olha a branch inteira. Sem nada novo, recusa e orienta o

@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config, currentSddBranch, git, localSpecDirectory, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
-import { branchSpec, chooseOrigin, originCandidates } from './review-origin.mjs';
+import { branchSpec, chooseOrigin, defaultLimit, limitCandidates, originCandidates } from './review-origin.mjs';
 import { activeBypass, branchDiffHash, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
 
 export const baseRef = () => `origin/${config.baseBranch}`;
@@ -165,10 +165,10 @@ export function branchScope() {
 // after it (CodeRabbit's per-push review): { base } for an incremental round, or { reason }
 // for the whole branch. A merge since then brings develop's changes and its conflict
 // resolutions, which no per-commit diff separates: the whole branch is reviewed again.
-export function branchIncrement(records, risk) {
+export function branchIncrement(records, risk, limit = defaultLimit) {
   const last = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
   const previous = last?.scope?.headCommit;
-  if (!previous) return firstRoundIncrement();
+  if (!previous) return firstRoundIncrement(limit);
   // An escalation asks for reviewers the earlier rounds did not have: they read everything.
   if (riskReduced(risk, last.risk)) return { reason: `o risco subiu de ${last.risk} para ${risk} desde a última revisão da branch: revisão da branch inteira com os revisores do novo nível` };
   if (!/^[0-9a-f]{40}$/.test(previous) || !isAncestor(previous)) return { reason: `o commit da última revisão da branch (${String(previous).slice(0, 12)}) não está no histórico (rebase?): revisão da branch inteira` };
@@ -179,7 +179,7 @@ export function branchIncrement(records, risk) {
 // another work branch (REQ-049): then only what it added to that branch is reviewed, from the
 // point where they diverged. Nothing to choose from keeps the whole branch, with no extra note.
 const whole = 'primeira rodada da branch: revisão da branch inteira';
-function firstRoundIncrement() {
+function firstRoundIncrement(limit) {
   try {
     const own = git('rev-parse', '--abbrev-ref', 'HEAD');
     const spec = branchSpec(own);
@@ -188,17 +188,22 @@ function firstRoundIncrement() {
     const picked = originCandidates(remote, spec, own);
     if (picked.reason) return { reason: `primeira rodada da branch: ${picked.reason}: revisão da branch inteira` };
     if (!picked.names.length) return { reason: whole };
+    // The ones already in develop are done and merged (REQ-050): not candidates, not counted.
+    const merged = new Set(git('branch', '--remotes', '--merged', baseRef(), '--format=%(refname)').split('\n').filter(Boolean).map(ref => ref.replace(/^refs\/remotes\/origin\//, '')));
+    const limited = limitCandidates(picked.names, merged, limit);
+    if (limited.reason) return { reason: `primeira rodada da branch: ${limited.reason}: revisão da branch inteira` };
+    if (!limited.names.length) return { reason: whole };
     const head = git('rev-parse', 'HEAD');
     const measure = range => git('diff', '--numstat', '--no-ext-diff', range, '--', '.', reviewsPathspec).split('\n').filter(Boolean)
       .map(line => line.split('\t')).map(([added, removed]) => (Number(added) || 0) + (Number(removed) || 0));
-    const candidates = picked.names.map(name => {
+    const candidates = limited.names.map(name => {
       const changed = measure(`origin/${name}...HEAD`);
       const mergeBase = git('merge-base', `origin/${name}`, 'HEAD');
       return { name, files: changed.length, lines: changed.reduce((sum, lines) => sum + lines, 0), contains: mergeBase === head, mergeBase };
     });
     const chosen = chooseOrigin({ candidates, ownFiles: measure(`${baseRef()}...HEAD`).length, date: candidate => git('log', '-1', '--format=%cI', `origin/${candidate.name}`) });
     if (chosen.reason) return { reason: `primeira rodada da branch: ${chosen.reason}: revisão da branch inteira` };
-    return { base: chosen.origin.mergeBase, origin: chosen.origin.name };
+    return { base: chosen.origin.mergeBase, origin: chosen.origin.name, ignored: limited.ignored };
   } catch (error) {
     return { reason: `primeira rodada da branch: não deu para achar a branch de origem (${error.message}): revisão da branch inteira` };
   }

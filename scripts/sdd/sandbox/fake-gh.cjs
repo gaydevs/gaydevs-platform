@@ -304,7 +304,10 @@ function serve() {
     assert.equal(method, 'GET');
     const [base, head] = compareMatch[1].split('...');
     const key = `${base}...${head}`;
-    const value = state.compares[key];
+    // `develop...branch` (REQ-050): not in develop unless state.integrated lists it, or a fixture says otherwise.
+    const inDevelop = base === 'develop' && (state.integrated || []).includes(head);
+    const value = state.compares[key] || (base === 'develop'
+      ? { status: inDevelop ? 'behind' : 'diverged', ahead_by: inDevelop ? 0 : 1, total_commits: 0, commits: [], files: [] } : undefined);
     assert.ok(value, `Missing fixture compare ${key}`);
     const params = new URLSearchParams(compareMatch[2] || '');
     if (params.has('page') || params.has('per_page')) {

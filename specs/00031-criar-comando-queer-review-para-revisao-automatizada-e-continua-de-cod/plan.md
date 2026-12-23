@@ -123,6 +123,10 @@ Cada fase termina com a sandbox verde e pode ser revisada isoladamente.
 7. **Trabalho importado (REQ-049):** `review-origin.mjs` e seus testes, os dois adaptadores
    (API e git), o gh simulado, o contrato, a `SKILL.md` e a task correspondente. Termina
    com a sandbox verde.
+8. **Branches integradas e limite (REQ-050):** o filtro das integradas em `develop` e o
+   limite configurável nos dois adaptadores, a opção `--max-candidates`, o gh simulado, o
+   contrato, a `SKILL.md` e as tasks. Termina com a sandbox verde e a conferência de leitura
+   no PR #192.
 
 ### Ajuste de 2026-12-23: trabalho importado de outra branch (REQ-049)
 
@@ -134,19 +138,19 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
   contra `develop`. Ela aplica a regra da spec: ignora candidata com diff vazio ou cuja
   ponta contém o head, ordena por arquivos, depois linhas, depois commit mais recente, e só
   devolve a origem se o diff tiver menos arquivos que o da branch contra `develop`. As
-  constantes (limite de 20 candidatas, padrão de nome `tipo/NNNNN-...` com ID diferente do
+  constantes (limite de candidatas, hoje trocado pelo do REQ-050; padrão de nome `tipo/NNNNN-...` com ID diferente do
   da própria spec) ficam no mesmo módulo.
 - **Dois adaptadores medem as candidatas**, um por modo:
   - `--pr` (API, `review-github.mjs`): lista as branches com `GET .../branches`, página a
     página (`per_page=100&page=N`), filtra pelo nome e, para cada candidata, lê
-    `compare/candidata...head` (arquivos, linhas, `status`, `merge_base_commit`). Mais de 20
-    candidatas não se cortam nem se ordenam: o `--pr` revisa o PR inteiro, com o motivo.
+    `compare/candidata...head` (arquivos, linhas, `status`, `merge_base_commit`). Acima do limite (REQ-050)
+    as candidatas não se cortam nem se ordenam: o `--pr` revisa o PR inteiro, com o motivo.
     Um compare com os arquivos truncados, ou qualquer erro de API, também vira "PR inteiro".
     O desempate pelo commit mais recente só se paga quando há empate em arquivos e linhas:
     aí lê `GET .../commits/{sha da ponta}` das empatadas e compara a data do commit.
   - `--branch` (git local, `review-scope.mjs`): lê `origin/*` com `git for-each-ref`, mede
     cada candidata com `git diff --numstat candidata...HEAD` e descarta as que contêm o
-    head (`merge-base --is-ancestor`). O limite é o mesmo: mais de 20 candidatas, a branch
+    head (`merge-base --is-ancestor`). O limite é o mesmo (REQ-050): acima dele, a branch
     inteira, com o motivo. A data do commit vem de `git log -1 --format=%cI`.
 - **A base incremental é o merge-base** da origem com o head. Ela entra pelo mesmo ponto que
   já existe: o `branchBase` do `--pr` (hoje a última rodada de `--branch`) e o
@@ -159,11 +163,63 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
   rodada, não à vinda da origem.
 - **Sandbox e testes:** o `fake-gh.cjs` passa a listar branches (paginado) e a devolver
   `status`, `ahead_by`, `files` e `merge_base_commit` no compare. Os testes cobrem: empilhado
-  (uma e duas camadas), `develop` direto, sem candidata, limite de 20, candidata
+  (uma e duas camadas), `develop` direto, sem candidata, limite (REQ-050), candidata
   descendente, compare truncado, erro de API, `--full` e a mesma regra no `--branch` com git
   real. Cada comportamento novo é conferido com uma mutação que o teste precisa derrubar.
 - **Documentos:** contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, `tasks.md`
   e a nota de origem na spec já escrita.
+
+### Ajuste de 2026-12-23: branches integradas e limite configurável (REQ-050)
+
+Complemento da validação real (aprovado por `luvittor` em 2026-12-23, em sessão de trabalho com agente, na resposta "aprovar"; registrada em https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499): no #192, a candidata
+`feat/00115-...` passa de 300 arquivos e a comparação truncada abortava toda a detecção. A
+regra proposta: uma candidata com 300 arquivos ou mais é descartada (não pode reduzir um PR
+que cabe na lista) e as outras seguem; se o próprio PR chega a 300 arquivos, volta ao PR
+inteiro com o motivo. Isto substitui, só nesse caso, a linha "compare truncado vira PR
+inteiro" do REQ-049 acima. Risco conhecido (achado baixo da rodada 073): se o head fez merge
+de `develop`, a comparação da origem real pode passar de 300 por causa do merge, ser
+descartada, e outra candidata menor ser escolhida, escondendo código do PR. Alternativa recusada: manter
+PR inteiro sempre que houver truncada.
+
+Spec aprovada por `luvittor` em 2026-12-23 ("Aprovo a spec"). O motivo é o PR #192: das 56
+branches de trabalho do repositório, 53 já estão em `develop`, e o limite fixo de 20 fazia
+a primeira rodada revisar o PR inteiro.
+
+- **Regras puras em `review-origin.mjs`.** `originCandidates` passa a devolver todas as
+  branches de outras specs, e só desiste se houver mais de 200 a verificar (teto fixo de
+  `maxVerified = 200`, que limita as chamadas). Uma função nova, `limitCandidates(names,
+  integrated, limit)`, tira as integradas, conta quantas foram ignoradas e, se as restantes
+  passarem do limite, devolve o motivo com o número de candidatas, o limite e a sugestão de
+  `--max-candidates`. A lista nunca é cortada ou ordenada para caber. `defaultLimit = 40` e
+  `maxLimit = 200` ficam no mesmo módulo, junto com `parseLimit`, que valida o valor da
+  opção (inteiro de 1 a 200) e recusa o resto com a mensagem de uso.
+- **Quem está integrado, por adaptador.**
+  - `--pr` (API, `review-github.mjs`): para cada branch de outra spec, `compare/develop...branch`
+    com `per_page=1`; `behind` ou `identical` é integrada. Erro numa dessas chamadas faz o
+    `--pr` revisar o PR inteiro, com o motivo, como já acontece com os outros erros de API.
+  - `--branch` (git local, `review-scope.mjs`): uma chamada,
+    `git branch --remotes --merged origin/develop --format=%(refname)`, sem custo por
+    branch. O guarda da sandbox já aceita `branch`.
+- **Fluxo de `originBase` e `firstRoundIncrement`.** Lista as branches, tira o próprio ID e
+  as fora do padrão, aplica o teto de 200, descobre as integradas, aplica `limitCandidates`,
+  e só então mede as restantes (o `compare` de três pontos) e escolhe a origem pela função
+  que já existe. A nota passa a dizer quantas integradas foram ignoradas, e o motivo de
+  desistência quando acima do limite.
+- **A opção `--max-candidates N`** entra em `review-context.mjs`, no `parseArguments`, e é
+  recusada fora de `--branch` e `--pr`. O valor segue como parâmetro para `originBase` e
+  `firstRoundIncrement`; sem a opção, vale `defaultLimit`. Numa rodada que já tem base
+  (rodada anterior de `--branch`), a opção não faz nada, porque a origem não é procurada.
+- **Sandbox e testes.** O `fake-gh.cjs` passa a responder `compare/develop...branch` com
+  `status`, para as integradas. Testes puros em `review-origin.test.mjs` (integradas fora
+  da contagem, limite de 40, teto de 200, `parseLimit`). No adaptador da API: as 56
+  branches do caso real em escala (53 integradas, 3 não), o limite acima e abaixo com
+  `--max-candidates`, erro na checagem de integrada e a nota com a contagem. No git real:
+  branches criadas em um ancestral de `develop` (sem `git merge`, que a sandbox proíbe)
+  contam como integradas. Cada comportamento novo é conferido por uma mutação que o teste
+  precisa derrubar.
+- **Documentos:** contrato (`review-context.mjs --pr` e `--branch`, a opção nova), `SKILL.md`
+  e `tasks.md`. A conferência de leitura no PR #192 fica numa task à parte, porque depende
+  do `gh` real.
 
 ## Impactos e dependências
 
@@ -189,8 +245,9 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
 
 - Automática: `node scripts/sdd/test.mjs`, com os cenários de
   [quickstart.md](quickstart.md). Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037 e
-  REQ-049 (a escolha da origem em `review-origin.mjs`, e a primeira rodada do `--pr` e do
-  `--branch` com o gh simulado e o git real). O ajuste do REQ-015 (primeira rodada do
+  REQ-049 e REQ-050 (a escolha da origem, o filtro das integradas e o limite em
+  `review-origin.mjs`, e a primeira rodada do `--pr` e do `--branch` com o gh simulado e o
+  git real). O ajuste do REQ-015 (primeira rodada do
   `--pr` que continua da rodada de `--branch`, T061) já tem seus testes.
 - Manual (dogfood): Claude Code e Codex nesta Issue. Cobre REQ-001 a 004,
   REQ-019 e REQ-025 (instruções em comentário tratadas como dado).
@@ -220,3 +277,5 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
 Ajuste de 2026-12-23 (REQ-049, seção acima): aprovado por `luvittor` em sessão de trabalho com agente ("Aprovo o plan"), em 2026-12-23.
 
 Aprovado por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562
+
+Ajuste de 2026-12-23 (REQ-050, seção acima): spec aprovada por `luvittor` em sessão de trabalho com agente ("Aprovo a spec"); plan aprovado por `luvittor` na mesma sessão ("Aprovo o plan"). Referência verificável: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499.

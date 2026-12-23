@@ -330,8 +330,12 @@ test('review-context --branch: sem candidata, origem que não reduz o diff, desc
   const { s, tip } = stacked(t);
   const whole = () => s.json('review-context', ['--branch']);
   assert.match(whole().incrementalNote, /^primeira rodada da branch: revisão da branch inteira$/);
-  // At the very start of the branch: the diff is the same size.
-  remoteBranch(s, 'feat/00031-base', s.git('rev-parse', 'origin/develop').trim());
+  // Another branch off develop, not merged: the diff is the same size, so it is not an origin.
+  s.git('switch', '-q', '-c', 'lado-solto', 'origin/develop');
+  s.write('src/solto.mjs', 'export const solto = 0;\n');
+  s.commit('solto', 'src/solto.mjs');
+  remoteBranch(s, 'feat/00031-base', sha(s));
+  s.git('switch', '-q', branch);
   const same = whole();
   assert.match(same.incrementalNote, /feat\/00031-base\) não reduz o diff[\s\S]*revisão da branch inteira/);
   assert.ok(same.files.includes('src/imported1.mjs'));
@@ -344,11 +348,46 @@ test('review-context --branch: sem candidata, origem que não reduz o diff, desc
   remoteBranch(s, 'feat/00031-base', child);
   assert.match(whole().incrementalNote, /nenhuma outra branch de trabalho serve de origem/);
   s.git('update-ref', '-d', 'refs/remotes/origin/feat/00031-base');
-  // More than 20 candidates are not measured, nor cut.
-  for (let index = 0; index < 21; index += 1) remoteBranch(s, `feat/${10000 + index}-x`, tip);
+  // More candidates than the limit are not measured, nor cut.
+  for (let index = 0; index < 41; index += 1) remoteBranch(s, `feat/${10000 + index}-x`, tip);
   const many = whole();
-  assert.match(many.incrementalNote, /21 branches de trabalho[\s\S]*limite de 20[\s\S]*revisão da branch inteira/);
+  assert.match(many.incrementalNote, /41 branches de trabalho de outras specs ainda fora de develop, mais que o limite de 40; use --max-candidates N \(até 200\)[\s\S]*revisão da branch inteira/);
   assert.ok(many.files.includes('src/imported1.mjs'));
+  // The limit is the caller's to raise.
+  const raised = s.json('review-context', ['--branch', '--max-candidates', '41']);
+  assert.deepEqual(raised.files, ['src/own.mjs']);
+  assert.match(s.json('review-context', ['--branch', '--max-candidates', '40']).incrementalNote, /41 branches[\s\S]*limite de 40/);
+});
+
+test('review-context --branch: as branches já integradas em develop ficam de fora e não contam para o limite (REQ-050)', t => {
+  const { s, tip } = stacked(t);
+  const develop = s.git('rev-parse', 'origin/develop').trim();
+  // Merged: their tip is develop's or an ancestor of it.
+  for (let index = 0; index < 45; index += 1) remoteBranch(s, `feat/${20000 + index}-feito`, develop);
+  remoteBranch(s, 'feat/00031-base', tip);
+  const out = s.json('review-context', ['--branch']);
+  assert.deepEqual(out.files, ['src/own.mjs']);
+  assert.match(out.incrementalNote, /parte de feat\/00031-base[\s\S]*45 branches já integradas em develop foram ignoradas/);
+  // Only merged branches: nothing to choose from, and no extra note.
+  s.git('update-ref', '-d', 'refs/remotes/origin/feat/00031-base');
+  const none = s.json('review-context', ['--branch']);
+  assert.match(none.incrementalNote, /^primeira rodada da branch: revisão da branch inteira$/);
+  assert.ok(none.files.includes('src/imported1.mjs'));
+});
+
+const refused = (s, args) => { const result = s.cli('review-context', args); assert.equal(result.status, 1, args.join(' ')); return result.stderr; };
+
+test('review-context --branch: --max-candidates só aceita inteiro de 1 a 200 e só com --branch e --pr', t => {
+  const { s } = stacked(t);
+  for (const bad of ['0', '201', 'abc', '1.5', '-1']) {
+    assert.match(refused(s, ['--branch', '--max-candidates', bad]), /--max-candidates exige um inteiro de 1 a 200/, bad);
+  }
+  assert.match(refused(s, ['--branch', '--max-candidates']), /--max-candidates exige um inteiro de 1 a 200/);
+  assert.match(refused(s, ['--branch', '--max-candidates', '5', '--max-candidates', '6']), /Opção repetida: --max-candidates/);
+  for (const mode of [['--spec'], ['--plan'], ['--tasks'], ['--staged']]) {
+    assert.match(refused(s, [...mode, '--max-candidates', '5']), /--max-candidates só vale com --branch e --pr/, mode.join(' '));
+  }
+  assert.doesNotThrow(() => s.json('review-context', ['--branch', '--max-candidates', '200']));
 });
 
 test('review-context --branch: entre várias candidatas escolhe a de menor diff, e o empate vai para o commit mais recente', t => {

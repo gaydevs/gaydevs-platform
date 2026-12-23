@@ -1,7 +1,7 @@
 import './sandbox/guard.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { branchSpec, chooseOrigin, maxCandidates, originCandidates } from './review-origin.mjs';
+import { branchSpec, chooseOrigin, defaultLimit, limitCandidates, maxLimit, maxVerified, originCandidates, parseLimit } from './review-origin.mjs';
 
 const candidate = (name, files, lines, extra = {}) => ({ name, files, lines, contains: false, ...extra });
 
@@ -17,13 +17,49 @@ test('review-origin: as candidatas são as branches de outras specs, sem a próp
   assert.deepEqual(originCandidates([], '00184').names, []);
 });
 
-test('review-origin: mais de 20 candidatas não se cortam, voltam ao PR inteiro com o motivo', () => {
-  const names = Array.from({ length: maxCandidates }, (_, index) => `feat/${String(10000 + index)}-x`);
-  assert.equal(originCandidates(names, '00184').names.length, maxCandidates);
+const manyBranches = count => Array.from({ length: count }, (_, index) => `feat/${String(10000 + index)}-x`);
+
+test('review-origin: só desiste de verificar acima do teto, sem cortar a lista', () => {
+  const names = manyBranches(maxVerified);
+  assert.equal(originCandidates(names, '00184').names.length, maxVerified);
   const over = originCandidates([...names, 'feat/20000-x'], '00184');
   assert.equal(over.names, undefined);
-  assert.match(over.reason, /mais que o limite de 20/);
-  assert.equal(maxCandidates, 20);
+  assert.match(over.reason, /201 branches de trabalho de outras specs para verificar, mais que o teto de 200/);
+  assert.equal(maxVerified, 200);
+});
+
+test('review-origin: as integradas em develop saem da conta e do limite (REQ-050)', () => {
+  const names = manyBranches(56);
+  const integrated = new Set(names.slice(3));
+  const result = limitCandidates(names, integrated);
+  assert.deepEqual(result.names, names.slice(0, 3));
+  assert.equal(result.ignored, 53);
+  assert.equal(limitCandidates(names, new Set(names)).names.length, 0);
+});
+
+test('review-origin: acima do limite volta à revisão inteira, com o número, o limite e a saída', () => {
+  assert.equal(defaultLimit, 40);
+  const names = manyBranches(41);
+  assert.equal(limitCandidates(names.slice(0, 40), new Set()).names.length, 40);
+  const over = limitCandidates(names, new Set());
+  assert.equal(over.names, undefined);
+  assert.equal(over.ignored, 0);
+  assert.match(over.reason, /41 branches de trabalho de outras specs ainda fora de develop, mais que o limite de 40; use --max-candidates N \(até 200\)/);
+  assert.equal(limitCandidates(names, new Set(), 60).names.length, 41);
+  assert.match(limitCandidates(manyBranches(61), new Set(), 60).reason, /mais que o limite de 60/);
+  const mixed = limitCandidates([...names, ...manyBranches(5).map(name => name.replace('feat/1', 'feat/3'))], new Set(manyBranches(5).map(name => name.replace('feat/1', 'feat/3'))));
+  assert.equal(mixed.ignored, 5);
+  assert.match(mixed.reason, /41 branches/);
+});
+
+test('review-origin: --max-candidates aceita só inteiro de 1 a 200', () => {
+  assert.equal(parseLimit('1'), 1);
+  assert.equal(parseLimit('60'), 60);
+  assert.equal(parseLimit(' 200 '), 200);
+  assert.equal(maxLimit, 200);
+  for (const bad of ['0', '201', '-3', '1.5', '1e2', 'abc', '', ' ', '0x10', '００', undefined, null, '4 0']) {
+    assert.throws(() => parseLimit(bad), /--max-candidates exige um inteiro de 1 a 200/, String(bad));
+  }
 });
 
 test('review-origin: escolhe o menor diff, por arquivos e depois por linhas', () => {
