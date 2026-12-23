@@ -267,6 +267,45 @@ provada pelos testes com o gh simulado. Cada fase de 9 a 12 termina com a sandbo
 verde (`node scripts/sdd/test.mjs`) e cada regra nova com uma mutação derrubada pelo teste; a
 fase 13 termina com a conferência no #192 relatada.
 
+### Ajuste de 2026-12-23: o merge da origem fora das rodadas incrementais (REQ-052)
+
+Spec aprovada por `luvittor` em 2026-12-23 ("Aprovo a spec"). O motivo é o PR #192: a
+segunda rodada listou 17 arquivos, 3 do PR e 14 trazidos por um merge da branch de origem.
+
+Onde isso acontece hoje, e o que muda:
+
+- `review-github.mjs`, `loadPullRequest`: numa rodada incremental sem `fromBranch`, a lista
+  é a comparação `incrementalFrom...head` restrita aos arquivos do PR (`reviewed`). Passa a
+  receber uma função `originFiles(pr, files)` (injetável, como `branchBase`) e, só quando o
+  PR tem origem e a rodada é incremental e sem `--full`, cortar de `reviewed` os arquivos
+  que a origem não lista como diferentes. Sem origem, com falha ou com 300 arquivos, nada
+  é cortado e a nota diz o motivo.
+- `review-github.mjs`, nova `originDiff(pr, files, options)`: reaproveita a escolha de
+  `originBase` (mesmas candidatas, filtro das integradas e limite, REQ-049 e REQ-050; sai
+  refatorada para devolver também o nome e a ponta da origem) e lê `compare/<origem>...<head>`
+  com paginação. O conjunto de arquivos dessa comparação são os que o head ainda tem
+  diferentes da ponta da origem; arquivo removido, renomeado ou binário aparece nela e por
+  isso permanece. Comparação com 300 arquivos ou mais, ou erro, não corta nada.
+- `review-context.mjs`: passa `originFiles` a `loadPullRequest` junto com `--max-candidates`
+  e grava em `manifest.checks.incremental` (nova chave, ao lado de `ci`) a origem, a ponta
+  usada e os arquivos excluídos; a nota do manifesto também cita a quantidade.
+- Não mudam: a primeira rodada, o `--full`, o PR sem origem (REQ-049 já cobre a primeira
+  rodada) e o hash do PR, que continua cobrindo o PR inteiro.
+
+Risco: a merge antiga da origem, já descrita na spec (os arquivos dela ainda entram) e o
+conflito resolvido com a versão da origem (sai da rodada); os dois ficam visíveis no registro
+dos arquivos excluídos. Custo: mais chamadas de leitura ao gh (candidatas e uma comparação
+por rodada incremental), com o mesmo limite do REQ-050.
+
+Fases (após a 13, no fim): 14. fake-gh e testes primeiro (PR empilhado com rodada anterior
+e merge da origem, arquivo alterado pelo PR, remoção e renomeação, sem origem, comparação
+falha ou com 300 arquivos, `--full`, primeira rodada); 15. `originDiff` e o corte em
+`loadPullRequest`; 16. `review-context.mjs` e o registro em `checks.incremental`; 17.
+contrato, `SKILL.md`, quickstart e conferência real (só leitura) no #192: deve listar só
+`ApplicationPage.tsx`, o teste e o `plan.md` da spec 00184 (se o head do PR ainda não tiver o
+merge ou tiver outro estado, relato o que o gh mostra). Cada fase termina com a sandbox
+verde (`node scripts/sdd/test.mjs`) e cada regra nova com uma mutação derrubada pelo teste.
+
 ## Impactos e dependências
 
 - **Segurança:**
@@ -293,7 +332,7 @@ fase 13 termina com a conferência no #192 relatada.
   [quickstart.md](quickstart.md). Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037 e
   REQ-049 e REQ-050 (a escolha da origem, o filtro das integradas e o limite em
   `review-origin.mjs`, e a primeira rodada do `--pr` e do `--branch` com o gh simulado e o
-  git real), e REQ-051 (dois resumos e o mais recente por `created_at`, com desempate pelo id
+  git real), e REQ-052 (merge da origem fora da rodada incremental, com o gh simulado), e REQ-051 (dois resumos e o mais recente por `created_at`, com desempate pelo id
   do comentário; resumo apagado ou sem marcador; item aberto carregado para o resumo novo;
   CI lendo só o mais recente; mesma identidade atualiza e a outra posta; resumo antigo
   editado vale como anterior; rodapé novo), com o gh simulado em `fake-gh.cjs` (datas de criação
@@ -334,3 +373,8 @@ Ajuste de 2026-12-23 (REQ-051, seção acima): spec aprovada por `luvittor` em s
 trabalho com agente ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma
 sessão ("Aprovo o plan"), em 2026-12-23. Referência verificável: ainda não há comentário na
 Issue #31 registrando as aprovações do REQ-051; até lá a única fonte é a sessão.
+
+Ajuste de 2026-12-23 (REQ-052, seção acima): spec aprovada por `luvittor` em sessão de
+trabalho com agente ("Aprovo a spec"). Plan **ainda não aprovado**: aguarda "Aprovo o plan".
+Referência verificável: ainda não há comentário na Issue #31 registrando as aprovações do
+REQ-052; até lá a única fonte é a sessão.

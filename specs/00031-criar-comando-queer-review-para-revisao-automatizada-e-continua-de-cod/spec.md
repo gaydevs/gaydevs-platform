@@ -2,8 +2,7 @@
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
 Estado: spec aprovada no gate humano em 2026-12-19. O ajuste REQ-051 foi aprovado por
-`luvittor` em 2026-12-23. O ajuste REQ-052 está escrito e **aguarda a aprovação de gdev**;
-ver "Aprovação humana".
+`luvittor` em 2026-12-23, e o REQ-052 também, na mesma data; ver "Aprovação humana".
 SDD review: v1
 Risk: High
 Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
@@ -996,5 +995,6 @@ sessão.
 
 Ajuste de 2026-12-23 (REQ-052, o merge da origem fora das rodadas incrementais do `--pr`):
 pedido por `luvittor` numa sessão de trabalho com agente, depois de ver a segunda rodada
-do PR #192 listar 17 arquivos. Spec escrita pelo agente; **ainda não aprovada**: sem a
-aprovação de um gdev, não há plan, tasks nem código deste ajuste.
+do PR #192 listar 17 arquivos. Spec escrita pelo agente e aprovada por `luvittor` na mesma
+sessão, na frase "Aprovo a spec", em 2026-12-23. Referência verificável: ainda não há
+comentário na Issue #31 registrando esta aprovação; até lá a única fonte é a sessão.
