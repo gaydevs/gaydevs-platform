@@ -171,7 +171,7 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
 
 ### Ajuste de 2026-12-23: branches integradas e limite configurável (REQ-050)
 
-Complemento da validação real (aprovado por `luvittor` em 2026-12-23, em sessão de trabalho com agente, na resposta "aprovar"; sem comentário na Issue #31 até o momento): no #192, a candidata
+Complemento da validação real (aprovado por `luvittor` em 2026-12-23, em sessão de trabalho com agente, na resposta "aprovar"; registrada em https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499): no #192, a candidata
 `feat/00115-...` passa de 300 arquivos e a comparação truncada abortava toda a detecção. A
 regra proposta: uma candidata com 300 arquivos ou mais é descartada (não pode reduzir um PR
 que cabe na lista) e as outras seguem; se o próprio PR chega a 300 arquivos, volta ao PR
@@ -278,4 +278,4 @@ Ajuste de 2026-12-23 (REQ-049, seção acima): aprovado por `luvittor` em sessã
 
 Aprovado por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562
 
-Ajuste de 2026-12-23 (REQ-050, seção acima): spec aprovada por `luvittor` em sessão de trabalho com agente ("Aprovo a spec"); plan aprovado por `luvittor` na mesma sessão ("Aprovo o plan"). Referência verificável: ainda não há comentário na Issue #31 registrando as aprovações do REQ-050; até lá a única fonte é a sessão.
+Ajuste de 2026-12-23 (REQ-050, seção acima): spec aprovada por `luvittor` em sessão de trabalho com agente ("Aprovo a spec"); plan aprovado por `luvittor` na mesma sessão ("Aprovo o plan"). Referência verificável: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499.

@@ -885,5 +885,4 @@ Ajuste de 2026-12-23 (REQ-049 e a extensão do REQ-015 ao `--branch`): aprovado 
 Ajuste de 2026-12-23 (REQ-050, limite e branches integradas na detecção da origem):
 pedido por `luvittor` numa sessão de trabalho com agente, que pediu ignorar as branches
 já integradas em `develop`, subir o limite para 40 e permitir limites maiores. Aprovado
-por `luvittor` na mesma sessão, na frase "Aprovo a spec". Referência verificável: ainda não
-há comentário na Issue #31 registrando esta aprovação; até lá a única fonte é a sessão.
+por `luvittor` na mesma sessão, na frase "Aprovo a spec". Referência verificável: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499 (aprovações do REQ-050, inclusive a regra da candidata truncada).
