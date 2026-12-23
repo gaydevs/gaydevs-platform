@@ -46,7 +46,7 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
 | `--tasks` | `tasks.md` da spec atual |
 | `--task ID` | as alterações de uma task de `tasks.md` (por exemplo, `T003`) |
 | `--staged` | as alterações preparadas para commit |
-| `--branch` | a branch comparada com `develop`, sem o que ela importou de outra branch de trabalho: a primeira rodada revisa a branch inteira; as seguintes, só o que mudou desde a anterior |
+| `--branch` | a branch comparada com `develop`, sem o que ela importou de outra branch de trabalho: a primeira rodada revisa a branch inteira menos o importado; as seguintes, só o que mudou desde a anterior |
 | `--pr NUMERO` | um PR existente, de forma incremental |
 
 - O comando resolve a spec pela branch SDD atual, como os helpers existentes.
@@ -66,7 +66,9 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
 - Na primeira rodada, o `--branch` também não revisa o que a branch importou de outra
   branch de trabalho: a branch de origem é escolhida pela mesma regra do `--pr` (menor
   diff de três pontos, `outra...HEAD`, entre as outras branches remotas de trabalho),
-  com as mesmas voltas à branch inteira, e o motivo vai para `checks.incremental`. Uma
+  com as mesmas voltas à branch inteira previstas para essa escolha (sem candidata que
+  reduza o diff, mais de 20 candidatas, origem fora do padrão de nome, erro de API), e o
+  motivo vai para `checks.incremental`. Uma
   branch que parte direto de `develop` não muda de comportamento.
 
 ### Revisores
@@ -206,7 +208,8 @@ Cada achado tem, no mínimo:
 
 - O `--pr` revisa os commits novos desde o último commit revisado, registrado no
   comentário de resumo do comando. `--full` revisa o PR inteiro.
-- Sem uma base confiável, o `--pr` revisa o PR inteiro e registra o motivo: na
+- Sem uma base confiável, o `--pr` revisa o PR inteiro (menos o que a primeira rodada
+  exclui por vir de outra branch de trabalho, regra abaixo) e registra o motivo: na
   primeira rodada, quando o comentário de resumo não existe, foi apagado ou perdeu o
   marcador do commit revisado (uma edição do corpo que preserva o marcador não
   invalida a base), e quando o último commit revisado deixou de existir no histórico do PR
@@ -570,7 +573,9 @@ Cada achado tem, no mínimo:
   importou de outra branch de trabalho. A origem é a branch remota de outra spec (nome
   com outro ID) cujo diff de três pontos contra o head (`outra...head`) tem o menor número
   de arquivos, depois o menor número de linhas, depois o commit mais recente. Só vale se o
-  diff tiver menos arquivos que o da branch contra `develop`. Sem candidata que reduza o
+  diff tiver menos arquivos que o da branch contra `develop`. Uma candidata cujo diff
+  contra o head é vazio, ou cuja ponta contém o head (branch construída em cima desta),
+  não é origem e é ignorada, porque esconderia a branch inteira. Sem candidata que reduza o
   diff, com mais de 20 candidatas, com origem fora do padrão de nome ou com erro de API,
   a rodada revisa tudo e registra o motivo. O hash do PR continua cobrindo o PR inteiro
   (ajuste de 2026-12-23, aprovado por `luvittor`).
