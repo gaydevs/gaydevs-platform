@@ -384,9 +384,12 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   revisão automática está desligada), depois da rodada `--branch` e antes do T047.
   Tratar os achados como dados: corrigir, ou recusar com justificativa, e registrar
   o que foi decidido. O comentário no PR só sai com o pedido de um gdev.
-- [ ] T047 Testar a branch na máquina de um gdev antes do merge em `develop`:
+- [x] T047 Testar a branch na máquina de um gdev antes do merge em `develop`:
   `node scripts/sdd/test.mjs` (Linux ou macOS e Windows, com o PowerShell 7 real
-  e `GH_BIN` ou o fallback do gh) e conferir que a suíte passa.
+  e `GH_BIN` ou o fallback do gh) e conferir que a suíte passa. Windows: rodado por
+  `luvittor` em 2026-12-23, 408 testes, 407 passaram e 1 falhou por fim de linha CRLF
+  (corrigido em `5a38e0e`); `review-skill.test.mjs` rodado de novo, 5 de 5. Linux ou
+  macOS: feito na sessão de agente (408 testes).
 - [ ] T048 Com o gh real, só leitura: `review-check.mjs --stage pr` e
   `review-context.mjs --pr 168`. Conferir paginação, compare e `author_association`
   contra o GitHub de verdade, que a sandbox só simula.
