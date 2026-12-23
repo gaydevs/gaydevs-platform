@@ -632,12 +632,19 @@ Cada achado tem, no mínimo:
   cada vez, pela mesma regra do REQ-049 e do REQ-050 (a rodada incremental não guarda a
   origem), e revisa só os arquivos da comparação desde o commit anterior que ainda diferem
   da ponta atual da origem; o arquivo que o head tem igual ao da ponta da origem veio da
-  origem e sai da lista. Se a origem não é identificada, ou a comparação com ela falha ou
+  origem e sai da lista. A igualdade é por estado do arquivo: existe nos dois com o mesmo
+  conteúdo (o mesmo SHA de blob), ou não existe em nenhum dos dois; arquivo removido só
+  de um lado, renomeado, binário ou sem conteúdo comparável permanece na lista, porque o
+  que não se compara não se exclui. A rodada registra em `checks.incremental` a origem, a
+  ponta usada e a lista dos arquivos excluídos por virem da origem, para o gdev conferir. Se a origem não é identificada, ou a comparação com ela falha ou
   chega a 300 arquivos, vale o comportamento de hoje (a lista da comparação desde o
   commit anterior), com a nota dizendo por quê. Não muda a primeira rodada, o PR sem
   branch de origem nem o `--full`. Risco conhecido: se o head fez merge de uma ponta mais
   antiga da origem e a origem andou depois, os arquivos desse merge ainda diferem da ponta
-  atual e entram na rodada (revisa-se mais, nunca menos). O caso real é o PR #192, criado
+  atual e entram na rodada (revisa-se mais). Em sentido contrário, o arquivo que o PR já
+  alterou e que, no merge, teve o conflito resolvido adotando a versão da origem fica
+  igual à ponta e sai da lista: o que o PR mudou nele antes não é mais revisado nessa
+  rodada, e isso é um risco conhecido, coberto pelo registro dos arquivos excluídos. O caso real é o PR #192, criado
   a partir da branch da 00031: a segunda rodada listava 17 arquivos (3 do PR e 14 trazidos
   pelo merge da origem) e deve listar só os 3.
 
@@ -791,6 +798,11 @@ Cada achado tem, no mínimo:
   (REQ-052).
 - Dado o `--full`, ou a primeira rodada do PR, quando o `--pr` roda, então nada muda
   (REQ-052).
+- Dado um arquivo removido só no head, ou só na origem, ou renomeado pelo merge, ou
+  binário, quando o `--pr` roda de forma incremental, então ele permanece na lista da
+  rodada (REQ-052).
+- Dado o caso de sucesso do REQ-052, quando a rodada é gravada, então `checks.incremental`
+  traz a origem, a ponta usada e os arquivos excluídos (REQ-052).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
