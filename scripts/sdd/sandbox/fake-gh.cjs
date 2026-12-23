@@ -280,6 +280,25 @@ function serve() {
     save();
     return output(found);
   }
+  // Branches of the repository (REQ-049): state.branches is a list of { name, commit: { sha } }.
+  const branchList = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/branches\?(.*)$/);
+  if (branchList) {
+    assert.equal(method, 'GET');
+    const params = new URLSearchParams(branchList[1]);
+    const page = Number(params.get('page') || 1);
+    const perPage = Number(params.get('per_page') || 30);
+    assert.ok(Number.isInteger(page) && page > 0 && Number.isInteger(perPage) && perPage > 0 && perPage <= 100, 'invalid branches paging');
+    state.branchPages = [...(state.branchPages || []), page];
+    save();
+    return output((state.branches || []).slice((page - 1) * perPage, page * perPage));
+  }
+  const commitInfo = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/commits\/([0-9a-f]{40})$/);
+  if (commitInfo) {
+    assert.equal(method, 'GET');
+    const value = (state.commitInfo || {})[commitInfo[1]];
+    assert.ok(value, `Missing fixture commit ${commitInfo[1]}`);
+    return output(value);
+  }
   const compareMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/compare\/([^?]+)(?:\?(.*))?$/);
   if (compareMatch) {
     assert.equal(method, 'GET');

@@ -191,3 +191,19 @@ test('review-scope: branchFiles traz o nome literal com acento e as duas pontas 
   for (const file of [promptFile('general'), 'docs/general.md', 'src/ação.mjs']) assert.ok(files.includes(file), file);
   assert.equal(s.json('review-context', ['--branch']).touchesReviewer, true);
 });
+
+test('review-scope: incrementDiff com a lista de arquivos fica só neles (origem em outra branch de trabalho, REQ-049)', t => {
+  const s = setup(t);
+  s.write('src/own.mjs', 'export const own = 1;\n');
+  s.commit('own', 'src/own.mjs');
+  const base = s.git('rev-parse', 'HEAD').trim();
+  s.write('src/own.mjs', 'export const own = 2;\n');
+  s.write('src/alheio.mjs', 'export const alheio = 9;\n');
+  s.commit('mais', 'src/own.mjs', 'src/alheio.mjs');
+  const all = call(s, `m.incrementDiff(${JSON.stringify(base)})`);
+  assert.match(all, /src\/own\.mjs/);
+  assert.match(all, /src\/alheio\.mjs/);
+  const only = call(s, `m.incrementDiff(${JSON.stringify(base)}, ['src/own.mjs'])`);
+  assert.match(only, /src\/own\.mjs/);
+  assert.doesNotMatch(only, /alheio/);
+});

@@ -275,3 +275,106 @@ test('review-context --branch: risco que subiu desde a última rodada revisa a b
   assert.match(whole.incrementalNote, /o risco subiu de low para high/);
   assert.ok(whole.files.includes('.agents/skills/sdd-review/reviewers/extra.md') && whole.files.includes('src/more.mjs'));
 });
+
+// ---- the first --branch round of a branch built on another work branch (REQ-049) ---------------
+const sha = s => s.git('rev-parse', 'HEAD').trim();
+const remoteBranch = (s, name, commit) => s.git('update-ref', `refs/remotes/origin/${name}`, commit);
+// Two files imported from another branch, then one of the branch's own.
+function stacked(t) {
+  const s = setup(t);
+  s.write('src/imported1.mjs', 'export const one = 1;\n');
+  s.commit('imported 1', 'src/imported1.mjs');
+  s.write('src/imported2.mjs', 'export const two = 2;\n');
+  s.commit('imported 2', 'src/imported2.mjs');
+  const tip = sha(s);
+  s.write('src/own.mjs', 'export const own = 3;\n');
+  s.commit('own', 'src/own.mjs');
+  return { s, tip };
+}
+
+test('review-context --branch: a primeira rodada de uma branch empilhada revisa só o que ela acrescentou à outra', t => {
+  const { s, tip } = stacked(t);
+  remoteBranch(s, 'feat/00031-base', tip);
+  const out = s.json('review-context', ['--branch']);
+  assert.deepEqual(out.files, ['src/own.mjs']);
+  assert.match(out.incrementalNote, new RegExp(`parte de feat/00031-base[\\s\\S]*desde ${tip}`));
+  assert.doesNotMatch(readFileSync(path.join(out.runDir, 'diff.patch'), 'utf8'), /imported/);
+  assert.match(readFileSync(path.join(out.runDir, 'full.patch'), 'utf8'), /imported1/);
+  // The scope is still the whole branch's.
+  assert.equal(out.scope.diffHash, s.report(['--stage', 'pr']).current.branch);
+  // --full reviews everything, and a branch outside the name pattern is not an origin.
+  assert.ok(s.json('review-context', ['--branch', '--full']).files.includes('src/imported1.mjs'));
+  s.git('update-ref', '-d', 'refs/remotes/origin/feat/00031-base');
+  remoteBranch(s, 'solta', tip);
+  const loose = s.json('review-context', ['--branch']);
+  assert.ok(loose.files.includes('src/imported1.mjs'));
+  assert.match(loose.incrementalNote, /primeira rodada da branch: revisão da branch inteira/);
+});
+
+test('review-context --branch: a origem que seguiu adiante conta a partir do ponto em que as branches se separaram', t => {
+  const { s, tip } = stacked(t);
+  const own = sha(s);
+  // The origin moved on after the branch left it: its tip is not an ancestor of HEAD.
+  s.git('switch', '-q', '-c', 'lado', tip);
+  s.write('src/depois.mjs', 'export const depois = 4;\n');
+  s.commit('depois', 'src/depois.mjs');
+  remoteBranch(s, 'feat/00031-base', sha(s));
+  s.git('switch', '-q', branch);
+  assert.equal(sha(s), own);
+  const out = s.json('review-context', ['--branch']);
+  assert.deepEqual(out.files, ['src/own.mjs']);
+  assert.match(out.incrementalNote, new RegExp(`desde ${tip}`));
+});
+
+test('review-context --branch: sem candidata, origem que não reduz o diff, descendente e mais de 20 candidatas revisam a branch inteira', t => {
+  const { s, tip } = stacked(t);
+  const whole = () => s.json('review-context', ['--branch']);
+  assert.match(whole().incrementalNote, /^primeira rodada da branch: revisão da branch inteira$/);
+  // At the very start of the branch: the diff is the same size.
+  remoteBranch(s, 'feat/00031-base', s.git('rev-parse', 'origin/develop').trim());
+  const same = whole();
+  assert.match(same.incrementalNote, /feat\/00031-base\) não reduz o diff[\s\S]*revisão da branch inteira/);
+  assert.ok(same.files.includes('src/imported1.mjs'));
+  // A branch built on top of this one holds the head: it is not an origin.
+  s.git('switch', '-q', '-c', 'filha');
+  s.write('src/filha.mjs', 'export const filha = 5;\n');
+  s.commit('filha', 'src/filha.mjs');
+  const child = sha(s);
+  s.git('switch', '-q', branch);
+  remoteBranch(s, 'feat/00031-base', child);
+  assert.match(whole().incrementalNote, /nenhuma outra branch de trabalho serve de origem/);
+  s.git('update-ref', '-d', 'refs/remotes/origin/feat/00031-base');
+  // More than 20 candidates are not measured, nor cut.
+  for (let index = 0; index < 21; index += 1) remoteBranch(s, `feat/${10000 + index}-x`, tip);
+  const many = whole();
+  assert.match(many.incrementalNote, /21 branches de trabalho[\s\S]*limite de 20[\s\S]*revisão da branch inteira/);
+  assert.ok(many.files.includes('src/imported1.mjs'));
+});
+
+test('review-context --branch: entre várias candidatas escolhe a de menor diff, e o empate vai para o commit mais recente', t => {
+  const { s, tip } = stacked(t);
+  const first = s.git('rev-parse', 'HEAD~2').trim();
+  remoteBranch(s, 'feat/00031-longe', first);
+  remoteBranch(s, 'feat/00150-perto', tip);
+  const near = s.json('review-context', ['--branch']);
+  assert.deepEqual(near.files, ['src/own.mjs']);
+  assert.match(near.incrementalNote, /feat\/00150-perto/);
+  // Same point, so same files and lines: the tip with the most recent commit wins, in either order.
+  const dated = (name, date) => {
+    s.git('switch', '-q', '-c', `lado-${name}`, tip);
+    s.run('git', ['commit', '-q', '--allow-empty', '-m', name], s.repo, { GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date });
+    const commit = sha(s);
+    s.git('switch', '-q', branch);
+    return commit;
+  };
+  s.git('update-ref', '-d', 'refs/remotes/origin/feat/00031-longe');
+  s.git('update-ref', '-d', 'refs/remotes/origin/feat/00150-perto');
+  remoteBranch(s, 'feat/00160-velha', dated('velha', '2020-01-01T00:00:00Z'));
+  remoteBranch(s, 'feat/00170-nova', dated('nova', '2030-01-01T00:00:00Z'));
+  const tied = s.json('review-context', ['--branch']);
+  assert.deepEqual(tied.files, ['src/own.mjs']);
+  assert.match(tied.incrementalNote, /parte de feat\/00170-nova/);
+  s.git('update-ref', '-d', 'refs/remotes/origin/feat/00170-nova');
+  remoteBranch(s, 'feat/00170-nova', dated('nova2', '2010-01-01T00:00:00Z'));
+  assert.match(s.json('review-context', ['--branch']).incrementalNote, /parte de feat\/00160-velha/);
+});

@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from 'node:path';
 import { git, main, root } from './core.mjs';
 import { deriveFindings, diffPath, isBlocking, isUnregistered, loadRecords, reviewersFor, riskReduced } from './review-core.mjs';
-import { checkSummary, loadPullRequest, unifiedDiff } from './review-github.mjs';
+import { checkSummary, loadPullRequest, originBase, unifiedDiff } from './review-github.mjs';
 import { assertCovered, assertDocumentsFit, isDivided, partLimit, partName, splitDiff, withoutHunks } from './review-parts.mjs';
 import { plainRef, remoteRecords, remoteSpec, remoteSpecRisk } from './review-remote.mjs';
 import {
@@ -117,7 +117,8 @@ function reviewerContext(id, manifest, prompt, part) {
 // head, unless there is none or the risk went up since it (then the whole PR is reviewed).
 function lastBranchRound(pr, files) {
   const last = remoteRecords(pr, files).records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
-  if (!last?.scope?.headCommit) return null;
+  // No branch round: the PR may still have been built on another work branch (REQ-049).
+  if (!last?.scope?.headCommit) return originBase(pr, files);
   // The record is data the PR author controls and the value goes into an API path.
   if (!plainRef(last.scope.headCommit)) return { reason: 'a última revisão da branch registra um commit inválido' };
   const current = remoteSpecRisk(pr, files);
@@ -174,10 +175,12 @@ main(() => {
       const increment = options.full ? { reason: 'revisão da branch inteira pedida com --full' } : branchIncrement(records, risk);
       if (increment.base) {
         wholeBranch = branchDiff();
-        diff = incrementDiff(increment.base);
+        diff = incrementDiff(increment.base, increment.origin ? branchFiles() : null);
         if (!diff) throw new Error(`Nada mudou na branch desde a última revisão de branch (${increment.base.slice(0, 12)}), além de registros de revisão. Para revisar a branch inteira de novo, use --branch --full.`);
         files = changedFiles(diff);
-        branchNote = `revisão incremental: só o que mudou desde ${increment.base} (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json.`;
+        branchNote = increment.origin
+          ? `revisão incremental: a branch parte de ${increment.origin} e só o que ela acrescentou a essa branch é revisado, desde ${increment.base}, em diff.patch; a branch inteira contra develop está em full.patch, para consulta.`
+          : `revisão incremental: só o que mudou desde ${increment.base} (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json.`;
       } else {
         diff = branchDiff();
         files = branchFiles();

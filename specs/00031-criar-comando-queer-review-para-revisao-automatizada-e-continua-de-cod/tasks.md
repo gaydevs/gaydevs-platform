@@ -450,6 +450,51 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   `review-pr.test.mjs`; a sandbox ganhou `graphqlUnavailable` e as rotas. Origem: pedido
   de `luvittor` em sessão de trabalho com agente, em 2026-12-22 ("Trocar para REST"), para
   poder rodar a `--pr` na sessão de nuvem; não muda os requisitos da spec.
+- [x] T063 `scripts/sdd/review-origin.mjs` (REQ-049): `chooseOrigin` pura, com o limite de
+  20 candidatas, o padrão de nome `tipo/NNNNN-...` de outra spec, o descarte de candidata
+  com diff vazio ou cuja ponta contém o head, a ordem por arquivos, linhas e commit mais
+  recente, e a exigência de menos arquivos que a branch contra `develop`. Teste
+  `review-origin.test.mjs` com uma mutação por regra.
+- [x] T064 `--pr`: o adaptador de API em `review-github.mjs` (lista de branches paginada,
+  `compare` por candidata, data da ponta só no empate) liga `chooseOrigin` ao `branchBase`
+  de `review-context.mjs`, sem a volta por merge para a base vinda da origem; o `fake-gh.cjs`
+  lista branches e devolve `status`, `ahead_by`, `files` e `merge_base_commit`. Testes em
+  `review-remote.test.mjs`: empilhado (uma e duas camadas), direto de `develop`, sem
+  candidata, mais de 20, candidata descendente, compare truncado, erro de API, `--full`,
+  a lista de branches em mais de uma página (`per_page=100&page=N`) e a base da origem
+  sem a volta por merge (um head com commit de merge da branch de origem continua
+  revisando só `origem...head`, e uma base vinda de rodada com merge continua voltando ao
+  PR inteiro).
+- [x] T065 `--branch`: o adaptador com git real em `review-scope.mjs` (`branch --remotes`,
+  `diff --numstat candidata...HEAD`, `merge-base`) liga `chooseOrigin` ao `branchIncrement`
+  na primeira rodada, com o motivo ou a base em `checks.incremental`. Testes com git real em
+  `review-context.test.mjs`, com as mesmas variações. A sandbox só libera certos comandos do
+  git; `branch --remotes` serve no lugar de `for-each-ref`, sem mexer na guarda. Mutações
+  que o teste derruba: sem candidata, limite de 20, "não reduz o diff", base errada. Duas
+  são equivalentes e ficam sem teste: o `contains` no git (a descendente já tem diff vazio
+  e cai em `files > 0`) e o nome da própria branch fora do padrão (a ferramenta já recusa
+  a branch fora do padrão SDD antes).
+  Rodada 063-branch-r8: o `--branch` com origem agora limita o diff incremental aos arquivos
+  da própria branch (`incrementDiff(base, only)`), para que um merge de develop depois da
+  separação não traga arquivos de develop; testado em `review-scope.test.mjs`. A chamada em
+  `review-context.mjs` não tem teste de ponta a ponta, porque a sandbox não libera `git merge`
+  e sem merge o diff da origem já cai dentro dos arquivos da branch (mutação equivalente).
+  O desempate por data agora é exercitado com datas de commit controladas.
+  Rodada 065-pr-r2: o `--pr` com origem tem teste do filtro de arquivos (arquivos de develop
+  trazidos por merge ficam de fora) e da base inválida; a data do desempate é lida uma vez por
+  candidata. O achado de segurança médio (a origem escolhida por nome de branch pode esconder
+  código do PR) segue aberto: só um gdev recusa ou aceita o risco, ver a decisão da spec
+  ("Limite do REQ-049").
+- [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem
+  da spec e o resultado do #192 como caso real: conferir, com o gh real, que a primeira
+  rodada do `--pr 192` revisa só o que ele acrescentou à branch da #31.
+  Feito em 2026-12-23: contrato, `SKILL.md` e nota da spec. Falta só a conferência real com
+  o gh (a sessão do agente não tem o GraphQL e não pode confirmar o resultado ao vivo).
+- [ ] T067 Fase 7 do plan (REQ-049): fechar com a suíte completa da sandbox
+  (`node scripts/sdd/test.mjs`, em dois grupos paralelos) e conferir que T063 a T066 estão
+  marcadas, com o número de testes e de falhas registrado aqui.
+  Suíte lida em 2026-12-23 após T065: 303 + 125 = 428 testes, 0 falhas. Fica aberta até a
+  conferência real da T066 e a suíte final.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
   registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada

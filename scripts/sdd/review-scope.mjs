@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config, currentSddBranch, git, localSpecDirectory, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
+import { branchSpec, chooseOrigin, originCandidates } from './review-origin.mjs';
 import { activeBypass, branchDiffHash, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
 
 export const baseRef = () => `origin/${config.baseBranch}`;
@@ -167,16 +168,46 @@ export function branchScope() {
 export function branchIncrement(records, risk) {
   const last = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1);
   const previous = last?.scope?.headCommit;
-  if (!previous) return { reason: 'primeira rodada da branch: revisão da branch inteira' };
+  if (!previous) return firstRoundIncrement();
   // An escalation asks for reviewers the earlier rounds did not have: they read everything.
   if (riskReduced(risk, last.risk)) return { reason: `o risco subiu de ${last.risk} para ${risk} desde a última revisão da branch: revisão da branch inteira com os revisores do novo nível` };
   if (!/^[0-9a-f]{40}$/.test(previous) || !isAncestor(previous)) return { reason: `o commit da última revisão da branch (${String(previous).slice(0, 12)}) não está no histórico (rebase?): revisão da branch inteira` };
   if (git('log', '--merges', '--format=%H', `${previous}..HEAD`)) return { reason: 'há merge na branch desde a última revisão da branch: revisão da branch inteira' };
   return { base: previous };
 }
+// The first round has no earlier round to start from, but the branch may have been built on
+// another work branch (REQ-049): then only what it added to that branch is reviewed, from the
+// point where they diverged. Nothing to choose from keeps the whole branch, with no extra note.
+const whole = 'primeira rodada da branch: revisão da branch inteira';
+function firstRoundIncrement() {
+  try {
+    const own = git('rev-parse', '--abbrev-ref', 'HEAD');
+    const spec = branchSpec(own);
+    if (!spec) return { reason: whole };
+    const remote = git('branch', '--remotes', '--format=%(refname)').split('\n').filter(Boolean).map(ref => ref.replace(/^refs\/remotes\/origin\//, ''));
+    const picked = originCandidates(remote, spec, own);
+    if (picked.reason) return { reason: `primeira rodada da branch: ${picked.reason}: revisão da branch inteira` };
+    if (!picked.names.length) return { reason: whole };
+    const head = git('rev-parse', 'HEAD');
+    const measure = range => git('diff', '--numstat', '--no-ext-diff', range, '--', '.', reviewsPathspec).split('\n').filter(Boolean)
+      .map(line => line.split('\t')).map(([added, removed]) => (Number(added) || 0) + (Number(removed) || 0));
+    const candidates = picked.names.map(name => {
+      const changed = measure(`origin/${name}...HEAD`);
+      const mergeBase = git('merge-base', `origin/${name}`, 'HEAD');
+      return { name, files: changed.length, lines: changed.reduce((sum, lines) => sum + lines, 0), contains: mergeBase === head, mergeBase };
+    });
+    const chosen = chooseOrigin({ candidates, ownFiles: measure(`${baseRef()}...HEAD`).length, date: candidate => git('log', '-1', '--format=%cI', `origin/${candidate.name}`) });
+    if (chosen.reason) return { reason: `primeira rodada da branch: ${chosen.reason}: revisão da branch inteira` };
+    return { base: chosen.origin.mergeBase, origin: chosen.origin.name };
+  } catch (error) {
+    return { reason: `primeira rodada da branch: não deu para achar a branch de origem (${error.message}): revisão da branch inteira` };
+  }
+}
 // What changed on the branch since that commit, with the same paths as the branch diff.
-export function incrementDiff(base) {
-  return git(...diffArgs, base, 'HEAD', '--', '.', reviewsPathspec);
+// `only` limits it to the branch's own files: when the base is the point where the branch left
+// another work branch, a merge of develop since then would otherwise bring develop's files in.
+export function incrementDiff(base, only = null) {
+  return git(...diffArgs, base, 'HEAD', '--', ...(only ? only.map(file => `:(literal)${file}`) : ['.']), reviewsPathspec);
 }
 
 function isAncestor(commit) {

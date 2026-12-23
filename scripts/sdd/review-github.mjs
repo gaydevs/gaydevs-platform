@@ -7,6 +7,7 @@
 // "last reviewed commit" by pasting a marker.
 import { api, compareCommits, config, graphql, listPullRequestFiles, readPullRequest } from './core.mjs';
 import { documentHash, fingerprint, textHash, validateProposal } from './review-core.mjs';
+import { branchSpec, chooseOrigin, originCandidates } from './review-origin.mjs';
 
 const repository = config.repository;
 const [owner, name] = repository.split('/');
@@ -77,6 +78,59 @@ export function parseMarkers(body = '') {
 }
 
 // ---- reads -----------------------------------------------------------------------
+// Every branch of the repository with its tip, page by page.
+export function listBranches() {
+  const branches = [];
+  for (let page = 1; ; page += 1) {
+    const list = api(`repos/${repository}/branches?per_page=100&page=${page}`);
+    branches.push(...list.map(branch => ({ name: branch.name, sha: branch.commit?.sha ?? null })));
+    if (list.length < 100) return branches;
+  }
+}
+// `candidate...head` as a candidate for the origin of a PR: how many files and lines the
+// head adds to it, whether it already holds the head, and where they diverge. The compare
+// API lists at most 300 files, so more than that may be a truncated list.
+export function measureCandidate(name, headSha) {
+  const files = [];
+  let first;
+  for (let page = 1; page <= 3; page += 1) {
+    const comparison = api(`repos/${repository}/compare/${name}...${headSha}?per_page=100&page=${page}`);
+    first ||= comparison;
+    files.push(...(comparison.files ?? []));
+    if ((comparison.files ?? []).length < 100) break;
+  }
+  if (files.length >= 300) throw new Error(`a comparação com ${name} pode estar truncada`);
+  return {
+    name, files: files.length, lines: files.reduce((sum, file) => sum + (file.additions ?? 0) + (file.deletions ?? 0), 0),
+    contains: ['behind', 'identical'].includes(first.status), mergeBase: first.merge_base_commit?.sha ?? null,
+  };
+}
+const tipDate = sha => api(`repos/${repository}/commits/${sha}`).commit?.committer?.date ?? null;
+
+// Where the first round of a PR starts when no branch round was recorded: the point where it
+// left the other work branch it was built on (REQ-049), so that what it imported from there
+// is not reviewed. Null when there is nothing to choose from; a reason when something was
+// considered and the whole PR comes back.
+export function originBase(pr, files, { branches = listBranches, measure = measureCandidate, date = tipDate } = {}) {
+  const spec = branchSpec(pr.head.ref);
+  if (!spec) return null;
+  try {
+    const all = branches();
+    const picked = originCandidates(all.map(branch => branch.name), spec, pr.head.ref);
+    if (picked.reason) return { reason: picked.reason };
+    if (!picked.names.length) return null;
+    const tips = new Map(all.map(branch => [branch.name, branch.sha]));
+    const candidates = picked.names.map(name => measure(name, pr.head.sha));
+    const chosen = chooseOrigin({ candidates, ownFiles: files.length, date: candidate => (tips.get(candidate.name) ? date(tips.get(candidate.name)) : null) });
+    if (chosen.reason) return { reason: chosen.reason };
+    if (!plainRefSha(chosen.origin.mergeBase)) return { reason: `a base de ${chosen.origin.name} não é um commit válido` };
+    return { from: chosen.origin.mergeBase, origin: chosen.origin.name };
+  } catch (error) {
+    return { reason: `não deu para achar a branch de origem (${error.message})` };
+  }
+}
+const plainRefSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
+
 export const readPr = number => readPullRequest(number);
 export const prFiles = number => listPullRequestFiles(number);
 export const issueComments = number => api(`repos/${repository}/issues/${number}/comments?per_page=100`, { paginate: true });
@@ -293,12 +347,16 @@ export function loadPullRequest(number, { full = false, branchBase = () => null 
   // The first round of the PR continues the chain of the branch rounds: it reviews what
   // changed since the last one. The patch hash still covers the whole PR.
   let fromBranch = false;
+  let origin = null;
   if (!full && !marked.summary) {
     const base = branchBase(pr, files);
     if (base?.from) {
       incrementalFrom = base.from;
       fromBranch = true;
-      note = `Primeira rodada do PR, na sequência da última revisão da branch: só o que mudou desde ${base.from}. O hash do PR continua cobrindo o PR inteiro.`;
+      origin = base.origin ?? null;
+      note = origin
+        ? `Primeira rodada do PR, sem revisão de branch registrada: o PR parte da branch ${origin} e só o que ele acrescentou a ela é revisado, desde ${base.from}. O hash do PR continua cobrindo o PR inteiro.`
+        : `Primeira rodada do PR, na sequência da última revisão da branch: só o que mudou desde ${base.from}. O hash do PR continua cobrindo o PR inteiro.`;
     } else {
       note = base?.reason ? `${base.reason}: o PR inteiro será revisado.` : 'Sem comentário de resumo do /sdd-review do autor (primeira rodada, resumo apagado ou sem marcador): o PR inteiro será revisado.';
     }
@@ -311,7 +369,7 @@ export function loadPullRequest(number, { full = false, branchBase = () => null 
       const comparison = compareCommits(incrementalFrom, headSha);
       if (comparison.status !== 'ahead') throw new Error(`o commit ${incrementalFrom} não está mais atrás do head (${comparison.status})`);
       // Develop merged into the branch since the last branch round: the whole PR comes back.
-      if (fromBranch && (comparison.commits ?? []).some(commit => (commit.parents ?? []).length > 1)) throw new Error('há merge desde a última revisão da branch');
+      if (fromBranch && !origin && (comparison.commits ?? []).some(commit => (commit.parents ?? []).length > 1)) throw new Error('há merge desde a última revisão da branch');
       // A merge of develop into the PR branch also lists develop's files here; keep only the PR's own.
       const own = new Set(files.map(file => file.filename));
       reviewed = (comparison.files ?? []).filter(file => own.has(file.filename));

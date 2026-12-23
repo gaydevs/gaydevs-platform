@@ -120,6 +120,50 @@ Cada fase termina com a sandbox verde e pode ser revisada isoladamente.
    - pré-checagem dos tipos de PR;
    - com autorização de admin, `Validate SDD PR contract` passa a ser
      obrigatório em `develop`, relido via gh.
+7. **Trabalho importado (REQ-049):** `review-origin.mjs` e seus testes, os dois adaptadores
+   (API e git), o gh simulado, o contrato, a `SKILL.md` e a task correspondente. Termina
+   com a sandbox verde.
+
+### Ajuste de 2026-12-23: trabalho importado de outra branch (REQ-049)
+
+Aprovado por `luvittor` em 2026-12-23. O motivo é o PR #192, empilhado sobre esta
+branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acrescentou.
+
+- **Escolha da origem, uma função pura** em `scripts/sdd/review-origin.mjs`
+  (`chooseOrigin`), que recebe as candidatas já medidas e o número de arquivos da branch
+  contra `develop`. Ela aplica a regra da spec: ignora candidata com diff vazio ou cuja
+  ponta contém o head, ordena por arquivos, depois linhas, depois commit mais recente, e só
+  devolve a origem se o diff tiver menos arquivos que o da branch contra `develop`. As
+  constantes (limite de 20 candidatas, padrão de nome `tipo/NNNNN-...` com ID diferente do
+  da própria spec) ficam no mesmo módulo.
+- **Dois adaptadores medem as candidatas**, um por modo:
+  - `--pr` (API, `review-github.mjs`): lista as branches com `GET .../branches`, página a
+    página (`per_page=100&page=N`), filtra pelo nome e, para cada candidata, lê
+    `compare/candidata...head` (arquivos, linhas, `status`, `merge_base_commit`). Mais de 20
+    candidatas não se cortam nem se ordenam: o `--pr` revisa o PR inteiro, com o motivo.
+    Um compare com os arquivos truncados, ou qualquer erro de API, também vira "PR inteiro".
+    O desempate pelo commit mais recente só se paga quando há empate em arquivos e linhas:
+    aí lê `GET .../commits/{sha da ponta}` das empatadas e compara a data do commit.
+  - `--branch` (git local, `review-scope.mjs`): lê `origin/*` com `git for-each-ref`, mede
+    cada candidata com `git diff --numstat candidata...HEAD` e descarta as que contêm o
+    head (`merge-base --is-ancestor`). O limite é o mesmo: mais de 20 candidatas, a branch
+    inteira, com o motivo. A data do commit vem de `git log -1 --format=%cI`.
+- **A base incremental é o merge-base** da origem com o head. Ela entra pelo mesmo ponto que
+  já existe: o `branchBase` do `--pr` (hoje a última rodada de `--branch`) e o
+  `branchIncrement` do `--branch` (hoje a rodada anterior). A origem só é tentada quando
+  não há base melhor: sem rodada de `--branch` registrada e sem resumo no `--pr`, ou na
+  primeira rodada do `--branch`. Os escopos e o hash continuam cobrindo o PR e a branch
+  inteiros, e o motivo, ou a base escolhida, vai para `incrementalNote` e `checks.incremental`.
+- **A volta por merge não vale para a origem:** importar a outra branch por merge é o caso
+  esperado, então o teste "há merge desde a última revisão" só se aplica à base vinda de
+  rodada, não à vinda da origem.
+- **Sandbox e testes:** o `fake-gh.cjs` passa a listar branches (paginado) e a devolver
+  `status`, `ahead_by`, `files` e `merge_base_commit` no compare. Os testes cobrem: empilhado
+  (uma e duas camadas), `develop` direto, sem candidata, limite de 20, candidata
+  descendente, compare truncado, erro de API, `--full` e a mesma regra no `--branch` com git
+  real. Cada comportamento novo é conferido com uma mutação que o teste precisa derrubar.
+- **Documentos:** contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, `tasks.md`
+  e a nota de origem na spec já escrita.
 
 ## Impactos e dependências
 
@@ -144,7 +188,10 @@ Cada fase termina com a sandbox verde e pode ser revisada isoladamente.
 ## Validação
 
 - Automática: `node scripts/sdd/test.mjs`, com os cenários de
-  [quickstart.md](quickstart.md). Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037.
+  [quickstart.md](quickstart.md). Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037 e
+  REQ-049 (a escolha da origem em `review-origin.mjs`, e a primeira rodada do `--pr` e do
+  `--branch` com o gh simulado e o git real). O ajuste do REQ-015 (primeira rodada do
+  `--pr` que continua da rodada de `--branch`, T061) já tem seus testes.
 - Manual (dogfood): Claude Code e Codex nesta Issue. Cobre REQ-001 a 004,
   REQ-019 e REQ-025 (instruções em comentário tratadas como dado).
 - Revisão documental: constitution, AGENTS.md, UPSTREAM e docs. Cobre REQ-027,
@@ -169,5 +216,7 @@ Cada fase termina com a sandbox verde e pode ser revisada isoladamente.
 - **Blockers:** nenhum.
 
 ## Aprovação humana
+
+Ajuste de 2026-12-23 (REQ-049, seção acima): aprovado por `luvittor` em sessão de trabalho com agente ("Aprovo o plan"), em 2026-12-23.
 
 Aprovado por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562
