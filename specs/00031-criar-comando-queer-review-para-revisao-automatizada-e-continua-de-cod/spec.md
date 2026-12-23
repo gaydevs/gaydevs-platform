@@ -856,6 +856,5 @@ Aprovada por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platfo
 
 Ajuste de 2026-12-23 (REQ-049 e a extensão do REQ-015 ao `--branch`): aprovado por
 `luvittor` em sessão de trabalho com agente, nas frases "Aprovo, inclui o branch" (spec) e
-"Aprovo o plan" (plan). Referência verificável: ainda não há comentário na Issue #31
-registrando esta aprovação; pendente de um gdev registrá-la. Até lá, a única fonte é a
-sessão, e este texto não a substitui.
+"Aprovo o plan" (plan). Referência verificável, registrada a pedido de `luvittor` em
+2026-12-23: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8003890123
