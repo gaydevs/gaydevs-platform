@@ -67,7 +67,7 @@ documentos e código, segue o padrão de mercado (o plugin SDD mais próximo usa
   branch de trabalho: a branch de origem é escolhida pela mesma regra do `--pr` (menor
   diff de três pontos, `outra...HEAD`, entre as outras branches remotas de trabalho),
   com as mesmas voltas à branch inteira previstas para essa escolha (sem candidata que
-  reduza o diff, mais de 20 candidatas, origem fora do padrão de nome, erro de API), e o
+  reduza o diff, mais candidatas que o limite (REQ-050), origem fora do padrão de nome, erro de API), e o
   motivo vai para `checks.incremental`. Uma
   branch que parte direto de `develop` não muda de comportamento.
 
@@ -228,7 +228,7 @@ Cada achado tem, no mínimo:
   diff, registrando a base na nota. O menor diff é o de menos arquivos alterados; o
   empate vai para o de menos linhas (adições mais remoções) e, persistindo, para a
   branch com o commit mais recente. Só vale se esse diff tiver menos arquivos que o do
-  PR contra `develop`. Sem candidata que reduza o diff, com mais de 20 candidatas, com
+  PR contra `develop`. Sem candidata que reduza o diff, com mais candidatas que o limite (REQ-050), com
   origem fora do padrão de nome ou com erro ao listar ou comparar, revisa o PR inteiro
   e registra o motivo. Um PR que parte
   direto de `develop` não muda de comportamento, e `--full` revisa o PR inteiro. O hash
@@ -410,7 +410,7 @@ Cada achado tem, no mínimo:
   importou de outra branch de trabalho: parte do diff de três pontos contra a branch de
   origem, escolhida pelo menor diff (menos arquivos, depois menos linhas) entre as
   branches de outras specs, e volta ao PR inteiro, com o motivo, sem candidata que reduza
-  o diff, com mais de 20 candidatas ou com erro de API (ajuste de 2026-12-23, aprovado por `luvittor`).
+  o diff, com mais candidatas que o limite (REQ-050) ou com erro de API (ajuste de 2026-12-23, aprovado por `luvittor`).
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
   oculto de impressão digital e manter um único comentário de resumo por PR e por
@@ -576,9 +576,21 @@ Cada achado tem, no mínimo:
   diff tiver menos arquivos que o da branch contra `develop`. Uma candidata cujo diff
   contra o head é vazio, ou cuja ponta contém o head (branch construída em cima desta),
   não é origem e é ignorada, porque esconderia a branch inteira. Sem candidata que reduza o
-  diff, com mais de 20 candidatas, com origem fora do padrão de nome ou com erro de API,
+  diff, com mais candidatas que o limite (REQ-050), com origem fora do padrão de nome ou com erro de API,
   a rodada revisa tudo e registra o motivo. O hash do PR continua cobrindo o PR inteiro
   (ajuste de 2026-12-23, aprovado por `luvittor`).
+- REQ-050: A detecção da origem (REQ-049) não deve desistir por haver muitas branches de
+  trabalho já integradas. Uma branch remota de outra spec cuja ponta já está em `develop`
+  (a comparação `develop...branch` dá `behind` ou `identical`) não é candidata e não conta
+  para o limite; a nota registra quantas foram ignoradas. O limite das candidatas
+  restantes é 40 por padrão e pode ser mudado com `--max-candidates N` no `review-context`
+  (`--branch` e `--pr`), com N inteiro de 1 a 200; outro valor, ou a opção fora desses dois
+  modos, é recusado. Acima do limite a rodada revisa tudo e o motivo traz o número de
+  candidatas e o limite, com a sugestão de `--max-candidates`; a lista nunca é cortada ou
+  ordenada para caber. Mais de 200 branches de outras specs a verificar, ou erro ao
+  verificar se uma delas está em `develop`, também revisa tudo com o motivo. A escolha da
+  origem entre as candidatas restantes, e o PR ou a branch que parte direto de `develop`,
+  não mudam (proposto em 2026-12-23, aguardando aprovação de um gdev).
 
 ## Critérios de aceite
 
@@ -673,14 +685,24 @@ Cada achado tem, no mínimo:
   então revisa só o que o PR acrescentou a ela (`outra...head`), registra a base na nota
   e o hash do PR continua cobrindo o PR inteiro (REQ-015).
 - Dado o mesmo `--pr`, mas sem outra branch de trabalho que reduza o diff, com
-  mais de 20 candidatas ou com erro ao listar ou comparar, quando o comando roda, então
+  mais candidatas que o limite (REQ-050) ou com erro ao listar ou comparar, quando o comando roda, então
   revisa o PR inteiro e registra o motivo. Um PR que parte direto de `develop` mantém o
   comportamento de antes (REQ-015).
 - Dado um `--branch` na primeira rodada, de uma branch criada a partir de outra branch
   de trabalho, quando o comando roda, então revisa só o que a branch acrescentou a ela
   (`outra...HEAD`) e registra a base em `checks.incremental`. Sem candidata que reduza o
-  diff, com mais de 20 candidatas ou com erro de API, revisa a branch inteira e registra o
+  diff, com mais candidatas que o limite (REQ-050) ou com erro de API, revisa a branch inteira e registra o
   motivo (REQ-049).
+- Dado um repositório com 56 branches de trabalho de outras specs, das quais 53 já estão em
+  `develop`, quando o `--pr` ou o `--branch` roda na primeira rodada de uma branch criada
+  a partir de uma das 3 restantes, então a origem é detectada sem desistir pelo limite e a
+  nota diz que 53 branches integradas foram ignoradas (REQ-050).
+- Dado mais candidatas não integradas que o limite, quando a primeira rodada roda, então
+  revisa tudo e o motivo traz o número de candidatas, o limite e a sugestão de
+  `--max-candidates`; com `--max-candidates 60` e 50 candidatas, a origem é detectada
+  (REQ-050).
+- Dado `--max-candidates` com valor que não é inteiro de 1 a 200, ou fora de `--branch` e
+  `--pr`, quando o comando roda, então é recusado com a mensagem de uso (REQ-050).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
@@ -858,3 +880,9 @@ Ajuste de 2026-12-23 (REQ-049 e a extensão do REQ-015 ao `--branch`): aprovado 
 `luvittor` em sessão de trabalho com agente, nas frases "Aprovo, inclui o branch" (spec) e
 "Aprovo o plan" (plan). Referência verificável, registrada a pedido de `luvittor` em
 2026-12-23: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8003890123
+
+
+Ajuste de 2026-12-23 (REQ-050, limite e branches integradas na detecção da origem):
+proposto por `luvittor` numa sessão de trabalho com agente, que pediu ignorar as branches
+já integradas em `develop`, subir o limite para 40 e permitir limites maiores. Ainda sem
+aprovação: a spec aguarda a aprovação de um gdev antes do plan.
