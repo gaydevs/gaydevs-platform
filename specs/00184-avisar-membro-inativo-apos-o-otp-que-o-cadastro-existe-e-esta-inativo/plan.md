@@ -8,7 +8,7 @@ Fast-track risk: Low
 Aplicar a menor alteração necessária para atender a Issue, preservando os contratos existentes.
 
 - Backend: `ApplicationAuthController::verify` responde `{status: 'inactive_member', whatsapp_url}` quando o `User` confirmado não está ativo; ativo segue `{status: 'member', next: 'login'}`. Antes do código, nada muda.
-- Frontend: `ApplicationPage` guarda o contato e mostra a tela "você já tem cadastro" com o `WhatsAppButton` existente.
+- Frontend: `ApplicationPage` guarda o contato e mostra a tela "seu cadastro está inativo" com o `WhatsAppButton` existente.
 
 ## Validação
 
