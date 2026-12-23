@@ -34,8 +34,10 @@ export function chooseOrigin({ candidates, ownFiles, date = candidate => candida
   if (!usable.length) return { reason: 'nenhuma outra branch de trabalho serve de origem' };
   usable.sort((a, b) => a.files - b.files || a.lines - b.lines);
   const tied = usable.filter(candidate => candidate.files === usable[0].files && candidate.lines === usable[0].lines);
+  // The date is read once per tied candidate, not inside the comparator (each read is an API or git call).
   const best = tied.length === 1 ? tied[0]
-    : [...tied].sort((a, b) => String(date(b) ?? '').localeCompare(String(date(a) ?? '')) || a.name.localeCompare(b.name))[0];
+    : tied.map(candidate => ({ candidate, when: String(date(candidate) ?? '') }))
+      .sort((a, b) => b.when.localeCompare(a.when) || a.candidate.name.localeCompare(b.candidate.name))[0].candidate;
   if (!(best.files < ownFiles)) return { reason: `a branch de trabalho mais próxima (${best.name}) não reduz o diff: ${best.files} arquivos contra ${ownFiles}` };
   return { origin: best };
 }

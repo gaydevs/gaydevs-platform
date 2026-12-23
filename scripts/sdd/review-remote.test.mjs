@@ -858,3 +858,26 @@ test('review-context --pr: o merge desde a origem não faz voltar ao PR inteiro,
   assert.equal(chained.json('review-context', ['--pr', '101']).scope.incrementalFrom, 'branch-head');
   assert.ok(!chained.calls().some(call => call.endpoint.includes('/branches')));
 });
+
+test('review-context --pr: com origem, os arquivos de develop que vieram de um merge na comparação ficam de fora', t => {
+  const develop = { filename: 'src/so-develop.mjs', status: 'added', additions: 1, deletions: 0, patch: '@@ -0,0 +1 @@\n+export const d = 1;' };
+  const s = built(t, {
+    branches: [work('feat/00031-base')],
+    compares: {
+      ...onto('feat/00031-base', [0, 1], 'a'),
+      [`${sha('a')}...head-101`]: { ...diffOf([0, 1]), files: [...diffOf([0, 1]).files, develop] },
+    },
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, sha('a'));
+  assert.deepEqual(out.files, ['src/f0.mjs', 'src/f1.mjs']);
+});
+
+test('review-context --pr: base de origem que não é um commit válido volta ao PR inteiro', t => {
+  for (const bad of ['abc', '../../orgs/x', 'A'.repeat(40), '']) {
+    const s = built(t, { branches: [work('feat/00031-base')], compares: { 'feat/00031-base...head-101': diffOf([0, 1], { merge_base_commit: { sha: bad } }) } });
+    const out = s.json('review-context', ['--pr', '101']);
+    assert.equal(out.scope.incrementalFrom, null, bad);
+    assert.match(out.incrementalNote, /não é um commit válido[\s\S]*PR inteiro/);
+  }
+});

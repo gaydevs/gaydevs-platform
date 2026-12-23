@@ -480,6 +480,11 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   `review-context.mjs` não tem teste de ponta a ponta, porque a sandbox não libera `git merge`
   e sem merge o diff da origem já cai dentro dos arquivos da branch (mutação equivalente).
   O desempate por data agora é exercitado com datas de commit controladas.
+  Rodada 065-pr-r2: o `--pr` com origem tem teste do filtro de arquivos (arquivos de develop
+  trazidos por merge ficam de fora) e da base inválida; a data do desempate é lida uma vez por
+  candidata. O achado de segurança médio (a origem escolhida por nome de branch pode esconder
+  código do PR) segue aberto: só um gdev recusa ou aceita o risco, ver a decisão da spec
+  ("Limite do REQ-049").
 - [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem
   da spec e o resultado do #192 como caso real: conferir, com o gh real, que a primeira
   rodada do `--pr 192` revisa só o que ele acrescentou à branch da #31.

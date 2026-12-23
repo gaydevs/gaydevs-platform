@@ -38,6 +38,10 @@ test('review-origin: o empate em arquivos e linhas vai para o commit mais recent
   const tied = chooseOrigin({ ownFiles: 50, date, candidates: [candidate('feat/00031-a', 4, 40, { date: '2026-12-01T10:00:00Z' }), candidate('feat/00150-b', 4, 40, { date: '2026-12-20T10:00:00Z' }), candidate('feat/00120-c', 6, 10, { date: '2026-12-22T10:00:00Z' })] });
   assert.equal(tied.origin.name, 'feat/00150-b');
   assert.deepEqual(read.sort(), ['feat/00031-a', 'feat/00150-b']);
+  // Three tied: each date is read once, however many comparisons the sort makes.
+  read.length = 0;
+  chooseOrigin({ ownFiles: 50, date, candidates: ['a', 'b', 'c', 'd'].map((letter, index) => candidate(`feat/0010${index}-${letter}`, 4, 40, { date: `2026-12-0${index + 1}T00:00:00Z` })) });
+  assert.deepEqual([...read].sort(), ['feat/00100-a', 'feat/00101-b', 'feat/00102-c', 'feat/00103-d']);
   read.length = 0;
   chooseOrigin({ ownFiles: 50, date, candidates: [candidate('feat/00031-a', 4, 40), candidate('feat/00150-b', 5, 40)] });
   assert.deepEqual(read, []);
