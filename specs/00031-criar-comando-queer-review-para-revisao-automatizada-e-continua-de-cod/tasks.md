@@ -602,12 +602,17 @@ Os testes vêm antes da implementação, e cada task termina com a suíte da san
 - [x] T079 Contrato (`sdd-review-cli.md`: o resumo novo por rodada e a leitura do mais
   recente), `SKILL.md` e `quickstart.md`, com os cenários do REQ-051. Termina com a suíte
   verde (`review-skill.test.mjs` incluso).
-- [ ] T080 Conferência com o gh real, só leitura. No #192 (alvo do plan): que
+- [x] T080 Conferência com o gh real, só leitura. No #192 (alvo do plan): que
   `review-context.mjs --pr 192` lê o resumo existente como o anterior. O #192 e o #168 só
   têm um resumo (editado), então essa conferência só prova a leitura de um resumo editado
   como anterior; a regra do mais recente fica provada pelos testes com o gh simulado.
   Publicar um segundo resumo em PR real só se o usuário pedir.
-- [ ] T081 Fechamento (fase 13): suíte completa, número de testes e falhas registrado aqui.
+- [x] T081 Fechamento (fase 13): suíte completa, número de testes e falhas registrado aqui.
 - [ ] T082 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev,
   as aprovações de spec e plan do REQ-051 (hoje a única fonte é a sessão de trabalho com
   agente) e pôr a referência na spec e no plan. O agente só posta se o gdev pedir.
+
+T080 (2026-12-23, gh real, só leitura): `review-context.mjs --pr 168` e `--pr 192` leem o único
+resumo existente de cada PR como base (incrementalFrom `70ae724` e `5976d78`); a regra do mais
+recente está provada pelos testes com o gh simulado. T081: suíte completa com 320 + 125 = 445
+testes passando e 0 falhas (4 novos do REQ-051); oito mutações derrubaram o teste que as cobre.
