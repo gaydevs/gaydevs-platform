@@ -138,19 +138,19 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
   contra `develop`. Ela aplica a regra da spec: ignora candidata com diff vazio ou cuja
   ponta contém o head, ordena por arquivos, depois linhas, depois commit mais recente, e só
   devolve a origem se o diff tiver menos arquivos que o da branch contra `develop`. As
-  constantes (limite de 20 candidatas, padrão de nome `tipo/NNNNN-...` com ID diferente do
+  constantes (limite de candidatas, hoje trocado pelo do REQ-050; padrão de nome `tipo/NNNNN-...` com ID diferente do
   da própria spec) ficam no mesmo módulo.
 - **Dois adaptadores medem as candidatas**, um por modo:
   - `--pr` (API, `review-github.mjs`): lista as branches com `GET .../branches`, página a
     página (`per_page=100&page=N`), filtra pelo nome e, para cada candidata, lê
-    `compare/candidata...head` (arquivos, linhas, `status`, `merge_base_commit`). Mais de 20
-    candidatas não se cortam nem se ordenam: o `--pr` revisa o PR inteiro, com o motivo.
+    `compare/candidata...head` (arquivos, linhas, `status`, `merge_base_commit`). Acima do limite (REQ-050)
+    as candidatas não se cortam nem se ordenam: o `--pr` revisa o PR inteiro, com o motivo.
     Um compare com os arquivos truncados, ou qualquer erro de API, também vira "PR inteiro".
     O desempate pelo commit mais recente só se paga quando há empate em arquivos e linhas:
     aí lê `GET .../commits/{sha da ponta}` das empatadas e compara a data do commit.
   - `--branch` (git local, `review-scope.mjs`): lê `origin/*` com `git for-each-ref`, mede
     cada candidata com `git diff --numstat candidata...HEAD` e descarta as que contêm o
-    head (`merge-base --is-ancestor`). O limite é o mesmo: mais de 20 candidatas, a branch
+    head (`merge-base --is-ancestor`). O limite é o mesmo (REQ-050): acima dele, a branch
     inteira, com o motivo. A data do commit vem de `git log -1 --format=%cI`.
 - **A base incremental é o merge-base** da origem com o head. Ela entra pelo mesmo ponto que
   já existe: o `branchBase` do `--pr` (hoje a última rodada de `--branch`) e o
@@ -163,7 +163,7 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
   rodada, não à vinda da origem.
 - **Sandbox e testes:** o `fake-gh.cjs` passa a listar branches (paginado) e a devolver
   `status`, `ahead_by`, `files` e `merge_base_commit` no compare. Os testes cobrem: empilhado
-  (uma e duas camadas), `develop` direto, sem candidata, limite de 20, candidata
+  (uma e duas camadas), `develop` direto, sem candidata, limite (REQ-050), candidata
   descendente, compare truncado, erro de API, `--full` e a mesma regra no `--branch` com git
   real. Cada comportamento novo é conferido com uma mutação que o teste precisa derrubar.
 - **Documentos:** contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, `tasks.md`
@@ -268,4 +268,4 @@ Ajuste de 2026-12-23 (REQ-049, seção acima): aprovado por `luvittor` em sessã
 
 Aprovado por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562
 
-Ajuste de 2026-12-23 (REQ-050, seção acima): spec aprovada por `luvittor` em sessão de trabalho com agente ("Aprovo a spec"); o plan aguarda a aprovação de um gdev antes das tasks.
+Ajuste de 2026-12-23 (REQ-050, seção acima): spec aprovada por `luvittor` em sessão de trabalho com agente ("Aprovo a spec"); plan aprovado por `luvittor` na mesma sessão ("Aprovo o plan"). Referência verificável: ainda não há comentário na Issue #31 registrando as aprovações do REQ-050; até lá a única fonte é a sessão.
