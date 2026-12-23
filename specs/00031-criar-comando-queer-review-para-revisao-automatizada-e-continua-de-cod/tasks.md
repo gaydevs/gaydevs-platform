@@ -590,7 +590,9 @@ Os testes vêm antes da implementação, e cada task termina com a suíte da san
   ou perdeu o marcador, e a busca do resumo de mesma identidade. Os itens abertos fora do PR
   vêm só do mais recente. Testes de ponta a ponta em `review-context.mjs --pr` da base da
   rodada: mais recente, apagado, sem marcador e nenhum válido (rodada inteira, REQ-015).
-  Mutações. Termina com a suíte verde.
+  Cenário de ordem: resumos de rodada versionada, de rodada fora da branch e um resumo
+  antigo editado, com sequência e id em ordem contrária ao `created_at`; vale o de criação
+  mais recente. Mutações. Termina com a suíte verde.
 - [ ] T077 `review-pr.mjs`: posta um resumo novo quando nenhum resumo do executor tem a
   identidade da rodada (sequência e commit; fora da branch, commit, hash do PR e executor) e
   atualiza o de mesma identidade quando o corpo mudou. Rodapé novo. Os itens abertos do
