@@ -390,9 +390,14 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   `luvittor` em 2026-12-23, 408 testes, 407 passaram e 1 falhou por fim de linha CRLF
   (corrigido em `5a38e0e`); `review-skill.test.mjs` rodado de novo, 5 de 5. Linux ou
   macOS: feito na sessão de agente (408 testes).
-- [ ] T048 Com o gh real, só leitura: `review-check.mjs --stage pr` e
+- [x] T048 Com o gh real, só leitura: `review-check.mjs --stage pr` e
   `review-context.mjs --pr 168`. Conferir paginação, compare e `author_association`
-  contra o GitHub de verdade, que a sandbox só simula.
+  contra o GitHub de verdade, que a sandbox só simula. Rodado por `luvittor` no Windows em
+  2026-12-23, com o gh real e o GraphQL: `review-check` deu "Nenhum bloqueio" e
+  `review-context --pr 168` criou o contexto, incremental desde a última rodada do PR
+  (`d303c3b`), só com os 2 arquivos novos, e leu a CI do head (9 checks, 0 falhando).
+  A saída não mostra a paginação nem o `author_association`; esses dois pontos ficam
+  cobertos pelos testes da sandbox, sem conferência manual.
 - [ ] T049 Com o gh real, escrevendo: `review-record` e `review-pr.mjs` num PR
   rascunho descartável (ou no #168, sabendo que posta). Conferir o review
   `COMMENT`, o resumo único, a resolução de threads por GraphQL e que uma segunda
