@@ -221,6 +221,42 @@ a primeira rodada revisar o PR inteiro.
   e `tasks.md`. A conferência de leitura no PR #192 fica numa task à parte, porque depende
   do `gh` real.
 
+### Ajuste de 2026-12-23: um comentário de resumo novo a cada rodada (REQ-051)
+
+Spec aprovada por `luvittor` em 2026-12-23 ("Aprovo a spec"). O motivo é o PR #192, em que
+o gdev preferiu ver comentários novos a ter o resumo editado a cada rodada.
+
+Onde o resumo único está hoje, e o que muda:
+
+- `review-github.mjs`, `markedComments` (leitura do PR): hoje pega o resumo do executor com
+  o menor id (`summaries[0]`) e lê os itens dele. Passa a pegar o **mais recente válido**
+  pelo `created_at` do GitHub (a sequência só identifica), e a ler os itens só dele. Se o
+  mais recente foi apagado ou perdeu o marcador, vale o anterior; sem nenhum, vale o
+  caminho da primeira rodada (REQ-015). Um segundo ponto de leitura, `readSummaries`, já
+  devolve todos os resumos e é usado por `isPublished`, que continua valendo (basta um
+  resumo da rodada).
+- `review-pr.mjs` (publicação): hoje edita o resumo se o corpo mudou e posta se não existe.
+  Passa a **postar um resumo novo** quando nenhum resumo do executor tem a identidade da
+  rodada (sequência e commit; fora da branch, commit, hash do PR e executor) e a
+  **atualizar o de mesma identidade** quando o corpo mudou. O rodapé passa a dizer que cada
+  rodada publica um comentário novo e que os anteriores ficam como histórico. Os itens
+  abertos fora dos arquivos do PR do resumo anterior entram no novo (a leitura já os
+  carrega em `summaryItems`), até o `verifier` confirmar a correção.
+- `review-remote.mjs` (check de CI): o "resumo dessa rodada" continua sendo achado por
+  `isPublished`; os itens "só no resumo" passam a vir só do resumo mais recente válido de
+  cada executor, em vez de todos os resumos.
+- Resumos antigos, editados em rodadas passadas, valem como resumos anteriores sem
+  migração. Nada muda nos comentários de achado nem nas threads (REQ-016, REQ-017).
+
+Risco: o ruído (um comentário por rodada, mais notificações) e o custo de ordenar por
+`created_at` (um comentário editado mantém a data de criação). Os dois são os de escolha da
+spec; não há mitigação além de documentar.
+
+Fases (após a 8, no fim): 9. leitura do mais recente e identidade da rodada no
+`review-github.mjs`; 10. publicação nova ou atualização no `review-pr.mjs`; 11. leitura do
+CI no `review-remote.mjs`; 12. fake-gh (datas de criação), testes e mutações; 13. contrato,
+`SKILL.md` e conferência real (só leitura) no #192.
+
 ## Impactos e dependências
 
 - **Segurança:**
@@ -279,3 +315,7 @@ Ajuste de 2026-12-23 (REQ-049, seção acima): aprovado por `luvittor` em sessã
 Aprovado por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562
 
 Ajuste de 2026-12-23 (REQ-050, seção acima): spec aprovada por `luvittor` em sessão de trabalho com agente ("Aprovo a spec"); plan aprovado por `luvittor` na mesma sessão ("Aprovo o plan"). Referência verificável: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499.
+
+Ajuste de 2026-12-23 (REQ-051, seção acima): spec aprovada por `luvittor` em sessão de
+trabalho com agente ("Aprovo a spec"). Plan **ainda não aprovado**: sem a aprovação de gdev,
+o ajuste não segue para as tasks.
