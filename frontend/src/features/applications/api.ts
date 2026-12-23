@@ -54,7 +54,7 @@ export const issueCode = (email: string, token: string, consents: EntryConsents)
 export const startApplication = (email: string, consents: EntryConsents, openedDocuments: Partial<EntryConsents>, scrolledDocuments: Partial<Record<keyof EntryConsents, number>>) => change<void>('applications/start', {
   email, consents, opened_documents: openedDocuments, scrolled_documents: scrolledDocuments,
 })
-export const verifyCode = (id: string, code: string, consents: EntryConsents, openedDocuments: Partial<EntryConsents>, scrolledDocuments: Partial<Record<keyof EntryConsents, number>>) => change<{status: Status | 'member'}>('applications/verify', {
+export const verifyCode = (id: string, code: string, consents: EntryConsents, openedDocuments: Partial<EntryConsents>, scrolledDocuments: Partial<Record<keyof EntryConsents, number>>) => change<{status: Status | 'member' | 'inactive_member'; whatsapp_url?: string}>('applications/verify', {
   otp_request_id: id, code, consents, opened_documents: openedDocuments, scrolled_documents: scrolledDocuments,
 })
 // The session cookie is shared by every tab: each change names the application the tab shows, and the server refuses

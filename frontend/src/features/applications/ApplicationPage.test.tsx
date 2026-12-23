@@ -676,6 +676,23 @@ test('a member confirming the code is sent to the member login, without loading 
   expect(onLogin).toHaveBeenCalledOnce()
 })
 
+test('an inactive member confirming the code is told the account is inactive and pointed to the WhatsApp button',async()=>{
+  const ui=userEvent.setup()
+  const onLogin=vi.fn()
+  vi.mocked(api.issueCode).mockResolvedValue({otp_request_id:'otp',expires_at:new Date(Date.now()+600000).toISOString()})
+  vi.mocked(api.verifyCode).mockResolvedValue({status:'inactive_member',whatsapp_url:draft.whatsapp_url})
+  render(<ApplicationPage home="/" onLogin={onLogin} onMemberRefresh={vi.fn()}/>)
+  await toSecurityCheck(ui)
+  await ui.click(screen.getByRole('button',{name:'validar antispam'}))
+  await screen.findByLabelText('dígito 1 do código')
+  await ui.keyboard('123456')
+  expect(await screen.findByRole('heading',{name:'você já tem cadastro'})).toBeVisible()
+  expect(screen.getByText('Seu cadastro está inativo no momento. Para pedir a reativação, fale com a gente pelo WhatsApp no botão abaixo.')).toBeVisible()
+  expect(screen.getByRole('link',{name:/dúvidas\? falar com o scrum master/})).toHaveAttribute('href',draft.whatsapp_url)
+  expect(screen.queryByRole('button',{name:'entrar'})).not.toBeInTheDocument()
+  expect(api.getCandidate).toHaveBeenCalledTimes(1)
+})
+
 test('if the application fails to load after a correct code, "tentar novamente" loads it without the code again',async()=>{
   const ui=userEvent.setup()
   vi.mocked(api.issueCode).mockResolvedValue({otp_request_id:'otp',expires_at:new Date(Date.now()+600000).toISOString()})
