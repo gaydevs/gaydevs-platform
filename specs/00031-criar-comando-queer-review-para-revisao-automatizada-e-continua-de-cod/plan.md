@@ -171,15 +171,15 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
 
 ### Ajuste de 2026-12-23: branches integradas e limite configurável (REQ-050)
 
-Complemento da validação real (PENDENTE de aprovação de gdev): no #192, a candidata
+Complemento da validação real (aprovado por `luvittor` em 2026-12-23, em sessão de trabalho com agente, na resposta "aprovar"; sem comentário na Issue #31 até o momento): no #192, a candidata
 `feat/00115-...` passa de 300 arquivos e a comparação truncada abortava toda a detecção. A
 regra proposta: uma candidata com 300 arquivos ou mais é descartada (não pode reduzir um PR
 que cabe na lista) e as outras seguem; se o próprio PR chega a 300 arquivos, volta ao PR
 inteiro com o motivo. Isto substitui, só nesse caso, a linha "compare truncado vira PR
 inteiro" do REQ-049 acima. Risco conhecido (achado baixo da rodada 073): se o head fez merge
 de `develop`, a comparação da origem real pode passar de 300 por causa do merge, ser
-descartada, e outra candidata menor ser escolhida, escondendo código do PR. Alternativa: manter
-PR inteiro sempre que houver truncada. Sem aprovação, o código volta à regra do REQ-049.
+descartada, e outra candidata menor ser escolhida, escondendo código do PR. Alternativa recusada: manter
+PR inteiro sempre que houver truncada.
 
 Spec aprovada por `luvittor` em 2026-12-23 ("Aprovo a spec"). O motivo é o PR #192: das 56
 branches de trabalho do repositório, 53 já estão em `develop`, e o limite fixo de 20 fazia
