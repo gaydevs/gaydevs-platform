@@ -679,6 +679,46 @@ test('review-pr: achado só no resumo de outro membro é incorporado ao registro
   assert.deepEqual(context.incorporate.map(item => item.title), ['Comparação frouxa']);
 });
 
+test('review-pr: só o resumo mais recente de outro membro conta; o item que o mais novo já não lista não volta ao registro (REQ-051)', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  publish(s, { findings: [code('bugs')] });
+  const summaryOf = (id, createdAt, withItem, comment) => ({ id, user: { login: 'outro-membro' }, author_association: 'MEMBER', created_at: createdAt, body: `Resumo.\n${withItem ? comment.body : ''}\n<!-- sdd-review:summary {"headSha":"head-antigo","patchHash":"${'a'.repeat(64)}"} -->` });
+  let comment;
+  s.change(state => {
+    [comment] = state.reviewComments[101];
+    state.reviewComments[101] = [];
+    state.threads[101] = [];
+    state.pulls[101].head.ref = 'feat/00027-technical-fixture-27';
+  });
+  const incorporated = list => {
+    s.change(state => { state.comments[101] = list(comment); });
+    const manifest = s.json('review-context', ['--pr', '101', '--full']);
+    return JSON.parse(readFileSync(path.join(manifest.runDir, 'pr-context.json'), 'utf8')).incorporate.map(item => item.title);
+  };
+  // The older summary has the item and the newer one dropped it: it was fixed.
+  assert.deepEqual(incorporated(c => [summaryOf(901, '2026-01-01T00:00:00Z', true, c), summaryOf(902, '2026-01-02T00:00:00Z', false, c)]), []);
+  // The creation date decides, not the id.
+  assert.deepEqual(incorporated(c => [summaryOf(901, '2026-01-02T00:00:00Z', true, c), summaryOf(902, '2026-01-01T00:00:00Z', false, c)]), ['Comparação frouxa']);
+});
+
+test('review-pr: repetir a rodada fora da branch no mesmo commit atualiza o resumo, sem duplicar (REQ-051)', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  const first = publish(s, { findings: [code('bugs'), outside('general')] });
+  assert.equal(first.manifest.record, false);
+  assert.equal(comments(s).length, 1);
+  const again = s.cli('review-pr', ['--run', first.manifest.runDir]);
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(again.stdout, /resumo já estava atualizado/);
+  assert.equal(comments(s).length, 1);
+  s.change(state => { state.comments[101][0].body += '\nAlterado à mão.'; });
+  const fixed = s.cli('review-pr', ['--run', first.manifest.runDir]);
+  assert.equal(fixed.status, 0, fixed.stderr);
+  assert.match(fixed.stdout, /resumo da rodada atualizado/);
+  assert.equal(comments(s).length, 1, 'a rodada não versionada repetida não posta um segundo resumo');
+});
+
 test('review-context --pr: falha da API de contents (503) ao ler a spec interrompe a rodada, sem cair no risco alto', t => {
   const s = setup(t);
   s.pull({ contents });

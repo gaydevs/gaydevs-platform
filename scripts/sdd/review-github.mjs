@@ -325,7 +325,14 @@ export function readMarked(number) {
   const summaryComments = issueComments(number).filter(comment => isTrusted(comment) && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
   // Only the executor's own summary is the baseline and the one to edit; the findings other
   // members keep only in their summaries (outside the diff) are still there to be taken over.
+  // Only the most recent summary of each of them counts (REQ-051): an item that a later summary
+  // of the same member no longer lists was fixed, and must not come back from the old one.
+  const latestOfOthers = new Map();
   for (const comment of summaryComments.filter(item => item.user?.login !== me)) {
+    const current = latestOfOthers.get(comment.user?.login);
+    if (!current || (Date.parse(comment.created_at) || 0) > (Date.parse(current.created_at) || 0) || ((Date.parse(comment.created_at) || 0) === (Date.parse(current.created_at) || 0) && comment.id > current.id)) latestOfOthers.set(comment.user?.login, comment);
+  }
+  for (const comment of latestOfOthers.values()) {
     for (const item of parseMarkers(comment.body).findings) fromSummary(others, item);
   }
   // Each round posts its own summary (REQ-051): the base is the most recent one by creation date
