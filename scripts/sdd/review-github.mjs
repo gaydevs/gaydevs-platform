@@ -328,12 +328,18 @@ export function readMarked(number) {
   for (const comment of summaryComments.filter(item => item.user?.login !== me)) {
     for (const item of parseMarkers(comment.body).findings) fromSummary(others, item);
   }
-  const summaries = summaryComments.filter(comment => comment.user?.login === me);
-  const summary = summaries[0] ? { id: summaries[0].id, body: summaries[0].body, ...parseMarkers(summaries[0].body).summary } : null;
+  // Each round posts its own summary (REQ-051): the base is the most recent one by creation date
+  // (an edit keeps it), the larger id breaking a tie; a summary that was deleted or lost its
+  // marker is no longer here, so the previous valid one takes its place.
+  const createdAt = comment => Date.parse(comment.created_at) || 0;
+  const ownSummaries = summaryComments.filter(comment => comment.user?.login === me)
+    .map(comment => ({ id: comment.id, body: comment.body, createdAt: createdAt(comment), ...parseMarkers(comment.body).summary }))
+    .sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
+  const summary = ownSummaries[0] ?? null;
   if (summary) {
     for (const item of parseMarkers(summary.body).findings) fromSummary(found, item);
   }
-  return { me, found, others, summary, threads };
+  return { me, found, others, summary, ownSummaries, threads };
 }
 
 // The /sdd-review summaries of a PR, for the CI check. The PR author counts too: the token
@@ -341,8 +347,18 @@ export function readMarked(number) {
 export function readSummaries(pr) {
   return issueComments(pr.number)
     .filter(comment => isTrusted(comment) || (comment.user?.login && comment.user.login === pr.user?.login))
-    .map(comment => parseMarkers(comment.body))
+    .map(comment => ({ ...parseMarkers(comment.body), id: comment.id, login: comment.user?.login ?? null, createdAt: Date.parse(comment.created_at) || 0 }))
     .filter(markers => markers.summary);
+}
+// Only the most recent summary of each executor speaks for it (REQ-051): by creation date, the
+// larger id breaking a tie. The earlier ones stay as history and are not read for findings.
+export function latestSummaries(summaries) {
+  const latest = new Map();
+  for (const item of summaries) {
+    const current = latest.get(item.login);
+    if (!current || item.createdAt > current.createdAt || (item.createdAt === current.createdAt && item.id > current.id)) latest.set(item.login, item);
+  }
+  return [...latest.values()];
 }
 // Whether the publication of a versioned round reached its last step, the summary.
 export const isPublished = (summaries, { sequence, patchHash: patch }) => summaries.some(({ summary }) => summary.patchHash === patch && (summary.sequence ?? 0) >= sequence);

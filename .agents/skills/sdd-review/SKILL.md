@@ -92,7 +92,7 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
 7. **PR.** Em `--pr`, depois do registro, `node scripts/sdd/review-pr.mjs --run <runDir>` publica os comentários e o
    resumo. **Publique antes de enviar o commit do registro:** o `sdd-pr-check` roda a cada push e falha enquanto o
    resumo da última rodada não estiver no PR. Se a publicação falhar, repita o mesmo comando (ele não reposta o que já
-   saiu); se o registro já tinha sido enviado, peça para rodar o check de novo depois.
+   saiu; cada rodada posta um resumo novo e só o da mesma rodada é atualizado); se o registro já tinha sido enviado, peça para rodar o check de novo depois.
 8. **Tratar os achados.** Veja abaixo.
 
 ## Decisões sobre achados

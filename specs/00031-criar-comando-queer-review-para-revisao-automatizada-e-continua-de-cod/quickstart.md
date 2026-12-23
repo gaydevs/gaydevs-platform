@@ -28,7 +28,8 @@ A sandbox passa a cobrir, com Git real, gh simulado e rede bloqueada:
 | Sequência repetida | `review-check` aponta erro |
 | `--pr` em PR mergeado | nenhuma chamada de escrita ao gh simulado |
 | `--pr` com achado em linha do diff, arquivo do PR e fora do PR | comentário de linha, de arquivo e item do resumo, respectivamente |
-| `--pr` repetido sem push | nenhum comentário novo; resumo editado, não duplicado |
+| `--pr` repetido sem push | nenhum comentário novo; o resumo da mesma rodada é atualizado, não duplicado |
+| nova rodada `--pr` | um resumo novo; o da rodada anterior fica como estava e a base da rodada é o mais recente |
 | Thread resolvida de achado | não repostado |
 | Achado baixo corrigido | reply + `resolveReviewThread`; achado alto nunca resolvido pelo script |
 | `pr-create` com revisão faltante | recusa sem criar PR |

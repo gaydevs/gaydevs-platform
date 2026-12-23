@@ -214,9 +214,13 @@ não está aberto recusam a gravação inteira.
   novos. O comentário de arquivo (D6) vai à parte, um a um, em
   `POST /pulls/N/comments` com `subject_type: "file"`, porque a review em lote não
   o aceita. Achados fora do PR vão para o resumo.
-- Cria ou edita o comentário de resumo `<!-- sdd-review:summary -->`, com:
+- Publica um comentário de resumo novo a cada rodada (`<!-- sdd-review:summary -->`; os das rodadas
+  anteriores ficam como histórico e não são editados). Só o resumo de mesma identidade (sequência e
+  commit; fora da branch, commit, hash do PR e executor) é atualizado, quando a rodada é repetida. O
+  resumo traz:
   - último commit e `patchHash` revisados;
-  - achados abertos, incluindo os que só existem no resumo;
+  - achados abertos, incluindo os que só existem no resumo e os itens abertos fora do PR do resumo
+    anterior, que continuam até o `verifier` confirmar a correção;
   - todas as decisões de gdev e dispensas;
   - avisos de `bootstrap` e de `touchesReviewer`.
 - Responde e resolve as threads de achados baixos e médios verificados como
@@ -247,3 +251,6 @@ não está aberto recusam a gravação inteira.
 - Comentário de resumo: `<!-- sdd-review:summary {"headSha":"…","patchHash":"…","sequence":N} -->`.
   `sequence` é a rodada versionada cuja publicação o resumo encerra; falta numa rodada
   não versionada sem publicação versionada anterior do mesmo patch.
+  A base da rodada incremental e a leitura do CI vêm do resumo mais recente do executor por
+  `created_at` (o maior id desempata); se ele foi apagado ou perdeu o marcador, vale o anterior
+  válido, e sem nenhum valem as regras da primeira rodada.

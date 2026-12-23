@@ -582,10 +582,10 @@ spec emendada (REQ-010), resumo do PR com bloqueante/informativo. Suíte: 273 te
 Os testes vêm antes da implementação, e cada task termina com a suíte da sandbox verde
 (`node scripts/sdd/test.mjs`, em dois grupos paralelos) e com a mutação da regra derrubada.
 
-- [ ] T075 `fake-gh.cjs`: `created_at` por comentário (inclusive igual entre dois resumos) e
+- [x] T075 `fake-gh.cjs`: `created_at` por comentário (inclusive igual entre dois resumos) e
   a ordem dos ids, para os cenários de aceite do REQ-051. Primeiro, porque os testes das
   T076 a T078 dependem dele. Termina com a suíte verde.
-- [ ] T076 `review-github.mjs`: o resumo do executor passa a ser o mais recente válido por
+- [x] T076 `review-github.mjs`: o resumo do executor passa a ser o mais recente válido por
   `created_at` (desempate pelo maior id), com o anterior válido se o mais recente foi apagado
   ou perdeu o marcador, e a busca do resumo de mesma identidade. Os itens abertos fora do PR
   vêm só do mais recente. Testes de ponta a ponta em `review-context.mjs --pr` da base da
@@ -593,13 +593,13 @@ Os testes vêm antes da implementação, e cada task termina com a suíte da san
   Cenário de ordem: resumos de rodada versionada, de rodada fora da branch e um resumo
   antigo editado, com sequência e id em ordem contrária ao `created_at`; vale o de criação
   mais recente. Mutações. Termina com a suíte verde.
-- [ ] T077 `review-pr.mjs`: posta um resumo novo quando nenhum resumo do executor tem a
+- [x] T077 `review-pr.mjs`: posta um resumo novo quando nenhum resumo do executor tem a
   identidade da rodada (sequência e commit; fora da branch, commit, hash do PR e executor) e
   atualiza o de mesma identidade quando o corpo mudou. Rodapé novo. Os itens abertos do
   resumo anterior entram no novo. Testes e mutações. Termina com a suíte verde.
-- [ ] T078 `review-remote.mjs` (check de CI): os itens "só no resumo" vêm só do resumo mais
+- [x] T078 `review-remote.mjs` (check de CI): os itens "só no resumo" vêm só do resumo mais
   recente válido de cada executor. Testes e mutações. Termina com a suíte verde.
-- [ ] T079 Contrato (`sdd-review-cli.md`: o resumo novo por rodada e a leitura do mais
+- [x] T079 Contrato (`sdd-review-cli.md`: o resumo novo por rodada e a leitura do mais
   recente), `SKILL.md` e `quickstart.md`, com os cenários do REQ-051. Termina com a suíte
   verde (`review-skill.test.mjs` incluso).
 - [ ] T080 Conferência com o gh real, só leitura. No #192 (alvo do plan): que

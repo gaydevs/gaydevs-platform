@@ -349,7 +349,9 @@ function serve() {
   if (method === 'POST' && suffix === '/comments') {
     assert.equal(typeof body.body, 'string');
     if (state.pulls[number]) assert.equal(state.pulls[number].state, 'open', 'PR is not open');
-    const comment = { id: nextId(), body: body.body, user: { login: 'sandbox-bot' }, author_association: 'OWNER' };
+    const id = nextId();
+    // Like GitHub, the creation date is set once and an edit never changes it; one second per id keeps the order readable.
+    const comment = { id, body: body.body, user: { login: 'sandbox-bot' }, author_association: 'OWNER', created_at: new Date(Date.UTC(2026, 0, 1) + id * 1000).toISOString() };
     (state.comments[number] ||= []).push(comment);
     save(); return output(comment);
   }

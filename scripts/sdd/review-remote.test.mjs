@@ -484,6 +484,30 @@ test('pr-check: achado bloqueante que só existe no resumo do PR bloqueia até e
   ok(check(item, { records }));
 });
 
+test('pr-check: o item "só no resumo" vem só do resumo mais recente de cada executor (REQ-051)', t => {
+  const item = finding({ location: { path: 'docs/login.md', section: 'Login' }, quote: 'O login usa o token.' });
+  const withFingerprint = { ...item, fingerprint: fingerprint({ path: item.location.path, section: item.location.section, category: item.category, quote: item.quote }) };
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  const member = (id, createdAt, body, login = 'outro-membro') => ({ id, user: { login }, author_association: 'MEMBER', created_at: createdAt, body });
+  const withItem = `${summaryMarker({ headSha: 'head-101', patchHash: patchHash([appFile]) })}\n${findingMarker(withFingerprint.fingerprint)} ${dataMarker(withFingerprint)}`;
+  const without = summaryMarker({ headSha: 'head-101', patchHash: patchHash([appFile]) });
+  const blocked = /está só no resumo do PR/;
+  const run = list => {
+    s.change(state => { state.comments[101] = [state.comments[101][0], ...list]; });
+    return s.cli('pr-check', [101]);
+  };
+  // The older summary has the item and the newer one does not: it was fixed, nothing blocks.
+  ok(run([member(701, '2026-01-01T00:00:00Z', withItem), member(702, '2026-01-02T00:00:00Z', without)]));
+  // The creation date decides, not the id: the larger id was created first.
+  assert.match(failed(run([member(701, '2026-01-02T00:00:00Z', withItem), member(702, '2026-01-01T00:00:00Z', without)])), blocked);
+  // Same second: the larger id is the latest.
+  ok(run([member(701, '2026-01-01T00:00:00Z', withItem), member(702, '2026-01-01T00:00:00Z', without)]));
+  assert.match(failed(run([member(701, '2026-01-01T00:00:00Z', without), member(702, '2026-01-01T00:00:00Z', withItem)])), blocked);
+  // Each executor has its own latest: the item of one still blocks when another executor is newer.
+  assert.match(failed(run([member(701, '2026-01-01T00:00:00Z', withItem, 'membro-a'), member(702, '2026-01-02T00:00:00Z', without, 'membro-b')])), blocked);
+});
+
 const commitState = (s, sha, entries) => s.change(state => {
   state.pullCommits[101].push({ sha });
   for (const [name, content] of Object.entries(entries)) state.contents[`${sha}:${dir}/${name}`] = typeof content === 'string' ? content : JSON.stringify(content);
