@@ -40,7 +40,7 @@ test('skill: existe um prompt para cada um dos 12 revisores e a procedência', (
 test('skill: o formato de saída de cada revisor é o aceito pelo review-record', () => {
   for (const id of reviewerOutput) {
     const text = readFileSync(path.join(canonical, 'reviewers', `${id}.md`), 'utf8');
-    const block = /```json\n([\s\S]*?)\n```/.exec(text);
+    const block = /```json\r?\n([\s\S]*?)\r?\n```/.exec(text);
     assert.ok(block, `${id}: sem exemplo de saída`);
     const example = JSON.parse(block[1]);
     assert.deepEqual(Object.keys(example), ['reviewer', 'durationMs', 'findings'], id);
