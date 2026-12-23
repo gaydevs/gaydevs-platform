@@ -2,7 +2,8 @@
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
 Estado: spec aprovada no gate humano em 2026-12-19. O ajuste REQ-051 foi aprovado por
-`luvittor` em 2026-12-23; ver "Aprovação humana".
+`luvittor` em 2026-12-23. O ajuste REQ-052 está escrito e **aguarda a aprovação de gdev**;
+ver "Aprovação humana".
 SDD review: v1
 Risk: High
 Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
@@ -625,6 +626,20 @@ Cada achado tem, no mínimo:
   que leva a sequência ou o commit e o hash da última rodada. Os resumos já
   existentes, editados em rodadas antigas, valem como resumos anteriores. Os comentários
   de achado e suas threads (REQ-016, REQ-017) não mudam.
+- REQ-052: Numa rodada incremental do `--pr` (a que parte do commit do resumo anterior,
+  REQ-051) de um PR que tem branch de origem (REQ-049), o que chegou por merge dessa
+  origem no head não conta como alteração do PR. A rodada identifica a origem de novo, a
+  cada vez, pela mesma regra do REQ-049 e do REQ-050 (a rodada incremental não guarda a
+  origem), e revisa só os arquivos da comparação desde o commit anterior que ainda diferem
+  da ponta atual da origem; o arquivo que o head tem igual ao da ponta da origem veio da
+  origem e sai da lista. Se a origem não é identificada, ou a comparação com ela falha ou
+  chega a 300 arquivos, vale o comportamento de hoje (a lista da comparação desde o
+  commit anterior), com a nota dizendo por quê. Não muda a primeira rodada, o PR sem
+  branch de origem nem o `--full`. Risco conhecido: se o head fez merge de uma ponta mais
+  antiga da origem e a origem andou depois, os arquivos desse merge ainda diferem da ponta
+  atual e entram na rodada (revisa-se mais, nunca menos). O caso real é o PR #192, criado
+  a partir da branch da 00031: a segunda rodada listava 17 arquivos (3 do PR e 14 trazidos
+  pelo merge da origem) e deve listar só os 3.
 
 ## Critérios de aceite
 
@@ -764,6 +779,18 @@ Cada achado tem, no mínimo:
 - Dado um resumo editado de uma rodada antiga, sem mudança de formato, quando o `--pr`
   roda, então ele vale como resumo anterior e a nova rodada publica um comentário novo
   (REQ-051).
+- Dado um PR empilhado sobre a branch de origem, com uma rodada anterior, e um novo
+  commit de merge da origem no head mais um commit próprio, quando o `--pr` roda, então
+  só os arquivos do commit próprio entram na rodada, e os que vieram do merge da origem
+  não (REQ-052).
+- Dado o mesmo caso, quando o arquivo do merge da origem também foi alterado pelo PR (o
+  head difere da ponta da origem), então ele entra na rodada (REQ-052).
+- Dado um PR sem branch de origem, ou uma origem cuja comparação falha ou chega a 300
+  arquivos, quando o `--pr` roda de forma incremental, então a lista é a de hoje (a
+  comparação desde o commit anterior) e a nota diz por que a origem não foi usada
+  (REQ-052).
+- Dado o `--full`, ou a primeira rodada do PR, quando o `--pr` roda, então nada muda
+  (REQ-052).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
@@ -954,3 +981,8 @@ preferiu comentários novos a editar o resumo. Spec escrita pelo agente e aprova
 `luvittor` na mesma sessão, na frase "Aprovo a spec", em 2026-12-23. Referência verificável:
 ainda não há comentário na Issue #31 registrando esta aprovação; até lá a única fonte é a
 sessão.
+
+Ajuste de 2026-12-23 (REQ-052, o merge da origem fora das rodadas incrementais do `--pr`):
+pedido por `luvittor` numa sessão de trabalho com agente, depois de ver a segunda rodada
+do PR #192 listar 17 arquivos. Spec escrita pelo agente; **ainda não aprovada**: sem a
+aprovação de um gdev, não há plan, tasks nem código deste ajuste.
