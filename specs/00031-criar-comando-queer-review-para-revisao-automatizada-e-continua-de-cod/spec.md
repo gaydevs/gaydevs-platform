@@ -1,7 +1,8 @@
 # 00031 — Criar comando `/sdd-review` para revisão automatizada e contínua do fluxo SDD
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
-Estado: spec aprovada no gate humano em 2026-12-19.
+Estado: spec aprovada no gate humano em 2026-12-19. O ajuste REQ-051 (e o que o cita) é uma
+proposta, ainda não aprovada por gdev; ver "Aprovação humana".
 SDD review: v1
 Risk: High
 Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
@@ -591,18 +592,27 @@ Cada achado tem, no mínimo:
   verificar se uma delas está em `develop`, também revisa tudo com o motivo. A escolha da
   origem entre as candidatas restantes, e o PR ou a branch que parte direto de `develop`,
   não mudam (ajuste de 2026-12-23, aprovado por `luvittor`).
-- REQ-051: Cada rodada de `--pr` deve publicar um comentário de resumo novo em vez de
+- REQ-051 (PROPOSTA, pendente de aprovação de gdev): Cada rodada de `--pr` deve publicar um comentário de resumo novo em vez de
   editar o anterior, para o PR mostrar o histórico das rodadas. O resumo mantém o
   marcador oculto (commit revisado, hash do PR e sequência) e o rodapé deixa de dizer que
   o comentário é editado: diz que cada rodada publica um comentário novo e que os
   anteriores ficam como histórico. A base da revisão incremental é o resumo mais recente
-  de quem roda o comando (REQ-044) que ainda existe e tem marcador válido; se o mais
+  de quem roda o comando (REQ-044) que ainda existe e tem marcador válido (o mais
+  recente é o de maior sequência e, entre rodadas sem sequência, o de criação mais
+  recente); se o mais
   recente foi apagado ou perdeu o marcador, vale o anterior mais recente com marcador
   válido (revisa-se mais, nunca menos); sem nenhum, valem as regras da primeira rodada
-  (REQ-015). Publicar de novo a mesma rodada (mesma sequência e mesmo commit) atualiza o
-  resumo daquela rodada, sem criar outro. Cada resumo é completo: traz os itens ainda
+  (REQ-015). A identidade do resumo de uma rodada é a sequência do registro com o commit
+  revisado; numa rodada fora da branch do PR (REQ-036), que não é versionada e não tem
+  sequência, é o commit revisado com o hash do PR e o executor. Publicar de novo a mesma
+  rodada, ou rodar o `--pr` outra vez no mesmo commit fora da branch, atualiza o resumo
+  com essa identidade, sem criar outro. Cada resumo é completo: traz os itens ainda
   abertos fora dos arquivos do PR (REQ-041), de modo que o mais recente basta para ler o
-  estado, e apagar todos os resumos faz esses itens serem reportados de novo. Os resumos já
+  estado, e apagar todos os resumos faz esses itens serem reportados de novo. O check de
+  CI (REQ-042, REQ-043) lê só o resumo mais recente válido de cada executor: o item que
+  uma rodada deixou de listar, por corrigido ou já incorporado a um registro, não conta
+  mesmo que ainda conste de um resumo anterior, e o "resumo dessa rodada" do REQ-043 é o
+  que leva a sequência ou o commit e o hash da última rodada. Os resumos já
   existentes, editados em rodadas antigas, valem como resumos anteriores. Os comentários
   de achado e suas threads (REQ-016, REQ-017) não mudam.
 
@@ -723,6 +733,12 @@ Cada achado tem, no mínimo:
 - Dado um PR com dois resumos do executor, quando o `--pr` roda, então a base é o
   commit do mais recente; se o mais recente foi apagado ou perdeu o marcador, a base é a
   do anterior, e sem nenhum resumo válido o PR inteiro é revisado com o motivo (REQ-051).
+- Dado dois resumos do executor, o mais antigo com um item fora dos arquivos do PR que o
+  mais recente já não lista (corrigido), quando o check de CI roda, então só o mais recente
+  vale e esse item não o faz falhar (REQ-051).
+- Dado duas rodadas de `--pr` seguidas, fora da branch do PR, no mesmo commit, quando a
+  segunda publica, então o resumo da primeira é atualizado e nenhum comentário novo é
+  criado (REQ-051).
 - Dado a mesma rodada publicada duas vezes (mesma sequência e mesmo commit), quando o
   `review-pr` roda de novo, então o resumo daquela rodada é atualizado e nenhum comentário
   novo é criado (REQ-051).
@@ -916,4 +932,6 @@ por `luvittor` na mesma sessão, na frase "Aprovo a spec". Referência verificá
 Ajuste de 2026-12-23 (REQ-051, um comentário de resumo novo a cada rodada do `--pr`):
 pedido por `luvittor` numa sessão de trabalho com agente, depois de ver o PR #192, que
 preferiu comentários novos a editar o resumo. Spec escrita pelo agente e **ainda não
-aprovada**: sem a aprovação de gdev, o ajuste não segue para o plan.
+aprovada**: sem a aprovação de gdev, o ajuste não segue para o plan. Até lá, o REQ-051 e
+os trechos que o citam (REQ-016, REQ-040, REQ-044 e os critérios de aceite do resumo novo)
+são proposta, e a Issue #31 não tem comentário de aprovação dele.
