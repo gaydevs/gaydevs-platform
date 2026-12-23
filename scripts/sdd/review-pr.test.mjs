@@ -700,6 +700,9 @@ test('review-pr: só o resumo mais recente de outro membro conta; o item que o m
   assert.deepEqual(incorporated(c => [summaryOf(901, '2026-01-01T00:00:00Z', true, c), summaryOf(902, '2026-01-02T00:00:00Z', false, c)]), []);
   // The creation date decides, not the id.
   assert.deepEqual(incorporated(c => [summaryOf(901, '2026-01-02T00:00:00Z', true, c), summaryOf(902, '2026-01-01T00:00:00Z', false, c)]), ['Comparação frouxa']);
+  // Same creation second: the larger id is the latest, whatever the order of the list.
+  assert.deepEqual(incorporated(c => [summaryOf(902, '2026-01-01T00:00:00Z', false, c), summaryOf(901, '2026-01-01T00:00:00Z', true, c)]), []);
+  assert.deepEqual(incorporated(c => [summaryOf(901, '2026-01-01T00:00:00Z', false, c), summaryOf(902, '2026-01-01T00:00:00Z', true, c)]), ['Comparação frouxa']);
 });
 
 test('review-pr: repetir a rodada fora da branch no mesmo commit atualiza o resumo, sem duplicar (REQ-051)', t => {
