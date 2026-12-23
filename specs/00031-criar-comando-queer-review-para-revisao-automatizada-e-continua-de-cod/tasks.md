@@ -398,12 +398,18 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   (`d303c3b`), só com os 2 arquivos novos, e leu a CI do head (9 checks, 0 falhando).
   A saída não mostra a paginação nem o `author_association`; esses dois pontos ficam
   cobertos pelos testes da sandbox, sem conferência manual.
-- [ ] T049 Com o gh real, escrevendo: `review-record` e `review-pr.mjs` num PR
-  rascunho descartável (ou no #168, sabendo que posta). Conferir o review
-  `COMMENT`, o resumo único, a resolução de threads por GraphQL e que uma segunda
-  execução sem push não reposta nada.
-- [ ] T050 Rodar uma rodada completa com `review-run.mjs` (T054; `meta.json`) e conferir
-  que o fluxo é simples na prática e que as estatísticas por revisor saem no registro.
+- [ ] T049 Com o gh real, escrevendo: `review-record` e `review-pr.mjs`. Conferir o
+  review `COMMENT`, o resumo único, a resolução de threads por GraphQL e que uma segunda
+  execução sem push não reposta nada. Decisão de `luvittor` em sessão de trabalho com
+  agente, em 2026-12-23: em vez de um PR descartável sem spec, o teste acontece nas
+  primeiras Issues reais em fast-track (T050), com a branch partindo desta; o PR #168
+  fica pendente de merge até lá. Não muda os requisitos da spec.
+- [ ] T050 Em pelo menos duas Issues reais em fast-track (risk low ou medium, branch
+  partindo da desta Issue, que fica pendente de merge), rodar uma rodada completa com
+  `review-run.mjs` (T054; `meta.json`) e conferir que o fluxo é simples na prática, que
+  as estatísticas por revisor saem no registro e, numa delas, o T049. Conferir também que
+  o `/sdd-review` se aplica a spec de fast-track (marcação `SDD review: v1`); se não se
+  aplicar, registrar o achado para um gdev. Mesma decisão de `luvittor` descrita no T049.
 - [x] T051 Gdev: decidir as pendências antes do merge. As 7 decisões foram tomadas por
   `luvittor` em 2026-12-22 e estão listadas nas emendas da `spec.md`. As revisões vencidas
   de spec e tasks rodam junto com a próxima rodada `--branch`.
