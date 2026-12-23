@@ -52,7 +52,7 @@ Peças:
    `--human-approved`, auditável mas não à prova de adulteração. O resumo do PR
    expõe todas para o segundo gdev, que aprova o PR (D5).
 5. **PR:** comentários de linha, de arquivo ou item do resumo, numa review
-   `COMMENT`. Há marcadores ocultos, um resumo único editado a cada rodada e
+   `COMMENT`. Há marcadores ocultos, um comentário de resumo novo a cada rodada (REQ-051; só o de mesma identidade é atualizado) e
    threads resolvidas pelo agente só para achados baixos e médios (D6).
 6. **Corte e risco:** `SDD review: v1` e `Risk:` no cabeçalho das novas specs. A
    redução de risco exige decisão. A 00031 também
@@ -145,7 +145,9 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
     página (`per_page=100&page=N`), filtra pelo nome e, para cada candidata, lê
     `compare/candidata...head` (arquivos, linhas, `status`, `merge_base_commit`). Acima do limite (REQ-050)
     as candidatas não se cortam nem se ordenam: o `--pr` revisa o PR inteiro, com o motivo.
-    Um compare com os arquivos truncados, ou qualquer erro de API, também vira "PR inteiro".
+    Qualquer erro de API também vira "PR inteiro". Um compare com 300 arquivos ou mais (o limite da
+    lista) é descartado só como candidata, sem desistir das outras; se o próprio PR tem 300
+    arquivos ou mais, volta ao "PR inteiro" com o motivo (complemento aprovado do REQ-050).
     O desempate pelo commit mais recente só se paga quando há empate em arquivos e linhas:
     aí lê `GET .../commits/{sha da ponta}` das empatadas e compara a data do commit.
   - `--branch` (git local, `review-scope.mjs`): lê `origin/*` com `git for-each-ref`, mede
@@ -202,8 +204,9 @@ a primeira rodada revisar o PR inteiro.
     branch. O guarda da sandbox já aceita `branch`.
 - **Fluxo de `originBase` e `firstRoundIncrement`.** Lista as branches, tira o próprio ID e
   as fora do padrão, aplica o teto de 200, descobre as integradas, aplica `limitCandidates`,
-  e só então mede as restantes (o `compare` de três pontos) e escolhe a origem pela função
-  que já existe. A nota passa a dizer quantas integradas foram ignoradas, e o motivo de
+  e só então mede as restantes (o `compare` de três pontos). Uma medida truncada (300
+  arquivos ou mais) descarta aquela candidata, ou, se o PR tem 300 arquivos ou mais, volta ao
+  PR inteiro com o motivo; a origem é escolhida entre as demais pela função que já existe. A nota passa a dizer quantas integradas foram ignoradas, e o motivo de
   desistência quando acima do limite.
 - **A opção `--max-candidates N`** entra em `review-context.mjs`, no `parseArguments`, e é
   recusada fora de `--branch` e `--pr`. O valor segue como parâmetro para `originBase` e
@@ -215,7 +218,9 @@ a primeira rodada revisar o PR inteiro.
   branches do caso real em escala (53 integradas, 3 não), o limite acima e abaixo com
   `--max-candidates`, erro na checagem de integrada e a nota com a contagem. No git real:
   branches criadas em um ancestral de `develop` (sem `git merge`, que a sandbox proíbe)
-  contam como integradas. Cada comportamento novo é conferido por uma mutação que o teste
+  contam como integradas. Candidata de 300 arquivos: descartada com outra candidata menor
+  escolhida, e PR de 300 arquivos voltando ao PR inteiro com o motivo, cada um com sua
+  mutação (já implementados). Cada comportamento novo é conferido por uma mutação que o teste
   precisa derrubar.
 - **Documentos:** contrato (`review-context.mjs --pr` e `--branch`, a opção nova), `SKILL.md`
   e `tasks.md`. A conferência de leitura no PR #192 fica numa task à parte, porque depende
@@ -230,7 +235,7 @@ Onde o resumo único está hoje, e o que muda:
 
 - `review-github.mjs`, `markedComments` (leitura do PR): hoje pega o resumo do executor com
   o menor id (`summaries[0]`) e lê os itens dele. Passa a pegar o **mais recente válido**
-  pelo `created_at` do GitHub (a sequência só identifica), e a ler os itens só dele. Se o
+  pelo `created_at` do GitHub, com desempate pelo maior id do comentário (a sequência só identifica), e a ler os itens só dele. Se o
   mais recente foi apagado ou perdeu o marcador, vale o anterior; sem nenhum, vale o
   caminho da primeira rodada (REQ-015). Um segundo ponto de leitura, `readSummaries`, já
   devolve todos os resumos e é usado por `isPublished`, que continua valendo (basta um
@@ -255,7 +260,9 @@ spec; não há mitigação além de documentar.
 Fases (após a 8, no fim): 9. leitura do mais recente e identidade da rodada no
 `review-github.mjs`; 10. publicação nova ou atualização no `review-pr.mjs`; 11. leitura do
 CI no `review-remote.mjs`; 12. fake-gh (datas de criação), testes e mutações; 13. contrato,
-`SKILL.md` e conferência real (só leitura) no #192.
+`SKILL.md` e conferência real (só leitura) no #192. Cada fase de 9 a 12 termina com a sandbox
+verde (`node scripts/sdd/test.mjs`) e cada regra nova com uma mutação derrubada pelo teste; a
+fase 13 termina com a conferência no #192 relatada.
 
 ## Impactos e dependências
 
@@ -283,7 +290,11 @@ CI no `review-remote.mjs`; 12. fake-gh (datas de criação), testes e mutações
   [quickstart.md](quickstart.md). Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037 e
   REQ-049 e REQ-050 (a escolha da origem, o filtro das integradas e o limite em
   `review-origin.mjs`, e a primeira rodada do `--pr` e do `--branch` com o gh simulado e o
-  git real). O ajuste do REQ-015 (primeira rodada do
+  git real), e REQ-051 (dois resumos e o mais recente por `created_at`, com desempate pelo id
+  do comentário; resumo apagado ou sem marcador; item aberto carregado para o resumo novo;
+  CI lendo só o mais recente; mesma identidade atualiza e a outra posta; resumo antigo
+  editado vale como anterior; rodapé novo), com o gh simulado em `fake-gh.cjs` (datas de criação
+  e `created_at` igual). O ajuste do REQ-015 (primeira rodada do
   `--pr` que continua da rodada de `--branch`, T061) já tem seus testes.
 - Manual (dogfood): Claude Code e Codex nesta Issue. Cobre REQ-001 a 004,
   REQ-019 e REQ-025 (instruções em comentário tratadas como dado).
