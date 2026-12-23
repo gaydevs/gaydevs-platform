@@ -460,7 +460,11 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
   de `review-context.mjs`, sem a volta por merge para a base vinda da origem; o `fake-gh.cjs`
   lista branches e devolve `status`, `ahead_by`, `files` e `merge_base_commit`. Testes em
   `review-remote.test.mjs`: empilhado (uma e duas camadas), direto de `develop`, sem
-  candidata, mais de 20, candidata descendente, compare truncado, erro de API e `--full`.
+  candidata, mais de 20, candidata descendente, compare truncado, erro de API, `--full`,
+  a lista de branches em mais de uma página (`per_page=100&page=N`) e a base da origem
+  sem a volta por merge (um head com commit de merge da branch de origem continua
+  revisando só `origem...head`, e uma base vinda de rodada com merge continua voltando ao
+  PR inteiro).
 - [ ] T065 `--branch`: o adaptador com git real em `review-scope.mjs` (`for-each-ref`,
   `diff --numstat candidata...HEAD`, `merge-base --is-ancestor`) liga `chooseOrigin` ao
   `branchIncrement` na primeira rodada, com o motivo ou a base em `checks.incremental`.
@@ -468,6 +472,9 @@ Tomadas pelo agente na implementação e confirmadas por `luvittor` em 2026-12-2
 - [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem
   da spec e o resultado do #192 como caso real: conferir, com o gh real, que a primeira
   rodada do `--pr 192` revisa só o que ele acrescentou à branch da #31.
+- [ ] T067 Fase 7 do plan (REQ-049): fechar com a suíte completa da sandbox
+  (`node scripts/sdd/test.mjs`, em dois grupos paralelos) e conferir que T063 a T066 estão
+  marcadas, com o número de testes e de falhas registrado aqui.
 - [ ] T058 Gdev com acesso de admin: ativar "Push protection" em Settings > Advanced
   Security, reler com `gh api repos/gaydevs/gaydevs-platform --jq .security_and_analysis` e
   registrar o resultado na Issue (REQ-040). Lido em 2026-12-22: detecção ativada
