@@ -809,6 +809,9 @@ Cada achado tem, no mínimo:
   o SHA difere, permanece (REQ-052).
 - Dado o caso de sucesso do REQ-052, quando a rodada é gravada, então `checks.incremental`
   traz a origem, a ponta usada e os arquivos excluídos (REQ-052).
+- Dado mais de 10 arquivos excluídos, ou um nome com crase ou caractere de controle, ou uma
+  rodada em que todos os arquivos saem por virem da origem, quando o `--pr` roda, então a
+  nota traz 10 nomes saneados e a contagem total, e a rodada ainda publica o resumo (REQ-052).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então

@@ -647,9 +647,9 @@ ordem das tasks: o suporte do fake-gh vem primeiro, porque os testes das outras 
   padrão, origem só achada com o limite maior), com mutação. Termina com a suíte verde.
 - [x] T087 Contrato (`sdd-review-cli.md`), `SKILL.md`, `quickstart.md` com os
   cenários do REQ-052. Termina com a suíte verde (`review-skill.test.mjs` incluso).
-- [x] T088 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` e o que lista
-  (esperado: `ApplicationPage.tsx`, o teste e o `plan.md` da spec 00184); se o head do #192
-  ainda não tiver o merge, relatar o que o gh mostra.
+- [x] T088 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` e o que lista (os 3
+  arquivos da spec 00184 aparecem; os demais vêm de merge de ponta antiga da origem, e o gh mostra
+  o que sobra).
 - [x] T089 Fechamento (fase 17): suíte completa, número de testes e falhas registrado aqui.
 - [ ] T090 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
   aprovações de spec e plan do REQ-052 (hoje a única fonte é a sessão de trabalho com agente)
@@ -673,8 +673,10 @@ nota, `sha` opcional) derrubaram o teste que as cobre.
   sempre ficam; ficam o ausente da lista do PR, o renomeado e o sem `sha`.
 - [x] T093 Contrato (`sdd-review-cli.md`): a frase do REQ-052 deixa de listar "binário" como
   exceção. `SKILL.md` e `quickstart.md` não citavam a exceção e não mudam.
-- [x] T094 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` deve listar só
-  `ApplicationPage.tsx`, o teste e o `plan.md` da 00184.
+- [x] T094 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` lista os 3
+  arquivos da 00184 (`ApplicationPage.tsx`, o teste e o `plan.md`); os demais só aparecem se a
+  origem andou depois do merge que o #184 trouxe (risco conhecido da spec). A lista exata de 3
+  só vale com o head tendo o merge da ponta atual.
 - [x] T095 Fechamento: suíte completa, número de testes e falhas registrado aqui.
 - [ ] T096 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
   aprovações de spec e plan desta alteração (hoje a única fonte é a sessão de trabalho com
