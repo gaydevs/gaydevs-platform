@@ -29,6 +29,7 @@ jobs:
       REMOTE_APP: /home/dh_jirb5e/vettoretti.dev/gaydevs/api
       REMOTE_TMP: /home/dh_jirb5e/vettoretti.dev_gaydevs_api_tmp
       REMOTE_ENV: /home/dh_jirb5e/vettoretti.dev_envs/gaydevs_api.env
+      REMOTE_LOGS: /home/dh_jirb5e/vettoretti.dev_logs/gaydevs_api
       REMOTE_PHP: /usr/local/php83/bin/php
 
     steps:
@@ -112,9 +113,13 @@ jobs:
             cd "${{ env.REMOTE_TMP }}"
 
             rm -rf .env* README* LICENSE* *.md tests docs Dockerfile* docker-compose.yml
-            rm -f storage/logs/*.log
 
             cp "${{ env.REMOTE_ENV }}" .env
+
+            # Logs must outlive the release directory that is replaced below.
+            mkdir -p "${{ env.REMOTE_LOGS }}"
+            rm -rf storage/logs
+            ln -s "${{ env.REMOTE_LOGS }}" storage/logs
 
             # O comando `php` padrão do host pode apontar para uma versão antiga.
             # Falhe antes da troca se o runtime exigido pelo Composer não estiver disponível.
