@@ -635,15 +635,17 @@ ordem das tasks: o suporte do fake-gh vem primeiro, porque os testes das outras 
 - [ ] T085 `review-github.mjs`, `loadPullRequest`: recebe `originFiles` e corta a lista da
   rodada incremental só quando o PR tem origem, a rodada é incremental e sem `--full`; a
   nota diz origem, ponta de 7 caracteres e arquivos excluídos, ou o motivo de não cortar.
-  Primeira rodada, `--full` e PR sem origem não mudam. Testes e mutações. Termina com a
-  suíte verde.
+  Testes: rodada de 300 arquivos ou mais sem corte e com o motivo na nota; `originFiles` com
+  falha ou árvore cortada sem corte; primeira rodada, `--full` e PR sem origem inalterados.
+  Mutações. Termina com a suíte verde.
 - [ ] T086 `review-context.mjs`: liga `originFiles` e `--max-candidates`; `checks.incremental`
   (texto da nota) com origem, ponta e arquivos excluídos. Testes de ponta a ponta de
   `review-context.mjs --pr` com o gh simulado (o caso do #192: merge da origem e um commit
   próprio, só os arquivos do commit próprio entram; arquivo do merge também alterado pelo PR
   entra; sem origem, falha e `--full`), e asserções do texto de `checks.incremental`, com
-  mutação. Termina com a suíte verde.
-- [ ] T087 Contrato (`sdd-review-cli.md`), `SKILL.md`, `quickstart.md` e `data-model.md` com os
+  mutação. Mais um teste de ponta a ponta com `--max-candidates` (mais candidatas que o
+  padrão, origem só achada com o limite maior), com mutação. Termina com a suíte verde.
+- [ ] T087 Contrato (`sdd-review-cli.md`), `SKILL.md`, `quickstart.md` com os
   cenários do REQ-052. Termina com a suíte verde (`review-skill.test.mjs` incluso).
 - [ ] T088 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` e o que lista
   (esperado: `ApplicationPage.tsx`, o teste e o `plan.md` da spec 00184); se o head do #192
