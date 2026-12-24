@@ -388,7 +388,29 @@ trabalho com agente ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na me
 sessão ("Aprovo o plan"), em 2026-12-23. Referência verificável: ainda não há comentário na
 Issue #31 registrando as aprovações do REQ-051; até lá a única fonte é a sessão.
 
+### Ajuste de 2026-12-24: arquivo sem `patch` comparado pelo SHA (REQ-052)
+
+Spec alterada e aprovada por `luvittor` em 2026-12-24 ("Aprovo a spec"). O motivo é a
+conferência real no PR #192: `spec.md` e `tasks.md` do 00031 (grandes demais para a API
+devolver o `patch`) ficavam na rodada com o SHA igual ao da ponta da origem.
+
+- `review-github.mjs`, `originDiff`: sai a condição `typeof item.patch !== 'string'` da
+  lista dos que sempre ficam. Ficam, mesmo com blob igual, só o arquivo ausente da lista do PR,
+  o renomeado e o sem `sha` (string). Um arquivo sem `patch` entra na mesma comparação de
+  SHA dos demais: igual à ponta, sai; diferente, fica.
+- Testes (antes do código): o caso "binário fica" do REQ-052 passa a ser "sem `patch` com SHA
+  igual sai, e com SHA diferente fica", com mutação (voltar a manter todo arquivo sem `patch`
+  deve quebrar o teste). Os casos de removido, renomeado e sem `sha` seguem.
+- Docs: contrato (`sdd-review-cli.md`), `SKILL.md` e `quickstart.md` deixam de citar
+  "binário" como arquivo que sempre fica. Conferência real (só leitura) no #192 de novo:
+  espera-se só `ApplicationPage.tsx`, o teste e o `plan.md` da 00184.
+- Não muda mais nada: a nota, o limite de 10 nomes, a rodada que só veio por merge e as
+  demais exceções. Risco: nenhum novo; o SHA é igual só se o conteúdo é idêntico.
+
 Ajuste de 2026-12-23 (REQ-052, seção acima): spec aprovada por `luvittor` em sessão de
 trabalho com agente ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma
 sessão ("Aprovo o plan"), em 2026-12-24 (UTC). Referência verificável: ainda não há comentário na Issue #31 registrando as aprovações do
 REQ-052; até lá a única fonte é a sessão.
+
+Ajuste de 2026-12-24 (REQ-052, arquivo sem `patch`): spec aprovada por `luvittor` na mesma
+sessão ("Aprovo a spec"). Aprovação do plan: pendente.
