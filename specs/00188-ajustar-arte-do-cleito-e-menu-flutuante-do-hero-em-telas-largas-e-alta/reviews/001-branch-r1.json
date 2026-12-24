@@ -1,0 +1,73 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 1,
+  "createdAt": "2026-12-24T15:43:27.164Z",
+  "risk": "low",
+  "scope": {
+    "baseCommit": "c1fc0ee478cd2fc587ab64e173e61bc8faefbdb6",
+    "headCommit": "51a241c9f85c30a17c564e9802fc12f86a032ba7",
+    "diffHash": "e137b97d6deaeee660ea8e7b2c0c2dd4f21637abb40d9820ba9b317db0ad8d34"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 53795,
+      "tokens": 73905,
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 60000,
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "lint": "ok",
+    "typecheck": "ok",
+    "build": "ok",
+    "test": "falha pré-existente: ApplicationPage.test.tsx 'the document link of a final check...' falha também sem a mudança (commit base 8382b11); demais falhas da suíte completa foram timeouts sob carga e passaram isoladas",
+    "screenshots": "ok: 390, 880, 1000, 1280, 1440, 1700, 1920, 2560, 2866 e 3440px (Playwright headless, sem barra de rolagem)",
+    "incremental": "revisão incremental: a branch parte de feat/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod e só o que ela acrescentou a essa branch é revisado, desde c00afc47ae0e15798df7e99760e93fb2326d033b, em diff.patch; 53 branches já integradas em develop foram ignoradas; a branch inteira contra develop está em full.patch, para consulta."
+  },
+  "findings": [
+    {
+      "fingerprint": "33ad034317b40811d3c6",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "bug",
+      "title": "Recuo da arte mistura 100vw (com barra de rolagem) e 100% (sem ela), deslocando a arte para fora da tela pela esquerda",
+      "location": {
+        "path": "frontend/src/styles/landing.css",
+        "startLine": 156,
+        "endLine": 156
+      },
+      "quote": ".hero-art { position: absolute; inset-block: 0; left: 50%; width: min(100%, 1600px); margin: 0; transform: translateX(calc(-50% - clamp(0px, (100vw - 1600px) / 2, 120px))); }",
+      "evidence": "A largura usa 100% do .hero (viewport sem a barra de rolagem), mas o recuo usa 100vw (com a barra). Com barra de rolagem clássica (Windows/Linux, ~15px), a borda esquerda da arte fica em (100% - 100vw)/2, ou seja, cerca de 7-8px fora da tela, entre ~1600px e ~1855px de viewport. Isso contradiz o plano ('a arte nunca sai da tela pela esquerda'), corta parte do degradê de 80px da borda esquerda e desloca o halo em relação à borda do .container, que é calculada com 100% (no .container e em .account-header). O mesmo descompasso faz o media query (min-width: 1601px) aplicar a máscara lateral enquanto a arte ainda ocupa a largura toda do hero.",
+      "suggestion": "Calcular tudo com a largura do bloco de contenção, sem transform: `left: max(0px, (100% - 1600px) / 2 - 120px); width: min(100%, 1600px);`. Isso dá o mesmo resultado sem barra de rolagem e mantém a arte dentro da tela e alinhada ao .container com ela.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 1
+}
