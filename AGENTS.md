@@ -22,6 +22,11 @@
   cabeçalho. Os registros são imutáveis em `specs/NNNNN-*/reviews/`; os gatilhos
   relevantes são `--spec`, `--plan`, `--tasks`, `--task ID`, `--branch` e `--pr`,
   conforme a etapa do trabalho.
+- Ao testar `review-check` na branch 196 após incorporar a branch 31, os registros
+  históricos em `specs/00031-*/reviews/` foram classificados como arquivos fora
+  da spec 00196. O tooling resolve a spec da branch pelo ID, mas a validação de
+  registros compara todos os `reviews/` adicionados contra esse ID; isso precisa
+  ser considerado antes de concluir o fluxo de review da 196.
 
 Leia `.specify/memory/constitution.md`, `CONTRIBUTING.md` e
 `docs/sdd-implementation.md`. Use gdev/gdevs na documentação destinada às pessoas.
