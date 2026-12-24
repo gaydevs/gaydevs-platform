@@ -1,0 +1,46 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "task-T002",
+  "round": 1,
+  "createdAt": "2026-12-24T21:23:33.951Z",
+  "risk": "medium",
+  "scope": {
+    "baseCommit": "c1fc0ee478cd2fc587ab64e173e61bc8faefbdb6",
+    "headCommit": "dd1b8ceab15c16054670501c91fcfe3965696ea4",
+    "diffHash": "193a1ec41eb878a847ba3e5144113b6c459bb9ddca4f549bb85f7a24c977c371"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    }
+  ],
+  "independence": "reduced",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "git diff --check": "pass"
+  },
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 5
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 2,
+  "createdAt": "2026-12-24T21:31:54.781Z",
+  "risk": "medium",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00196-manter-os-logs-do-backend-fora-da-pasta-da-release-no-deploy/tasks.md",
+    "contentHash": "829b7ed499663f6139a7e85a59ba35480152462667ee5b197fda2fd96aa42f9f"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    }
+  ],
+  "independence": "reduced",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "git diff --check": "pass"
+  },
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 6
+}
