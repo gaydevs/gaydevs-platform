@@ -172,7 +172,7 @@ main(() => {
     diff = unifiedDiff(pull.reviewedFiles);
     files = pull.reviewedFiles.map(file => file.filename);
     // Right after the branch rounds there may be nothing new: the round still publishes the PR.
-    if (!files.length && !pull.fromBranch) throw new Error('O PR não tem alterações a revisar desde a última revisão (só registros de revisão).');
+    if (!files.length && !pull.fromBranch && !pull.originOnly) throw new Error('O PR não tem alterações a revisar desde a última revisão (só registros de revisão).');
   } else {
     assertCommitted();
     if (options.mode === 'branch') {

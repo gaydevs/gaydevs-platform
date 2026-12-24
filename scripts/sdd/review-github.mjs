@@ -161,7 +161,6 @@ export function originDiff(pr, files, reviewed, { origin = originBase, tree = re
     if (!found || (found.reason && !found.origin)) return found ? { reason: found.reason } : null;
     if (!found.origin) return null;
     if (!plainRefSha(found.tip)) return { reason: `a ponta de ${found.origin} não é um commit válido` };
-    if (reviewed.length >= 300) return { reason: 'a lista de arquivos da rodada pode estar truncada' };
     const blobs = tree(found.tip);
     if (!blobs) return { reason: `a árvore de ${found.origin} veio cortada` };
     const own = new Map(files.map(file => [file.filename, file]));
@@ -464,19 +463,31 @@ export function loadPullRequest(number, { full = false, branchBase = () => null,
     reviewed = files;
   }
   // What a merge of the origin branch brought in is not the PR's own (REQ-052).
+  let originOnly = false;
   if (incrementalFrom && incrementalFrom !== headSha && !fromBranch) {
     const cut = originFiles(pr, files, reviewed);
     if (cut?.kept) {
+      // Everything the round had came by the merge: it still publishes, with nothing to read.
+      originOnly = cut.kept.length === 0 && cut.excluded.length > 0;
       reviewed = cut.kept;
-      note = `${note ? `${note} ` : ''}Origem ${cut.origin} (ponta ${cut.tip.slice(0, 7)}): ${cut.excluded.length ? `${cut.excluded.length} arquivos da rodada vieram dela e ficaram de fora: ${cut.excluded.join(', ')}.` : 'nenhum arquivo da rodada veio dela.'}`;
+      note = `${note ? `${note} ` : ''}Origem ${cut.origin} (ponta ${cut.tip.slice(0, 7)}): ${excludedText(cut.excluded)}`;
     } else if (cut?.reason) note = `${note ? `${note} ` : ''}Arquivos vindos da branch de origem não foram separados (${cut.reason}); vale a lista da comparação.`;
   }
   const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patch, incrementalFrom };
   return {
-    pr, files, marked, scope, note, fromBranch,
+    pr, files, marked, scope, note, fromBranch, originOnly,
     reviewedFiles: reviewed.filter(file => !isRegistryChange(file)),
     reviewFiles: files.filter(file => !isRegistryChange(file)),
   };
+}
+// Names of files in a note: the PR author chose them, so no line breaks, control characters or
+// backticks, and only the first few (REQ-052).
+const shownFiles = 10;
+export function excludedText(names) {
+  if (!names.length) return 'nenhum arquivo da rodada veio dela.';
+  const shown = names.slice(0, shownFiles).map(name => `\`${String(name).replace(/[\u0000-\u001f\u007f\u2028\u2029`]/g, '?').slice(0, 200)}\``).join(', ');
+  const more = names.length > shownFiles ? ` e mais ${names.length - shownFiles}` : '';
+  return `${names.length} ${names.length === 1 ? 'arquivo' : 'arquivos'} da rodada ${names.length === 1 ? 'veio' : 'vieram'} dela e ${names.length === 1 ? 'ficou' : 'ficaram'} de fora: ${shown}${more}.`;
 }
 // The scope as it is now, for review-record to compare with the one review-context saw.
 export function currentPullRequestScope(number, incrementalFrom) {

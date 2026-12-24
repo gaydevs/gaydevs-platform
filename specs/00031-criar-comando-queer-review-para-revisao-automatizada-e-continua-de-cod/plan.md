@@ -276,11 +276,11 @@ Onde isso acontece hoje, e o que muda:
 
 - `review-github.mjs`, `loadPullRequest`: numa rodada incremental sem `fromBranch`, a lista
   é a comparação `incrementalFrom...head` restrita aos arquivos do PR (`reviewed`). Passa a
-  receber uma função `originFiles(pr, files)` (injetável, como `branchBase`) e, só quando o
+  receber uma função `originFiles(pr, files, reviewed)` (injetável, como `branchBase`) e, só quando o
   PR tem origem e a rodada é incremental e sem `--full`, cortar de `reviewed` os arquivos
   que têm o mesmo blob na ponta da origem. Sem origem, com falha ou com 300 arquivos, nada
   é cortado e a nota diz o motivo.
-- `review-github.mjs`, nova `originDiff(pr, reviewed, options)`: reaproveita a escolha de
+- `review-github.mjs`, nova `originDiff(pr, files, reviewed, options)` (`files`: lista do PR, com `sha`, `status` e `patch`; `reviewed`: a da comparação): reaproveita a escolha de
   `originBase` (mesmas candidatas, filtro das integradas e limite, REQ-049 e REQ-050; sai
   refatorada para devolver também o nome e a ponta da origem). A igualdade é **por arquivo
   contra a ponta atual**, não por comparação de três pontos (que usaria o merge-base e

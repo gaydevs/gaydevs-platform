@@ -635,8 +635,8 @@ Cada achado tem, no mínimo:
   conteúdo (o mesmo SHA de blob), ou não existe em nenhum dos dois; arquivo removido só
   de um lado, renomeado, binário ou sem conteúdo comparável permanece na lista, porque o
   que não se compara não se exclui. A rodada registra em `checks.incremental` a origem, a
-  ponta usada e a lista dos arquivos excluídos por virem da origem, para o gdev conferir. Se a origem não é identificada, ou a comparação com ela falha ou
-  chega a 300 arquivos, vale o comportamento de hoje (a lista da comparação desde o
+  ponta usada e a lista dos arquivos excluídos por virem da origem (até 10 nomes, sem quebras de linha nem crases, mais a contagem), para o gdev conferir; se a rodada fica sem arquivo nenhum por isso, ela ainda publica o resumo. Se a origem não é identificada, ou a leitura da origem falha, ou a
+  comparação desde o commit anterior chega a 300 arquivos, vale o comportamento de hoje (a lista da comparação desde o
   commit anterior), com a nota dizendo por quê. Não muda a primeira rodada, o PR sem
   branch de origem nem o `--full`. Risco conhecido: se o head fez merge de uma ponta mais
   antiga da origem e a origem andou depois, os arquivos desse merge ainda diferem da ponta
@@ -645,7 +645,9 @@ Cada achado tem, no mínimo:
   igual à ponta e sai da lista: o que o PR mudou nele antes não é mais revisado nessa
   rodada, e isso é um risco conhecido, coberto pelo registro dos arquivos excluídos. O caso real é o PR #192, criado
   a partir da branch da 00031: a segunda rodada listava 17 arquivos (3 do PR e 14 trazidos
-  pelo merge da origem) e deve listar só os 3.
+  pelo merge da origem) e deve listar só os 3 quando o head já tem o merge da ponta atual da
+  origem; se a origem andou depois do merge, os arquivos que ela mudou ainda entram (risco
+  conhecido acima).
 
 ## Critérios de aceite
 

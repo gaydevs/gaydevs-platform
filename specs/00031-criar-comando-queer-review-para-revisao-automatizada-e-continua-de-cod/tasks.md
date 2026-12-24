@@ -626,7 +626,7 @@ ordem das tasks: o suporte do fake-gh vem primeiro, porque os testes das outras 
   arquivo na lista de arquivos do PR (inclusive `sha` para arquivo `removed`, `status:
   renamed` e arquivo sem `patch`). Termina com a suíte verde.
 - [x] T084 `review-github.mjs`: `originBase` passa a devolver também o nome e a ponta da
-  origem, e nova `originDiff(pr, reviewed, options)` (árvore da ponta, blob por arquivo; fica
+  origem, e nova `originDiff(pr, files, reviewed, options)` (árvore da ponta, blob por arquivo; fica
   o renomeado, o sem `patch`, o sem `sha`; "ausente" por `status: removed`). Testes
   unitários com as dependências injetadas: blob igual sai, blob diferente fica, removido só
   de um lado fica, ausente nos dois sai, renomeado e binário com blob igual ficam, origem
