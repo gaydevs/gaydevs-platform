@@ -291,8 +291,8 @@ Onde isso acontece hoje, e o que muda:
   falta de `sha`, porque o GitHub traz o `sha` do blob antigo também para o removido) é comparado ao da árvore (caminho
   ausente vale "ausente"). Só sai da rodada o arquivo com o mesmo blob nos dois ou ausente
   nos dois. Ficam sempre na rodada, mesmo com blob igual: o arquivo renomeado
-  (`status: renamed`, o nome anterior não é conferido), o binário ou sem texto comparável
-  (sem `patch` na lista do PR) e o que não tem `sha`. Custo: uma leitura da árvore por
+  (`status: renamed`, o nome anterior não é conferido), e o que não tem `sha` (o
+  arquivo sem `patch`, grande ou binário, é comparado pelo blob; ver o ajuste de 2026-12-24). Custo: uma leitura da árvore por
   rodada incremental, além das da escolha da origem (REQ-050). Árvore cortada
   (`truncated`), erro da API ou limite de taxa: nada é cortado e a nota diz o motivo, sem
   nova tentativa; a rodada com 300 arquivos ou mais também não corta (a lista pode estar
@@ -313,7 +313,7 @@ Fases (após a 13, no fim): 14. fake-gh e testes primeiro (PR empilhado com roda
 e merge da origem, arquivo alterado pelo PR, remoção e renomeação, sem origem, comparação
 falha, árvore cortada ou 300 arquivos, `sha` devolvido para arquivo removido e o texto de
 checks.incremental (origem, ponta de 7 caracteres, arquivos excluídos e o motivo quando não corta, com mutação), origem que avançou depois do merge, arquivo
-removido só na origem, renomeado e binário com blob igual ao da ponta, `--full`, primeira rodada); 15. `originDiff` e o corte em
+removido só na origem, renomeado com blob igual ao da ponta, `--full`, primeira rodada); 15. `originDiff` e o corte em
 `loadPullRequest`; 16. `review-context.mjs` e o registro em `checks.incremental`; 17.
 contrato, `SKILL.md`, quickstart e conferência real (só leitura) no #192: deve listar só
 `ApplicationPage.tsx`, o teste e o `plan.md` da spec 00184 (se o head do PR ainda não tiver o
