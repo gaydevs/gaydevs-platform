@@ -1,0 +1,77 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "plan",
+  "round": 9,
+  "createdAt": "2026-12-24T22:25:55.894Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "plan",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+    "contentHash": "cd78223446fbefd5140f0d28320b9268971bfd3e81a4acf01cbb41c9fefafdcb"
+  },
+  "reviewers": [
+    {
+      "id": "plan",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 45262,
+      "tokens": 118264,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 10339,
+      "tokens": 80112,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 13208,
+      "tokens": 87602,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "90ff679784e896e845db",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "REQ-053 não entra na seção Validação nem tem fases de execução como os demais ajustes",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Validação"
+      },
+      "quote": "Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037 e",
+      "evidence": "A lista de requisitos cobertos pela validação automática foi estendida a cada ajuste (REQ-049, 050, 051, 052), mas não cita REQ-053. Os testes do REQ-053 só aparecem dentro da própria seção do ajuste. Diferente dos REQ-049 a 052, o ajuste não numera fases nem diz que cada uma termina com a sandbox verde, então o plan não define o estado verificável de saída nem a ordem.",
+      "suggestion": "Acrescentar REQ-053 à lista da Validação e listar as fases do ajuste, cada uma terminando com `node scripts/sdd/test.mjs` verde.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 92
+}
