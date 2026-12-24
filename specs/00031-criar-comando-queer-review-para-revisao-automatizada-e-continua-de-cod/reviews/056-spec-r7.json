@@ -1,0 +1,260 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 7,
+  "createdAt": "2026-12-23T13:11:29.734Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "94a4a8a84d15793013ce755bd27c0f3ec3888bbbb2809fb53e7c4983e1d92164"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 28701,
+      "tokens": 96966,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 37538,
+      "tokens": 96218,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 10202,
+      "tokens": 79662,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 29776,
+      "tokens": 100697,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "d55d3640b316dcbc3a6e",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Regra da origem do import não exclui branches descendentes do head, cujo diff de três pontos é vazio e esconde o PR inteiro",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "REQ-049"
+      },
+      "quote": "cujo diff de três pontos contra o head (`outra...head`) tem o menor número",
+      "evidence": "REQ-049 escolhe a candidata de menor diff entre todas as branches remotas de outras specs, sem exigir que o head contenha a origem. Uma branch de outra spec criada a partir do head (empilhada acima dele) tem merge-base igual ao head e diff `outra...head` vazio (zero arquivos), que vence o critério e satisfaz 'menos arquivos que o da branch contra develop': a rodada revisaria nada e trataria como importado o que a branch fez, contra 'nunca trata como revisado o que não foi'. Nenhum critério de aceite cobre esse caso.",
+      "suggestion": "Exigir que a origem seja ancestral do head (merge-base igual ao tip da candidata) e que o diff seja não vazio; acrescentar critério de aceite com branch descendente.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a8987d6ae16e3633db67",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "No --branch, 'as mesmas voltas à branch inteira' não define quais voltas valem na primeira rodada",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Modos de revisão"
+      },
+      "quote": "com as mesmas voltas à branch inteira, e o motivo vai para `checks.incremental`",
+      "evidence": "As voltas do --pr (rebase, merge, risco desde a rodada de branch) pressupõem rodada anterior; na primeira rodada do --branch não há. REQ-049 lista outras condições (mais de 20 candidatas, origem fora do padrão, erro de API) e o critério de aceite do --branch omite 'origem fora do padrão', então o conjunto de voltas não é verificável de forma única.",
+      "suggestion": "Listar as condições de volta à branch inteira no --branch (as de REQ-049) e alinhá-las no critério de aceite.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "40d1a2eb66e327b8ae58",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Tabela de modos diz que a primeira rodada do --branch revisa a branch inteira, contra o ajuste de 2026-12-23",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Modos de invocação"
+      },
+      "quote": "a primeira rodada revisa a branch inteira; as seguintes, só o que mudou desde a anterior",
+      "evidence": "A regra definida pelo gdev (revisar só o que a branch fez, não o que importou de outra branch) e o REQ-049 fazem a primeira rodada excluir o importado de outra branch de trabalho. A tabela ainda descreve a primeira rodada como a branch inteira, o que contradiz a regra no mesmo documento.",
+      "suggestion": "Ajustar a célula para dizer que a primeira rodada revisa a branch sem o que ela importou de outra branch de trabalho (REQ-049), voltando à branch inteira só sem base confiável.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "91e488c6fec1106da48d",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Seção de PR lista a primeira rodada sem resumo como sempre PR inteiro, contra o novo critério",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR"
+      },
+      "quote": "primeira rodada, quando o comentário de resumo não existe, foi apagado ou perdeu o",
+      "evidence": "A lista de motivos para revisar o PR inteiro inclui incondicionalmente a primeira rodada sem resumo. Os bullets seguintes e o REQ-015/REQ-049 passam a parti-la da rodada de --branch ou da branch de origem. Sem ressalva, a leitura isolada do bullet reproduz o problema do PR #192 que o ajuste quer corrigir.",
+      "suggestion": "Acrescentar ressalva remetendo aos bullets seguintes (a primeira rodada só revisa o PR inteiro quando nenhuma base da cadeia ou da branch de origem se aplica).",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ba6e8390e602d86999cb",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "75d64ac96f2861083718",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 56
+}

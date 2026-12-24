@@ -1,0 +1,244 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 5,
+  "createdAt": "2026-12-22T21:44:26.240Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "bb8e4855a9984ee12bbd0c258d6365646d403df23aceae15a91a30e04677ce54"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 35690,
+      "tokens": 124467,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 45914,
+      "tokens": 118580,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 11766,
+      "tokens": 90000,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 58068,
+      "tokens": 134917,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Ajuste da rodada 13 (--pr encadeado com --branch, REQ-015) muda escopo aprovado sem registro na Issue #31",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "Ajuste da rodada 13, confirmado por `luvittor` em sessão de trabalho com agente em",
+      "evidence": "A spec afirma confirmação de luvittor para mudar o comportamento da primeira rodada do --pr (parte do commit da última rodada de --branch, em vez do PR inteiro). Os comentários vigentes da Issue #31 (o último é de 2026-12-22T18:04Z, com as decisões 1 a 10) não registram esse ajuste, e as Emendas anteriores citam comentário da Issue como prova. O comportamento também contradiz o critério de aceite do body e a seção Revisão de PR aprovados, e a confirmação só consta na própria spec.",
+      "suggestion": "Registrar a confirmação do gdev em comentário na Issue #31 e citar o link na emenda, como nas demais, ou marcar o ajuste como pendente de confirmação.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Teto e tamanho da parte do REQ-046 são ambíguos e o critério de aceite não os define",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-046)"
+      },
+      "quote": "Acima do teto de partes (5, de até 300 mil caracteres)",
+      "evidence": "A frase não diz se 300 mil caracteres é o tamanho de cada parte ou o total (até 1,5 milhão), e o critério de aceite fala em um diff que \"passa do tamanho de uma parte\" sem repetir o valor. A decisão do T051 ainda chama o tamanho de estimativa ajustável. Sem um valor único, o limite de recusa não é verificável pelos testes da sandbox.",
+      "suggestion": "Escrever no REQ-046 que cada parte tem até 300 mil caracteres e que o máximo é 5 partes, e fazer o critério de aceite citar esses valores (ou a constante que os guarda).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-040 depende da detecção de segredos do GitHub, sem requisito nem critério de aceite que confirme que ela está ativa",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-040)"
+      },
+      "quote": "A barreira mecânica é a do GitHub (detecção e",
+      "evidence": "A única proteção mecânica contra segredo ou dado pessoal nos registros imutáveis é uma configuração do repositório que um gdev ativa, mas nenhum requisito ou critério de aceite exige ativá-la nem reler o estado via gh, ao contrário do REQ-038 para a proteção de develop. O critério existente só testa o comportamento do revisor, que o próprio REQ-040 reconhece não ser barreira.",
+      "suggestion": "Acrescentar um requisito e um critério de aceite para a ativação da detecção e do bloqueio de push de segredos, relidos via gh na implantação, ou declarar a ausência dessa verificação como limitação aceita.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Spec remete decisões confirmadas a tasks.md, sem declará-las no próprio texto",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "confirmados os itens listados acima e as decisões",
+      "evidence": "A frase confirma \"as decisões das Fases 4 e 5 em tasks.md\" como parte do contrato, mas a spec não as reproduz. Quem lê só a spec não sabe quais regras valem, e tasks.md é um artefato derivado que pode mudar sem nova aprovação da spec, o que cria dependência circular entre contrato e tarefas.",
+      "suggestion": "Copiar para a spec, como REQs ou emendas, as decisões das Fases 4 e 5 que alteram comportamento, ou citar cada uma pelo número de task e dizer que o texto vale como parte da spec.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "6c1abdbc4d1ce44fd348",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f6631f5bbb6c0b778026",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 49
+}

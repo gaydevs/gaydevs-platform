@@ -21,4 +21,4 @@ Aprovação da spec: [gdev, data, referência]
 
 ## Aprovação humana
 
-Pendente. Registrar gdev, data e referência antes de tasks/implementação.
+Pendente. Antes de tasks/implementação, trocar esta linha por: Aprovado por `gdev` em AAAA-MM-DD: LINK

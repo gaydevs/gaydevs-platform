@@ -1,0 +1,192 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 3,
+  "createdAt": "2026-12-22T20:16:47.699Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "bca115ffc5b7bfb1ee795d5f5e5f9911084598ffe8d3e6c779252c7712186c6c"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 44971,
+      "tokens": 130675,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 35753,
+      "tokens": 111172,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 20325,
+      "tokens": 88201,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 44277,
+      "tokens": 124518,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Ajustes do REQ-014 (pré-existente reaberto, maior severidade) confirmados depois do último comentário, sem registro na Issue #31",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "comentário: o achado que uma revisão de task chamou de pré-existente e a própria branch\n  introduziu é reaberto, e, quando dois revisores citam o mesmo trecho com severidades\n  diferentes, fica a maior (REQ-014);",
+      "evidence": "A spec diz que esses dois ajustes do REQ-014 foram confirmados por luvittor 'depois do comentário' de 2026-12-22. Na Issue #31, o último comentário é esse mesmo (issuecomment-7961990269), e o item 8 dele cita para o REQ-014 só 'um achado que reaparece mais grave é reaberto'. Nenhum comentário da Issue registra a reabertura do achado chamado de pré-existente por revisão de task nem a regra da maior severidade, e a spec não dá link para a confirmação. Isso muda o comportamento da deduplicação aprovada sem a referência que AGENTS.md exige para decisões de gdev. O achado já registrado sobre a rodada 9 trata de outro ajuste (o --branch incremental).",
+      "suggestion": "Registrar na Issue #31 a confirmação de luvittor para esses dois ajustes do REQ-014 e pôr o link na spec, ou levá-los ao gdev junto com o ajuste da rodada 9 para registro.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7c53dab9f2aebe2d69c3",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-quality",
+      "title": "Achados 'aceitos' e adiados para a Issue #189 não têm estado nem registro definidos na spec",
+      "by": "verifier",
+      "reason": "Premissa falsa: os 13 achados da rodada 9 foram registrados como decisão de gdev (outcome accepted-risk, actor gdev, luvittor, humanApproved) em reviews/036-decision.json, com a Issue #189 no motivo. É o estado \"decidido por gdev\" já definido na seção Achados; aceitar risco é decisão de gdev, e esses achados não ficam abertos nem bloqueiam. O adiamento usa um estado existente, não um novo.",
+      "severity": "low",
+      "category": "spec"
+    }
+  ],
+  "sequence": 40
+}
