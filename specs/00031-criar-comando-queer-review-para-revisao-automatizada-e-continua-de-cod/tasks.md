@@ -715,6 +715,6 @@ commit do #31, com um novo merge no #184 (a pedir ao gdev). Os testes simulados 
   "sempre bloqueia" derruba o teste da spec antiga.
 - [x] T102 Contrato (`sdd-review-cli.md`), `SKILL.md` e `docs/sdd-implementation.md`: a
   isenção vale só para spec que a `develop` já tem.
-- [x] T103 Fechamento: suíte completa, número de testes e falhas registrado aqui: 465 passaram (340 + 125), 0 falharam, com 8 testes novos; as 4 mutações (local nunca nova, local sempre nova, remoto sempre isento, remoto sempre bloqueia) foram mortas.
+- [x] T103 Fechamento: suíte completa, número de testes e falhas registrado aqui: 466 passaram (341 + 125), 0 falharam, com 9 testes novos; as 4 mutações (local nunca nova, local sempre nova, remoto sempre isento, remoto sempre bloqueia) foram mortas.
 - [ ] T104 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
   aprovações da spec e do plan do REQ-053.

@@ -1,0 +1,163 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 14,
+  "createdAt": "2026-12-24T22:28:31.456Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headCommit": "e5cdd016ba17752f01cb0ad5b8b3715317717ea2",
+    "diffHash": "009c4b96331856b4fde330992e396b18e41bcc1ce6a50c6b553441ebbc0c17ff"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 15826,
+      "tokens": 93944,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 26579,
+      "tokens": 97929,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 25699,
+      "tokens": 97434,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 18360,
+      "tokens": 93207,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 15804,
+      "tokens": 90946,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 11411,
+      "tokens": 86229,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 27491,
+      "tokens": 108045,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "suite": "node --test scripts/sdd: 465 passaram, 0 falharam",
+    "incremental": "revisão incremental: só o que mudou desde d3a040ea22a843f3e6974713216d95cf04417a9c (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json."
+  },
+  "findings": [
+    {
+      "fingerprint": "90d89cf76bde51c7f0b5",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Docs de fluxo ainda dizem que spec sem a marcação é isenta, sem a ressalva do REQ-053",
+      "location": {
+        "path": "AGENTS.md",
+        "startLine": 69,
+        "endLine": 70
+      },
+      "quote": "a spec é isenta). Skill em `.agents/skills/sdd-review/`",
+      "evidence": "REQ-053 e a tarefa T102 exigem que a documentação deixe de dizer 'sem a marcação, isenta' sem ressalva (a isenção vale só para spec que a develop já tem). Só SKILL.md, o contrato e o quickstart foram ajustados; AGENTS.md e docs/development-workflow.md (linha 200: 'Specs sem a marcação e PRs sem spec ficam isentos') continuam com a regra antiga, e docs/sdd-implementation.md, citado na T102, não tem texto sobre o tema nem foi alterado. T102 está marcada [x] sem cumprir. (confirmado também pelo revisor general)",
+      "suggestion": "Acrescentar a ressalva (spec nova sem a marcação bloqueia, salvo dispensa de gdev) em AGENTS.md e docs/development-workflow.md, ou corrigir a T102 para refletir o que foi feito.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "90ca2c1d8a412774bf09",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "specNewAtBase local (prefixo do ID na pasta da base) só tem teste remoto para o slug diferente",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 52,
+        "endLine": 54
+      },
+      "quote": "return !names.some(name => name.startsWith(`${target.id}-`));",
+      "evidence": "O remoto tem teste de spec antiga sem marcação cuja pasta na base tem outro slug (continua isenta), mas o review-check local só testa a base sem a pasta e a base com a pasta de mesmo nome. Se a comparação local passar a exigir o nome exato da pasta, o review-check bloquearia specs antigas renomeadas e nenhum teste local falharia, divergindo do pr-check.",
+      "suggestion": "Em review-check.test.mjs, adicionar teste em que a base tem specs/<ID>-outro-slug/spec.md e a spec local sem marcação continua isenta (exempt: true).",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "c023411e113b06266c72",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "general",
+      "title": "docs/development-workflow.md ainda diz que spec sem marcação é isenta, mas a T102 está marcada como feita",
+      "reason": "Duplicata do achado do acceptance sobre docs ainda dizerem que spec sem marcação é isenta (mesma causa: T102 sem cumprir, AGENTS.md e docs/development-workflow.md).",
+      "by": "triage",
+      "severity": "low",
+      "category": "quality"
+    }
+  ],
+  "sequence": 94
+}

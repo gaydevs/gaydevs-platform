@@ -67,7 +67,7 @@ Não interpretar falha de rede como credencial inválida sem verificar a causa.
   decisões juntas, no fim, cada uma com recomendação. Isso não antecipa os gates de
   spec, plan e checkpoint.
 - Revisão `/sdd-review` (specs com `SDD review: v1` no cabeçalho; sem a marcação
-  a spec é isenta). Skill em `.agents/skills/sdd-review/`; registros imutáveis em
+  a spec que a `develop` já tem é isenta; spec nova sem ela bloqueia). Skill em `.agents/skills/sdd-review/`; registros imutáveis em
   `specs/NNNNN-*/reviews/`. Gatilhos: `--spec`/`--plan`/`--tasks` ao fim de cada
   artefato (High; no Medium, antes do checkpoint), `--task ID` por task que altera
   arquivos, `--branch` antes do PR e `--pr` depois do PR e a cada push, seguido de

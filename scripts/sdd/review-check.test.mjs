@@ -56,6 +56,19 @@ test('review-check: spec nova marcada e sem a linha Risk vale High (REQ-053, REQ
   assert.doesNotMatch(JSON.stringify(report.blocking), /spec nova sem a marcação/);
 });
 
+test('review-check: spec antiga sem a marcação, com outro slug na base, continua isenta (REQ-053)', t => {
+  const s = setup(t, { marker: false });
+  // The base keeps the spec under an older folder name: the ID is what identifies it.
+  s.git('switch', '-q', '-c', 'scratch-base', 'origin/develop');
+  s.git('rm', '-rq', '--', dir);
+  s.write('specs/00027-nome-antigo-da-pasta/spec.md', specText({ marker: false }));
+  s.commit('base with an older slug', 'specs/00027-nome-antigo-da-pasta/spec.md');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', '-');
+  s.git('branch', '-q', '-D', 'scratch-base');
+  assert.match(ok(s.check(['--stage', 'implement'])), /isenta/);
+});
+
 test('review-check: spec nova com a marcação não cai no REQ-053', t => {
   const s = setup(t);
   specNewOnBase(s);

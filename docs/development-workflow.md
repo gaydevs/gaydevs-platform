@@ -197,7 +197,7 @@ apenas branch e PR.
   `reviews/` do head pela API e confere que a publicação da última rodada de `--pr`
   terminou (o resumo dela está no PR) e que nenhum achado bloqueante existe só num
   resumo, sem registro. Por isso, rode o `review-pr.mjs` antes de
-  enviar o commit do registro. Specs sem a marcação e PRs sem spec ficam isentos.
+  enviar o commit do registro. Specs sem a marcação que a `develop` já tem e PRs sem spec ficam isentos; spec nova sem a marcação bloqueia, e só a dispensa de um gdev a libera.
 - Um gdev pode dispensar todas as revisões do PR de uma vez (bypass), com motivo:
   `node scripts/sdd/review-decide.mjs --waive all --reason "MOTIVO" --gdev LOGIN --human-approved`,
   seguido de commit e push do registro. O check passa e mostra o que foi dispensado.
