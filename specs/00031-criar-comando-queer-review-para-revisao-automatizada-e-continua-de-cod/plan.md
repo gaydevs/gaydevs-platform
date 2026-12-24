@@ -416,3 +416,50 @@ Ajuste de 2026-12-24 (REQ-052, arquivo sem `patch`): spec aprovada por `luvittor
 sessão ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma sessão ("Aprovo o
 plan"), em 2026-12-24 (UTC). Referência verificável: ainda não há comentário na Issue #31
 registrando esta aprovação; até lá a única fonte é a sessão.
+
+### Ajuste de 2026-12-24: spec nova sem a marcação bloqueia (REQ-053)
+
+Hoje `review-check` e `remoteReviewCheck` tratam "sem a marcação" como "isenta" e não
+distinguem spec antiga de spec nova (`review-check.mjs:33`, `review-remote.mjs:221`). A
+mudança acrescenta um só critério, "a pasta da spec já existe na base?", e não toca nas
+regras de marcação, de Risk, de severidade nem de dispensa.
+
+- **Critério de spec nova.** A pasta `specs/<ID>-*` não existe na base (`origin/develop` no
+  local; `pr.base.sha` no remoto), achada pelo prefixo do ID, como `mergedAtBase` já faz
+  (`review-remote.mjs`). Pasta que a `develop` já tem continua isenta sem a marcação
+  (REQ-035). Um único helper, `specNewAtBase`, por lado (local e remoto), com a mesma regra.
+- **Local (`review-scope.mjs`, `review-check.mjs`).** Em `evaluate`, quando
+  `!target.marked` e a marcação não foi removida (`markerRemoved`), se a pasta é nova a
+  resposta deixa de ser `{ exempt: true }` e passa a ser um bloqueio no mesmo formato do
+  caso "marcação removida": `risk: 'high'`, `blocking: ['spec: spec nova sem a marcação
+  SDD review: v1 ...']`, com o texto dizendo qual linha acrescentar. Como `withBypass`
+  já roda sobre o resultado em `main`, o `--waive all` de um gdev libera esse bloqueio sem
+  código novo; `pr-create.mjs` já chama `review-check --stage pr` e herda o bloqueio.
+- **Remoto (`review-remote.mjs`, `pr-check.mjs`).** Em `evaluateSpec`, o ramo `!marked &&
+  !highest` só devolve `exempt` se a pasta existe na base; se é nova, devolve o mesmo
+  bloqueio. `withBypass` já é aplicado em `remoteReviewCheck`. `specIntegrity` (spec já
+  mergeada) não muda. `pr-check.mjs` chama `remoteReviewCheck` para a spec do PR e para as
+  outras specs que o PR traz (`otherSpecIds`), então as duas ficam cobertas.
+- **O que a dispensa precisa.** `review-decide.mjs --waive all` não exige a marcação (não
+  há leitura de `marked` nele), então um gdev consegue gravar a dispensa numa spec sem
+  marcação. A tarefa de teste confirma isso, e não se assume.
+- **Testes (primeiro).** Os testes que hoje afirmam "isenta" para spec sem marcação
+  (`review-check.test.mjs`, `pr-check.test.mjs`, `review-remote.test.mjs`) precisam deixar
+  a spec sem marcação já na base para continuar valendo como "antiga"; spec sem marcação e
+  fora da base ganha testes novos de bloqueio, de marcação acrescentada, de dispensa de gdev
+  e de spec antiga isenta. Mutação: trocar o critério por "sempre isenta" tem de derrubar os
+  testes novos.
+- **Contrato e docs.** `contracts/sdd-review-cli.md`, `SKILL.md` e `docs/sdd-implementation.md`
+  deixam de dizer "sem a marcação, isenta" sem ressalva: a isenção vale só para spec que a
+  `develop` já tem.
+- **Riscos.** (1) Uma spec nova de um trabalho sem Issue/spec (PR sem spec) continua isenta:
+  é o REQ-035 e fica fora. (2) Spec renomeada de pasta: o prefixo do ID é o critério, então
+  renomear o slug não torna a spec nova. (3) Branch empilhada: a pasta de uma spec que a
+  branch de origem trouxe por merge ainda não está na `develop` e conta como nova; ela só
+  bloqueia se estiver sem a marcação, caso que a origem marcada não tem. (4) Até o merge, o
+  `pr-check` do CI roda o código da `develop` e não aplica a regra, como já ocorre com as
+  demais.
+
+Ajuste de 2026-12-24 (REQ-053, seção acima): spec aprovada por `luvittor` na mesma sessão
+("Aprovo a spec"). Plan aguardando a aprovação de `luvittor` ou de outro gdev; nenhuma
+aprovação do plan está registrada.
