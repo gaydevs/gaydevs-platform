@@ -468,7 +468,7 @@ export function loadPullRequest(number, { full = false, branchBase = () => null,
     const cut = originFiles(pr, files, reviewed);
     if (cut?.kept) {
       // Everything the round had came by the merge: it still publishes, with nothing to read.
-      originOnly = cut.kept.length === 0 && cut.excluded.length > 0;
+      originOnly = cut.excluded.length > 0 && cut.kept.every(isRegistryChange);
       reviewed = cut.kept;
       note = `${note ? `${note} ` : ''}Origem ${cut.origin} (ponta ${cut.tip.slice(0, 7)}): ${excludedText(cut.excluded)}`;
     } else if (cut?.reason) note = `${note ? `${note} ` : ''}Arquivos vindos da branch de origem não foram separados (${cut.reason}); vale a lista da comparação.`;

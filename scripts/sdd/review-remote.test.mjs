@@ -1134,3 +1134,17 @@ test('review-context --pr: rodada de 300 arquivos ou ponta de origem inválida n
   assert.match(same.incrementalNote, /não é um commit válido/);
   assert.equal(treeCalls(bad).length, 0);
 });
+
+test('review-context --pr: merge da origem mais só registros de revisão ainda publica, e sem arquivo excluído a nota diz isso (REQ-052)', t => {
+  const record = { filename: `${dir}/reviews/009-pr-r2.json`, status: 'added', additions: 1, deletions: 0, patch: '@@ -0,0 +1 @@\n+{}', sha: 'blob-reg' };
+  const s = incremental(t, { prFiles: [withOwn(0), withOwn(1), record], round: [0, 1], tree: [[0, blob(0)], [1, blob(1)]] });
+  s.change(state => { state.compares['prev-101...head-101'].files.push({ ...record }); });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.deepEqual(out.files, []);
+  assert.match(out.incrementalNote, /2 arquivos da rodada vieram dela/);
+  // Nothing in the round came from the origin: the note says so and the whole list stays.
+  const none = incremental(t, { prFiles: [withOwn(0), withOwn(1)], round: [0, 1], tree: [[2, blob(2)]] });
+  const kept = none.json('review-context', ['--pr', '101']);
+  assert.deepEqual(kept.files, ['src/f0.mjs', 'src/f1.mjs']);
+  assert.match(kept.incrementalNote, /Origem feat\/00031-base \(ponta b{7}\): nenhum arquivo da rodada veio dela\./);
+});
