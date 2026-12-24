@@ -697,23 +697,23 @@ commit do #31, com um novo merge no #184 (a pedir ao gdev). Os testes simulados 
 
 ## Ajuste de 2026-12-24: spec nova sem a marcação bloqueia (REQ-053)
 
-- [ ] T097 Testes primeiro: spec sem marcação e fora da base bloqueia em `review-check`
+- [x] T097 Testes primeiro: spec sem marcação e fora da base bloqueia em `review-check`
   (local), em `remoteReviewCheck`/`pr-check` e em `pr-create`; com a marcação acrescentada
   deixa de bloquear; com `--waive all` de gdev o bloqueio sai e a dispensa é anunciada; spec
   que a base já tem, sem marcação, continua isenta; PR sem spec continua isento; renomear o
   slug da pasta não torna a spec nova. Confirmar que `review-decide --waive all` grava a
   dispensa numa spec sem marcação.
-- [ ] T098 `review-scope.mjs`: helper `specNewAtBase(target)` (prefixo do ID, na árvore de
+- [x] T098 `review-scope.mjs`: helper `specNewAtBase(target)` (prefixo do ID, na árvore de
   `origin/develop`) e, em `review-check.mjs` `evaluate`, o bloqueio no lugar de `exempt` para
   spec nova sem marcação (mesmo formato do caso "marcação removida").
-- [ ] T099 `review-remote.mjs` `evaluateSpec`: o ramo `!marked && !highest` só é isento se a
+- [x] T099 `review-remote.mjs` `evaluateSpec`: o ramo `!marked && !highest` só é isento se a
   pasta existe na base; spec nova devolve o mesmo bloqueio. `specIntegrity` não muda.
-- [ ] T100 Ajustar os testes e as fixtures que hoje afirmam "isenta" para spec sem marcação
+- [x] T100 Ajustar os testes e as fixtures que hoje afirmam "isenta" para spec sem marcação
   (spec antiga na base) e conferir que nenhum outro teste mudou de sentido.
-- [ ] T101 Mutação: trocar o critério por "sempre isenta" derruba os testes novos; trocar por
+- [x] T101 Mutação: trocar o critério por "sempre isenta" derruba os testes novos; trocar por
   "sempre bloqueia" derruba o teste da spec antiga.
-- [ ] T102 Contrato (`sdd-review-cli.md`), `SKILL.md` e `docs/sdd-implementation.md`: a
+- [x] T102 Contrato (`sdd-review-cli.md`), `SKILL.md` e `docs/sdd-implementation.md`: a
   isenção vale só para spec que a `develop` já tem.
-- [ ] T103 Fechamento: suíte completa, número de testes e falhas registrado aqui.
+- [x] T103 Fechamento: suíte completa, número de testes e falhas registrado aqui: 464 passaram (339 + 125), 0 falharam, com 7 testes novos; as 4 mutações (local nunca nova, local sempre nova, remoto sempre isento, remoto sempre bloqueia) foram mortas.
 - [ ] T104 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
   aprovações da spec e do plan do REQ-053.

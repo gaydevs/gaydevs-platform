@@ -201,8 +201,9 @@ não está aberto recusam a gravação inteira.
 - Informa, para a etapa pedida ou para todas: exigidas, presentes, faltantes,
   vencidas, dispensadas, achados bloqueantes, redução de risco, sequências
   repetidas, registros apagados ou alterados e arquivos estranhos em `reviews/`.
-- Código de saída 2 quando há bloqueio. Spec sem `SDD review: v1` → isenta,
-  código 0.
+- Código de saída 2 quando há bloqueio. Spec sem `SDD review: v1` que a `develop` já tem →
+  isenta, código 0. Spec sem a marcação que a `develop` ainda não tem (spec nova) → bloqueia,
+  salvo a dispensa de um gdev (`--waive all`) (REQ-053).
 
 ### `review-pr.mjs --run DIR`
 

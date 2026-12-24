@@ -159,9 +159,35 @@ test('pr-check: bypass sem aprovação humana é registro inválido', t => {
   assert.match(failed(s.cli('pr-check', [101])), /humanApproved deve ser true/);
 });
 
-test('pr-check: spec que nunca foi marcada é isenta', t => {
+test('pr-check: spec que nunca foi marcada e que a base já tem é isenta', t => {
+  const s = setup(t, { marker: false });
+  publish(s, { records: {}, spec: specText({ marker: false }), base: { 'spec.md': specText({ marker: false }) } });
+  assert.match(ok(s.cli('pr-check', [101])), /isenta das regras do \/sdd-review/);
+});
+
+test('pr-check: spec nova sem a marcação bloqueia e orienta (REQ-053)', t => {
   const s = setup(t, { marker: false });
   publish(s, { records: {}, spec: specText({ marker: false }) });
+  assert.match(failed(s.cli('pr-check', [101])), /bloqueia o PR[\s\S]*spec nova sem a marcação SDD review: v1[\s\S]*--waive all/);
+  assert.deepEqual(s.mutations(), []);
+});
+
+test('pr-check: spec nova sem a marcação com a dispensa de um gdev passa e anuncia (REQ-053)', t => {
+  const s = setup(t, { marker: false });
+  publish(s, { records: { '001-waiver.json': waiver(1, 'all', 'bypass', 'all') }, spec: specText({ marker: false }) });
+  assert.match(ok(s.cli('pr-check', [101])), /dispensado: spec: spec nova sem a marcação[\s\S]*dispensado por luvittor/);
+});
+
+test('pr-check: spec nova com a marcação acrescentada deixa de ser o caso do REQ-053', t => {
+  const s = setup(t);
+  publish(s, { records: fresh() });
+  assert.doesNotMatch(ok(s.cli('pr-check', [101])), /spec nova sem a marcação/);
+});
+
+test('pr-check: spec antiga sem marcação com o slug da pasta diferente na base continua isenta (REQ-053)', t => {
+  const s = setup(t, { marker: false });
+  publish(s, { records: {}, spec: specText({ marker: false }) });
+  s.change(state => { state.contents[`${state.pulls[101].base.sha}:specs/00027-nome-antigo-da-pasta/spec.md`] = specText({ marker: false }); });
   assert.match(ok(s.cli('pr-check', [101])), /isenta das regras do \/sdd-review/);
 });
 

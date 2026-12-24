@@ -18,6 +18,42 @@ test('review-check: spec sem marcação fica isenta', t => {
   assert.equal(s.report().exempt, true);
 });
 
+// The base branch loses the fixture's spec folder: the spec is then new work (REQ-053).
+function specNewOnBase(s) {
+  s.git('switch', '-q', '-c', 'scratch-base', 'origin/develop');
+  s.git('rm', '-rq', '--', dir);
+  s.git('commit', '-q', '-m', 'base without the spec');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', '-');
+  s.git('branch', '-q', '-D', 'scratch-base');
+}
+
+test('review-check: spec nova sem a marcação bloqueia, em vez de isenta (REQ-053)', t => {
+  const s = setup(t, { marker: false });
+  specNewOnBase(s);
+  const result = s.check(['--stage', 'implement']);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stdout, /spec nova sem a marcação SDD review: v1/);
+  assert.doesNotMatch(result.stdout, /isenta/);
+});
+
+test('review-check: a dispensa de um gdev libera a spec nova sem a marcação e fica anunciada (REQ-053)', t => {
+  const s = setup(t, { marker: false });
+  specNewOnBase(s);
+  s.record('001-waiver.json', waiverFor(1, 'all', 'bypass', 'all'));
+  const report = s.report(['--stage', 'implement']);
+  assert.equal(report.status, 0, JSON.stringify(report));
+  assert.deepEqual(report.blocking, []);
+  assert.match(report.warnings.join('\n'), /dispensada por luvittor/);
+  assert.match(report.warnings.join('\n'), /dispensado: spec: spec nova sem a marcação/);
+});
+
+test('review-check: spec nova com a marcação não cai no REQ-053', t => {
+  const s = setup(t);
+  specNewOnBase(s);
+  assert.doesNotMatch(s.check(['--stage', 'spec']).stdout, /spec nova sem a marcação/);
+});
+
 test('review-check: High sem revisões bloqueia com código 2 e lista as faltantes', t => {
   const s = setup(t);
   const result = s.check(['--stage', 'tasks']);

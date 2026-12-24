@@ -2,7 +2,7 @@
 // through the API (the check runs from the base checkout), and everything read is
 // untrusted data, validated before it counts.
 import { compareCommits, parsePrContract, specMarker, specRisk } from './core.mjs';
-import { activeBypass, deriveFindings, documentHash, evaluateStages, isBlocking, isUnregistered, lostRecords, parseRecordName, riskReduced, strayReviewFiles, validateRecord, withBypass } from './review-core.mjs';
+import { activeBypass, deriveFindings, documentHash, evaluateStages, isBlocking, isUnregistered, lostRecords, parseRecordName, riskReduced, strayReviewFiles, unmarkedNewSpec, validateRecord, withBypass } from './review-core.mjs';
 import { commitsTouching, fileAt, isPublished, latestSummaries, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles, readSummaries } from './review-github.mjs';
 
 const documents = ['spec', 'plan', 'tasks'];
@@ -253,7 +253,9 @@ function evaluateSpec({ pr, number, specId, files, directory, registry: { record
   const specPaths = specPathsBefore(files, specPath, specId, pr);
   const highest = highestMarkedRisk(specPaths, pr, commits);
   const marked = specText !== null && specMarker(specText);
-  if (!marked && !highest) return { exempt: true, spec: specId };
+  // An unmarked spec the base has is an old one: exempt. One the base lacks is new work
+  // without the marker, and it blocks (REQ-053).
+  if (!marked && !highest) return mergedAtBase(pr)(specId) ? { exempt: true, spec: specId } : { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: [unmarkedNewSpec] };
   if (!marked) return { exempt: false, spec: specId, risk: 'high', stages: {}, warnings: [], blocking: ['spec: a marcação SDD review: v1 foi removida do spec.md'] };
 
   let risk;

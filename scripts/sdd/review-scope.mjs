@@ -44,6 +44,15 @@ export function reviewTarget({ required = true } = {}) {
   };
 }
 
+// True when the base branch has no folder for this spec ID: the work creates the spec, so it
+// is not one of the old specs the missing marker exempts (REQ-053). Without a readable base
+// nothing is known, and the spec keeps today's exemption.
+export function specNewAtBase(target) {
+  let names;
+  try { names = git('ls-tree', '--name-only', `${baseRef()}:specs`).split('\n').filter(Boolean); } catch { return false; }
+  return !names.some(name => name.startsWith(`${target.id}-`));
+}
+
 // True when an earlier commit of the spec carried the marker that the current text lacks:
 // removing it must not exempt the spec (the PR check blocks the same case).
 export function markerRemoved(target) {

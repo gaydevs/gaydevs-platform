@@ -299,6 +299,10 @@ export function deriveFindings(records) {
   return { findings, errors };
 }
 
+// A spec the base does not have yet and that lacks the marker is not an old spec: it must
+// not pass as exempt (REQ-053).
+export const unmarkedNewSpec = 'spec: spec nova sem a marcação SDD review: v1; acrescente as linhas "SDD review: v1" e "Risk: Low, Medium ou High" ao spec.md, ou peça a dispensa de um gdev (review-decide --waive all)';
+
 export function requiredStages(risk) {
   if (risk === 'low') return { branch: 'required', pr: 'required' };
   return { spec: 'required', plan: 'required', tasks: 'required', task: 'warning', branch: 'required', pr: 'required' };

@@ -22,7 +22,8 @@ A sandbox passa a cobrir, com Git real, gh simulado e rede bloqueada:
 | Spec editada só em `Estado:`, aprovação ou caixas | revisão continua atual |
 | Spec editada no corpo | revisão vencida (aviso) |
 | Commit só em `reviews/` depois do `--pr` | revisão do PR continua atual |
-| Spec sem `SDD review: v1` | `review-check` e `pr-check` isentam |
+| Spec sem `SDD review: v1` que a `develop` já tem | `review-check` e `pr-check` isentam |
+| Spec nova sem `SDD review: v1` | `review-check`, `pr-create` e `pr-check` bloqueiam; só a dispensa de gdev libera (REQ-053) |
 | Spec marcada sem `Risk:` | vale High |
 | Risco reduzido na branch sem decisão | `review-check` e `pr-check` bloqueiam |
 | Sequência repetida | `review-check` aponta erro |

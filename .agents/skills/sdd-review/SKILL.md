@@ -122,7 +122,8 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
 
 `node scripts/sdd/review-check.mjs [--stage plan|tasks|implement|pr] [--json]` diz, sem IA, quais revisões são
 exigidas, presentes, faltantes, vencidas ou dispensadas. Rode-o no início de cada etapa, como o fluxo SDD manda.
-Spec sem `SDD review: v1` fica isenta.
+Spec sem `SDD review: v1` fica isenta só se a `develop` já a tem; spec nova sem a marcação bloqueia,
+e só a dispensa de um gdev (`--waive all`) a libera.
 
 ## Prompts dos revisores
 

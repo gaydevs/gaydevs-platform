@@ -1,8 +1,8 @@
 // Deterministic check, without AI, of which /sdd-review reviews the current spec
 // needs before a point of the flow. Exit code 2 means something blocks.
 import { main } from './core.mjs';
-import { checkpoints, evaluateStages, loadRecords, riskReduced, withBypass } from './review-core.mjs';
-import { branchBypass, currentScopes, highestRisk, markerRemoved, registryErrors, reviewTarget, uncoveredTaskChanges } from './review-scope.mjs';
+import { checkpoints, evaluateStages, loadRecords, riskReduced, unmarkedNewSpec, withBypass } from './review-core.mjs';
+import { branchBypass, currentScopes, highestRisk, markerRemoved, registryErrors, reviewTarget, specNewAtBase, uncoveredTaskChanges } from './review-scope.mjs';
 
 function parseArguments(args) {
   const options = { stage: 'pr', json: false };
@@ -30,7 +30,8 @@ function report(result, options) {
 
 function evaluate(target, { records, errors }, options) {
   if (!target.marked) {
-    if (!markerRemoved(target)) return { exempt: true, spec: target.id };
+    if (!markerRemoved(target) && !specNewAtBase(target)) return { exempt: true, spec: target.id };
+    if (!markerRemoved(target)) return { exempt: false, spec: target.id, risk: 'high', stage: options.stage, stages: {}, warnings: [], blocking: [unmarkedNewSpec] };
     return { exempt: false, spec: target.id, risk: 'high', stage: options.stage, stages: {}, warnings: [], blocking: ['spec: a marcação SDD review: v1 foi removida do spec.md'] };
   }
 
