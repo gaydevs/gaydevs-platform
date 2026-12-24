@@ -2,7 +2,8 @@
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
 Estado: spec aprovada no gate humano em 2026-12-19. O ajuste REQ-051 foi aprovado por
-`luvittor` em 2026-12-23, e o REQ-052 também, na mesma data; ver "Aprovação humana".
+`luvittor` em 2026-12-23, e o REQ-052 também, na mesma data; a alteração do REQ-052 de
+2026-12-24 (arquivo sem `patch`) aguarda aprovação; ver "Aprovação humana".
 SDD review: v1
 Risk: High
 Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
@@ -633,8 +634,9 @@ Cada achado tem, no mínimo:
   da ponta atual da origem; o arquivo que o head tem igual ao da ponta da origem veio da
   origem e sai da lista. A igualdade é por estado do arquivo: existe nos dois com o mesmo
   conteúdo (o mesmo SHA de blob), ou não existe em nenhum dos dois; arquivo removido só
-  de um lado, renomeado, binário ou sem conteúdo comparável permanece na lista, porque o
-  que não se compara não se exclui. A rodada registra em `checks.incremental` a origem, a
+  de um lado, renomeado ou sem SHA de blob permanece na lista, porque o que não se compara
+  não se exclui. Arquivo sem `patch` na API (grande demais ou binário) é comparado pelo
+  SHA como os demais: o `patch` não entra na regra, porque a igualdade é de conteúdo. A rodada registra em `checks.incremental` a origem, a
   ponta usada e a lista dos arquivos excluídos por virem da origem (até 10 nomes, sem quebras de linha nem crases, mais a contagem), para o gdev conferir; se a rodada fica sem arquivo nenhum por isso, ela ainda publica o resumo. Se a origem não é identificada, ou a leitura da origem falha, ou a
   comparação desde o commit anterior chega a 300 arquivos, vale o comportamento de hoje (a lista da comparação desde o
   commit anterior), com a nota dizendo por quê. Não muda a primeira rodada, o PR sem
@@ -799,9 +801,12 @@ Cada achado tem, no mínimo:
   (REQ-052).
 - Dado o `--full`, ou a primeira rodada do PR, quando o `--pr` roda, então nada muda
   (REQ-052).
-- Dado um arquivo removido só no head, ou só na origem, ou renomeado pelo merge, ou
-  binário, quando o `--pr` roda de forma incremental, então ele permanece na lista da
+- Dado um arquivo removido só no head, ou só na origem, ou renomeado pelo merge, ou sem
+  SHA de blob, quando o `--pr` roda de forma incremental, então ele permanece na lista da
   rodada (REQ-052).
+- Dado um arquivo sem `patch` na API (grande demais ou binário) cujo SHA no head é o da
+  ponta da origem, quando o `--pr` roda de forma incremental, então ele sai da rodada; se
+  o SHA difere, permanece (REQ-052).
 - Dado o caso de sucesso do REQ-052, quando a rodada é gravada, então `checks.incremental`
   traz a origem, a ponta usada e os arquivos excluídos (REQ-052).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
@@ -1000,3 +1005,10 @@ pedido por `luvittor` numa sessão de trabalho com agente, depois de ver a segun
 do PR #192 listar 17 arquivos. Spec escrita pelo agente e aprovada por `luvittor` na mesma
 sessão, na frase "Aprovo a spec", em 2026-12-23. Referência verificável: ainda não há
 comentário na Issue #31 registrando esta aprovação; até lá a única fonte é a sessão.
+
+Alteração de 2026-12-24 (REQ-052, arquivo sem `patch` comparado pelo SHA): pedida por
+`luvittor` na mesma sessão, depois de a conferência real no PR #192 listar 5 arquivos e não
+3, porque `spec.md` e `tasks.md` do 00031 (grandes demais para o GitHub devolver o `patch`)
+ficavam na rodada mesmo com o SHA igual ao da origem. `luvittor` respondeu "Mude a spec" à
+proposta; isso autoriza escrever a alteração, não aprova o texto. Aprovação do texto:
+pendente.
