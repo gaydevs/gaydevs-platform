@@ -1048,4 +1048,6 @@ Proposta de 2026-12-24 (REQ-053, spec nova sem a marcação `SDD review: v1` blo
 por `luvittor` na mesma sessão, depois de a Issue #195 (PR #200) chegar com a spec sem a
 marcação e passar isenta. `luvittor` respondeu "Abra o REQ-053"; isso autorizou escrever a
 proposta, e não a aprova. Aguardando a leitura e a aprovação de `luvittor` ou de outro gdev
-antes do plan; nenhuma aprovação está registrada.
+antes do plan. Depois de escrita, `luvittor` aprovou o texto na mesma sessão, na frase
+"Aprovo a spec", em 2026-12-24. Referência verificável: ainda não há comentário na Issue
+#31 registrando esta aprovação; até lá a única fonte é a sessão.
