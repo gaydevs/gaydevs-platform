@@ -1,0 +1,133 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 6,
+  "createdAt": "2026-12-22T20:16:47.842Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "39f9bf509ec20d4632dc872e49124a1f4733bf8dd25e6f7271fb96074cffe5f7"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 40779,
+      "tokens": 109449,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 21583,
+      "tokens": 89937,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 35422,
+      "tokens": 111143,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "REQ-039 só tem task para record: false; recusa dos outros modos e risco High fora de branch SDD não têm task nem teste",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 2 — Registro e decisões"
+      },
+      "quote": "  - `record: false` fora de uma branch SDD;",
+      "evidence": "O REQ-039 exige que, fora de uma branch SDD, só --staged e --pr rodem, com risco High por padrão, e que os demais modos sejam recusados. A T010 cobre apenas o não versionamento (record: false); nenhuma task (nem a T024, nem as T057/T059/T060) prevê a recusa de --spec/--plan/--tasks/--task/--branch fora de branch SDD nem o risco High por padrão, e nenhuma aponta teste para isso.",
+      "suggestion": "Acrescentar à T010 (ou a uma task nova) a recusa dos demais modos e o risco High fora de branch SDD, com teste em review-context.test.mjs, ou registrar onde isso já está coberto.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Regra do REQ-040 para os prompts (não citar valor de segredo ou dado pessoal) não tem task",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 3 — Skill e revisores"
+      },
+      "quote": "  - o `quote` obrigatório;",
+      "evidence": "O REQ-040 exige que o revisor cite só o trecho que antecede o valor de um segredo ou dado pessoal e reporte pela localização quando o achado só se prova com o valor. As tasks dos prompts (T016, T017, T018) só pedem o quote obrigatório e o foco em problemas concretos; a única task ligada ao REQ-040 é a T058, que trata da proteção de push no GitHub. Não há task nem verificação de que os prompts e o triage/verifier carregam a regra.",
+      "suggestion": "Incluir nas T016-T018 (ou numa task nova) a instrução do REQ-040 em todos os prompts, com um teste que confira a presença da regra, como o teste dos prompts da T022.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5bffda2ba8b2fea0ee93",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 41
+}

@@ -1,0 +1,390 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 6,
+  "createdAt": "2026-12-22T00:38:54.265Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "0ba42dd70bbfe007a42a907765e848e5a70ea858",
+    "headCommit": "ed329c10e25fdfd8029a36406f25203b90229f04",
+    "diffHash": "12372206c2d59e984d69cca1f5df2cfea2dbb8b22dc65af2bcd860208753a67a"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 319836,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 581985,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 207421,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 6,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 151132,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 78730,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 28171,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 188292,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 318 passam"
+  },
+  "findings": [
+    {
+      "fingerprint": "8317ee838733be48ae05",
+      "reviewer": "security",
+      "severity": "medium",
+      "category": "security",
+      "title": "safe() remonta marcadores ocultos: withoutLinks roda depois de stripMarkers e junta fragmentos",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 27,
+        "endLine": 52
+      },
+      "quote": "const safe = text => withoutLinks(stripMarkers(text))",
+      "evidence": "stripMarkers remove '<!--' e '-->' antes de withoutLinks, que colapsa '[rotulo](url)' no rotulo. Texto vindo de material nao confiavel (diff do PR, Issue) e passado por um modelo, como '<!-' + '[](x)' + '- sdd-review:finding <20 hex> --' + '[](x)' + '>', sai de safe() como um marcador '<!-- sdd-review:finding ... -->' integro (reproduzido executando as funcoes do arquivo). O comentario e publicado com a credencial do gdev, entao passa nos filtros de readMarked (autor confiavel e igual ao usuario autenticado). Cenario de abuso: um PR com prompt injection faz o revisor emitir title/evidence/suggestion com um marcador forjado; ao publicar, o marcador de achado (ou o par finding+data, cujo fingerprint o atacante calcula) entra no corpo do resumo ou do comentario, e a proxima rodada trata o fingerprint de um achado real como ja postado (esconde-o, REQ-044) ou incorpora um achado fabricado ao registro. O comentario do codigo afirma que a saida do modelo nao pode escrever marcador, e isso nao vale.",
+      "suggestion": "Aplicar stripMarkers depois de withoutLinks (ou dos dois ate ponto fixo conjunto), e remover tambem '<' de '<!' residual; ex.: safe = text => iterar {withoutLinks, stripMarkers} ate o texto parar de mudar. Cobrir com teste que passa '<!-[](x)- sdd-review:finding ... --[](x)>' e confere que parseMarkers nao acha marcador no resultado.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "dadafd61fad7caa82be7",
+      "reviewer": "acceptance",
+      "severity": "medium",
+      "category": "acceptance",
+      "title": "A rodada versionada só incorpora comentários do próprio usuário do gh, então achado de --pr fora da branch rodado por outra pessoa nunca é incorporado (REQ-036, REQ-042)",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 192,
+        "endLine": 192
+      },
+      "quote": "if (!isTrusted(comment) || comment.user?.login !== me || comment.in_reply_to_id) continue;",
+      "evidence": "REQ-036 e REQ-042 exigem que a rodada versionada seguinte incorpore, pelo marcador, os comentários de uma rodada --pr fora da branch, e a spec diz que qualquer pessoa ou agente pode rodar o --pr. REQ-044 diz que os marcadores de autores confiáveis valem na deduplicação, na incorporação e no resumo, e restringe ao usuário autenticado apenas a deduplicação e a base incremental. readMarked, porém, descarta todo comentário cujo autor não seja o usuário autenticado, e pull.marked.found é a única fonte do `incorporate` em review-context.mjs (linha 184) e dos itens do resumo. Quando outra pessoa (outra conta gh) roda o --pr fora da branch, os achados que ela posta, inclusive altos e de segurança, não entram no registro do dono da branch, não passam a bloquear o check de CI (REQ-024, REQ-042) e não aparecem no resumo dele. O critério de aceite de REQ-042 (a rodada versionada seguinte o incorpora) só vale quando o executor da rodada fora da branch é o mesmo login. Nenhum teste cobre a incorporação de comentário de outro membro.",
+      "suggestion": "Separar as duas leituras: manter a restrição ao usuário autenticado para a deduplicação e para a base incremental, mas deixar a incorporação (e a lista do resumo) ler marcadores de achado de autores OWNER, MEMBER ou COLLABORATOR, com o achado revalidado e o fingerprint recomputado como decodeFinding já faz. Se a restrição for intencional também para a incorporação, registrar isso em REQ-036/REQ-042 e na questão aberta de achados fora da branch.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "1ad3bbf31b3f76542f95",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "patchHash do PR ignora o conteúdo de arquivos sem patch na API, então a revisão --pr continua em dia depois de alterá-los",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 146,
+        "endLine": 146
+      },
+      "quote": "if (!headSha || !isSddDocument(file.filename)) return file.patch ?? '';",
+      "evidence": "A API pulls/files omite `patch` em arquivo binário ou com diff grande demais. Para esses arquivos patchOf devolve '' e o hash passa a depender só de filename, status e previous_filename. Entrada: PR com um arquivo grande (ou binário) revisado na rodada --pr; um novo commit altera só o conteúdo desse arquivo. Resultado: current.pr (remoteReviewCheck), o scope gravado na rodada e o coversScope de uma dispensa continuam iguais, então o estágio pr segue 'ok' e o sdd-pr-check libera o PR sem nova revisão do que mudou. Na mesma rodada o unifiedDiff entrega `file.patch ?? ''` vazio aos revisores, e a mudança também não é revisada.",
+      "suggestion": "Quando `file.patch` for undefined, inclua no hash o `sha` (blob SHA) que a API pulls/files devolve para o arquivo no head, por exemplo `patch: file.patch ?? `blob:${file.sha}``. Considere também avisar no contexto da rodada os arquivos sem patch, que os revisores não conseguem ler.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "25278ce898ecf3f36992",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "scopeHash duplicado em review-decide e review-core pode divergir",
+      "location": {
+        "path": "scripts/sdd/review-decide.mjs",
+        "startLine": 30,
+        "endLine": 30
+      },
+      "quote": "const scopeHash = scope => scope.contentHash ?? scope.diffHash ?? scope.patchHash;",
+      "evidence": "A mesma regra de qual campo do escopo vale como hash da rodada existe em review-core.mjs (usada por evaluateStages, que decide ok/stale/missing) e aqui (usada para decidir se uma dispensa --kind stale tem o que dispensar). Se um novo tipo de escopo ou uma nova ordem de precedência for ajustada em só um dos lugares, review-check e review-decide passam a discordar sobre a mesma revisão estar atual. O mesmo padrão se repete com readJson (idêntico em review-record, review-run e review-pr) e com a regex de documento SDD (isSddDocument em review-github e isDocument em review-remote).",
+      "suggestion": "Exportar scopeHash de review-core.mjs e importá-lo em review-decide.mjs; centralizar também readJson e a regex de documento SDD em um módulo compartilhado.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "966d60412685f47301a1",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "Documentação sugere que a revisão por task é obrigatória em High, mas o código trata Medium e High igual",
+      "location": {
+        "path": "docs/development-workflow.md",
+        "startLine": 177,
+        "endLine": 179
+      },
+      "quote": "branch e PR; Medium, a mesma matriz com a revisão por task como aviso; Low,",
+      "evidence": "O texto lista spec, plan, tasks, branch e PR para High e diz que Medium tem 'a mesma matriz com a revisão por task como aviso', o que leva a entender que em High a revisão por task é exigida. Em requiredStages (review-core.mjs) e na tabela do data-model, Medium e High têm exatamente a mesma matriz, com task como aviso nos dois. Quem lê a documentação espera um bloqueio em High que não existe.",
+      "suggestion": "Reescrever: 'Medium e High exigem revisão de spec, plan, tasks, branch e PR, com a revisão por task como aviso; Low, apenas branch e PR.'",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Guarda nova da escalada de fast-track (nenhuma linha Risk reescrita) não tem teste, e o Project já foi movido antes dela",
+      "location": {
+        "path": "scripts/sdd/fast-track.mjs",
+        "startLine": 74,
+        "endLine": 74
+      },
+      "quote": "if (!replaceRisk(state.specPath, target)) throw new Error('Nenhuma linha Risk: foi reescrita em spec.md; a escalada não foi aplicada.');",
+      "evidence": "O teste 'fast-track escalate recusa e não muda nada quando o spec perdeu as linhas Risk' (review-flow.test.mjs) remove as duas linhas do cabeçalho, então readRisk já falha antes de setStatus e a guarda nunca é alcançada. Quando readRisk casa e replaceRisk não (por exemplo 'Risk:' seguido de espaço não separável, que o \\s* de readRisk aceita e o [ \\t]* de replaceRisk não), setStatus(Specifying) já rodou: o card vai para Specifying e a escalada falha sem reescrever nada. O teste só confere o arquivo, não o Status do Project nem a ausência de comentário na Issue, então a promessa 'não muda nada' fica sem proteção nesse caminho.",
+      "suggestion": "Acrescentar um teste com uma linha de risco que readRisk aceita e replaceRisk não, afirmando o erro e que Status e comentários da Issue não mudaram; se o Status mudar, mover setStatus para depois da reescrita.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "review-pr não tem teste de recusa para manifesto que não é de --pr nem para record.json ausente",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 76,
+        "endLine": 76
+      },
+      "quote": "if (manifest.version !== 1 || manifest.mode !== 'pr') throw new Error('A rodada não é de --pr.');",
+      "evidence": "review-pr publica no PR com a credencial do gdev. As recusas de entrada (manifesto de outro modo, record.json ausente porque review-record não rodou) são a barreira antes de qualquer escrita, mas review-pr.test.mjs só cobre PR fechado, push depois do contexto e spec diferente. Remover a checagem de modo ou a leitura obrigatória de record.json não quebraria teste algum.",
+      "suggestion": "Teste que roda review-pr sobre uma rodada --branch e sobre uma rodada --pr sem record.json, afirmando status 1, a mensagem e s.mutations() vazio.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "5cad513e6c3099d3cdc9",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "pr-check remoto nunca é exercitado com spec Low: o aviso de task e a matriz de etapas do Low ficam sem teste",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 172,
+        "endLine": 172
+      },
+      "quote": "if (risk !== 'low' && !records.some(record => record.schema === 'sdd-review/round@1' && record.stage.startsWith('task-'))",
+      "evidence": "Todos os testes de review-remote.test.mjs usam spec High ou Medium. Low é o caminho do fast-track mais comum e é o único em que remoteReviewCheck deve pular o aviso de task e exigir só branch e pr (spec, plan e tasks não são exigidos mesmo existindo no head). O equivalente local tem testes ('Low não pede revisão de task'), o remoto não, e as duas implementações de aviso são independentes.",
+      "suggestion": "Teste de pr-check com spec marcada Risk: Low, só com registros branch e pr em dia, afirmando 'em dia' sem avisos de task; e outro com a branch vencida bloqueando.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "review-decide com lista de impressões digitais (FP,FP) não tem teste: atomicidade e mistura de severidades",
+      "location": {
+        "path": "scripts/sdd/review-decide.mjs",
+        "startLine": 37,
+        "endLine": 37
+      },
+      "quote": "const ids = [...new Set(options['--fingerprint'].split(',').map(item => item.trim()).filter(Boolean))];",
+      "evidence": "O contrato aceita --fingerprint FP[,FP], mas todos os testes de review-decide.test.mjs passam uma só impressão digital. Sem teste: a lista com duplicata (deve virar um id), a lista com um achado alto entre médios decidida pelo agente (deve recusar tudo sem gravar decisão parcial) e a lista com id desconhecido no meio. Um refactor que valide e grave item a item deixaria um registro com parte dos achados decididos.",
+      "suggestion": "Teste com dois achados (um médio e um alto): o agente decide os dois, espera status 1 e s.reviews() sem '002-decision.json'; depois decide a lista de médios com sucesso e confere decision.fingerprints sem repetição.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Proteção de caminho em fileAt (encodePath) contra ? e # vindos de saída de modelo não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 19,
+        "endLine": 19
+      },
+      "quote": "const encodePath = file => String(file).split('/').map(encodeURIComponent).join('/');",
+      "evidence": "O comentário diz que um ? ou # no caminho de um achado não pode mudar o ref nem o endpoint. fileAt é chamado com location.path de saída de revisor em review-record --pr, mas nenhum teste usa um caminho com ?, # ou %. Trocar encodePath por interpolação direta não quebraria teste: um achado poderia ler o conteúdo de outro ref e confirmar um trecho que não está no head do PR.",
+      "suggestion": "Teste de review-record --pr com location.path como 'src/app.mjs?ref=main', afirmando que o endpoint de contents registrado pelo fake-gh leva %3F e que o achado é descartado como trecho não encontrado.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "8c523f9c6d514695e849",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Deduplicação do mesmo achado proposto por dois revisores na mesma rodada não tem teste no review-record",
+      "location": {
+        "path": "scripts/sdd/review-record.mjs",
+        "startLine": 91,
+        "endLine": 91
+      },
+      "quote": "if (seen.has(id) || (state ? state !== 'fixed' : known.has(id))) {",
+      "evidence": "O teste de duplicatas (review-record.test.mjs) só repete o achado em uma rodada seguinte. O ramo seen.has(id), em que verified.json traz duas entradas com a mesma impressão digital na mesma rodada, não é exercitado, e validateRecord não rejeita impressões digitais repetidas dentro de findings. Sem o ramo, o registro guardaria o achado duas vezes e review-pr o postaria duas vezes com o mesmo marcador.",
+      "suggestion": "Teste com dois achados verificados do mesmo trecho e categoria (revisores diferentes) na mesma rodada, afirmando um único findings[0] no registro e duplicates: 1 para o segundo revisor.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "5f0fb1a191b882156dec",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "90331781cfb2c7b989ae",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a5dad96d2bc480c6393d",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "4f9d6cab9e03bb3feb68",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "e7c5d26b1415e21fb3ae",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "784c783b41ddb452ac82",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "0cd5af84f0d1a79997ec",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7f89d2a0301de31eaeba",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2784a07968b1eff8de0d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "78557db0ec0bd810a406",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "06296eda7e568c28d638",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8ac023c581b01a8cb781",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 26
+}

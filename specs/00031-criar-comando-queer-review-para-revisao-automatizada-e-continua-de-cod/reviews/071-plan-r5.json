@@ -1,0 +1,110 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "plan",
+  "round": 5,
+  "createdAt": "2026-12-23T19:28:29.377Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "plan",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+    "contentHash": "f4031cbbf2980daf48d1bbea81fd2e15193bcaacc031380f8791edd57faed5bd"
+  },
+  "reviewers": [
+    {
+      "id": "plan",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 27004,
+      "tokens": 91209,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 10618,
+      "tokens": 81412,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 29409,
+      "tokens": 93072,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "fbf2878c15ecf8e67be1",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "Seção do REQ-049 mantém o limite fixo de 20 que o REQ-050 substitui",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Ajuste de 2026-12-23: trabalho importado de outra branch (REQ-049)"
+      },
+      "quote": "O limite é o mesmo: mais de 20 candidatas, a branch",
+      "evidence": "A seção do REQ-049 ainda descreve limite fixo de 20 (e 'limite de 20' nos testes), enquanto a spec (REQ-050) define 40 por padrão, configurável de 1 a 200, após filtrar as integradas. Quem implementar ou testar pela seção antiga pode manter o 20.",
+      "suggestion": "Marcar na seção do REQ-049 que o limite e as constantes são substituídos pelo REQ-050 (defaultLimit 40), ou ajustar os números.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ce605fcf8570afa261e4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 71
+}

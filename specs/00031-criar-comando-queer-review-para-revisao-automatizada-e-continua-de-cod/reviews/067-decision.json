@@ -1,0 +1,13 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-23T18:10:22.069Z",
+  "fingerprints": [
+    "d9d20e9cf25f2e7be95a"
+  ],
+  "outcome": "accepted-risk",
+  "actor": "gdev",
+  "gdev": "luvittor",
+  "humanApproved": true,
+  "reason": "Risco aceito por luvittor na sessão de trabalho (mensagem 'risco aceito'): a nota da rodada nomeia a origem, a spec registra o limite do REQ-049 e o PR ainda exige aprovação humana de outro gdev.",
+  "sequence": 67
+}

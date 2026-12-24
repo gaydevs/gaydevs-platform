@@ -1,0 +1,66 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 1,
+  "createdAt": "2026-12-24T21:20:24.864Z",
+  "risk": "medium",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00196-manter-os-logs-do-backend-fora-da-pasta-da-release-no-deploy/spec.md",
+    "contentHash": "4d7fa846954b404ba240e99eef51b82af764d0a43bf0a14b043eb195562e57e3"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    }
+  ],
+  "independence": "reduced",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 1
+}

@@ -29,10 +29,11 @@ incluindo acentos, setas e emoji, sem sanitizar ou reparar o JSON recebido.
 | Priority / dependências | High/Medium/Low no campo nativo, add/remove com ID nativo, releitura, repetição idempotente, erros e chamadas com método/endpoint/body verificados |
 | Project / gates | Status ativos desta fase, encerramento Not planned, transições assistidas Review/Ready for Release/Done, opção/campo/Project inválidos, indisponibilidade explícita, erros HTTP/GraphQL/JSON, declaração humana obrigatória e blockers |
 | PR / release | Criação de PR SDD com branch/Issue/spec/body validados, POST e contrato verificados, erros sem criação, PR manual read-only, parser `Refs`/`Spec`, closing keywords proibidas, PR aberto/fechado/mergeado para develop, release develop → main com body vazio, descoberta por `merge_commit_sha`, múltiplas Issues, deduplicação, estados terminais e idempotência |
+| Revisão `/sdd-review` | Escopo, contexto, registro, decisões, `review-check`, `--pr` com gh simulado (review COMMENT, threads, resumo único, PR fechado, comentários não confiáveis), marcador e `Risk:` no from-issue/fast-track, bloqueio no `pr-create` e `pr-check` lendo spec e `reviews/` do head |
 | Fluxo integrado | Consulta → blockers → from-issue --start → branch/spec → Specifying → decisões externas fictícias → plan → tasks → In Progress |
 | Segurança / limpeza | gh real, subprocessos não permitidos e rede bloqueados; teste deliberadamente falho comprova remoção de checkout, remoto bare e worktree |
 
-Scripts executados: `issue.mjs`, `from-issue.mjs`, `status.mjs`,
+Scripts executados: `review-*.mjs` (contexto, registro, decisões, check, PR, remoto), `issue.mjs`, `from-issue.mjs`, `status.mjs`,
 `priority.mjs`, `dependency.mjs`, `pr-check.mjs`, `pr-sync.mjs`,
 `pr-create.mjs`, `release-sync.mjs` e funções compartilhadas de `core.mjs`
 (diretamente e por seus consumidores).
