@@ -1,0 +1,93 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 1,
+  "createdAt": "2026-12-24T21:43:06.731Z",
+  "risk": "medium",
+  "scope": {
+    "baseCommit": "c1fc0ee478cd2fc587ab64e173e61bc8faefbdb6",
+    "headCommit": "537d9241ebf636d978d5410650dce67ea047aad1",
+    "diffHash": "9777e2335ad485073f428b11beab60b21fb33e20297d8e04766d4c6146e24867"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    }
+  ],
+  "independence": "reduced",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "git diff --check": "pass",
+    "node scripts/sdd/test.mjs": "timeout after 300s without output",
+    "backend tests": "unavailable: backend/vendor is absent",
+    "incremental": "revisão incremental: a branch parte de fix/00195-aviso-diario-de-candidaturas-deve-ser-retroativo-se-o-cron-perder-as-0 e só o que ela acrescentou a essa branch é revisado, desde c00afc47ae0e15798df7e99760e93fb2326d033b, em diff.patch; 53 branches já integradas em develop foram ignoradas; a branch inteira contra develop está em full.patch, para consulta."
+  },
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 8
+}
