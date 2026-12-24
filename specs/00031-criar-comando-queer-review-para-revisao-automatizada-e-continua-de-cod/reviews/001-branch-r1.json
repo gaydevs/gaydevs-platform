@@ -1,0 +1,259 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 1,
+  "createdAt": "2026-12-21T00:48:17.275Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "7e90443397e28f47a5dced56569ec770628a48b6",
+    "headCommit": "14b59046a19cb93facedccd8a689cd52a4e7b499",
+    "diffHash": "05dd072f1478f60e57975a6c4d99a2bf88e7ceb12a7dca4720b8600fe1a48c33"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 2,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 84071,
+      "tokens": 135990,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 100995,
+      "tokens": 143033,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 49242,
+      "tokens": 128229,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 32199,
+      "tokens": 102929,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 2,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 40237,
+      "tokens": 119102,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 28766,
+      "tokens": 97483,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 66083,
+      "tokens": 118030,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 246/246"
+  },
+  "findings": [
+    {
+      "fingerprint": "d582c333758f19814945",
+      "reviewer": "acceptance",
+      "severity": "high",
+      "category": "acceptance",
+      "title": "Dispensa da revisão do PR vencida não é possível (REQ-023, REQ-024)",
+      "location": {
+        "path": "scripts/sdd/review-decide.mjs",
+        "startLine": 445,
+        "endLine": 445
+      },
+      "quote": "if (!['spec', 'plan', 'tasks', 'branch'].includes(stage)) throw new Error(`Dispensa disponível para spec, plan, tasks, branch e risk, não para ${stage}.`);",
+      "evidence": "O critério de aceite \"Dado uma revisão do PR vencida por um commit que só corrige texto, quando um gdev registra a dispensa com justificativa, então o check de contrato SDD passa\" e REQ-023 exigem dispensar a revisão do PR. review-decide recusa --waive pr, e currentScopes não tem a chave pr (o hash vem de patchHash(files) só no review-remote), então não há como gerar um coversScope que case com current.pr. Revisão do PR vencida bloqueia o CI sem saída por dispensa.",
+      "suggestion": "Aceitar pr em --waive, calculando coversScope com patchHash(prFiles(PR)) (o mesmo valor de current.pr no review-remote), e cobrir com teste.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "8b5487d1b03a1813ce7f",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "Dispensa de gdev da etapa branch nunca é reconhecida pelo sdd-pr-check remoto",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 70,
+        "endLine": 70
+      },
+      "quote": "current.branch = `sem-rodada:${headSha}`;",
+      "evidence": "review-decide --waive branch grava coversScope = currentScopes(target).branch (hash local de git diff base...HEAD). No check remoto, current.branch vale `sem-rodada:<headSha>` (sem rodada de branch, ou rodada vencida) e só vira o diffHash da rodada quando o compare é identical/ahead só com registros. evaluateStages só marca 'waived' se record.coversScope === current[stage]; os dois valores têm formatos diferentes e nunca coincidem. Além disso o próprio commit do registro de dispensa muda o headSha. Entrada: gdev dispensa branch (missing ou stale) e faz push; pr-check continua bloqueando com 'branch: revisão faltante' (ou 'vencida' em warning), apesar de a mensagem mandar pedir a dispensa.",
+      "suggestion": "No check remoto, compare a dispensa com um escopo reproduzível pela API (por exemplo, aceitar waiver de branch cujo coversScope seja o headSha do commit revisado, ou gravar na dispensa o mesmo identificador usado em current.branch ignorando commits só de registros).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "015b225288879c970630",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "replaceRisk reescreve toda linha 'Risk:' do arquivo, inclusive no corpo da spec",
+      "location": {
+        "path": "scripts/sdd/fast-track.mjs",
+        "startLine": 22,
+        "endLine": 22
+      },
+      "quote": "const content = before.replace(/^(Fast-track risk|Risk):\\s*(Low|Medium|High)\\s*$/gmi, (_, name) => `${name}: ${label(to)}`);",
+      "evidence": "A regex é global e não se limita ao cabeçalho, ao contrário de specRisk (que ignora o corpo, como o teste 'Risk: Low no corpo não conta' afirma). Uma spec/plan com linha 'Risk: Low' no corpo (ex.: em uma seção de riscos ou citação) tem essa linha sobrescrita em fast-track escalate, corrompendo conteúdo. readRisk também usa a primeira ocorrência no arquivo inteiro, não a do cabeçalho.",
+      "suggestion": "Limitar a substituição e a leitura ao cabeçalho (antes do primeiro '## '), como specHeader faz.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "3e4a3d27002c28e2c919",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "Linha Risk inválida no primeiro commit marcado faz o check lançar exceção de forma permanente",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 37,
+        "endLine": 37
+      },
+      "quote": "if (text && specMarker(text)) return { sha, risk: specRisk(text) ?? 'high' };",
+      "evidence": "specRisk lança Error para 'Risk: Hgih' (fastTrackRisk). initialMarked (e initialRisk no review-scope local) avalia o primeiro commit em que a spec ficou marcada; se esse commit tinha um valor de risco inválido e um commit posterior o corrigiu, a leitura do histórico ainda lança, então pr-check/review-check/review-decide --waive risk falham com erro cru e nunca se recuperam, contradizendo o comentário 'Never throws for bad data in the PR'.",
+      "suggestion": "Capturar o erro de specRisk ao ler commits históricos e tratar como 'high' (ou ignorar o commit e seguir para o próximo marcado válido).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "2d1096d4dd15845838ab",
+      "reviewer": "general",
+      "severity": "medium",
+      "category": "bug",
+      "title": "safe() remove marcadores em uma única passada e permite remontá-los",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 26,
+        "endLine": 26
+      },
+      "quote": "const safe = text => String(text).replace(/<!--|-->/g, '').replace(/[ \\t]+/g, ' ').trim();",
+      "evidence": "O replace roda uma vez, sem repetir até estabilizar. Texto vindo do modelo como `<!-<!---` perde o `<!--` interno e sobra `<!--` na saída (o mesmo vale para `-->`). O comentário diz que a saída do modelo não pode escrever um marcador, mas dá para forjar `<!-- sdd-review:finding ... -->` dentro do corpo de um comentário publicado por conta confiável. O parser trata esse comentário como achado conhecido e o esconde de rodadas futuras.",
+      "suggestion": "Repetir a substituição até o texto parar de mudar, ou neutralizar `<!` e `-->` (por exemplo inserindo um caractere de largura zero ou escapando `<`) em vez de apagar.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "d6d9d18f99a181b4a338",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Posicionamento de comentário multilinha (start_line) em review-github.place sem teste",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 157,
+        "endLine": 158
+      },
+      "quote": "let multiline = startLine < endLine;\n  for (let line = startLine; multiline && line <= endLine; line += 1) multiline = visible.has(line);",
+      "evidence": "Todos os achados dos testes (review-pr.test.mjs) usam startLine === endLine, então o ramo multiline e o rebaixamento para linha única quando alguma linha do intervalo está fora do diff nunca executam. O fake-gh só valida start_line se for enviado (item.start_line !== undefined), o que nunca ocorre. Uma regressão nesse laço faria o GitHub recusar a review inteira (422) ou posicionar o comentário errado sem que nenhum teste falhe.",
+      "suggestion": "Adicionar teste (unitário de place/visibleLines ou em review-pr.test.mjs) com achado startLine<endLine inteiramente visível (espera startLine no comentário) e outro cujo intervalo cruza uma linha fora do diff (espera comentário de linha única), além de arquivo renomeado com previous_filename.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "62a8cf5babb832f5adf9",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Paginação de reviewThreads e filtro de marcadores sem cobertura nem teste unitário de parseMarkers",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 73,
+        "endLine": 75
+      },
+      "quote": "    const page = graphql(threadsQuery, { owner, name, number, after }).repository.pullRequest.reviewThreads;\n    threads.push(...page.nodes);\n    if (!page.pageInfo.hasNextPage) return threads;",
+      "evidence": "O fake-gh implementa páginas de 100, mas nenhum teste cria mais de 100 threads, então o laço de paginação (after/endCursor) nunca é exercido; uma falha ali faria thread resolvida ser repostada ou thread perdida em PRs grandes. Também não há teste direto de parseMarkers/decodeFinding (base64 inválido, summary com headSha malformado, JSON com campos extras), só o caso de fingerprint forjado.",
+      "suggestion": "Teste com 101+ threads no estado do fake-gh verificando que readMarked as vê todas, e testes unitários de parseMarkers com marcadores malformados.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [],
+  "dropped": [
+    {
+      "reviewer": "acceptance",
+      "title": "Dispensa de branch gravada localmente nunca casa no check de CI (REQ-023, REQ-024)",
+      "reason": "Duplicata do achado de bugs sobre review-remote.mjs:70.",
+      "by": "triage"
+    },
+    {
+      "reviewer": "general",
+      "title": "fast-track lê e reescreve linhas Risk em qualquer ponto do arquivo, mas a leitura do /sdd-review só considera o cabeçalho",
+      "reason": "Duplicata do achado de bugs sobre replaceRisk/readRisk em fast-track.mjs.",
+      "by": "triage"
+    },
+    {
+      "reviewer": "general",
+      "title": "Variável `changed` tem o sentido invertido",
+      "reason": "Ruído: nome de variável enganoso, sem impacto de comportamento.",
+      "by": "triage"
+    },
+    {
+      "reviewer": "security",
+      "title": "Dispensa de gdev no pr-check é autodeclarada e lida do head do PR, sem verificar o autor",
+      "reason": "Modelo de confiança declarado e aceito na spec (research.md D5, plan.md): waivers são procedimentais; o sinal humano independente é a aprovação do PR por outro gdev.",
+      "by": "verifier"
+    },
+    {
+      "reviewer": "security",
+      "title": "Spec sem a marcação SDD review fica isenta de todas as regras do /sdd-review, inclusive em spec nova",
+      "reason": "Comportamento exigido pela spec: specs sem SDD review: v1 ficam isentas.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 1
+}

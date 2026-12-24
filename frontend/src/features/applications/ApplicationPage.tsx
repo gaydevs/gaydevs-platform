@@ -106,6 +106,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string,string[]>>({})
   const [member, setMember] = useState(false)
+  // A confirmed e-mail that belongs to an inactive member: they get the support contact to ask for reactivation.
+  const [inactiveMember, setInactiveMember] = useState<{whatsappUrl?: string} | null>(null)
   const [confirmSkip, setConfirmSkip] = useState(false)
   // The "continue without GitHub" check only appears after trying to continue without it.
   const [askSkipGithub, setAskSkipGithub] = useState(false)
@@ -224,6 +226,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     try {result=await api.verifyCode(challenge.otp_request_id, code, entryConsents, openedDocuments.current, scrolledDocuments.current)}
     catch (e) {setOtpAttempt(a=>a+1);setOtpShake(true);throw e}
     if(result.status==='member'){setChallenge(null);setEmail('');setToken('');setMember(true);return}
+    if(result.status==='inactive_member'){setChallenge(null);setEmail('');setToken('');setInactiveMember({whatsappUrl: result.whatsapp_url});return}
     setVerifiedRequest(challenge.otp_request_id)
     await loadVerified()
   })
@@ -285,8 +288,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
   const input = (key: keyof Fields, label:string, type='text', required=true, placeholder=label.toLowerCase()) => <div className="application-field"><FieldControl name={key} type={type} required={required} aria-label={label} placeholder={placeholder} value={String(fields[key]??'')} onChange={e=>update(key,e.target.value)} aria-invalid={Boolean(fieldErrors[key])}/>{fieldErrors[key]?.map(m=><small className="application-error" key={m}>{m}</small>)}</div>
   const social = (network:keyof typeof prefixes,label:string,required=false) => <div className="application-field"><span className="application-prefix"><span>{prefixes[network]}</span><FieldControl name={network} required={required} aria-label={label} placeholder={required ? 'seu usuário' : 'seu usuário (opcional)'} value={fields[network]??''} onChange={e=>{update(network,sanitizeHandle(network,e.target.value));if(network==='github')setConfirmSkip(false)}} onBlur={e=>update(network,handleValue(network,e.target.value))} onPaste={e=>{e.preventDefault();update(network,handleValue(network,e.clipboardData.getData('text')));if(network==='github')setConfirmSkip(false)}} aria-invalid={Boolean(fieldErrors[network])}/></span>{fieldErrors[network]?.map(m=><small className="application-error" key={m}>{m}</small>)}</div>
   const percent=progress(session,Boolean(challenge))
-  const headingText = member || session?.status==='approved' ? 'já é gdev?' : session?.status==='rejected' ? 'candidatura encerrada' : session?.status==='pending' ? 'candidatura enviada!' : session?.status==='draft' ? titles[step] : sending ? 'enviando código' : checking ? 'verificação de segurança' : challenge ? 'confirme seu e-mail' : 'quero ser um gdev'
-  const screen = loading ? 'loading' : member || session?.status==='approved' ? 'member' : session?.status==='rejected' ? 'rejected' : session?.status==='pending' ? 'pending'
+  const headingText = inactiveMember ? 'seu cadastro está inativo' : member || session?.status==='approved' ? 'já é gdev?' : session?.status==='rejected' ? 'candidatura encerrada' : session?.status==='pending' ? 'candidatura enviada!' : session?.status==='draft' ? titles[step] : sending ? 'enviando código' : checking ? 'verificação de segurança' : challenge ? 'confirme seu e-mail' : 'quero ser um gdev'
+  const screen = loading ? 'loading' : inactiveMember ? 'inactive' : member || session?.status==='approved' ? 'member' : session?.status==='rejected' ? 'rejected' : session?.status==='pending' ? 'pending'
     : !config?.enabled || !terms ? 'unavailable' : session?.status==='draft' ? `step:${step}` : sending ? 'sending' : checking ? 'captcha' : challenge ? 'otp' : 'email'
   // The skeleton already marks the first load, so only later screen changes swipe.
   const [transition, setTransition] = useState({screen, direction: 'none' as 'none' | 'forward' | 'back', resizing: false})
@@ -361,7 +364,8 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
       {['conheço a proposta','autorizo o tratamento dos meus dados, conforme política de privacidade'].map(text=><div className="application-check" aria-hidden="true" key={text}><span className="skeleton__shine application-skeleton__check"/><span className="skeleton__shine application-skeleton__text">{text}</span></div>)}
     </div> : <div key={`body:${screen}`} className={`${screenClass ?? ''} application-screen-body`.trim()} data-testid="application-screen">
     {error && screen !== 'email' && <p role="alert" className="login-error">{error}</p>}
-    {member || session?.status==='approved' ? <><p>Entre com o login de membro para acessar a plataforma.</p><button className="action-link" onClick={onLogin}>entrar</button></> :
+    {inactiveMember ? <p>Você já tem cadastro, mas ele está inativo no momento. Para pedir a reativação, fale com a gente pelo WhatsApp no botão abaixo.</p> :
+    member || session?.status==='approved' ? <><p>Entre com o login de membro para acessar a plataforma.</p><button className="action-link" onClick={onLogin}>entrar</button></> :
     session?.status==='rejected' ? <><p>Você pode iniciar uma nova candidatura confirmando seu e-mail.</p><button className="action-link" disabled={busy} onClick={()=>act('restart', async()=>{await api.exitCandidate();restore(null)})}>{actionLabel('restart','nova candidatura')}</button></> :
     // The community links close the process, after the application is sent.
     session?.status==='pending' ? <><div className="application-notes"><p>🌈 {session.fields?.first_name?.trim() ? `obrigado, ${session.fields.first_name.trim()}!` : 'obrigado!'}</p><p>📲 entraremos em contato pelo zap{session.fields?.whatsapp ? ` ${displayWhatsapp(session.fields.whatsapp)}` : ''}</p><p>💬 dúvidas? clica no balão do zap abaixo</p><p>📸 <strong>siga o gaydevs no instagram</strong></p></div><ActionLink link={publicLinks.find(l=>l.href.includes('instagram.com'))!} accent/></> :
@@ -426,7 +430,7 @@ export function ApplicationPage({home, onLogin, onMemberRefresh, onBrandVisibili
     </div>}
   </div></div></div></section>
   {/* Shown during the whole candidate session (after OTP). Outside the animated card: a transformed ancestor would trap the fixed button. */}
-  {session?.whatsapp_url && <WhatsAppButton href={session.whatsapp_url} label="dúvidas?" description="falar com o scrum master no WhatsApp" />}
+  {(session?.whatsapp_url ?? inactiveMember?.whatsappUrl) && <WhatsAppButton href={(session?.whatsapp_url ?? inactiveMember?.whatsappUrl)!} label="dúvidas?" description="falar com o scrum master no WhatsApp" />}
   {/* The browser only asks; the server recalculates the age and decides the block. After saving, the date field is gone, so only "corrigir data" (or a failed save) focuses it again. */}
   {step==='birth_date' && askMinor && askMinor===fields.birth_date && <ConfirmDialog section="apply" wordmark="/gdevs/apply/birth-date" eyebrow="DATA DE NASCIMENTO" title="Está certo?" subject={`Você nasceu em ${formatBirthDate(askMinor)}, então tem ${ageOn(askMinor)} anos.`}
     confirmLabel="confirmar" cancelLabel="corrigir data" busyLabel="aguarde…" tone="positive" onConfirm={()=>save({rethrow:true})} errorMessage={messageForApiError} onClose={()=>{setAskMinor(null);birthInput.current?.focus()}}>

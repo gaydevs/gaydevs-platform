@@ -1,0 +1,92 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "plan",
+  "round": 1,
+  "createdAt": "2026-12-21T18:53:53.287Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "plan",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+    "contentHash": "c4784217f6f92f58cceb85217e14e1a5e24f3bbf27d2880c9025e91a87c594b5"
+  },
+  "reviewers": [
+    {
+      "id": "plan",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 31563,
+      "tokens": 94638,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 7819,
+      "tokens": 84548,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 13007,
+      "tokens": 86516,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "Plan manda criar schemas na Fase 1 e na validação, mas diz que não há arquivos JSON Schema",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Fases de implementação"
+      },
+      "quote": "1. **Núcleo e schemas:**\n   - schemas;",
+      "evidence": "A seção Abordagem afirma 'Ajuste da Fase 1: sem arquivos JSON Schema' (validação em código por validateRecord), mas a Fase 1 ainda lista 'schemas' como entrega e a Fase 5 diz que o pr-check valida 'os schemas'. Não fica claro se há artefato de schema a entregar ou só a função de validação.",
+      "suggestion": "Renomear a Fase 1 e a Fase 5 para 'validação de registros (validateRecord)' e remover a menção a schemas.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "REQ-029 não aparece em nenhuma linha de cobertura da seção Validação",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Validação"
+      },
+      "quote": "Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037.",
+      "evidence": "A Validação distribui REQ-001 a 028, 030 e 038, mas REQ-029 (partes determinísticas cobertas pela sandbox SDD) não é citado, e não há indicação de como será verificada a cobertura da sandbox sobre os novos scripts.",
+      "suggestion": "Incluir REQ-029 na linha da validação automática, com o critério (cada script review-*.mjs com teste na sandbox).",
+      "preExisting": false
+    }
+  ],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 11
+}

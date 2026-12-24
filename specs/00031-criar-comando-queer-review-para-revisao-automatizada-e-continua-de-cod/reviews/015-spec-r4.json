@@ -1,0 +1,147 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 4,
+  "createdAt": "2026-12-21T19:12:27.890Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "0b2d3de73d369e65f20d3a2cb9563834918a71224725382c607c4066f1e3d47b"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 31089,
+      "tokens": 111423,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 45739,
+      "tokens": 101907,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 10513,
+      "tokens": 87653,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 36684,
+      "tokens": 108060,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-010 não inclui o reinício da contagem após decisão ou dispensa de gdev",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-010)"
+      },
+      "quote": "Achado baixo não bloqueia nem conta para esse teto.",
+      "evidence": "A seção Decisões sobre achados diz que a contagem recomeça após decisão ou dispensa de gdev, mas REQ-010 e o critério de aceite correspondente não incluem isso; a regra fica sem requisito verificável nem teste.",
+      "suggestion": "Acrescentar ao REQ-010 e aos critérios de aceite o reinício da contagem após decisão ou dispensa de gdev.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Condição 'por quem trabalha nela' não é verificável e some do REQ-036",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR / REQ-036"
+      },
+      "quote": "roda na branch do PR por quem trabalha nela. Nos outros casos, o comando posta",
+      "evidence": "A seção condiciona a versionação a quem roda, mas não define como o comando determina isso (autor do PR, colaborador, checkout local). REQ-036 só fala em 'fora da branch do PR', então o requisito e o texto divergem e o comportamento fica ambíguo.",
+      "suggestion": "Definir o critério verificável (por exemplo, branch local igual ao head do PR) e alinhar REQ-036 e o critério de aceite.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "7f62c6a21e845e64f6c1",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Decisão vigente de gdev sobre métricas por revisor (funil, agent/model/effort) não está refletida na spec",
+      "reason": "Duplicata semântica do achado já registrado bef18087b043cc835d58 (métricas por revisor ampliadas na Issue e ausentes da spec), estado open.",
+      "by": "triage"
+    },
+    {
+      "reviewer": "spec-quality",
+      "title": "Texto de requisitos já alterado, mas declarado pendente de aprovação de gdev",
+      "reason": "A seção 'Aprovação humana' declara de forma explícita a pendência de gdev (T051) e as emendas estão marcadas no corpo; não há ambiguidade a corrigir.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 15
+}

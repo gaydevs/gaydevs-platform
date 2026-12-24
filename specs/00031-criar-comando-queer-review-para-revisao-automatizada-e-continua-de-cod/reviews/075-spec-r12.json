@@ -1,0 +1,290 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 12,
+  "createdAt": "2026-12-23T21:36:42.564Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "8bf5556293a3d7bb4752bab43863b2b460cf216b1e4805ade70fbc08c95b057b"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 46923,
+      "tokens": 116153,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 36506,
+      "tokens": 114354,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 15728,
+      "tokens": 88639,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 53259,
+      "tokens": 134080,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "6f73fcb983d61847c286",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-016 e a seção de revisão de PR dizem 'sem editar o anterior' sem a exceção da mesma rodada prevista no REQ-051",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR / REQ-016"
+      },
+      "quote": "publicar um comentário de resumo novo a cada rodada, por",
+      "evidence": "REQ-016 e a seção Revisão de PR proíbem editar o resumo anterior, mas o REQ-051 e dois critérios de aceite exigem atualizar o resumo quando a mesma rodada é republicada ou quando o --pr roda de novo no mesmo commit fora da branch. Os textos normativos de REQ-016 e da seção se contradizem com REQ-051 no caso de reexecução, e a idempotência exigida pelo REQ-043 depende dessa exceção.",
+      "suggestion": "Acrescentar ao REQ-016 e à seção Revisão de PR a exceção: o resumo da mesma identidade (sequência e commit, ou commit, hash e executor) é atualizado, e só o de rodada diferente fica intacto.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "fe0dafe227c5cd00dcb2",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-051 não define como um item aberto é carregado de um resumo para o seguinte, e o check lê só o mais recente",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "REQ-051"
+      },
+      "quote": "Cada resumo é completo: traz os itens ainda",
+      "evidence": "O check de CI passa a ler só o resumo mais recente de cada executor, e um item que o resumo novo não lista deixa de bloquear. A spec não diz como uma rodada incremental (só commits novos) decide que um item alto, médio ou de segurança de um resumo anterior continua aberto, nem exige que o verifier o reavalie. Uma rodada que simplesmente não o relista libera o check sem correção. Os critérios de aceite cobrem só o caso em que o item foi corrigido, não o caso em que ele continua aberto e deve ser mantido.",
+      "suggestion": "Definir que cada rodada relê os itens abertos do resumo anterior do executor e os mantém até o verifier confirmar a correção, e acrescentar um critério de aceite com item aberto mantido no resumo novo e check ainda falhando.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a17c871bdcc6973d87bf",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Critérios de aceite exigem o REQ-051, que não tem aprovação na Issue, como comportamento vigente",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Critérios de aceite"
+      },
+      "quote": "- Dado um PR com dois resumos do executor, quando o `--pr` roda, então a base é o",
+      "evidence": "A Issue #31 não tem comentário aprovando o REQ-051 (o último, 8008950499, aprova só REQ-049 e REQ-050), e a própria spec diz que ele é proposta e que até a aprovação vale um único resumo atualizado a cada rodada (REQ-016). Vários critérios de aceite (resumo novo a cada rodada, base no mais recente, rodapé, resumo editado antigo) citam o REQ-051 sem a marca de proposta, e o bullet de Revisão de PR afirma 'O comando publica um comentário de resumo novo a cada rodada' como regra vigente. Escopo inventado sem aprovação, em conflito com o comportamento aprovado. Rebaixado por triage: o cabeçalho, o REQ-051 e a nota de ajuste de 2026-12-23 já declaram a proposta como pendente e dizem que os critérios do resumo novo são proposta, então o risco é só de leitura isolada dos critérios.",
+      "suggestion": "Marcar todos os critérios do REQ-051 e o trecho de Revisão de PR como proposta pendente, ou registrar a aprovação do gdev na Issue antes de tratá-los como vigentes.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e764fcaa7a4aea12b0e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d29d077c82a2f22d81a7",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "47fbca1a5e994a04899e",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-fidelity",
+      "title": "REQ-051 aproveita o pedido de comentários novos para afrouxar a leitura do resumo pelo check de CI, o que ninguém pediu",
+      "reason": "O REQ-051 inteiro está marcado como proposta pendente de aprovação de gdev (cabeçalho, REQ-051 e seção Aprovação humana); a leitura só do resumo mais recente é consequência necessária de ter vários resumos (senão um item corrigido bloquearia para sempre) e será aprovada junto, então não há escopo aprovado sendo contradito.",
+      "by": "verifier",
+      "severity": "low",
+      "category": "spec"
+    }
+  ],
+  "sequence": 75
+}

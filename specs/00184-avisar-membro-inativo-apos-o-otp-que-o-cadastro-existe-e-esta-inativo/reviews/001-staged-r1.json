@@ -1,0 +1,50 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "staged",
+  "round": 1,
+  "createdAt": "2026-12-23T12:20:23.521Z",
+  "risk": "low",
+  "scope": {
+    "headCommit": "cc5ee7461a3e580966ea0eaf7c8969d6b584f15b",
+    "diffHash": "1ccdd39811ba8a2ba73f0e0d38036fa8795dcaca46f37433701716d4e609ed89"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 17318,
+      "tokens": 73858,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 0
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "backend ApplicationAuthTest (docker)": "41 passed",
+    "backend pint --test (2 files)": "pass",
+    "frontend ApplicationPage.test.tsx": "67 passed",
+    "frontend tsc --noEmit and eslint (applications)": "no output"
+  },
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 1
+}

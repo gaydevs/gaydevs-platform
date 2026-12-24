@@ -1,0 +1,615 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 4,
+  "createdAt": "2026-12-21T23:52:10.317Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "0ba42dd70bbfe007a42a907765e848e5a70ea858",
+    "headCommit": "c358885354c0b3fe1481af7a0e41e8b825fb06db",
+    "diffHash": "ea7131c42ad1e3fa85fbcb326e92e6e74951e6c33cf32a64a74866372ddcd615"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 217014,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 532544,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 190619,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 8,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 203423,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 174829,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 28571,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 282516,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 301 passam"
+  },
+  "findings": [
+    {
+      "fingerprint": "41ae0c9617542bad2ec7",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "--staged e --pr falham numa branch SDD sem spec (Bug, Refactor, Tech Debt), em vez de rodar sem versionar com risco High",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 26,
+        "endLine": 28
+      },
+      "quote": "if (!directory) throw new Error(`Spec ${id} não encontrada.`);",
+      "evidence": "reviewTarget({ required: false }) só devolve null quando currentSddBranch() lança (branch fora do padrão). Em uma branch válida como fix/00028-fix-fixture, que o fluxo permite sem spec para tipos que não são Feature, localSpecDirectory devolve null e a função lança 'Spec 00028 não encontrada.', ignorando required. Reproduzido na sandbox: review-context --staged nessa branch, com um arquivo preparado, sai com status 1 e 'Spec 00028 não encontrada.'. Em --pr o erro vem antes de qualquer rodada. A spec (REQ-039 e 'Sem spec não há linha Risk: o risco vale High') manda esses dois modos rodarem sem versionar quando não há spec. Na prática, a revisão de PRs de Bug, Refactor e Tech Debt sem spec só roda se o gdev sair da branch.",
+      "suggestion": "Com required false, devolver null quando não existir a pasta da spec (risco High, record false), mantendo o erro só quando required for true.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "06b312acf2fc1ac14678",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "O hash do escopo do PR inclui o patch bruto de spec.md, plan.md e tasks.md, então Estado, aprovação e caixas de tasks deixam a revisão do PR vencida",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 138,
+        "endLine": 143
+      },
+      "quote": ".map(file => ({ file: file.filename, from: file.previous_filename ?? null, status: file.status, patch: file.patch ?? '' }))",
+      "evidence": "patchHash só exclui os registros em reviews/. Quando o PR traz spec.md, plan.md ou tasks.md (por exemplo, arquivo novo), o patch contém a linha Estado:, a seção de aprovação e as caixas '- [ ]'. Entrada: rodada --pr gravada com patchHash H; depois um commit só marca '- [x] T002' em tasks.md ou atualiza Estado: no spec.md. O patchHash passa a ser H', e remoteReviewCheck compara current.pr com o escopo da rodada, marca 'pr: revisão vencida' e bloqueia o sdd-pr-check (a etapa pr é a única em que vencida bloqueia). REQ-033 diz que essas edições não devem tornar uma revisão vencida, e o escopo branch já as ignora via documentHash. O PR fica inconsistente com o branch. A saída é uma nova rodada --pr ou uma dispensa de gdev, por uma edição administrativa.",
+      "suggestion": "No patchHash, trocar o patch de spec.md, plan.md e tasks.md pelo documentHash do conteúdo no head (como branchDiffHash faz), mantendo o patch bruto dos demais arquivos.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "3fb8321c7a65b22ac4bf",
+      "reviewer": "acceptance",
+      "severity": "medium",
+      "category": "acceptance",
+      "title": "Resumo do --pr só é reconhecido se foi escrito por quem roda o comando, contrariando a rodada incremental e o resumo único por PR",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 186,
+        "endLine": 186
+      },
+      "quote": "isTrusted(comment) && me && comment.user?.login === me",
+      "evidence": "REQ-044 define como válidos os marcadores de qualquer autor OWNER, MEMBER ou COLLABORATOR, e a spec diz que 'Qualquer pessoa ou agente pode rodar o --pr' (REQ-015: revisar por padrão só os commits novos desde o último revisado; REQ-016: manter um único comentário de resumo por PR). readMarked só aceita como resumo o comentário cujo autor é o login autenticado (api user). Quando um segundo gdev ou agente roda o --pr, não encontra o resumo do primeiro: revisa o PR inteiro com a nota de primeira rodada e posta um segundo comentário de resumo, de modo que passam a existir dois resumos e a base incremental depende de quem rodou por último. O endurecimento não consta da spec nem das decisões registradas.",
+      "suggestion": "Alinhar a spec (registrar que só o resumo do próprio usuário vale e que um segundo executor revisa o PR inteiro e cria outro resumo) ou aceitar o resumo de qualquer autor confiável e tratar a fixação do marcador por outra via.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "5e0bb4ace99d44303751",
+      "reviewer": "tests",
+      "severity": "medium",
+      "category": "tests",
+      "title": "Leitura dos prompts de develop em --pr (e touchesReviewer no PR) não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-context.mjs",
+        "startLine": 46,
+        "endLine": 46
+      },
+      "quote": "const fromDevelop = mode => ['branch', 'pr'].includes(mode);",
+      "evidence": "A regra D4 (uma mudança não pode afrouxar o próprio revisor) vale para --branch e --pr, mas só --branch é testada: os testes 'review-context --branch lê os prompts de origin/develop', '... sem os prompts em develop usa a branch e marca bootstrap' e 'sem alterar a skill' nunca chamam --pr. Se 'pr' sair da lista, ou touchesReviewer deixar de olhar pull.reviewFiles, a revisão do PR (último gate antes do merge) passa a usar os prompts afrouxados pela própria branch e nenhum teste falha.",
+      "suggestion": "Em review-pr.test.mjs ou review-context.test.mjs, criar um PR (s.pull) cujo diff altera .agents/skills/sdd-review/reviewers/general.md com o prompt em origin/develop diferente. Rodar review-context --pr N e afirmar que context/general.md traz o texto de develop, bootstrap=false e touchesReviewer=true; repetir sem o prompt em develop e afirmar bootstrap=true.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "fb6f4b8bacfa04ddf07e",
+      "reviewer": "tests",
+      "severity": "medium",
+      "category": "tests",
+      "title": "Marcador de achado forjado em comentário de revisão por não-membro não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 178,
+        "endLine": 178
+      },
+      "quote": "if (!isTrusted(comment) || comment.in_reply_to_id) continue;",
+      "evidence": "O cabeçalho do módulo promete que um estranho não esconde um achado colando um marcador, e o teste 'comentários de quem não é do repositório não valem como marcador nem como resumo' (review-pr.test.mjs:183) só forja o resumo em issue comments (state.comments). Nenhum teste coloca um comentário de revisão (state.reviewComments) com author_association NONE e '<!-- sdd-review:finding FP -->' nem uma resposta (in_reply_to_id) com marcador. Remover isTrusted ou o filtro de respostas deixaria um estranho marcar um achado real como já postado, e o review-pr o deixaria de publicar, sem teste vermelho. O título do teste afirma uma cobertura que ele não dá.",
+      "suggestion": "Acrescentar ao teste de review-pr: um reviewComment de 'estranho' (NONE) com o findingMarker do achado que a rodada vai propor, e um comentário de membro com in_reply_to_id contendo outro marcador. Afirmar que o achado ainda é postado/gravado em record.findings e que review-context não o lista como 'commented' em findings.json.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "dab445a7e24e218c18b0",
+      "reviewer": "tests",
+      "severity": "medium",
+      "category": "tests",
+      "title": "Truncamento da comparação (300 arquivos) na revisão incremental do PR não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 218,
+        "endLine": 218
+      },
+      "quote": "if ((comparison.files ?? []).length >= 300) throw new Error('a lista de arquivos da comparação pode estar truncada');",
+      "evidence": "Só o pr-check (onlyAdministrativeSince) tem teste para a lista de 300 arquivos. Em loadPullRequest, a mesma proteção decide se a rodada incremental revisa só os arquivos listados; sem ela, um compare cortado faz o --pr pular em silêncio arquivos alterados do PR (justamente em PRs grandes, o caso que a feature quer cobrir). review-pr.test.mjs:200 cobre ahead e diverged, mas não o corte.",
+      "suggestion": "No teste do incremental, definir state.compares['head-101...head-102'] com status 'ahead' e 300 arquivos e afirmar que review-context --pr devolve incrementalFrom null, incrementalNote /truncada/ e files com o PR inteiro.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "ea1489d1b1815ab9935a",
+      "reviewer": "tests",
+      "severity": "medium",
+      "category": "tests",
+      "title": "Falha da API de contents no pr-check (erro diferente de 404) não tem teste de que bloqueia",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 105,
+        "endLine": 108
+      },
+      "quote": "if (/404|Not Found/.test(error.message)) return null; throw error;",
+      "evidence": "fileAt e listDirectory só tratam 404 como ausência; qualquer outra falha (503, rede) deve propagar para o pr-check não virar 'sem spec' (isenta) ou 'sem registros'. O comentário de remoteRecords/remoteSpecRisk promete isso ('a failed GitHub read is an error, so it never looks like an empty registry'), e o fake-gh já suporta state.failures, mas nenhum teste de review-remote, review-pr ou review-record injeta falha em /contents/. Um catch que engula o erro abriria o gate do PR e passaria nos testes atuais.",
+      "suggestion": "Em review-remote.test.mjs, com s.change(v => { v.failures = [{ endpoint: '/contents/', code: 503 }]; }), afirmar que pr-check [101] sai com status != 0 e não imprime 'isenta' nem 'em dia'; idem para review-context --pr (remoteRecords).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "dd5a8742f719e99aba1c",
+      "reviewer": "tests",
+      "severity": "medium",
+      "category": "tests",
+      "title": "preExisting em rodada --pr incremental depende do full.patch e não é testado",
+      "location": {
+        "path": "scripts/sdd/review-record.mjs",
+        "startLine": 71,
+        "endLine": 71
+      },
+      "quote": "const diffFile = path.join(run, existsSync(path.join(run, 'full.patch')) ? 'full.patch' : 'diff.patch');",
+      "evidence": "Um achado pré-existente nunca bloqueia, e o review-record usa full.patch (o PR inteiro) para decidir se o trecho foi tocado pela mudança. O único teste de preExisting em código (review-record.test.mjs:189) é de --branch, onde diff.patch já é completo. Nenhum teste faz uma rodada --pr incremental em que o trecho foi adicionado por um commit anterior do PR (fora do diff.patch incremental) com preExisting: true. Se a escolha cair para diff.patch, achados de código que o PR introduziu viram pré-existentes e deixam de bloquear sem teste vermelho.",
+      "suggestion": "Em review-pr.test.mjs, publicar a primeira rodada, avançar head-101 para head-102 com compare só de src/more.mjs e propor um achado preExisting: true sobre 'export const b = a == 1;' (adicionado no primeiro commit). Afirmar que o registro grava preExisting false e que o estado derivado fica open.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "9b024bcb85c2b789b418",
+      "reviewer": "security",
+      "severity": "low",
+      "category": "security",
+      "title": "PR check escolhe a primeira pasta de spec com o mesmo ID e não falha quando há mais de uma",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 36,
+        "endLine": 37
+      },
+      "quote": "const found = files.map(file => new RegExp(`^(specs/${specId}-[^/]+)/`).exec(file.filename)?.[1]).find(Boolean)",
+      "evidence": "Cenário de abuso: o autor de um PR de spec nova (sem pasta no base) adiciona, além da pasta real specs/NNNNN-real/ com a marcação e os registros, uma pasta de mesmo ID que ordena antes (por exemplo specs/NNNNN-a/spec.md sem a marcação). findSpecDirectory devolve a primeira correspondência da lista de arquivos do PR, remoteReviewCheck lê só essa pasta, não acha a marcação nem commit anterior marcado (specPathsBefore só olha a pasta escolhida e a do base) e retorna exempt: true, de modo que o sdd-pr-check passa sem nenhuma revisão. Os helpers locais exigem uma única pasta por ID e falham com mais de uma (localSpecDirectory); o check remoto falha aberto na ambiguidade em vez de bloquear.",
+      "suggestion": "Reunir todas as pastas specs/ID-* do head (arquivos do PR e listagem de specs/) e bloquear o PR quando houver mais de uma, como faz localSpecDirectory.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a148c7599a7ec978e136",
+      "reviewer": "security",
+      "severity": "low",
+      "category": "security",
+      "title": "scope.headCommit de registro vindo do PR entra sem validação no caminho do endpoint compare",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 146,
+        "endLine": 146
+      },
+      "quote": "if (onlyAdministrativeSince(branchRound.scope.headCommit, headSha)) current.branch = branchRound.scope.diffHash;",
+      "evidence": "validateRound só exige que scope seja objeto. O registro é lido do head do PR (dado controlado pelo autor, inclusive de fork) e scope.headCommit segue para compareCommits, que o interpola sem codificação em repos/REPO/compare/BASE...HEAD?per_page. Um valor com barras, .. ou ? altera o caminho e a query da chamada gh api feita pelo CI com o GITHUB_TOKEN (GET cego em outro endpoint do mesmo escopo de leitura; o erro é engolido por onlyAdministrativeSince). A dispensa já valida headCommit com /^[0-9a-f]{7,64}$/; a rodada não recebe a mesma validação, e scope.diffHash também é aceito como texto livre.",
+      "suggestion": "Validar em validateRound os campos de scope usados (headCommit, baseCommit com /^[0-9a-f]{7,64}$/; diffHash e contentHash com 64 hex) e recusar campo desconhecido, e não repassar a compareCommits valor fora desse formato.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "0f0ebdb5a4ae5c7d7cc6",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "Falha ao ler o usuário autenticado é engolida: o resumo some, o PR inteiro é revisado e um segundo resumo é postado",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 23,
+        "endLine": 25
+      },
+      "quote": "try { return api('user')?.login ?? null; } catch { return null; }",
+      "evidence": "Se gh api user falhar (erro transitório de rede ou de API), authenticatedLogin devolve null e readMarked descarta todos os comentários de resumo (me && comment.user?.login === me). loadPullRequest avisa 'Sem comentário de resumo' e revisa o PR inteiro, e review-pr, com marked.summary nulo, executa postComment e cria outro comentário de resumo ao lado do existente. Nas rodadas seguintes só o mais antigo é usado e editado, e o novo fica parado com dados antigos. AGENTS.md manda interromper a operação em falha de API e não inferir estado dela. O mesmo ocorre quando um gdev sem conseguir ler 'user' roda o comando.",
+      "suggestion": "Propagar o erro de api('user') (ou ao menos abortar o review-pr quando o login não puder ser lido) em vez de tratá-lo como 'ninguém'.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "81e4a3b9ed149e85baa2",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "REQ-012 manda o JSON de rodada registrar decisões e dispensas, mas o schema da rodada não tem esses campos",
+      "location": {
+        "path": "scripts/sdd/review-core.mjs",
+        "startLine": 101,
+        "endLine": 101
+      },
+      "quote": "onlyFields(record, ['schema', 'sequence', 'stage', 'round', 'createdAt', 'risk', 'scope', 'reviewers', 'independence', 'bootstrap', 'touchesReviewer', 'checks', 'findings', 'verifications', 'dropped'], where);",
+      "evidence": "REQ-012: 'Cada JSON de rodada deve registrar escopo, achados novos, decisões, dispensas e métricas por revisor', e a seção Registro versionado repete que cada arquivo registra 'decisões sobre achados de rodadas anteriores' e 'dispensas de etapa'. O schema sdd-review/round@1 recusa qualquer campo fora da lista acima, então decisões e dispensas nunca entram no JSON da rodada: vão para registros separados NNN-decision.json e NNN-waiver.json (decision@1 e waiver@1). O desenho é coerente com a imutabilidade, mas contradiz a letra de REQ-012 e dos nomes de exemplo da spec, e a divergência não está registrada na spec.",
+      "suggestion": "Emendar REQ-012 e a seção Registro versionado para dizer que decisões e dispensas são registros próprios na mesma sequência, ou incluí-las no JSON da rodada seguinte.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "d0d3053876d1136e22ab",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "bug",
+      "title": "Validação de meta.checks nunca dispara: o objeto já foi montado por spread antes do teste",
+      "location": {
+        "path": "scripts/sdd/review-run.mjs",
+        "startLine": 106,
+        "endLine": 107
+      },
+      "quote": "if (typeof checks !== 'object' || Array.isArray(checks)) throw new Error('meta.json: checks deve ser objeto (nome: resultado).');",
+      "evidence": "`checks` é construído com `{ ...(meta.checks ?? {}), ... }` na linha anterior, então é sempre um objeto simples e o teste de tipo nunca é verdadeiro. Um `meta.checks` inválido não é recusado: uma string vira `{0:'o',1:'k',...}` e uma lista vira `{0:...}`, e isso é gravado no registro imutável da rodada (campo `checks`), que não pode ser corrigido depois. (Consolidado com o achado do revisor tests sobre a ausência de teste de recusa: o único teste usa { tests: 'ok' }.)",
+      "suggestion": "Validar `meta.checks` antes do spread (deve ser objeto simples ou ausente) e só então mesclar com `incrementalNote`. Acrescentar teste em review-run.test.mjs com checks: 'ok' e checks: ['x'], afirmando status 1 e /checks deve ser objeto/ sem gravar registro.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "7f89d2a0301de31eaeba",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "initialMarked faz uma chamada de API por commit e por caminho; spec isenta (sem marcação) paga o custo máximo no sdd-pr-check",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 54,
+        "endLine": 56
+      },
+      "quote": "for (const sha of [pr.base.sha, ...commits.map(commit => commit.sha)]) {",
+      "evidence": "`remoteReviewCheck` chama `initialMarked` sempre, antes de decidir se a spec é isenta. Para uma spec sem a marcação (todas as anteriores a este recurso), nenhum commit a contém, então o laço percorre o base e todos os commits do PR (até 250) vezes cada caminho possível da spec, com um `fileAt` (um subprocesso `gh api`) em cada combinação. O check roda a cada push do PR e fica lento e sujeito a limite de taxa justamente para o caso que deveria ser o mais barato.",
+      "suggestion": "Primeiro olhar o head: se a spec já está marcada, não precisa do histórico. Quando não está, listar só os commits que tocam o caminho da spec (commits?path=...&sha=head) e ler a marcação neles, em vez de todos os commits do PR.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "2784a07968b1eff8de0d",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Itens do resumo do PR fora do diff não são verificados na rodada seguinte",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 137,
+        "endLine": 137
+      },
+      "quote": "const kept = [...summaryItems.values()].filter(finding => derived.get(finding.fingerprint)?.state === 'open' || !derived.has(finding.fingerprint));",
+      "evidence": "Achados fora do diff vivem só no resumo (sem thread). Os testes publicam o item 'Texto fora do PR' na primeira rodada e só afirmam a seção 'Fora do diff do PR' nessa rodada; nas rodadas seguintes que editam o resumo não há asserção de que o item continua listado com seu marcador enquanto aberto, nem de que sai quando corrigido ou recusado. Uma regressão em kept/summaryItems apagaria o achado do PR e impediria que um round versionado o incorporasse depois.",
+      "suggestion": "Em review-pr.test.mjs, após publicar com outside('general'), rodar nova rodada --full com outro achado (resumo editado) e afirmar que o corpo ainda traz o marcador do item fora do diff; depois verificar como 'fixed' e afirmar que ele sai da seção.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "574793a99ff0a4806be7",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Asserts de review-decide só conferem status 1 e passam pelo motivo errado",
+      "location": {
+        "path": "scripts/sdd/review-decide.test.mjs",
+        "startLine": 94,
+        "endLine": 94
+      },
+      "quote": "assert.equal(s.cli('review-decide', ['--waive', 'pr', '--kind', 'missing', ...gdev]).status, 1);",
+      "evidence": "A chamada --waive pr não passa --pr N, então falha por 'a dispensa de pr precisa do número do PR', e não pelo que o teste (missing exige que não haja rodada) pretende provar; o mesmo vale para --waive spec --kind risk-reduction (linha 108), que só confere status 1. Também não há teste das recusas '--pr só vale com --waive pr', opção repetida, opção desconhecida e --fingerprint junto com --waive. Qualquer erro qualquer faz esses asserts passarem.",
+      "suggestion": "Conferir a mensagem (assert.match(stderr, ...)) em cada recusa e acrescentar casos: --waive pr sem --pr, --pr com --waive spec, --waive pr --pr N --kind risk-reduction, flag repetida e flag desconhecida.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6089cb9359ede47cda00",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "c2d26d57c608585c1499",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f8375ee2c41ecba739b0",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f02cc8ef2d3b1f062850",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c7534f96795d2b925d1f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "22c07fdd9735f7358cea",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "5f0fb1a191b882156dec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8046a6477583c107ff17",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3b8d566dc7f2f81bfc00",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "3cc767b68ecd29df5883",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "56badbe4c09c3c53066c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "52f47e745adb68b03484",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "8538a9cf69227b61ceb7",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "6ca03281669c9eb1cdc6",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "98c7d927e31fa3084c43",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7c927fee413891c3e705",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "759074ef4984217c0049",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "89d09e247ff2df04f007",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b4b2bedc732ae425ac8a",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b16f585e178e04c5ea6",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "04a902d568033641de2a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3028132498944c27e0a",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "59e0b69c631ab258d45b",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "e33fab7dfe1485492ca2",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "6e95dcdec080b1c8ae5d",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "49297d5cd272be6e68eb",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "tests",
+      "title": "Validação de meta.checks no review-run é código morto e não tem teste",
+      "reason": "Duplicata do achado do revisor general 'Validação de meta.checks nunca dispara' (mesmo trecho e mesma causa); a sugestão de teste foi incorporada ao achado mantido.",
+      "by": "triage",
+      "severity": "low",
+      "category": "tests"
+    },
+    {
+      "reviewer": "security",
+      "title": "Nenhuma barreira mecânica contra segredo ou dado pessoal em quote, evidence, suggestion e checks, que vão para registro imutável e comentário do PR",
+      "reason": "Duplicata semântica do achado registrado 6ca03281669c9eb1cdc6 (REQ-040 sem aplicação além dos prompts dos revisores), em estado open; a sugestão de barreira mecânica pode ser tratada nele.",
+      "by": "triage",
+      "severity": "low",
+      "category": "security"
+    },
+    {
+      "reviewer": "acceptance",
+      "title": "Revisão de task faltante só gera aviso também localmente e no pr-create, mas a spec limita o aviso ao CI",
+      "reason": "A spec não obriga a revisão de task fora do CI: a seção Verificação das etapas só exige '--task ID' para tasks que alteram arquivos sem dizer que a falta bloqueia, e a matriz de revisões exigidas do data-model.md lista 'task-*' como 'aviso' em Medium e High, sem distinguir CI de local, com 'No CI, as revisões de task só geram aviso' apenas reforçando. O pr-create 'nas mesmas condições' vale para as etapas exigidas (requiredStages marca task como warning de propósito); review-check e remoteReviewCheck avisam de forma consistente. É a leitura da spec pelo revisor, não um desvio da spec, do data-model ou do código.",
+      "by": "verifier",
+      "severity": "medium",
+      "category": "acceptance"
+    }
+  ],
+  "sequence": 24
+}
