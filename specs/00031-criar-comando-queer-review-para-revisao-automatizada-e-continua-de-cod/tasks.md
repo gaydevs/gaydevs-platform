@@ -647,7 +647,7 @@ ordem das tasks: o suporte do fake-gh vem primeiro, porque os testes das outras 
   padrão, origem só achada com o limite maior), com mutação. Termina com a suíte verde.
 - [x] T087 Contrato (`sdd-review-cli.md`), `SKILL.md`, `quickstart.md` com os
   cenários do REQ-052. Termina com a suíte verde (`review-skill.test.mjs` incluso).
-- [x] T088 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` e o que lista (os 3
+- [ ] T088 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` e o que lista (os 3
   arquivos da spec 00184 aparecem; os demais vêm de merge de ponta antiga da origem, e o gh mostra
   o que sobra).
 - [x] T089 Fechamento (fase 17): suíte completa, número de testes e falhas registrado aqui.
@@ -673,7 +673,7 @@ nota, `sha` opcional) derrubaram o teste que as cobre.
   sempre ficam; ficam o ausente da lista do PR, o renomeado e o sem `sha`.
 - [x] T093 Contrato (`sdd-review-cli.md`): a frase do REQ-052 deixa de listar "binário" como
   exceção. `SKILL.md` e `quickstart.md` não citavam a exceção e não mudam.
-- [x] T094 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` lista os 3
+- [ ] T094 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` lista os 3
   arquivos da 00184 (`ApplicationPage.tsx`, o teste e o `plan.md`); os demais só aparecem se a
   origem andou depois do merge que o #184 trouxe (risco conhecido da spec). A lista exata de 3
   só vale com o head tendo o merge da ponta atual.
@@ -690,3 +690,7 @@ plan e as tasks): é o risco conhecido da spec. Os 3 arquivos da #184 aparecem j
 a #184 precisa de um novo merge da ponta atual, depois que a origem parar de andar; o caso sem
 `patch` com SHA igual fica provado pelos testes (mutação derruba).
 T095: suíte completa com 332 + 125 = 457 testes passando e 0 falhas (1 teste novo e 1 ajustado).
+
+T088/T094 seguem abertas: a conferência real no #192 só pode mostrar os 3 arquivos da 00184 com o
+head tendo o merge da ponta atual da origem e a origem parada. Fica para depois do último
+commit do #31, com um novo merge no #184 (a pedir ao gdev). Os testes simulados cobrem o caso.
