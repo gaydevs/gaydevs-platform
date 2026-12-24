@@ -413,4 +413,6 @@ sessão ("Aprovo o plan"), em 2026-12-24 (UTC). Referência verificável: ainda 
 REQ-052; até lá a única fonte é a sessão.
 
 Ajuste de 2026-12-24 (REQ-052, arquivo sem `patch`): spec aprovada por `luvittor` na mesma
-sessão ("Aprovo a spec"). Aprovação do plan: pendente.
+sessão ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma sessão ("Aprovo o
+plan"), em 2026-12-24 (UTC). Referência verificável: ainda não há comentário na Issue #31
+registrando esta aprovação; até lá a única fonte é a sessão.

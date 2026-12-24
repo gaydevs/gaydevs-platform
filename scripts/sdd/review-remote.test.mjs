@@ -1034,20 +1034,34 @@ test('review-context --pr: o que chegou por merge da origem não conta na rodada
   assert.equal(treeCalls(s).length, 1);
 });
 
-test('review-context --pr: removido, renomeado e binário ficam na rodada, e removido nos dois lados sai (REQ-052)', t => {
+test('review-context --pr: removido, renomeado e sem SHA ficam na rodada, e removido nos dois lados sai (REQ-052)', t => {
   const s = incremental(t, {
     prFiles: [
-      withOwn(0, { patch: undefined }), // binary: no patch, same blob as the tip
       withOwn(1, { status: 'renamed', previous_filename: 'src/velho.mjs' }), // renamed, same blob
       withOwn(2, { status: 'removed' }), // removed in the PR, still at the tip
       withOwn(3, { status: 'removed' }), // removed in the PR and absent from the tip
       withOwn(4, { sha: undefined }), // no blob to compare
     ],
-    round: [0, 1, 2, 3, 4], tree: [[0, blob(0)], [1, blob(1)], [2, blob(2)]],
+    round: [1, 2, 3, 4], tree: [[1, blob(1)], [2, blob(2)]],
   });
   const out = s.json('review-context', ['--pr', '101']);
-  assert.deepEqual(out.files, ['src/f0.mjs', 'src/f1.mjs', 'src/f2.mjs', 'src/f4.mjs']);
+  assert.deepEqual(out.files, ['src/f1.mjs', 'src/f2.mjs', 'src/f4.mjs']);
   assert.match(out.incrementalNote, /1 arquivo da rodada veio dela e ficou de fora: `src\/f3\.mjs`\./);
+});
+
+test('review-context --pr: arquivo sem patch é comparado pelo SHA, como os demais (REQ-052)', t => {
+  const s = incremental(t, {
+    prFiles: [
+      withOwn(0, { patch: undefined }), // too large or binary, same blob as the tip: leaves
+      withOwn(1, { patch: undefined, sha: blob(9) }), // no patch, a blob the tip does not have: stays
+      withOwn(2, { patch: undefined, sha: undefined }), // no patch and no blob: stays
+      withOwn(3, { patch: undefined, status: 'renamed', previous_filename: 'src/velho.mjs' }), // renamed: stays
+    ],
+    round: [0, 1, 2, 3], tree: [[0, blob(0)], [1, blob(1)], [2, blob(2)], [3, blob(3)]],
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.deepEqual(out.files, ['src/f1.mjs', 'src/f2.mjs', 'src/f3.mjs']);
+  assert.match(out.incrementalNote, /1 arquivo da rodada veio dela e ficou de fora: `src\/f0\.mjs`\./);
 });
 
 test('review-context --pr: sem separar a origem vale a lista da comparação, com o motivo na nota (REQ-052)', t => {

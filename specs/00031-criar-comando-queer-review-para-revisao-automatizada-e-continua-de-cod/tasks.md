@@ -663,3 +663,19 @@ a lista fica só com os 3 arquivos da #184 quando o #184 receber um merge da pon
 T089: suíte completa com 327 + 125 = 452 testes passando e 0 falhas (5 novos do REQ-052); oito
 mutações (primeira rodada, removido, renomeado, binário, árvore cortada, nunca cortar, lista na
 nota, `sha` opcional) derrubaram o teste que as cobre.
+
+### Alteração de 2026-12-24: arquivo sem `patch` comparado pelo SHA (REQ-052)
+
+- [x] T091 Teste primeiro em `review-remote.test.mjs`: arquivo sem `patch` com blob igual ao
+  da ponta sai da rodada; com blob diferente, sem `sha` ou renomeado fica. O teste antigo de
+  "binário fica" foi ajustado. Com mutação (voltar a manter todo arquivo sem `patch`).
+- [x] T092 `review-github.mjs`, `originDiff`: sai a condição de `patch` ausente da lista dos que
+  sempre ficam; ficam o ausente da lista do PR, o renomeado e o sem `sha`.
+- [x] T093 Contrato (`sdd-review-cli.md`): a frase do REQ-052 deixa de listar "binário" como
+  exceção. `SKILL.md` e `quickstart.md` não citavam a exceção e não mudam.
+- [ ] T094 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` deve listar só
+  `ApplicationPage.tsx`, o teste e o `plan.md` da 00184.
+- [ ] T095 Fechamento: suíte completa, número de testes e falhas registrado aqui.
+- [ ] T096 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
+  aprovações de spec e plan desta alteração (hoje a única fonte é a sessão de trabalho com
+  agente). O agente só posta se o gdev pedir.

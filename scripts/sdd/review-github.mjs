@@ -167,8 +167,9 @@ export function originDiff(pr, files, reviewed, { origin = originBase, tree = re
     const excluded = [];
     const kept = reviewed.filter(file => {
       const item = own.get(file.filename);
-      // Renamed, binary (no patch) or without a blob: nothing to compare, it stays.
-      if (!item || item.status === 'renamed' || typeof item.patch !== 'string') return true;
+      // Renamed or without a blob: nothing to compare, it stays. A missing patch (too large or
+      // binary) does not matter: the blob says whether the content is the same.
+      if (!item || item.status === 'renamed') return true;
       const atTip = blobs.get(file.filename);
       const same = item.status === 'removed' ? atTip === undefined : typeof item.sha === 'string' && item.sha === atTip;
       if (same) excluded.push(file.filename);
