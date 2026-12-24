@@ -3,7 +3,7 @@
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
 Estado: spec aprovada no gate humano em 2026-12-19. O ajuste REQ-051 foi aprovado por
 `luvittor` em 2026-12-23, e o REQ-052 também, na mesma data; a alteração do REQ-052 de
-2026-12-24 (arquivo sem `patch`) aguarda aprovação; ver "Aprovação humana".
+2026-12-24 (arquivo sem `patch`) também; ver "Aprovação humana".
 SDD review: v1
 Risk: High
 Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
@@ -1010,5 +1010,7 @@ Alteração de 2026-12-24 (REQ-052, arquivo sem `patch` comparado pelo SHA): ped
 `luvittor` na mesma sessão, depois de a conferência real no PR #192 listar 5 arquivos e não
 3, porque `spec.md` e `tasks.md` do 00031 (grandes demais para o GitHub devolver o `patch`)
 ficavam na rodada mesmo com o SHA igual ao da origem. `luvittor` respondeu "Mude a spec" à
-proposta; isso autoriza escrever a alteração, não aprova o texto. Aprovação do texto:
-pendente.
+proposta; isso autorizou escrever a alteração, e não aprovou o texto. Depois de escrita, `luvittor`
+aprovou o texto na mesma sessão, na frase "Aprovo a spec", em 2026-12-24. Referência
+verificável: ainda não há comentário na Issue #31 registrando esta aprovação; até lá a
+única fonte é a sessão.
