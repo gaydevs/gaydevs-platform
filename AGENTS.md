@@ -1,33 +1,5 @@
 # Instruções para qualquer agente
 
-## Contexto operacional registrado — Issue 196
-
-- A Issue `#196` é uma Tech Debt aberta: “Manter os logs do backend fora da
-  pasta da release no deploy”. O problema está em `.github/workflows/backend-deploy.yml`:
-  a troca da pasta `api` e a remoção de `storage/logs/*.log` apagam o histórico
-  dos logs a cada deploy.
-- A Issue não tem blockers nativos e está em `Backlog`. Os critérios informados
-  pedem logs persistentes fora da release, recriação automática do diretório
-  quando ausente e documentação em `docs/backend-hosting-requirements.md`.
-- Já existe a branch/worktree
-  `techdebt/00196-manter-os-logs-do-backend-fora-da-pasta-da-release-no-deploy`
-  em `C:/tmp/gaydevs-platform-00196`, com `spec.md`, `plan.md` e `tasks.md`
-  sucintos gerados pelo fast-track Medium Risk. A implementação permanece
-  bloqueada até o checkpoint humano explícito do fast-track.
-- A branch 196 foi inicialmente criada sobre `origin/develop` no commit
-  `c1fc0ee`. Para este trabalho, ela deve usar a branch
-  `feat/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod`
-  como base, pois essa branch contém a infraestrutura de `/sdd-review`.
-- Specs que participam do `/sdd-review` precisam conter `SDD review: v1` no
-  cabeçalho. Os registros são imutáveis em `specs/NNNNN-*/reviews/`; os gatilhos
-  relevantes são `--spec`, `--plan`, `--tasks`, `--task ID`, `--branch` e `--pr`,
-  conforme a etapa do trabalho.
-- Ao testar `review-check` na branch 196 após incorporar a branch 31, os registros
-  históricos em `specs/00031-*/reviews/` foram classificados como arquivos fora
-  da spec 00196. O tooling resolve a spec da branch pelo ID, mas a validação de
-  registros compara todos os `reviews/` adicionados contra esse ID; isso precisa
-  ser considerado antes de concluir o fluxo de review da 196.
-
 Leia `.specify/memory/constitution.md`, `CONTRIBUTING.md` e
 `docs/sdd-implementation.md`. Use gdev/gdevs na documentação destinada às pessoas.
 
