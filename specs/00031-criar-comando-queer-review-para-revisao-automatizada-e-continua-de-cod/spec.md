@@ -650,6 +650,21 @@ Cada achado tem, no mínimo:
   pelo merge da origem) e deve listar só os 3 quando o head já tem o merge da ponta atual da
   origem; se a origem andou depois do merge, os arquivos que ela mudou ainda entram (risco
   conhecido acima).
+- REQ-053: Spec nova sem a marcação `SDD review: v1` não é isenta. Spec nova é a pasta
+  `specs/NNNNN-*` que a branch ou o PR acrescenta em relação a `develop`, isto é, que ainda
+  não existe lá. Para ela, `review-check`, `pr-create` e `pr-check` bloqueiam e dizem que
+  falta a linha `SDD review: v1` (e a linha `Risk:`, que sem ela vale High, REQ-035). O
+  bloqueio só sai com a marcação ou com a dispensa explícita de um gdev
+  (`review-decide.mjs --waive all`, `--gdev` e `--human-approved`), que fica gravada em
+  `reviews/` e é anunciada como as demais dispensas; o agente não a registra por conta
+  própria. As specs que já existem em `develop` sem a marcação continuam isentas
+  (REQ-035), assim como o PR sem spec; remover a marcação de spec marcada continua
+  bloqueando como hoje. O caso real é a Issue #195 (PR #200): o fast-track foi pedido a
+  partir da branch da 00031, mas o `spec.md` saiu sem `SDD review: v1` e sem `Risk:`, e
+  `review-check` e `pr-check` apenas imprimiram "isenta". Não se sabe como a spec foi
+  criada (fora do `from-issue.mjs` ou com outra versão dele); a regra não depende disso.
+  Riscos conhecidos: enquanto este trabalho não está em `develop`, o `pr-check` do CI roda
+  o código de `develop` e não bloqueia; e um PR que não traz spec nenhuma continua isento.
 
 ## Critérios de aceite
 
@@ -813,6 +828,16 @@ Cada achado tem, no mínimo:
   rodada em que todos os arquivos saem por virem da origem (ou só sobram registros de revisão,
   que não contam como alteração do PR), quando o `--pr` roda, então a nota traz 10 nomes
   saneados e a contagem total, e a rodada ainda publica o resumo (REQ-052).
+- Dado um PR ou uma branch que acrescenta uma pasta `specs/NNNNN-*` cujo `spec.md` não tem
+  `SDD review: v1`, quando `review-check`, `pr-create` ou `pr-check` roda, então bloqueia
+  dizendo que falta a marcação, em vez de imprimir "isenta" (REQ-053).
+- Dado o mesmo caso com a marcação `SDD review: v1` e sem `Risk:`, quando o check roda,
+  então a spec vale como High, como hoje (REQ-053, REQ-035).
+- Dado o mesmo caso com a dispensa `--waive all` de um gdev gravada em `reviews/`, quando o
+  check roda, então o bloqueio sai e a dispensa é anunciada; sem `--gdev` e
+  `--human-approved` o registro é recusado (REQ-053).
+- Dado uma spec que já existe em `develop` sem a marcação, ou um PR sem spec, quando o
+  check roda, então continua isento como hoje (REQ-053, REQ-035).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
@@ -1018,3 +1043,9 @@ proposta; isso autorizou escrever a alteração, e não aprovou o texto. Depois 
 aprovou o texto na mesma sessão, na frase "Aprovo a spec", em 2026-12-24. Referência
 verificável: ainda não há comentário na Issue #31 registrando esta aprovação; até lá a
 única fonte é a sessão.
+
+Proposta de 2026-12-24 (REQ-053, spec nova sem a marcação `SDD review: v1` bloqueia): pedida
+por `luvittor` na mesma sessão, depois de a Issue #195 (PR #200) chegar com a spec sem a
+marcação e passar isenta. `luvittor` respondeu "Abra o REQ-053"; isso autorizou escrever a
+proposta, e não a aprova. Aguardando a leitura e a aprovação de `luvittor` ou de outro gdev
+antes do plan; nenhuma aprovação está registrada.
