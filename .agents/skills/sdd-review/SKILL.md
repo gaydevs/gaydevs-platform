@@ -32,7 +32,7 @@ e `specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-d
 | `--task ID` | alterações de uma task que altera arquivos (ex.: `--task T003`) |
 | `--staged` | alterações preparadas para commit; sem registro versionado fora de branch SDD |
 | `--branch [--full] [--max-candidates N]` | a branch contra `origin/develop`: a primeira rodada revisa a branch inteira, menos o que ela importou de outra branch de trabalho (parte do ponto em que se separou dela, REQ-049; branches já em develop não contam, e o limite de 40 candidatas sobe com `--max-candidates N`, até 200, REQ-050); as seguintes, só o que mudou desde a anterior, conferindo os achados abertos; `--full` revisa tudo de novo |
-| `--pr NUMERO [--full] [--max-candidates N]` | um PR existente, incremental; a primeira rodada continua da última rodada de `--branch` e, sem ela, parte da outra branch de trabalho em que o PR foi empilhado (REQ-049); `--full` revisa o PR inteiro |
+| `--pr NUMERO [--full] [--max-candidates N]` | um PR existente, incremental; a primeira rodada continua da última rodada de `--branch` e, sem ela, parte da outra branch de trabalho em que o PR foi empilhado (REQ-049); nas rodadas seguintes, o que veio por merge dessa branch não conta (REQ-052, a nota lista o que ficou de fora); `--full` revisa o PR inteiro |
 
 Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por conta própria.
 

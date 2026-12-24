@@ -77,6 +77,10 @@ Os exemplos foram executados com `jq` sobre registros de teste.
    único com `bootstrap: true`. Rodar de novo sem push, com `--full` (sem ele o
    segundo comando para em "Não há commits novos"), e conferir que nada é
    repostado.
+   Num PR empilhado sobre outra branch de trabalho, depois de um merge da origem no
+   head mais um commit próprio, rodar `/sdd-review --pr N` de novo: só os arquivos do
+   commit próprio entram, e a nota (`incrementalNote`) diz a origem, a ponta e os
+   arquivos que vieram do merge e ficaram de fora (REQ-052).
 4. Recusar um achado baixo com justificativa e conferir a resposta e a thread
    resolvida.
 5. Rodar `node scripts/sdd/review-check.mjs` e `node scripts/sdd/pr-check.mjs N`.

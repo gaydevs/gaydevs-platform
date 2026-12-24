@@ -997,3 +997,104 @@ test('review-context --pr: base de origem que não é um commit válido volta ao
     assert.match(out.incrementalNote, /não é um commit válido[\s\S]*PR inteiro/);
   }
 });
+
+// ---- incremental round of a PR built on another work branch: the merge of the origin (REQ-052) ------
+// The PR has a previous round (summary at `prev-101`), the origin tip holds `tree`, and the round compares
+// `prev-101...head-101`. `blob-N` is the blob of src/fN.mjs at the PR head.
+const blob = index => `blob-${index}`;
+const withOwn = (index, changes = {}) => ({ ...codeFile(index), sha: blob(index), ...changes });
+function incremental(t, { prFiles, round = [0, 1, 2, 3], tree = [], truncated = false, branches = [work('feat/00031-base')], extra = {} } = {}) {
+  const s = built(t, {
+    branches,
+    compares: { ...onto('feat/00031-base', [0, 1], 'a'), 'prev-101...head-101': diffOf(round) },
+  });
+  s.change(state => {
+    state.pullFiles[101] = [appFile, ...prFiles];
+    state.comments[101] = [{ id: 700, user: { login: 'sandbox-bot' }, author_association: 'OWNER', body: summaryMarker({ headSha: 'prev-101', patchHash: 'a'.repeat(64), sequence: 5 }) }];
+    state.trees = { [sha('b')]: { tree: tree.map(([name, id]) => ({ path: `src/f${name}.mjs`, type: 'blob', sha: id })), truncated } };
+    Object.assign(state, extra);
+  });
+  return s;
+}
+const treeCalls = s => s.calls().filter(call => call.endpoint.includes('/git/trees/'));
+
+test('review-context --pr: o que chegou por merge da origem não conta na rodada incremental (REQ-052)', t => {
+  // f0 is the PR's own (not at the tip), f1 came with the merge (same blob), f2 the PR changed after the merge,
+  // f3 the origin changed later (a stale merge: still different from its tip, so it stays).
+  const s = incremental(t, {
+    prFiles: [withOwn(0), withOwn(1), withOwn(2), withOwn(3)], round: [0, 1, 2, 3],
+    tree: [[1, blob(1)], [2, 'outro-blob'], [3, 'blob-3-novo']],
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.equal(out.scope.incrementalFrom, 'prev-101');
+  assert.deepEqual(out.files, ['src/f0.mjs', 'src/f2.mjs', 'src/f3.mjs']);
+  assert.match(out.incrementalNote, /Origem feat\/00031-base \(ponta b{7}\): 1 arquivos da rodada vieram dela e ficaram de fora: src\/f1\.mjs\./);
+  // The hash still covers the whole PR.
+  assert.equal(out.scope.patchHash, patchHash([appFile, withOwn(0), withOwn(1), withOwn(2), withOwn(3)], 'head-101', s.state().pulls[101].base.sha));
+  assert.equal(treeCalls(s).length, 1);
+});
+
+test('review-context --pr: removido, renomeado e binário ficam na rodada, e removido nos dois lados sai (REQ-052)', t => {
+  const s = incremental(t, {
+    prFiles: [
+      withOwn(0, { patch: undefined }), // binary: no patch, same blob as the tip
+      withOwn(1, { status: 'renamed', previous_filename: 'src/velho.mjs' }), // renamed, same blob
+      withOwn(2, { status: 'removed' }), // removed in the PR, still at the tip
+      withOwn(3, { status: 'removed' }), // removed in the PR and absent from the tip
+      withOwn(4, { sha: undefined }), // no blob to compare
+    ],
+    round: [0, 1, 2, 3, 4], tree: [[0, blob(0)], [1, blob(1)], [2, blob(2)]],
+  });
+  const out = s.json('review-context', ['--pr', '101']);
+  assert.deepEqual(out.files, ['src/f0.mjs', 'src/f1.mjs', 'src/f2.mjs', 'src/f4.mjs']);
+  assert.match(out.incrementalNote, /1 arquivos da rodada vieram dela e ficaram de fora: src\/f3\.mjs\./);
+});
+
+test('review-context --pr: sem separar a origem vale a lista da comparação, com o motivo na nota (REQ-052)', t => {
+  const prFiles = [withOwn(0), withOwn(1)];
+  const base = { prFiles, round: [0, 1], tree: [[1, blob(1)]] };
+  const cut = incremental(t, { ...base, truncated: false }).json('review-context', ['--pr', '101']);
+  assert.deepEqual(cut.files, ['src/f0.mjs']);
+  // Tree cut: nothing leaves the round.
+  const truncated = incremental(t, { ...base, truncated: true }).json('review-context', ['--pr', '101']);
+  assert.deepEqual(truncated.files, ['src/f0.mjs', 'src/f1.mjs']);
+  assert.match(truncated.incrementalNote, /não foram separados \(a árvore de feat\/00031-base veio cortada\); vale a lista da comparação/);
+  // The tree cannot be read: same.
+  const failed = incremental(t, { ...base, extra: { trees: {} } }).json('review-context', ['--pr', '101']);
+  assert.deepEqual(failed.files, ['src/f0.mjs', 'src/f1.mjs']);
+  assert.match(failed.incrementalNote, /não deu para conferir a branch de origem/);
+});
+
+test('review-context --pr: sem origem, com --full e na primeira rodada nada muda e a árvore não é lida (REQ-052)', t => {
+  // No other work branch: the incremental round is the one of today.
+  const none = incremental(t, { prFiles: [withOwn(0), withOwn(1)], round: [0, 1], tree: [[1, blob(1)]], branches: [] });
+  const out = none.json('review-context', ['--pr', '101']);
+  assert.deepEqual(out.files, ['src/f0.mjs', 'src/f1.mjs']);
+  assert.ok(!/Origem|origem/.test(out.incrementalNote ?? ''));
+  assert.equal(treeCalls(none).length, 0);
+  // --full: the whole PR, no tree.
+  const s = incremental(t, { prFiles: [withOwn(0), withOwn(1)], round: [0, 1], tree: [[1, blob(1)]] });
+  s.clearCalls();
+  assert.equal(s.json('review-context', ['--pr', '101', '--full']).scope.incrementalFrom, null);
+  assert.equal(treeCalls(s).length, 0);
+  // First round (no summary): the origin chooses the start (REQ-049), and the tree is not read.
+  const first = built(t, { branches: [work('feat/00031-base')], compares: { ...onto('feat/00031-base', [0, 1], 'a'), [`${sha('a')}...head-101`]: diffOf([0, 1]) } });
+  assert.deepEqual(first.json('review-context', ['--pr', '101']).files, ['src/f0.mjs', 'src/f1.mjs']);
+  assert.equal(treeCalls(first).length, 0);
+});
+
+test('review-context --pr: --max-candidates vale também para a origem da rodada incremental (REQ-052)', t => {
+  const names = fillerBranches(41);
+  const compares = Object.fromEntries(names.flatMap(item => Object.entries(onto(item.name, [0, 1, 2, 3, 4, 5, 6], 'c'))));
+  const make = () => incremental(t, { prFiles: [withOwn(0), withOwn(1)], round: [0, 1], tree: [[1, blob(1)]], branches: [work('feat/00031-base'), ...names], extra: { trees: { [sha('b')]: { tree: [{ path: 'src/f1.mjs', type: 'blob', sha: blob(1) }] } } } });
+  const limited = make();
+  limited.change(state => Object.assign(state.compares, compares));
+  const small = limited.json('review-context', ['--pr', '101']);
+  assert.deepEqual(small.files, ['src/f0.mjs', 'src/f1.mjs']);
+  assert.match(small.incrementalNote, /não foram separados[\s\S]*mais que o limite de 40/);
+  const wide = make();
+  wide.change(state => Object.assign(state.compares, compares));
+  const out = wide.json('review-context', ['--pr', '101', '--max-candidates', '50']);
+  assert.deepEqual(out.files, ['src/f0.mjs']);
+  assert.match(out.incrementalNote, /Origem feat\/00031-base/);
+});

@@ -622,35 +622,44 @@ testes passando e 0 falhas (4 novos do REQ-051); oito mutações derrubaram o te
 Plano aprovado por `luvittor` em 2026-12-24 ("Aprovo o plan"). Fases 14 a 17 do plan, na
 ordem das tasks: o suporte do fake-gh vem primeiro, porque os testes das outras dependem dele.
 
-- [ ] T083 `fake-gh.cjs`: `git/trees/<ref>?recursive=1` (com `truncated` opcional) e `sha` por
+- [x] T083 `fake-gh.cjs`: `git/trees/<ref>?recursive=1` (com `truncated` opcional) e `sha` por
   arquivo na lista de arquivos do PR (inclusive `sha` para arquivo `removed`, `status:
   renamed` e arquivo sem `patch`). Termina com a suíte verde.
-- [ ] T084 `review-github.mjs`: `originBase` passa a devolver também o nome e a ponta da
+- [x] T084 `review-github.mjs`: `originBase` passa a devolver também o nome e a ponta da
   origem, e nova `originDiff(pr, reviewed, options)` (árvore da ponta, blob por arquivo; fica
   o renomeado, o sem `patch`, o sem `sha`; "ausente" por `status: removed`). Testes
   unitários com as dependências injetadas: blob igual sai, blob diferente fica, removido só
   de um lado fica, ausente nos dois sai, renomeado e binário com blob igual ficam, origem
   que avançou depois do merge fica, árvore cortada, erro, 300 arquivos e sem origem. Mutações.
   Termina com a suíte verde.
-- [ ] T085 `review-github.mjs`, `loadPullRequest`: recebe `originFiles` e corta a lista da
+- [x] T085 `review-github.mjs`, `loadPullRequest`: recebe `originFiles` e corta a lista da
   rodada incremental só quando o PR tem origem, a rodada é incremental e sem `--full`; a
   nota diz origem, ponta de 7 caracteres e arquivos excluídos, ou o motivo de não cortar.
   Testes: rodada de 300 arquivos ou mais sem corte e com o motivo na nota; `originFiles` com
   falha ou árvore cortada sem corte; primeira rodada, `--full` e PR sem origem inalterados.
   Mutações. Termina com a suíte verde.
-- [ ] T086 `review-context.mjs`: liga `originFiles` e `--max-candidates`; `checks.incremental`
+- [x] T086 `review-context.mjs`: liga `originFiles` e `--max-candidates`; `checks.incremental`
   (texto da nota) com origem, ponta e arquivos excluídos. Testes de ponta a ponta de
   `review-context.mjs --pr` com o gh simulado (o caso do #192: merge da origem e um commit
   próprio, só os arquivos do commit próprio entram; arquivo do merge também alterado pelo PR
   entra; sem origem, falha e `--full`), e asserções do texto de `checks.incremental`, com
   mutação. Mais um teste de ponta a ponta com `--max-candidates` (mais candidatas que o
   padrão, origem só achada com o limite maior), com mutação. Termina com a suíte verde.
-- [ ] T087 Contrato (`sdd-review-cli.md`), `SKILL.md`, `quickstart.md` com os
+- [x] T087 Contrato (`sdd-review-cli.md`), `SKILL.md`, `quickstart.md` com os
   cenários do REQ-052. Termina com a suíte verde (`review-skill.test.mjs` incluso).
-- [ ] T088 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` e o que lista
+- [x] T088 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` e o que lista
   (esperado: `ApplicationPage.tsx`, o teste e o `plan.md` da spec 00184); se o head do #192
   ainda não tiver o merge, relatar o que o gh mostra.
-- [ ] T089 Fechamento (fase 17): suíte completa, número de testes e falhas registrado aqui.
+- [x] T089 Fechamento (fase 17): suíte completa, número de testes e falhas registrado aqui.
 - [ ] T090 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
   aprovações de spec e plan do REQ-052 (hoje a única fonte é a sessão de trabalho com agente)
   e pôr a referência na spec e no plan. O agente só posta se o gdev pedir.
+
+T088 (2026-12-24, gh real, só leitura): `review-context.mjs --pr 192` passou a tirar 26 arquivos da
+rodada por virem da origem (ponta `e69e882`), mas ainda lista 11: os 3 da spec 00184 e 8 que a
+origem alterou depois do merge que o #184 trouxe (SKILL.md, `review-github.mjs`, spec, plan, tasks
+e contrato da 00031, fake-gh e teste). É o risco conhecido da spec (merge de uma ponta antiga):
+a lista fica só com os 3 arquivos da #184 quando o #184 receber um merge da ponta atual da origem.
+T089: suíte completa com 327 + 125 = 452 testes passando e 0 falhas (5 novos do REQ-052); oito
+mutações (primeira rodada, removido, renomeado, binário, árvore cortada, nunca cortar, lista na
+nota, `sha` opcional) derrubaram o teste que as cobre.

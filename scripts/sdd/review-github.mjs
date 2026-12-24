@@ -137,12 +137,49 @@ export function originBase(pr, files, { branches = listBranches, measure = measu
     const chosen = chooseOrigin({ candidates, ownFiles: files.length, date: candidate => (tips.get(candidate.name) ? date(tips.get(candidate.name)) : null) });
     if (chosen.reason) return { reason: chosen.reason };
     if (!plainRefSha(chosen.origin.mergeBase)) return { reason: `a base de ${chosen.origin.name} não é um commit válido` };
-    return { from: chosen.origin.mergeBase, origin: chosen.origin.name, ignored: limited.ignored };
+    return { from: chosen.origin.mergeBase, origin: chosen.origin.name, tip: tips.get(chosen.origin.name) ?? null, ignored: limited.ignored };
   } catch (error) {
     return { reason: `não deu para achar a branch de origem (${error.message})` };
   }
 }
 const plainRefSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
+
+// Blob of every path in the tree of a commit, in one read (REQ-052); null when the list is cut.
+export function readTree(sha) {
+  const tree = api(`repos/${repository}/git/trees/${sha}?recursive=1`);
+  if (tree.truncated || !Array.isArray(tree.tree)) return null;
+  return new Map(tree.tree.filter(entry => entry.type === 'blob').map(entry => [entry.path, entry.sha]));
+}
+
+// In an incremental round of a PR built on another work branch (REQ-052): what came in by a
+// merge of that branch is not the PR's own. A file leaves the round only when its blob at the
+// head is the one at the origin tip (or it is absent from both); anything that cannot be
+// compared stays. Null when there is no origin; { reason } when it was not used.
+export function originDiff(pr, files, reviewed, { origin = originBase, tree = readTree, limit = defaultLimit } = {}) {
+  try {
+    const found = origin(pr, files, { limit });
+    if (!found || (found.reason && !found.origin)) return found ? { reason: found.reason } : null;
+    if (!found.origin) return null;
+    if (!plainRefSha(found.tip)) return { reason: `a ponta de ${found.origin} não é um commit válido` };
+    if (reviewed.length >= 300) return { reason: 'a lista de arquivos da rodada pode estar truncada' };
+    const blobs = tree(found.tip);
+    if (!blobs) return { reason: `a árvore de ${found.origin} veio cortada` };
+    const own = new Map(files.map(file => [file.filename, file]));
+    const excluded = [];
+    const kept = reviewed.filter(file => {
+      const item = own.get(file.filename);
+      // Renamed, binary (no patch) or without a blob: nothing to compare, it stays.
+      if (!item || item.status === 'renamed' || typeof item.patch !== 'string') return true;
+      const atTip = blobs.get(file.filename);
+      const same = item.status === 'removed' ? atTip === undefined : typeof item.sha === 'string' && item.sha === atTip;
+      if (same) excluded.push(file.filename);
+      return !same;
+    });
+    return { kept, excluded, origin: found.origin, tip: found.tip };
+  } catch (error) {
+    return { reason: `não deu para conferir a branch de origem (${error.message})` };
+  }
+}
 
 export const readPr = number => readPullRequest(number);
 export const prFiles = number => listPullRequestFiles(number);
@@ -372,7 +409,7 @@ export const isPublished = (summaries, { sequence, patchHash: patch }) => summar
 
 // The PR as a round sees it. `incrementalFrom` is the last reviewed head from the
 // summary, unless the whole PR is asked for or that commit is no longer behind the head.
-export function loadPullRequest(number, { full = false, branchBase = () => null } = {}) {
+export function loadPullRequest(number, { full = false, branchBase = () => null, originFiles = () => null } = {}) {
   const pr = readPr(number);
   if (pr.state !== 'open' || pr.merged) throw new Error(`O PR #${number} está fechado ou mergeado: nada a revisar nem a publicar.`);
   const files = prFiles(number);
@@ -425,6 +462,14 @@ export function loadPullRequest(number, { full = false, branchBase = () => null 
     note = 'Os commits novos só retiraram alterações do PR: o PR inteiro será revisado.';
     incrementalFrom = null;
     reviewed = files;
+  }
+  // What a merge of the origin branch brought in is not the PR's own (REQ-052).
+  if (incrementalFrom && incrementalFrom !== headSha && !fromBranch) {
+    const cut = originFiles(pr, files, reviewed);
+    if (cut?.kept) {
+      reviewed = cut.kept;
+      note = `${note ? `${note} ` : ''}Origem ${cut.origin} (ponta ${cut.tip.slice(0, 7)}): ${cut.excluded.length ? `${cut.excluded.length} arquivos da rodada vieram dela e ficaram de fora: ${cut.excluded.join(', ')}.` : 'nenhum arquivo da rodada veio dela.'}`;
+    } else if (cut?.reason) note = `${note ? `${note} ` : ''}Arquivos vindos da branch de origem não foram separados (${cut.reason}); vale a lista da comparação.`;
   }
   const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patch, incrementalFrom };
   return {

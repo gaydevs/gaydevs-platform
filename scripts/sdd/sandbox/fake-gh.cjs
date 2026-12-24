@@ -299,6 +299,14 @@ function serve() {
     assert.ok(value, `Missing fixture commit ${commitInfo[1]}`);
     return output(value);
   }
+  // Tree of a commit (REQ-052): state.trees[ref] is { tree: [{ path, type, sha }], truncated }.
+  const treeMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/git\/trees\/([^?]+)\?recursive=1$/);
+  if (treeMatch) {
+    assert.equal(method, 'GET');
+    const value = (state.trees || {})[treeMatch[1]];
+    assert.ok(value, `Missing fixture tree ${treeMatch[1]}`);
+    return output({ sha: treeMatch[1], tree: value.tree, truncated: value.truncated === true });
+  }
   const compareMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/compare\/([^?]+)(?:\?(.*))?$/);
   if (compareMatch) {
     assert.equal(method, 'GET');
