@@ -1,0 +1,51 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 1,
+  "createdAt": "2026-12-24T19:54:45.580Z",
+  "risk": "low",
+  "scope": {
+    "baseCommit": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headCommit": "0249b21a197508a735315b8a1020cfe9d3ecbdf6",
+    "diffHash": "48d5400d87b045425a5370ea57230dce7e092228128d583e15649946762a3148"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 0,
+      "agent": "codex"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 0,
+      "agent": "codex"
+    }
+  ],
+  "independence": "reduced",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "php-lint": "pass",
+    "php-feature-tests": "blocked: backend/vendor/autoload.php ausente",
+    "sdd-sandbox": "timeout after 180s",
+    "incremental": "revisão incremental: a branch parte de feat/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod e só o que ela acrescentou a essa branch é revisado, desde c00afc47ae0e15798df7e99760e93fb2326d033b, em diff.patch; 53 branches já integradas em develop foram ignoradas; a branch inteira contra develop está em full.patch, para consulta."
+  },
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 1
+}

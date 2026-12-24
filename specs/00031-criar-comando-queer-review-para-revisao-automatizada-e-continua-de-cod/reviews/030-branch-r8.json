@@ -1,0 +1,967 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 8,
+  "createdAt": "2026-12-22T17:24:18.186Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "0ba42dd70bbfe007a42a907765e848e5a70ea858",
+    "headCommit": "34721803d6e54be9cd8be9262174ca4a82bd8cfc",
+    "diffHash": "736948868e1067acbb66d1d9a8275050c4be2ec09b532226799e355328fd8137"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 9,
+      "droppedByTriage": 4,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 197154,
+      "tokens": 532057,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 8,
+      "droppedByTriage": 3,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 278346,
+      "tokens": 543424,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 10,
+      "droppedByTriage": 2,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 229964,
+      "tokens": 569325,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 12,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1581104,
+      "tokens": 498779,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 9,
+      "droppedByTriage": 2,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 191180,
+      "tokens": 509757,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 37158,
+      "tokens": 129789,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 953493,
+      "tokens": 293342,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "partes": "mudança revisada em 2 partes de até 300000 caracteres",
+    "node scripts/sdd (suíte)": "358 passando, 0 falhas"
+  },
+  "findings": [
+    {
+      "fingerprint": "a7993359e09119eb55e1",
+      "reviewer": "security",
+      "severity": "medium",
+      "category": "security",
+      "title": "Achado alto some como duplicata de um achado baixo com a mesma impressão digital, sem decisão de gdev",
+      "location": {
+        "path": "scripts/sdd/review-record.mjs",
+        "startLine": 99,
+        "endLine": 99
+      },
+      "quote": "if (seen.has(id) || (state ? state !== 'fixed' : known.has(id))) {",
+      "evidence": "A impressão digital usa caminho, seção, categoria e trecho, não a severidade. Cenário 1: general propõe um bug baixo e bugs propõe um bug alto no mesmo trecho; só o primeiro da lista é gravado e o alto vira contagem em duplicates. Se o verifier devolve só o baixo, o review-run também aceita, porque a proposta alta tem a mesma identidade do achado mantido (executei assemble() com esse caso: 1 achado, 0 descartados, nenhum high em verified.json). Cenário 2: o agente recusa sozinho um bug baixo; uma rodada posterior classifica o mesmo trecho como alto, e aqui ele é pulado porque o estado dismissed-by-agent não é fixed. Nos dois casos um achado alto deixa de bloquear sem gdev e sem rastro de título ou severidade, o que afrouxa o gate do REQ-008.",
+      "suggestion": "No review-run e no review-record, ao juntar propostas de mesma identidade, manter a maior severidade ou exigir descarte explícito da mais severa. Se o achado registrado foi recusado pelo agente e volta alto, gravá-lo de novo e reabri-lo em deriveFindings.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "2a4b13a368f4fb497745",
+      "reviewer": "general",
+      "severity": "medium",
+      "category": "bug",
+      "title": "Bug introduzido pela branch e marcado pré-existente numa revisão de task nunca bloqueia nas revisões de branch e PR",
+      "location": {
+        "path": "scripts/sdd/review-core.mjs",
+        "startLine": 228,
+        "endLine": 228
+      },
+      "quote": "if (known) { if (known.state === 'fixed') { known.state = 'open'; known.finding = finding; } continue; }",
+      "evidence": "Numa rodada --task, o review-record só confere preExisting contra o diff daquela task. Código criado na T001 e apontado na revisão da T002 com preExisting: true (correto do ponto de vista da T002) fica com o estado pre-existing. Na rodada --branch, em que o trecho é linha adicionada, o mesmo achado com preExisting: false é descartado como duplicata (o estado não é fixed), e deriveFindings também ignora a repetição. Reproduzido na sandbox com severidade high: a rodada de branch grava 0 achados e o review-check não lista o achado como bloqueio. Além disso, findings.json manda os revisores não o reportarem. Isso contraria a regra de que um bug introduzido pela mudança nunca é pré-existente (REQ-007).",
+      "suggestion": "Tratar pre-existing como fixed quando uma rodada posterior traz o achado com preExisting: false: abrir em deriveFindings e não contar como duplicata no review-record. Não listar os pre-existing de task em findings.json nas rodadas --branch e --pr, ou conferir o preExisting da task contra o diff da branch inteira. Cobrir com teste task -> branch.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a4a6bd0813c7b672f960",
+      "reviewer": "security",
+      "severity": "medium",
+      "category": "security",
+      "title": "O check do PR não percebe registro de revisão apagado ou alterado: remover a rodada elimina um achado alto aberto",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 14,
+        "endLine": 14
+      },
+      "quote": "for (const { name, type } of listDirectory(`${directory}/reviews`, ref).sort((a, b) => a.name.localeCompare(b.name))) {",
+      "evidence": "Os registros são lidos só no head do PR. Nada confere lacuna na sequência nem compara com os registros da base ou dos commits anteriores, embora o REQ-011 os declare imutáveis. Cenário: a rodada 005-branch-r1.json traz um achado alto aberto; um commit a apaga (ou edita severity para low) e uma rodada nova que não o repete é gravada. deriveFindings não conhece mais o achado e o check passa, sem decision nem waiver. Isso vai além do modelo procedimental do D5, que pressupõe um registro auditável da decisão: aqui não sobra registro no head, e a mudança em reviews/ também fica fora do diff entregue aos revisores. O mesmo arquivo já olha o histórico para marcação removida e redução de risco, mas não para os registros.",
+      "suggestion": "Bloquear quando um registro existente na base ou num commit do PR falta ou difere no head, e apontar lacunas de sequência. Prever a exceção de expurgo autorizada por gdev (REQ-040) e o bypass.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "1ac5362bc63f00506752",
+      "reviewer": "security",
+      "severity": "medium",
+      "category": "security",
+      "title": "Arquivos quaisquer dentro de specs/*/reviews/ ficam fora de todas as revisões e não vencem nada",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 14,
+        "endLine": 14
+      },
+      "quote": "export const isReviewRecord = file => /^specs\\/[^/]+\\/reviews\\//.test(file);",
+      "evidence": "A exclusão vale para qualquer arquivo e profundidade sob reviews/ de qualquer spec, não só para registros NNN-*.json da spec do PR. O mesmo ocorre no pathspec ':(exclude,glob)specs/*/reviews/**' de review-core.mjs. Abuso: um PR (ou um agente induzido por conteúdo externo) põe código ou instruções em specs/00099-x/reviews/evil.mjs, ou em specs/NNNNN-*/reviews/sub/evil.mjs. O arquivo some do diff e da lista de arquivos entregues aos revisores, não entra no patchHash (conferido executando patchHash: igual ao de um PR sem o arquivo) e pode ser acrescentado ou trocado depois da revisão sem vencê-la. O pr-check também não o acusa: readRecords só olha a pasta da spec do PR e pula entradas que não são arquivo (type !== 'file'), portanto o check fica verde sem revisão nem aviso.",
+      "suggestion": "Excluir só nomes que passam em parseRecordName, direto em specs/<spec do PR>/reviews/. Tratar o resto como código revisado, ou bloquear no review-check e no pr-check, inclusive subpastas e reviews/ de outras specs.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "689358dc6092b5b23fee",
+      "reviewer": "security",
+      "severity": "medium",
+      "category": "security",
+      "title": "Risco elevado na branch pode voltar ao valor inicial sem decisão de gdev",
+      "location": {
+        "path": "scripts/sdd/review-check.mjs",
+        "startLine": 45,
+        "endLine": 45
+      },
+      "quote": "if (riskReduced(startRisk, risk)) {",
+      "evidence": "A comparação usa só o risco do primeiro commit com a marcação, e review-remote.mjs faz o mesmo com initial.risk. Abuso: um fast-track nasce Low, é escalado para High por fast-track.mjs escalate porque surgiu tema de segurança, e depois o agente edita a linha para Risk: Low. riskReduced('low', 'low') é falso, então nem o review-check nem o pr-check pedem a dispensa risk-reduction. As revisões de spec, plan e tasks e os revisores security, bugs, acceptance e tests deixam de ser exigidos. REQ-031 e o AGENTS.md dizem que redução de risco na branch exige gdev; a seção da spec que compara com o valor do início deixa passar esse caminho.",
+      "suggestion": "Comparar com o maior risco que a spec marcada já teve na base e nos commits da branch/PR, e usar esse valor em coversScope. Ajustar o texto da spec que fala em valor do início.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "b0fe0f9496372ee5c36c",
+      "reviewer": "general",
+      "severity": "medium",
+      "category": "bug",
+      "title": "Achado só no resumo que foi corrigido antes de entrar no registro bloqueia o pr-check para sempre",
+      "location": {
+        "path": "scripts/sdd/review-record.mjs",
+        "startLine": 119,
+        "endLine": 119
+      },
+      "quote": "if (content === null || !quoteFound(content, item.quote)) continue;",
+      "evidence": "Uma rodada de --pr fora da branch deixa um achado médio, alto ou de segurança só no resumo. Se o autor corrige o trecho antes da rodada versionada, a incorporação pula o achado em silêncio porque o quote não existe mais. O review-pr o mantém no resumo (não está em derived) e remoteReviewCheck o bloqueia por não estar no registro, orientando rodar /sdd-review --pr na branch, que já rodou e não muda nada. Reproduzido na sandbox: rodada fora da branch com achado em docs/x.md, correção no head seguinte, --pr --full versionado e review-pr com sucesso; o registro fica com findings vazio, e o pr-check continua com 'está só no resumo do PR'. Só sai editando o comentário à mão ou com o bypass de gdev, contra o REQ-042 (falha até a rodada versionada incorporá-lo).",
+      "suggestion": "Incorporar o achado mesmo sem o trecho e registrá-lo como corrigido, ou retirar do resumo o item cujo trecho sumiu; no check, desconsiderar item do resumo cujo quote não existe mais no head. Cobrir com teste o caso corrigido antes da incorporação, inclusive no resumo de outro membro.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "4651a532ff201f554f0e",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "Regressão achada em rodada fora da branch não é publicada e some do resumo",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 168,
+        "endLine": 168
+      },
+      "quote": "for (const finding of fresh) if (!derived.has(finding.fingerprint)) openById.set(finding.fingerprint, finding);",
+      "evidence": "Entrada: um achado médio está `fixed` no registro do head do PR, o problema volta, e uma rodada `--pr` fora da branch do PR (`record: false`) o encontra de novo. O review-record o conta como novo e bloqueante, mas o review-pr usa só o estado do registro remoto (`fixed`). Achado de linha: o comentário antigo está em `marked.found`, então não entra em `fresh`, e `derived.has` o tira dos abertos. Achado fora do diff: entra em `summaryItems`, mas o filtro de `kept` o descarta por não estar `open`. Reproduzido na sandbox: o review-record informa 2 abertos bloqueantes; o review-pr publica 0 comentários, diz '1 no resumo' e o resumo traz 'Achados abertos (0) Nenhum', com a thread ainda resolvida. O resumo avança o `headSha`, então a próxima rodada incremental do mesmo autor não relê esse commit, e `incorporate` no review-context também ignora o achado por `derived.has`: a regressão se perde.",
+      "suggestion": "Em rodada não versionada, aplicar `recorded` sobre os registros antes de derivar o estado (como o review-record faz em `after`), usar esse estado em fresh, openById e kept, e permitir que `incorporate` e o check remoto retomem achado cujo estado no registro é `fixed`.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "554fc438245204094e41",
+      "reviewer": "general",
+      "severity": "medium",
+      "category": "bug",
+      "title": "Repetir review-record na mesma pasta grava outra rodada e apaga do record.json os achados ainda não publicados",
+      "location": {
+        "path": "scripts/sdd/review-record.mjs",
+        "startLine": 156,
+        "endLine": 157
+      },
+      "quote": "const { name, record } = writeRecord(target.reviews, ({ sequence }) => ({ ...body, sequence }));",
+      "evidence": "Nada verifica se a pasta da rodada já foi gravada. Como o escopo ignora reviews/, a segunda execução passa, grava uma rodada nova sem revisão nova e trata todos os achados como duplicados, sobrescrevendo record.json com findings vazio. O review-pr só posta recorded.findings. Reproduzido na sandbox: --pr com um achado médio, review-record duas vezes na mesma pasta e review-pr; surgem 001-pr-r1 e 002-pr-r2 e a publicação informa 0 comentários. O achado nunca vira comentário de linha (REQ-037), e o resumo com a sequência 2 faz o check considerar a publicação completa. É o que acontece se o agente, depois de uma falha no review-pr, repetir o review-run em vez de só o review-pr. A rodada extra também conta para a válvula de 10.",
+      "suggestion": "Recusar quando record.json já existe na pasta da rodada, indicando o registro gravado e que, no --pr, basta repetir o review-pr.mjs. Acrescentar teste.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "f950645f995b1af32692",
+      "reviewer": "general",
+      "severity": "medium",
+      "category": "bug",
+      "title": "Branch grande com arquivo renomeado não pode ser revisada: assertCovered acusa o nome antigo",
+      "location": {
+        "path": "scripts/sdd/review-context.mjs",
+        "startLine": 167,
+        "endLine": 167
+      },
+      "quote": "if (parts.length) assertCovered(files, parts);",
+      "evidence": "Em --branch, files vem de branchFiles, que usa --no-renames e lista o nome antigo e o novo. O diff vem de branchDiff, que detecta renames por padrão, e as partes só registram o caminho b/ (o novo). Com o diff acima de 300 mil caracteres e um rename qualquer, review-context --branch sai com código 1 e 'Arquivos alterados fora de todas as partes da revisão: src/old.txt.'. Reproduzido na sandbox com um rename e dois arquivos grandes. Sem a rodada, a etapa branch fica faltante e o pr-create bloqueia; a mensagem não indica saída.",
+      "suggestion": "Usar a mesma detecção de rename nos dois lados (por exemplo --no-renames também em branchDiff, ou derivar files do próprio diff) e testar uma mudança dividida que contenha rename.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "9811fd05ba072dfba5e8",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "Marcar caixa em tasks.md que ainda não estava no PR vence a revisão do PR e bloqueia o merge",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 156,
+        "endLine": 156
+      },
+      "quote": "return file.status === 'removed' ? '' : `documento:${documentHash(fileAt(file.filename, headSha) ?? '')}`;",
+      "evidence": "Entrada: a spec já está em develop (segundo PR da mesma spec), o PR só tem código e recebeu a rodada `--pr`; depois um commit marca `[x]` em tasks.md. O arquivo passa a constar da lista do PR e o patchHash ganha uma entrada nova, mesmo com documentHash igual ao da base. Reproduzido na sandbox: o hash muda. A etapa `pr` fica `stale`, que em evaluateStages bloqueia, contra o REQ-033 (caixas, Estado: e aprovação não vencem revisão). O branchDiffHash local já trata o caso, omitindo o documento cujo hash é igual ao da base; o patchHash não compara com a base. O teste existente só cobre tasks.md que já estava no PR.",
+      "suggestion": "Omitir do patchHash o documento `modified` cujo documentHash no head é igual ao da base do PR (merge base), como em branchDiffHash.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c13cc612f32984d2e569",
+      "reviewer": "security",
+      "severity": "low",
+      "category": "security",
+      "title": "HTML no texto do achado é publicado com a credencial do gdev, sem a neutralização dada a links e imagens",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 66,
+        "endLine": 66
+      },
+      "quote": "const safe = text => neutralize(String(text).slice(0, 8000))",
+      "evidence": "O código declara que imagens e links perdem o destino, mas withoutLinks só trata a forma inline [x](url). Tags HTML aceitas pelo GitHub, como <img src=\"https://...\"> e <a href=\"https://...\">, e links por referência passam intactos. Abuso: o diff ou um comentário de terceiro induz o revisor a repetir esse HTML em evidence ou suggestion, e o comentário sai com a conta do gdev, com link de phishing disfarçado por um rótulo confiável ou imagem externa. É o efeito que a função pretende impedir para o Markdown.",
+      "suggestion": "Escapar < e > (e as definições de referência) no texto vindo do modelo antes de montar o comentário, com teste para <img>, <a href> e link por referência.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "eaab701b0e88c441fea5",
+      "reviewer": "security",
+      "severity": "low",
+      "category": "security",
+      "title": "touchesReviewer ignora os scripts do próprio /sdd-review, que rodam da branch",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 95,
+        "endLine": 95
+      },
+      "quote": "export const reviewerPaths = ['.agents/skills/sdd-review/', '.claude/skills/sdd-review/'];",
+      "evidence": "Só os prompts vêm de origin/develop; review-context.mjs, review-core.mjs, review-scope.mjs e review-run.mjs rodam da branch em revisão. Cenário: um PR muda developPrompt para ler a árvore de trabalho, reduz reviewersFor ou omite arquivos do diff. A própria revisão fica mais frouxa e o registro sai com touchesReviewer: false, então o resumo não avisa quem aprova. O REQ-026 pede sinalizar quando o PR altera o próprio /sdd-review.",
+      "suggestion": "Incluir scripts/sdd/review-*.mjs e scripts/sdd/core.mjs na detecção e ajustar o contrato e o teste.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "f8ff22ce3884a4ebc3a0",
+      "reviewer": "security",
+      "severity": "low",
+      "category": "security",
+      "title": "Bypass sem rodada de --pr só aparece no log do CI, não no PR que o segundo gdev aprova",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 155,
+        "endLine": 155
+      },
+      "quote": "return withBypass(result, activeBypass(registry.records, bypassAtBase(pr, specId)));",
+      "evidence": "O bypass vira aviso em result.warnings, que o pr-check imprime com console.log num job verde. A lista de dispensas do resumo do PR só é escrita pelo review-pr, depois de uma rodada de --pr, que o bypass justamente torna desnecessária. Cenário: o bypass é gravado sem instrução humana e nenhum --pr roda; quem aprova vê o check verde e só descobre a dispensa abrindo o log ou o JSON no diff. O D5 apoia a confiança em o resumo mostrar todas as dispensas ao segundo gdev antes da aprovação.",
+      "suggestion": "Tornar o bypass visível fora do log, por exemplo com anotação ::warning:: (texto escapado) e resumo do job no pr-check, ou publicar o aviso no PR ao gravar a dispensa.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c9f5c80bc6be1380c8e1",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "Push que só retira um arquivo do PR é recusado como \"só registros de revisão\", mas deixa a revisão vencida",
+      "location": {
+        "path": "scripts/sdd/review-context.mjs",
+        "startLine": 150,
+        "endLine": 150
+      },
+      "quote": "if (!files.length) throw new Error('O PR não tem alterações a revisar desde a última revisão (só registros de revisão).');",
+      "evidence": "Entrada: o PR revisado tem a.mjs e b.mjs, e um push desfaz b.mjs por inteiro. A comparação traz b.mjs, mas o filtro `own` de loadPullRequest o remove porque ele saiu da lista do PR; `reviewedFiles` fica vazio e `review-context --pr N` falha com uma causa falsa. O patchHash mudou, então o check do PR bloqueia com `pr: revisão vencida` e pede a rodada que o comando recusa. Reproduzido na sandbox; `--full` contorna, mas a mensagem não o indica.",
+      "suggestion": "Quando a lista incremental fica vazia e o patchHash difere do da última revisão, revisar o PR inteiro com o motivo registrado, ou ao menos indicar `--full` na mensagem.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "bca9677c7b246b166f19",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "Risco inicial do check remoto parte da base e o local parte do histórico inteiro: a redução bloqueia no CI e não pode ser dispensada",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 58,
+        "endLine": 58
+      },
+      "quote": "for (const sha of [pr.base.sha, ...commits.map(commit => commit.sha)]) {",
+      "evidence": "Entrada: a spec nasceu marcada com Risk: Medium, foi escalada para High num PR já mergeado, e um segundo PR da mesma spec a reduz para Medium. O check remoto lê High na base e bloqueia com 'redução de high para medium sem decisão de gdev'. O initialRisk de review-scope.mjs percorre todo o git log do spec.md e devolve medium: o review-check local e o pr-create não bloqueiam, e `review-decide --waive risk --kind risk-reduction` recusa com 'O risco não foi reduzido na branch'. O gdev não consegue gravar a dispensa que o CI exige; só o bypass total libera.",
+      "suggestion": "Fazer o initialRisk local começar pela spec em origin/develop (merge-base), como o check remoto, e só depois olhar os commits da branch.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "8abe16d2bf9412aa6398",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "Erro de rede cuja mensagem contém 404 no caminho ou no SHA é lido como arquivo ausente",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 116,
+        "endLine": 118
+      },
+      "quote": "return answer?.encoding === 'base64' ? Buffer.from(answer.content, 'base64').toString('utf8') : null;\n  } catch (error) {\n    if (/404|Not Found/.test(error.message)) return null;",
+      "evidence": "error.message é o stderr do gh, que em falhas de transporte (timeout, conexão encerrada) inclui a URL da requisição. Entrada: spec 00404, ou head cujo SHA contém '404', e um timeout em contents/specs/00404-.../spec.md. O regex casa com a URL, fileAt devolve null e a falha vira 'arquivo não existe'. Em evaluateSpec, se as leituras do spec.md falharem assim, specText é null e initial é null, e a spec marcada sai como isenta com o check verde; remoteRecords também passa a ver registro vazio. Isso contraria o REQ-043 (falha de leitura interrompe). O mesmo teste está em listDirectory.",
+      "suggestion": "Casar só o status informado pelo gh, por exemplo /\\(HTTP 404\\)/ (ajustando a mensagem do gh simulado), em fileAt e listDirectory.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "cafff50474cdeaf5fd51",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Threads de achados incorporados de outro membro nunca são respondidas nem resolvidas",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 139,
+        "endLine": 140
+      },
+      "quote": "for (const [id, item] of marked.found) {\n    const entry = derived.get(id);",
+      "evidence": "REQ-037 e a seção de revisão de PR preveem que o agente responda e resolva as threads de achados baixos e médios corrigidos e confirmados, ou recusados. O laço percorre só marked.found (comentários do usuário autenticado). Achados comentados por outro membro ficam em marked.others e, embora a rodada versionada os incorpore (REQ-036, REQ-044), a thread não é tratada. Reproduzido na sandbox: achado médio de outro membro, incorporado e depois verificado como fixed, termina com 0 threads resolvidas e isResolved false. A regra de develop de resolver conversas segura o merge até alguém resolver à mão.",
+      "suggestion": "Percorrer também marked.others para achados presentes no registro, mantendo o filtro que exclui altos e de segurança.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "5b63a84e97de279fa9f9",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Rodada --pr fora da branch informa \"Spec: nenhuma\" mesmo quando o PR tem spec",
+      "location": {
+        "path": "scripts/sdd/review-context.mjs",
+        "startLine": 174,
+        "endLine": 174
+      },
+      "quote": "spec: target?.id ?? null, specDirectory: target?.relativeDirectory ?? null, risk, reviewers, scope, files,",
+      "evidence": "Fora da branch do PR, target vira null e o manifesto sai com spec e specDirectory nulos, embora o risco tenha sido lido da spec do PR (remoteSpecRisk). O revisor acceptance manda ler a spec 'da pasta indicada no manifesto' e recebe 'Spec: nenhuma'. O prompt dele também não diz para ler os arquivos em headSha, como fazem general e bugs. A conferência contra a spec (REQ-003, REQ-036) fica sem indicação do documento, sobretudo quando a spec já estava em develop e não aparece no diff do PR.",
+      "suggestion": "Informar no contexto a pasta da spec resolvida no head do PR, sem mudar record, e orientar acceptance a lê-la em headSha.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "5ba771f86e10b76b633b",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Comando de implementação omite a revisão --branch em Low e o gatilho --pr",
+      "location": {
+        "path": ".specify/commands/speckit.implement.md",
+        "startLine": 11,
+        "endLine": 13
+      },
+      "quote": "Em Medium e High, rode\n`/sdd-review --task ID` a cada task que altere arquivos e `/sdd-review --branch` ao\nfinal, antes de `pr-create.mjs`",
+      "evidence": "REQ-019 e a tabela de profundidade exigem --branch e --pr também em Low (general + verifier). O texto restringe --branch a Medium e High, então um agente em Low que siga o comando só descobre a exigência quando o pr-create recusa o PR. Nenhum dos comandos alterados do Spec Kit cita o gatilho --pr depois do PR e a cada push; ele está só em AGENTS.md e na documentação.",
+      "suggestion": "Separar as regras: --task em Medium e High; --branch em qualquer risco antes do PR; --pr depois do PR e a cada push, seguido de review-pr.mjs.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Diff da revisão de task exclui spec.md, plan.md e tasks.md, contra a decisão do gdev de excluir só reviews/",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 152,
+        "endLine": 152
+      },
+      "quote": "`${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);",
+      "evidence": "REQ-034 exige revisão para tasks que alteram arquivos. A decisão 2 da Fase 2, em tasks.md, foi confirmada pelo gdev com o ajuste explícito de que o diff da task cobre tudo o que a branch altera diretamente, menos specs/*/reviews/, e o contrato da CLI repete essa regra. taskDiff também exclui os três documentos da spec: uma task que só altera o texto deles é recusada como 'não altera arquivos', e uma task mista é revisada sem esse trecho. A mudança de comportamento não está registrada em spec, contrato nem tasks.",
+      "suggestion": "Ignorar só as edições administrativas (documentHash), como em branchDiffHash, ou levar a exclusão a um gdev e atualizar contrato e tasks.md.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "4dad0406d412d4002dc4",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Bypass de gdev (--waive all) não reinicia a contagem de rodadas, e a rodada seguinte ao teto continua recusada",
+      "location": {
+        "path": "scripts/sdd/review-core.mjs",
+        "startLine": 329,
+        "endLine": 329
+      },
+      "quote": "(record.schema === 'sdd-review/waiver@1' && record.stage === stage) ||",
+      "evidence": "A spec diz que depois de uma decisão ou dispensa de gdev a contagem recomeça, e REQ-047 define o bypass como dispensa de todas as regras do /sdd-review. O bypass é gravado com stage 'all', que nunca é igual à etapa, então roundState o ignora. Com 10 rodadas e achado bloqueante aberto, review-check e pr-check passam com o bypass, mas review-record (nextRound) ainda recusa a próxima rodada e pede uma decisão de gdev que já foi dada.",
+      "suggestion": "Contar também a dispensa com stage 'all' no resetAt e cobrir com um teste.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "fbf5fd9af344726f9973",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Bloqueio por pasta da spec apagada manda pedir dispensa, que REQ-047 diz não funcionar nesse caso",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 149,
+        "endLine": 149
+      },
+      "quote": "a remoção não dispensa as revisões (peça a dispensa de um gdev)",
+      "evidence": "REQ-047 registra o limite: com a pasta da spec apagada não há onde ler o registro, e ela precisa ser restaurada. Neste ramo o check retorna antes de ler registros e de aplicar withBypass, então nenhuma dispensa libera o PR. A mensagem indica uma saída impossível e não cita a única que funciona.",
+      "suggestion": "Trocar a orientação por 'restaure a pasta da spec; se necessário, um gdev registra o bypass nela'.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "78557db0ec0bd810a406",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Registros inválidos no head do PR são ignorados em silêncio na rodada --pr fora da branch",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 82,
+        "endLine": 82
+      },
+      "quote": "return directory ? readRecords(directory, pr.head.sha).records : [];",
+      "evidence": "REQ-043 e o critério do achado recusado antes do PR só tratam a ausência do arquivo como registro vazio. readRecords devolve também errors (JSON inválido, sequência repetida, conteúdo que diverge do nome), mas remoteRecords os descarta, e review-context e review-record usam errors: [] nesse caminho. Se a decisão de recusa estiver num registro inválido ou com sequência repetida, o achado recusado volta como aberto e pode ser repostado, sem aviso. A rodada local recusa a mesma situação.",
+      "suggestion": "Interromper a rodada quando readRecords devolver erros, como loadRecords faz no caminho versionado.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "6bb34390cab881371167",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "D9 do research ainda manda ignorar a seção de aprovação inteira, alternativa recusada pelo gdev",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/research.md",
+        "startLine": 137,
+        "endLine": 137
+      },
+      "quote": "normalização ignora a linha `Estado:`, a seção `## Aprovação humana` e o estado",
+      "evidence": "REQ-033 e a decisão de 2026-12-22 dizem que só a linha de registro da aprovação fica fora do hash, e listam 'ignorar a seção inteira' como alternativa recusada. A D9, citada pelo plan e pelo data-model como a regra vigente do hash, continua descrevendo essa alternativa.",
+      "suggestion": "Atualizar a D9 para a regra do REQ-033.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a110873e4a4b09ed3569",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "Research D7 diz que a spec 00031 não recebe a marcação e fica isenta, mas ela está marcada e é avaliada",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/research.md",
+        "startLine": 115,
+        "endLine": 116
+      },
+      "quote": "A spec 00031 não recebe a marcação, porque foi iniciada antes.",
+      "evidence": "O cabeçalho do spec.md traz `SDD review: v1`, e o quickstart (passo 5 do dogfood) diz que não há isenção, citando a própria D7. O item 6 do plan.md repete que a 00031 fica isenta. Quem consulta a decisão conclui que o check não bloqueia este PR, quando ele bloqueia.",
+      "suggestion": "Emendar a D7 e o item 6 do plan.md: a 00031 recebeu a marcação e segue as regras, com a data da mudança.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "3506da96777a567fdc8f",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Teste de place para intervalo que cruza linha fora do diff usa um intervalo todo visível",
+      "location": {
+        "path": "scripts/sdd/review-github.test.mjs",
+        "startLine": 52,
+        "endLine": 53
+      },
+      "quote": "const crossing = place(at(1, 5), files);\n  assert.equal(crossing.kind, 'line');",
+      "evidence": "O nome do teste promete cobrir o 'intervalo que cruza linha fora do diff', mas as linhas 1 a 5 do patch de exemplo são todas visíveis (o próprio teste de visibleLines afirma [1, 2, 3, 4, 5]), e o assert só olha kind. O caso em que uma linha do meio não está no diff e startLine precisa ser omitido nunca roda. Se o laço de place regredir e enviar start_line com um buraco entre hunks, o GitHub pode recusar a review inteira, com todos os comentários de linha do lote, e a suíte continua verde.",
+      "suggestion": "Usar um patch com dois hunks separados (por exemplo, linhas 1-2 e 10-11) e afirmar com deepEqual que place de 1 a 11 devolve { kind: 'line', path, line: 11 }, sem startLine.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "433e6ce5ec52c4081427",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "patchHash não tem teste para arquivo de código renomeado para dentro de reviews/",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 158,
+        "endLine": 158
+      },
+      "quote": "const own = files.filter(file => !isRegistryChange(file))",
+      "evidence": "isRegistryChange conta a renomeação pelas duas pontas, para que mover código para um caminho de registro não passe por manutenção. Só o uso dela na dispensa de branch (review-remote.test.mjs) tem teste. O teste de patchHash usa apenas um registro sem previous_filename. Se patchHash voltar a filtrar só pelo destino (isReviewRecord), um PR revisado que depois mova um arquivo de src/ para specs/*/reviews/ mantém o hash calculado sem essa mudança e nenhum teste falha.",
+      "suggestion": "No teste de patchHash, incluir { filename: 'specs/00027-x/reviews/002-decision.json', previous_filename: 'src/app.mjs', status: 'renamed' } e afirmar que o hash muda, e que a renomeação entre dois caminhos de reviews/ não o muda.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a02e76decefb4e38fae2",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Resumo do PR com o bypass (--waive all) não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 189,
+        "endLine": 189
+      },
+      "quote": "`- ${pad(record.sequence)} dispensa de ${record.stage === 'all' ? '**todas as revisões**' : `\\`${record.stage}\\``}",
+      "evidence": "O teste do resumo só publica com uma dispensa da etapa plan. O ramo da etapa all, que mostra no PR que um gdev dispensou todas as revisões e por quê, não é exercitado. Se ele regredir, o bypass deixa de aparecer claramente no resumo lido por quem aprova, sem falha na suíte.",
+      "suggestion": "No teste que lista decisões e dispensas, gravar também um registro com stage all e kind bypass e afirmar que o resumo traz 'todas as revisões', o gdev e o motivo.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "443f91f2a956c25012b2",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Aviso de arquivo sem conteúdo no diff (withoutDiff) não é testado no review-context",
+      "location": {
+        "path": "scripts/sdd/review-context.mjs",
+        "startLine": 86,
+        "endLine": 86
+      },
+      "quote": "...(manifest.withoutDiff ? [`- sem o conteúdo no diff (binário ou grande demais para o GitHub), abra o arquivo:",
+      "evidence": "Só a função pura withoutHunks tem teste. Nenhum teste monta uma rodada com arquivo binário ou sem patch e confere manifest.withoutDiff e a linha no contexto do revisor. Se essa ligação se perder, os revisores recebem um diff sem o conteúdo de um arquivo e não são avisados de que precisam abri-lo, justamente a revisão parcial que o comando quer impedir.",
+      "suggestion": "Rodar review-context --pr com um arquivo sem patch (como assets/logo.png, já usado no teste do hash) e afirmar que manifest.withoutDiff o lista e que context/general.md traz o aviso.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "f9bddcf3a5b6584b4abf",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "review-record nunca é testado em --staged com achado nem com índice alterado depois do contexto",
+      "location": {
+        "path": "scripts/sdd/review-record.mjs",
+        "startLine": 32,
+        "endLine": 32
+      },
+      "quote": "  if (manifest.mode === 'staged') return stagedScope().scope;",
+      "evidence": "O único teste de --staged no review-record usa findings vazio e não mexe no índice. Verificado por mutação numa cópia fora do repositório: trocar esta linha por `return manifest.scope` (não recalcular o índice) ou fazer reviewedContent ler HEAD em vez do índice não derruba nada: os arquivos de teste review-* continuaram passando (183 de 183, sem review-core, review-github e review-skill). Sem proteção ficam a recusa de conteúdo preparado que mudou depois do contexto e a conferência do trecho no índice; se ela regredir, achados em arquivo novo preparado são descartados como \"trecho não encontrado\".",
+      "suggestion": "Testar --staged com um achado em arquivo novo preparado (e a árvore de trabalho diferente do índice), que deve ser gravado; e preparar outra alteração depois do contexto, esperando \"mudou depois do contexto\".",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "ba2385002e9c5bbf251d",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Rodada de branch seguida só de registros ou edições administrativas não tem teste no check remoto",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 195,
+        "endLine": 195
+      },
+      "quote": "    if (onlyAdministrativeSince(branchRound.scope.headCommit, headSha)) current.branch = branchRound.scope.diffHash;",
+      "evidence": "Os testes de manutenção administrativa (caixa de task, registros) cobrem só a dispensa de branch. Para a rodada de branch há apenas compare idêntico e código alterado. Verificado por mutação numa cópia fora do repositório: aceitar aqui só compare \"identical\" não derruba nada: os arquivos de teste review-* continuaram passando (183 de 183, sem review-core, review-github e review-skill). É o caso normal do fluxo, pois os registros são commitados depois da rodada; uma regressão mostraria a revisão de branch como vencida em todo PR.",
+      "suggestion": "Com fresh(), usar compare \"ahead\" de branch-head até head-101 contendo só registros em reviews/ e tasks.md com caixa marcada; exigir \"em dia\" e a ausência do aviso \"branch: revisão vencida\".",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "3e40a5c3d0a53bfbbc9f",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Diff com prefixos fixos não é testado com diff.noprefix ou diff.mnemonicPrefix",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 121,
+        "endLine": 121
+      },
+      "quote": "const prefixes = ['--src-prefix=a/', '--dst-prefix=b/'];",
+      "evidence": "Verificado por mutação numa cópia fora do repositório: esvaziar esta lista não derruba nada: os arquivos de teste review-* continuaram passando (183 de 183, sem review-core, review-github e review-skill). O comentário acima dela diz que os parsers dependem de a/ e b/. Sem os prefixos, addedLines não reconhece os arquivos e um achado em linha nova pode ser gravado como pré-existente, o que não bloqueia.",
+      "suggestion": "Na sandbox, definir diff.noprefix=true (e, em outro caso, diff.mnemonicPrefix=true) no config do repositório e repetir o teste em que o trecho alterado pela branch nunca é pré-existente.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "168f0b101806865dcce6",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "branchFiles não é testado com nome acentuado nem com arquivo renomeado",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 126,
+        "endLine": 126
+      },
+      "quote": "  return git('diff', '--name-only', '-z', '--no-renames', `${baseRef()}...HEAD`, '--', '.', reviewsPathspec).split('\\0').filter(Boolean);",
+      "evidence": "O teste de acento cobre só taskDiff. Verificado por mutação numa cópia fora do repositório: tirar -z (separando por quebra de linha) ou tirar --no-renames não derruba nada: os arquivos de teste review-* continuaram passando (183 de 183, sem review-core, review-github e review-skill). Sem -z, nomes com acento saem citados pelo git no manifesto; sem --no-renames, mover um prompt para fora da pasta da skill deixa de aparecer pelo caminho antigo, e touchesReviewer não sinaliza a mudança do próprio revisor.",
+      "suggestion": "Testar branchFiles com src/ação.mjs (nome literal na lista) e com um arquivo de .agents/skills/sdd-review/reviewers/ renomeado para fora da skill, exigindo o caminho antigo na lista e touchesReviewer verdadeiro no manifesto.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c4c5f5718ea2fe1ea4cc",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "initialRisk com a spec apagada e recriada no histórico não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 62,
+        "endLine": 62
+      },
+      "quote": "    try { text = git('cat-file', '-p', `${commit}:${relativeSpec}`); } catch { continue; }",
+      "evidence": "Verificado por mutação numa cópia fora do repositório: trocar o `continue` por `return target.risk` não derruba nada: os arquivos de teste review-* continuaram passando (183 de 183, sem review-core, review-github e review-skill). Nesse caso, apagar a spec num commit antes da primeira versão marcada e recriá-la faria o risco atual valer como inicial, e a redução de risco deixaria de bloquear no review-check local.",
+      "suggestion": "Criar a spec sem marcação, apagá-la, recriá-la marcada com Risk: High e depois reduzir para Medium; o review-check deve apontar \"redução de high para medium\".",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "bb0d05bede9d471e43df",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "review-run sem a resposta do triage não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-run.mjs",
+        "startLine": 73,
+        "endLine": 73
+      },
+      "quote": "  if (manifest.reviewers.includes('triage') && !triage) throw new Error('meta.json: falta a resposta do triage.');",
+      "evidence": "Os testes cobrem triage sem a lista findings e verifier ausente, mas não triage ausente. Verificado por mutação numa cópia fora do repositório: desligar esta condição não derruba nada: os arquivos de teste review-* continuaram passando (183 de 183, sem review-core, review-github e review-skill). Uma rodada em que o triage não respondeu seria gravada com ele como executado, contra a REQ-043.",
+      "suggestion": "Apagar meta.triage mantendo o verifier e exigir status 1, a mensagem \"falta a resposta do triage\" e nenhum registro gravado.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "b5c57b7084ab2e3b8749",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "review-context --pr com linha Risk: inválida no head do PR não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 92,
+        "endLine": 93
+      },
+      "quote": "  if (!text) return 'high';\n  try { return specRisk(text) ?? 'high'; } catch { return 'high'; }",
+      "evidence": "Os testes de Risk inválido cobrem o pr-check, que usa outro trecho; em remoteSpecRisk só há risco válido e falha 503. Verificado por mutação numa cópia fora do repositório: tirar o try/catch não derruba nada: os arquivos de teste review-* continuaram passando (183 de 183, sem review-core, review-github e review-skill). A regra de valer High para linha ilegível no --pr fica sem proteção.",
+      "suggestion": "Com a spec do head contendo Risk: Critical, rodar review-context --pr de outra branch e exigir manifest.risk igual a high.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7f89d2a0301de31eaeba",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2784a07968b1eff8de0d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5cad513e6c3099d3cdc9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c523f9c6d514695e849",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "acceptance",
+      "title": "Achado bloqueante só do resumo que é corrigido antes da incorporação bloqueia o check para sempre",
+      "reason": "Duplicata de \"Achado só no resumo que foi corrigido antes de entrar no registro bloqueia o pr-check para sempre\" (general): mesma causa em review-record.mjs, linha 119.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "acceptance"
+    },
+    {
+      "reviewer": "bugs",
+      "title": "Achado bloqueante que só existe no resumo do PR e já foi corrigido deixa o pr-check vermelho sem saída normal",
+      "reason": "Duplicata do achado do general sobre o achado só no resumo corrigido antes da incorporação: mesmo trecho e mesma causa.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    },
+    {
+      "reviewer": "tests",
+      "title": "Incorporação de comentário do PR cujo trecho já não existe no head não tem teste",
+      "reason": "Mesmo trecho do achado mantido do general sobre o achado só no resumo corrigido antes da incorporação, cuja sugestão já pede o teste desse caso. O teste proposto aqui fixaria o comportamento que aquele achado aponta como defeito.",
+      "by": "triage",
+      "severity": "low",
+      "category": "tests"
+    },
+    {
+      "reviewer": "bugs",
+      "title": "Bug introduzido pela branch e gravado como pré-existente numa revisão de task nunca bloqueia a revisão de branch",
+      "reason": "Duplicata de \"Bug introduzido pela branch e marcado pré-existente numa revisão de task nunca bloqueia nas revisões de branch e PR\" (general): mesma causa.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    },
+    {
+      "reviewer": "security",
+      "title": "Achado reportado de novo com severidade maior é descartado, e a recusa do agente passa a cobrir um achado alto",
+      "reason": "Duplicata do achado mantido do security (parte 2) sobre achado alto tratado como duplicata de um baixo: é o cenário 2 dele, com a mesma causa (a severidade é ignorada quando a impressão digital se repete).",
+      "by": "triage",
+      "severity": "medium",
+      "category": "security"
+    },
+    {
+      "reviewer": "bugs",
+      "title": "Dois achados diferentes no mesmo trecho e categoria na mesma rodada: o segundo some, mesmo sendo alto",
+      "reason": "Duplicata do achado mantido do security (parte 2) sobre achado alto tratado como duplicata de um baixo: é o cenário 1 dele, dois achados de mesma impressão digital na rodada.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    },
+    {
+      "reviewer": "security",
+      "title": "Arquivos em reviews/ de qualquer spec ficam fora da revisão, mesmo os que não são registros da spec do PR",
+      "reason": "Duplicata de \"Arquivos quaisquer dentro de specs/*/reviews/ ficam fora de todas as revisões e não vencem nada\" (security, parte 1), mantido com severidade medium.",
+      "by": "triage",
+      "severity": "low",
+      "category": "security"
+    },
+    {
+      "reviewer": "general",
+      "title": "Comentário diz que imagens e links perdem o alvo, mas HTML e links por referência passam intactos",
+      "reason": "Duplicata do achado do security sobre HTML no texto do achado publicado sem neutralização: mesma causa em withoutLinks.",
+      "by": "triage",
+      "severity": "low",
+      "category": "quality"
+    },
+    {
+      "reviewer": "general",
+      "title": "Falha de rede pode ser lida como arquivo ausente quando a URL do erro contém 404",
+      "reason": "Duplicata do achado do bugs sobre erro de rede com 404 na mensagem lido como arquivo ausente: mesmo trecho.",
+      "by": "triage",
+      "severity": "low",
+      "category": "bug"
+    },
+    {
+      "reviewer": "general",
+      "title": "Bloqueio por pasta da spec apagada manda pedir uma dispensa que não tem efeito",
+      "reason": "Duplicata do achado do acceptance sobre a mensagem da pasta da spec apagada: mesmo trecho.",
+      "by": "triage",
+      "severity": "low",
+      "category": "quality"
+    },
+    {
+      "reviewer": "acceptance",
+      "title": "Plan e research dizem que a spec 00031 fica isenta, mas ela tem a marcação e é avaliada",
+      "reason": "Duplicata do achado do general sobre a D7 do research e o item 6 do plan.md, que dizem que a 00031 fica isenta: mesma contradição.",
+      "by": "triage",
+      "severity": "low",
+      "category": "acceptance"
+    },
+    {
+      "reviewer": "general",
+      "title": "Contrato do escopo de --task não diz que spec.md, plan.md e tasks.md ficam fora do diff",
+      "reason": "Duplicata do achado do acceptance sobre o diff de task excluir spec.md, plan.md e tasks.md: mesma divergência entre taskDiff, contrato e decisão 2.",
+      "by": "triage",
+      "severity": "low",
+      "category": "quality"
+    }
+  ],
+  "sequence": 30
+}

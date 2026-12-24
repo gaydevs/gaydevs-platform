@@ -13,6 +13,7 @@ use App\Services\ApplicationRateLimiter;
 use App\Services\ApplicationTerms;
 use App\Services\AuthenticatedSessionManager;
 use App\Services\EmailSender;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -366,11 +367,40 @@ test('a single application is announced in the singular', function () {
     });
 });
 
-test('the summary is scheduled once a day at the configured time', function () {
+test('the summary is polled every five minutes after the configured time', function () {
     Artisan::call('schedule:list');
     expect(collect(explode('
 ', Artisan::output()))->first(fn ($line) => str_contains($line, 'applications:notifications')))
-        ->toContain('0 9 * * *');
+        ->toContain('*/5 * * * *');
+});
+
+test('the outbox waits until 09:00 and recovers a missed run later that morning', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-24 08:59:00', 'America/Sao_Paulo'));
+    $a = workflowPending();
+    $worker = app(ApplicationNotifications::class);
+    $worker->enqueue($a);
+
+    expect($worker->process())->toBe(0);
+    Mail::assertNothingSent();
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-24 09:07:00', 'America/Sao_Paulo'));
+    expect($worker->process())->toBe(1)->and($worker->process())->toBe(0);
+    Mail::assertSentCount(1);
+});
+
+test('the outbox sends at most one summary per day', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-24 09:07:00', 'America/Sao_Paulo'));
+    $worker = app(ApplicationNotifications::class);
+    $first = workflowPending();
+    $worker->enqueue($first);
+
+    expect($worker->process())->toBe(1);
+
+    $second = workflowPending();
+    $worker->enqueue($second);
+    expect($worker->process())->toBe(0);
+    Mail::assertSentCount(1);
+    expect(DB::table('application_notifications')->where('applicant_id', $second->id)->value('status'))->toBe('pending');
 });
 
 test('outbox defers pre-send failure and never repeats ambiguous delivery', function () {

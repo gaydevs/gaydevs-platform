@@ -1,0 +1,246 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 8,
+  "createdAt": "2026-12-21T22:44:41.168Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "b2ae8631f0e2ef0004cd8f0d9feca39883d56e9d57a259a9e80d9572f55abe7c"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 4,
+      "droppedByTriage": 3,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 69479,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 5,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 72034,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 28924,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 90000,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 290 passam"
+  },
+  "findings": [
+    {
+      "fingerprint": "8da16db3fbe5ac722661",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Comentários do PR com marcador oculto são usados como estado sem exigir autoria confiável",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR"
+      },
+      "quote": "versionada seguinte incorpora esses comentários pelo marcador.",
+      "evidence": "A deduplicação (REQ-014, REQ-017) e a incorporação de rodadas fora da branch (REQ-036, REQ-041) confiam no marcador oculto de impressão digital em comentários do PR, e a spec diz que qualquer pessoa pode rodar o `--pr`. Nenhuma seção ou REQ exige que o comentário tenha sido postado pela conta do comando, nem trata um marcador forjado em comentário alheio. Como REQ-025 manda tratar comentários como dados, um marcador forjado pode suprimir um achado real (dedup) ou injetar achado bloqueante no registro versionado (que conta no CI, REQ-042). Em spec Risk High, que trata de segurança do revisor, é lacuna de contrato.",
+      "suggestion": "Exigir que só marcadores em comentários da conta autora do comando (ou de um conjunto de autores confiáveis definido) sejam considerados na deduplicação e na incorporação, e acrescentar REQ e critério de aceite para marcador forjado por terceiro.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "baf0e47ce19a2265f70c",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Remoção da linha de marcação `SDD review: v1` isenta a spec da verificação e nenhuma regra a impede",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Verificação das etapas"
+      },
+      "quote": "gravada só pelo novo início de trabalho",
+      "evidence": "Specs sem a marcação ficam isentas (REQ-035), e a marcação é uma linha do cabeçalho da própria spec, editável na branch em revisão. REQ-031 cobre a redução de `Risk:` com decisão de gdev, mas nada cobre a remoção ou a alteração da marcação, que isenta a branch de todas as revisões exigidas e do check de CI. É um desvio mais amplo do que a redução de risco e contraria a regra de que só gdev dispensa revisão (REQ-023, REQ-009).",
+      "suggestion": "Definir que a verificação compara a presença da marcação com o primeiro commit da branch ou com `develop`, e que remover ou alterar a marcação exige decisão de gdev como a redução de risco. Acrescentar REQ e critério de aceite.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "d4e118ecb50a133f9a74",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Expurgo de valor vazado cobre só registros versionados, não comentários do PR",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-040)"
+      },
+      "quote": "Se um valor vazar para um registro versionado,",
+      "evidence": "REQ-040 proíbe segredo e dado pessoal em registros e em comentários do PR, mas a remediação (commit de expurgo, revogação) só trata o registro versionado. Um valor que vaze para um comentário de linha ou para o resumo do PR, que são publicados no GitHub, fica sem procedimento, e a deduplicação por marcador poderia manter o comentário original.",
+      "suggestion": "Estender a remediação aos comentários e ao resumo do PR (editar ou apagar o comentário, e definir o efeito disso na deduplicação e no resumo ausente).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "90c2eebe338b5e6bc1cf",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Verificação na criação do PR exige 'todas as etapas', incluindo a revisão do PR que só existe depois dele",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Verificação das etapas"
+      },
+      "quote": "na criação do PR pelo fluxo, para todas as etapas",
+      "evidence": "A tabela de gatilhos manda rodar `--pr` depois de abrir o PR, então a etapa `pr` não pode ter rodado na criação. Ao mesmo tempo, o texto diz que o `pr-create` recusa nas mesmas condições das etapas anteriores e que só a revisão do PR precisa estar atual para o merge. 'Todas as etapas' é ambíguo e contradiz esse fluxo, e REQ-021 repete a ambiguidade.",
+      "suggestion": "Trocar por 'todas as etapas anteriores ao PR' (spec, plan, tasks, task, branch) e deixar a etapa `pr` só para o check de CI e o merge.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "d4206a5ddc397f329daf",
+      "reviewer": "spec-fidelity",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Requisitos acrescentados depois da aprovação (REQ-040 a REQ-043) não constam do registro de aprovação nem da lista de pendências de gdev",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis"
+      },
+      "quote": "REQ-040: O texto gravado nos registros e nos comentários do PR (`quote`,",
+      "evidence": "A spec foi aprovada em 2026-12-19 (comentário 7861707862) sem REQ-039 a REQ-043; eles entraram em 2026-12-21 por rodadas de revisão. O comentário 7923462072 e a seção Aprovação humana só listam como pendentes de gdev o REQ-024, o --pr em outra máquina, o risco fora de branch SDD e o review-run.mjs. REQ-040 (segredos e dado pessoal), REQ-041 e REQ-042 (resumo do PR e leitura do CI), REQ-043 (rodada inválida não gravada) e a questão aberta sobre contexto não aparecem em nenhuma confirmação da Issue, mas o cabeçalho diz Estado: spec aprovada.",
+      "suggestion": "Listar esses requisitos e a questão aberta de contexto na seção Aprovação humana e no comentário da Issue como propostas pendentes de gdev (T051), ou registrar a confirmação de um gdev.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6089cb9359ede47cda00",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c2d26d57c608585c1499",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdc8b32c7b7e74d7049e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "fe8e6bd9657508ec59ca",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f8375ee2c41ecba739b0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f02cc8ef2d3b1f062850",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Campos de métricas confirmados por gdev na Issue (comentário 7897158097) não estão na spec",
+      "reason": "Duplicata de achado já registrado ou unido a outro (triage).",
+      "by": "triage"
+    },
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Rótulo Emenda de 2026-12-21 aparece em ajustes que a Issue diz não estarem confirmados por gdev",
+      "reason": "Duplicata de achado já registrado ou unido a outro (triage).",
+      "by": "triage"
+    },
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Dependências desatualizadas: a Issue agora bloqueia a #174, mas a spec afirma não haver Issues bloqueadas",
+      "reason": "Duplicata de achado já registrado ou unido a outro (triage).",
+      "by": "triage"
+    },
+    {
+      "reviewer": "spec-quality",
+      "title": "Estado da spec declara aprovação integral, mas parte do texto normativo está pendente de gdev",
+      "reason": "A linha Estado: descreve a aprovação de 2026-12-19 e a seção Aprovação humana distingue o pendente; a lacuna real está coberta pelo achado de REQ-040 a REQ-043.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 20
+}
