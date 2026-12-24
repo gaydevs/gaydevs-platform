@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from 'node:path';
 import { git, main, root } from './core.mjs';
 import { deriveFindings, diffPath, isBlocking, isUnregistered, loadRecords, reviewersFor, riskReduced } from './review-core.mjs';
-import { checkSummary, loadPullRequest, originBase, unifiedDiff } from './review-github.mjs';
+import { checkSummary, loadPullRequest, originBase, originDiff, unifiedDiff } from './review-github.mjs';
 import { parseLimit } from './review-origin.mjs';
 import { assertCovered, assertDocumentsFit, isDivided, partLimit, partName, splitDiff, withoutHunks } from './review-parts.mjs';
 import { plainRef, remoteRecords, remoteSpec, remoteSpecRisk } from './review-remote.mjs';
@@ -135,7 +135,7 @@ function lastBranchRound(pr, files, limit) {
 
 main(() => {
   const options = parseArguments(process.argv.slice(2));
-  const pull = options.mode === 'pr' ? loadPullRequest(options.pr, { full: options.full, branchBase: (pr, files) => lastBranchRound(pr, files, options.maxCandidates) }) : null;
+  const pull = options.mode === 'pr' ? loadPullRequest(options.pr, { full: options.full, branchBase: (pr, files) => lastBranchRound(pr, files, options.maxCandidates), originFiles: (pr, files, reviewed) => originDiff(pr, files, reviewed, { limit: options.maxCandidates }) }) : null;
   let target = reviewTarget({ required: !['staged', 'pr'].includes(options.mode) });
   // A PR round is versioned only on the PR's own branch, by someone working on it.
   if (pull && target && git('rev-parse', '--abbrev-ref', 'HEAD') !== pull.pr.head.ref) target = null;
@@ -172,7 +172,7 @@ main(() => {
     diff = unifiedDiff(pull.reviewedFiles);
     files = pull.reviewedFiles.map(file => file.filename);
     // Right after the branch rounds there may be nothing new: the round still publishes the PR.
-    if (!files.length && !pull.fromBranch) throw new Error('O PR não tem alterações a revisar desde a última revisão (só registros de revisão).');
+    if (!files.length && !pull.fromBranch && !pull.originOnly) throw new Error('O PR não tem alterações a revisar desde a última revisão (só registros de revisão).');
   } else {
     assertCommitted();
     if (options.mode === 'branch') {

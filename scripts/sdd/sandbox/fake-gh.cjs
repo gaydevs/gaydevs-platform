@@ -299,6 +299,14 @@ function serve() {
     assert.ok(value, `Missing fixture commit ${commitInfo[1]}`);
     return output(value);
   }
+  // Tree of a commit (REQ-052): state.trees[ref] is { tree: [{ path, type, sha }], truncated }.
+  const treeMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/git\/trees\/([^?]+)\?recursive=1$/);
+  if (treeMatch) {
+    assert.equal(method, 'GET');
+    const value = (state.trees || {})[treeMatch[1]];
+    assert.ok(value, `Missing fixture tree ${treeMatch[1]}`);
+    return output({ sha: treeMatch[1], tree: value.tree, truncated: value.truncated === true });
+  }
   const compareMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/compare\/([^?]+)(?:\?(.*))?$/);
   if (compareMatch) {
     assert.equal(method, 'GET');
@@ -349,7 +357,9 @@ function serve() {
   if (method === 'POST' && suffix === '/comments') {
     assert.equal(typeof body.body, 'string');
     if (state.pulls[number]) assert.equal(state.pulls[number].state, 'open', 'PR is not open');
-    const comment = { id: nextId(), body: body.body, user: { login: 'sandbox-bot' }, author_association: 'OWNER' };
+    const id = nextId();
+    // Like GitHub, the creation date is set once and an edit never changes it; one second per id keeps the order readable.
+    const comment = { id, body: body.body, user: { login: 'sandbox-bot' }, author_association: 'OWNER', created_at: new Date(Date.UTC(2026, 0, 1) + id * 1000).toISOString() };
     (state.comments[number] ||= []).push(comment);
     save(); return output(comment);
   }

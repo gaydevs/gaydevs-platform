@@ -124,7 +124,7 @@ não está aberto recusam a gravação inteira.
   descartes pelo papel) e chama `review-record`. Recusa se faltar tempo de revisor ou a resposta do `triage` ou do `verifier`.
 - Recusa a rodada se algum achado proposto por um revisor não estiver em `findings` nem em `dropped` do `meta.json`
   (um achado alto ou de segurança não some sem decisão e sem rastro), nem atrás de outro mais leve do mesmo trecho. Cada descarte grava a `severity` e a `category`
-  que o achado tinha. Sem GraphQL na sessão, as threads do PR vêm das rotas REST (T062). Na primeira rodada do `--pr`, a base é o `headCommit` da última rodada de branch no head do PR (incremental de branch para PR); sem ela, é o ponto em que o PR se separou da outra branch de trabalho escolhida pelo menor diff (REQ-049), e o merge desde essa base não faz voltar ao PR inteiro; sem nada novo além de registros, a rodada tem `files` vazio e só publica. O `incrementalNote` do `--pr` e do `--branch` (incremental, ou o motivo de revisar tudo) vai para `checks.incremental`.
+  que o achado tinha. Sem GraphQL na sessão, as threads do PR vêm das rotas REST (T062). Na primeira rodada do `--pr`, a base é o `headCommit` da última rodada de branch no head do PR (incremental de branch para PR); sem ela, é o ponto em que o PR se separou da outra branch de trabalho escolhida pelo menor diff (REQ-049), e o merge desde essa base não faz voltar ao PR inteiro; sem nada novo além de registros, a rodada tem `files` vazio e só publica. Nas rodadas seguintes do `--pr` (incrementais, sem `--full`) de um PR com branch de origem (REQ-052), o que chegou por merge dessa origem não conta: a rodada reidentifica a origem (mesmas regras e `--max-candidates`), lê a árvore da ponta (`git/trees`) e tira da rodada o arquivo cujo blob no head é o da ponta (ou que está ausente nos dois); renomeado, binário, sem `sha`, árvore cortada, erro ou 300 arquivos mantêm a lista da comparação, com o motivo na nota. A nota traz a origem, a ponta (7 caracteres) e os arquivos excluídos. O `incrementalNote` do `--pr` e do `--branch` (incremental, ou o motivo de revisar tudo) vai para `checks.incremental`.
 - `--assemble-only` monta os arquivos e não grava o registro.
 
 ### `review-record.mjs --run DIR`
@@ -214,9 +214,13 @@ não está aberto recusam a gravação inteira.
   novos. O comentário de arquivo (D6) vai à parte, um a um, em
   `POST /pulls/N/comments` com `subject_type: "file"`, porque a review em lote não
   o aceita. Achados fora do PR vão para o resumo.
-- Cria ou edita o comentário de resumo `<!-- sdd-review:summary -->`, com:
+- Publica um comentário de resumo novo a cada rodada (`<!-- sdd-review:summary -->`; os das rodadas
+  anteriores ficam como histórico e não são editados). Só o resumo de mesma identidade (sequência e
+  commit; fora da branch, commit, hash do PR e executor) é atualizado, quando a rodada é repetida. O
+  resumo traz:
   - último commit e `patchHash` revisados;
-  - achados abertos, incluindo os que só existem no resumo;
+  - achados abertos, incluindo os que só existem no resumo e os itens abertos fora do PR do resumo
+    anterior, que continuam até o `verifier` confirmar a correção;
   - todas as decisões de gdev e dispensas;
   - avisos de `bootstrap` e de `touchesReviewer`.
 - Responde e resolve as threads de achados baixos e médios verificados como
@@ -247,3 +251,6 @@ não está aberto recusam a gravação inteira.
 - Comentário de resumo: `<!-- sdd-review:summary {"headSha":"…","patchHash":"…","sequence":N} -->`.
   `sequence` é a rodada versionada cuja publicação o resumo encerra; falta numa rodada
   não versionada sem publicação versionada anterior do mesmo patch.
+  A base da rodada incremental e a leitura do CI vêm do resumo mais recente do executor por
+  `created_at` (o maior id desempata); se ele foi apagado ou perdeu o marcador, vale o anterior
+  válido, e sem nenhum valem as regras da primeira rodada.

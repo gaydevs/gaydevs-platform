@@ -3,7 +3,7 @@
 // untrusted data, validated before it counts.
 import { compareCommits, parsePrContract, specMarker, specRisk } from './core.mjs';
 import { activeBypass, deriveFindings, documentHash, evaluateStages, isBlocking, isUnregistered, lostRecords, parseRecordName, riskReduced, strayReviewFiles, validateRecord, withBypass } from './review-core.mjs';
-import { commitsTouching, fileAt, isPublished, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles, readSummaries } from './review-github.mjs';
+import { commitsTouching, fileAt, isPublished, latestSummaries, isRegistryChange, isReviewRecord, listDirectory, patchHash, prCommits, prFiles, readSummaries } from './review-github.mjs';
 
 const documents = ['spec', 'plan', 'tasks'];
 
@@ -295,7 +295,7 @@ function evaluateSpec({ pr, number, specId, files, directory, registry: { record
   // A finding outside the PR's files has no thread to resolve: when a round run off the branch
   // posts one, only the summary carries it until a versioned round takes it over.
   const known = deriveFindings(records).findings;
-  const pending = new Map(summaries.flatMap(({ findings }) => findings).filter(item => item.finding && isBlocking(item.finding) && !item.finding.preExisting && isUnregistered(known.get(item.fingerprint), item)).map(({ fingerprint: id, finding }) => [id, finding]));
+  const pending = new Map(latestSummaries(summaries).flatMap(({ findings }) => findings).filter(item => item.finding && isBlocking(item.finding) && !item.finding.preExisting && isUnregistered(known.get(item.fingerprint), item)).map(({ fingerprint: id, finding }) => [id, finding]));
   for (const [id, finding] of pending) {
     result.blocking.push(`achado ${id} (${finding.severity}, ${finding.category}) está só no resumo do PR; rode /sdd-review --pr na branch do PR para trazê-lo ao registro`);
   }

@@ -173,7 +173,7 @@ main(() => {
     resolved.push(id);
   }
 
-  // 3. The single summary comment, created or edited in place.
+  // 3. This round's summary comment: a new one, or the one of the same round updated (REQ-051).
   // Open means open in the registry, plus what the PR carries or this round found that the
   // registry does not know yet.
   const openById = new Map();
@@ -185,7 +185,7 @@ main(() => {
   const open = [...openById.values()];
   const kept = [...summaryItems.values()].filter(finding => derived.get(finding.fingerprint)?.state === 'open' || unregistered(finding));
   const gdev = records.filter(record => (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev') || record.schema === 'sdd-review/waiver@1');
-  // An unversioned round that edits the summary keeps the versioned round it already closed.
+  // An unversioned round on the commit of a versioned one carries the sequence that round closed.
   const closed = marked.summary?.patchHash === manifest.scope.patchHash ? marked.summary.sequence : undefined;
   const body = [
     summaryMarker({ headSha: manifest.scope.headSha, patchHash: manifest.scope.patchHash, sequence: manifest.record ? recorded.sequence : closed }),
@@ -205,11 +205,14 @@ main(() => {
       ? `- ${pad(record.sequence)} dispensa de ${record.stage === 'all' ? '**todas as revisões**' : `\`${record.stage}\``} (${record.kind}) por ${safe(record.gdev)}: ${safe(record.reason)}`
       : `- ${pad(record.sequence)} \`${record.outcome}\` por ${safe(record.gdev)} em ${record.fingerprints.map(id => `\`${id}\``).join(', ')}: ${safe(record.reason)}`) : ['Nenhuma.']),
     '',
-    '_Este comentário é editado a cada rodada. O `/sdd-review` nunca aprova, pede mudanças, faz merge nem fecha o PR._',
+    '_Cada rodada publica um comentário novo; os anteriores ficam como histórico. O `/sdd-review` nunca aprova, pede mudanças, faz merge nem fecha o PR._',
   ].join('\n');
   let summary = 'resumo já estava atualizado';
-  if (!marked.summary) { postComment(number, body); summary = 'resumo criado'; }
-  else if (marked.summary.body !== body) { editComment(marked.summary.id, body); summary = 'resumo editado'; }
+  // Each round posts its own summary (REQ-051); only the one with this round's identity (commit,
+  // patch hash and sequence, of this executor) is updated, so a repeat does not post a second.
+  const sameRound = marked.ownSummaries.find(item => item.headSha === manifest.scope.headSha && item.patchHash === manifest.scope.patchHash && item.sequence === (manifest.record ? recorded.sequence : closed));
+  if (!sameRound) { postComment(number, body); summary = 'resumo novo publicado'; }
+  else if (sameRound.body !== body) { editComment(sameRound.id, body); summary = 'resumo da rodada atualizado'; }
 
   console.log([
     `PR #${number}: ${comments.length + fileComments.length} ${comments.length + fileComments.length === 1 ? 'comentário publicado' : 'comentários publicados'} (${comments.length} em linha, ${fileComments.length} em arquivo), ${fresh.length - comments.length - fileComments.length} no resumo, ${resolved.length} ${resolved.length === 1 ? 'thread resolvida' : 'threads resolvidas'}; ${summary}.`,

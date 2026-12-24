@@ -70,10 +70,11 @@ test('review-pr: rodada repetida sem push não reposta nada e o resumo não é d
   assert.match(refused.stderr, /Não há commits novos/);
   const { output } = publish(s, { findings }, ['101', '--full']);
   assert.match(output, /0 comentários publicados/);
-  assert.match(output, /resumo editado/);
-  assert.equal(writes(s).length, before + 1, 'a segunda rodada só edita o resumo, que passa a apontar para ela');
-  assert.match(comments(s)[0].body, /"sequence":2\} -->/);
-  assert.equal(comments(s).length, 1);
+  assert.match(output, /resumo novo publicado/);
+  assert.equal(writes(s).length, before + 1, 'a segunda rodada só posta o resumo dela, sem editar o da primeira');
+  assert.match(comments(s).at(-1).body, /"sequence":2\} -->/);
+  assert.match(comments(s)[0].body, /"sequence":1\} -->/, 'o resumo da primeira rodada fica como estava');
+  assert.equal(comments(s).length, 2);
   const second = sequence(s, '002-pr-r2');
   assert.equal(second.findings.length, 0);
   assert.equal(second.reviewers.find(reviewer => reviewer.id === 'bugs').duplicates, 1);
@@ -245,6 +246,97 @@ test('review-pr: comentários de quem não é do repositório não valem como ma
   assert.ok(own, 'o resumo verdadeiro é criado ao lado do forjado');
 });
 
+// REQ-051: each round leaves its own summary; the base is the most recent one by creation date.
+test('review-pr: a base do incremental é o resumo mais recente por data de criação, e o anterior quando ele some', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs')] });
+  const more = { filename: 'src/more.mjs', status: 'added', patch: '@@ -0,0 +1 @@\n+export const more = 1;' };
+  const other = { filename: 'src/other.mjs', status: 'added', patch: '@@ -0,0 +1 @@\n+export const other = 1;' };
+  s.change(state => {
+    state.pulls[101].head.sha = 'head-103';
+    state.pullFiles[101] = [appFile, more, other];
+    state.contents['head-103:src/app.mjs'] = appText;
+    state.contents['head-103:src/more.mjs'] = 'export const more = 1;\n';
+    state.contents['head-103:src/other.mjs'] = 'export const other = 1;\n';
+    state.compares['head-101...head-103'] = { status: 'ahead', total_commits: 2, commits: [{ sha: 'head-102' }, { sha: 'head-103' }], files: [more, other] };
+    state.compares['head-102...head-103'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'head-103' }], files: [other] };
+  });
+  const summary = (id, headSha, createdAt, extra = {}) => ({ id, user: { login: 'sandbox-bot' }, author_association: 'OWNER', created_at: createdAt, body: `<!-- sdd-review:summary {"headSha":"${headSha}","patchHash":"${'a'.repeat(64)}"} -->\nResumo.`, ...extra });
+  const base = () => s.json('review-context', ['--pr', '101']);
+  const set = list => s.change(state => { state.comments[101] = list; });
+  // The order in the list and the ids say nothing: the creation date does.
+  set([summary(900, 'head-102', '2026-01-02T00:00:00Z'), summary(901, 'head-101', '2026-01-01T00:00:00Z')]);
+  assert.equal(base().scope.incrementalFrom, 'head-102', 'vale o criado por último, mesmo com id menor');
+  assert.deepEqual(base().files, ['src/other.mjs']);
+  // Same creation second: the larger id wins.
+  set([summary(901, 'head-101', '2026-01-01T00:00:00Z'), summary(902, 'head-102', '2026-01-01T00:00:00Z')]);
+  assert.equal(base().scope.incrementalFrom, 'head-102');
+  set([summary(902, 'head-102', '2026-01-01T00:00:00Z'), summary(901, 'head-101', '2026-01-01T00:00:00Z')]);
+  assert.equal(base().scope.incrementalFrom, 'head-102', 'o desempate não depende da ordem da lista');
+  // The most recent one was deleted, or lost its marker: the previous valid one is the base (reviews more, never less).
+  set([summary(901, 'head-101', '2026-01-01T00:00:00Z')]);
+  assert.equal(base().scope.incrementalFrom, 'head-101');
+  assert.deepEqual(base().files.sort(), ['src/more.mjs', 'src/other.mjs']);
+  set([summary(901, 'head-101', '2026-01-01T00:00:00Z'), summary(902, 'head-102', '2026-01-02T00:00:00Z', { body: 'Resumo sem marcador.' })]);
+  assert.equal(base().scope.incrementalFrom, 'head-101');
+  // A summary of someone else is never the base.
+  set([summary(901, 'head-101', '2026-01-01T00:00:00Z'), summary(902, 'head-102', '2026-01-02T00:00:00Z', { user: { login: 'outro-membro' }, author_association: 'MEMBER' })]);
+  assert.equal(base().scope.incrementalFrom, 'head-101');
+  // An old summary, edited in a past round, is the previous one like any other.
+  set([summary(901, 'head-102', '2026-01-01T00:00:00Z')]);
+  assert.equal(base().scope.incrementalFrom, 'head-102');
+  // None valid: the first-round rules apply.
+  set([summary(902, 'head-102', '2026-01-02T00:00:00Z', { body: 'Resumo sem marcador.' })]);
+  assert.equal(base().scope.incrementalFrom, null);
+});
+
+test('review-pr: cada rodada posta um resumo novo; repetir a mesma rodada atualiza o dela e não cria outro', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const first = publish(s, { findings: [code('bugs'), fileLevel('general')] });
+  assert.match(first.output, /resumo novo publicado/);
+  assert.equal(comments(s).length, 1);
+  // Same run again: nothing changes.
+  const again = s.cli('review-pr', ['--run', first.manifest.runDir]);
+  assert.equal(again.status, 0, again.stderr);
+  assert.equal(comments(s).length, 1);
+  assert.match(again.stdout, /resumo já estava atualizado/);
+  // The same round's summary changed by hand: it is updated, not duplicated.
+  s.change(state => { state.comments[101][0].body += '\nAlterado à mão.'; });
+  const fixed = s.cli('review-pr', ['--run', first.manifest.runDir]);
+  assert.equal(fixed.status, 0, fixed.stderr);
+  assert.match(fixed.stdout, /resumo da rodada atualizado/);
+  assert.equal(comments(s).length, 1);
+  assert.doesNotMatch(comments(s)[0].body, /Alterado à mão/);
+  assert.match(comments(s)[0].body, /Cada rodada publica um comentário novo/);
+  // Another round (another sequence): a new summary, and the first one is not touched.
+  const firstBody = comments(s)[0].body;
+  publish(s, { findings: [code('bugs')] }, ['101', '--full']);
+  assert.equal(comments(s).length, 2);
+  assert.equal(comments(s)[0].body, firstBody, 'o resumo da primeira rodada não é editado');
+  assert.match(comments(s)[1].body, /"sequence":2\} -->/);
+  // The first round's run published again, when a newer summary exists: its own summary is the one found.
+  const old = s.cli('review-pr', ['--run', first.manifest.runDir]);
+  assert.equal(old.status, 0, old.stderr);
+  assert.equal(comments(s).length, 2, 'não cria um terceiro resumo');
+});
+
+test('review-pr: o item aberto fora do PR do resumo anterior entra no resumo novo até o verifier confirmar a correção', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  const outsideItem = outside('general');
+  publish(s, { findings: [code('bugs'), outsideItem] });
+  assert.match(comments(s).at(-1).body, /Fora do diff do PR/);
+  const title = outsideItem.title;
+  assert.match(comments(s).at(-1).body, new RegExp(title));
+  // A second round, on a new commit, that does not see the finding again: the new summary still lists it.
+  s.change(state => { state.pulls[101].head.sha = 'head-102'; state.contents['head-102:src/app.mjs'] = appText; });
+  publish(s, { findings: [code('bugs')] }, ['101', '--full']);
+  assert.equal(comments(s).length, 2);
+  assert.match(comments(s).at(-1).body, new RegExp(title), 'o item aberto fora do PR continua no resumo novo');
+});
+
 test('review-pr: o incremental parte do último commit revisado e cai para o PR inteiro quando ele não está mais atrás', t => {
   const s = setup(t);
   s.pull({ contents });
@@ -280,7 +372,9 @@ test('review-pr: a rodada fora da branch do PR não é versionada e a seguinte i
   s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; });
   const next = publish(s, { findings: [] }, ['101', '--full']);
   assert.equal(next.manifest.record, true);
-  assert.deepEqual(writes(s).slice(posted).map(call => call.method), ['PATCH'], 'incorporar só atualiza o resumo, sem repostar achados');
+  assert.deepEqual(writes(s).slice(posted).map(call => call.method), ['POST'], 'incorporar só posta o resumo da rodada versionada, sem repostar achados');
+  assert.equal(comments(s).length, 2, 'o resumo da rodada fora da branch fica como estava');
+  assert.match(comments(s).at(-1).body, /"sequence":1\} -->/);
   const record = sequence(s, '001-pr-r1');
   assert.deepEqual(record.findings.map(finding => finding.title).sort(), ['Comparação frouxa', 'Texto fora do PR']);
   assert.deepEqual(record.findings.map(finding => finding.prComment.kind).sort(), ['line', 'summary']);
@@ -364,7 +458,7 @@ test('review-pr: o resumo lista decisões e dispensas de gdev, e "Nenhuma." sem 
   const s = setup(t);
   s.pull({ contents });
   publish(s, { findings: [code('bugs')] });
-  assert.match(comments(s)[0].body, /### Decisões de gdev e dispensas\nNenhuma\./);
+  assert.match(comments(s).at(-1).body, /### Decisões de gdev e dispensas\nNenhuma\./);
   s.record('002-waiver.json', {
     schema: 'sdd-review/waiver@1', sequence: 2, createdAt: '2026-12-19T12:00:00Z', stage: 'plan', kind: 'missing', coversScope: 'e'.repeat(64),
     gdev: 'luvittor', humanApproved: true, reason: 'Plano dispensado no teste.',
@@ -378,8 +472,8 @@ test('review-pr: o resumo lista decisões e dispensas de gdev, e "Nenhuma." sem 
   assert.ok(manifest);
   const posted = s.cli('review-pr', ['--run', manifest.runDir]);
   assert.equal(posted.status, 0, posted.stderr);
-  assert.match(comments(s)[0].body, /dispensa de `plan` \(missing\) por luvittor: Plano dispensado no teste\./);
-  assert.match(comments(s)[0].body, /003 dispensa de \*\*todas as revisões\*\* \(bypass\) por luvittor: Urgência no teste\./);
+  assert.match(comments(s).at(-1).body, /dispensa de `plan` \(missing\) por luvittor: Plano dispensado no teste\./);
+  assert.match(comments(s).at(-1).body, /003 dispensa de \*\*todas as revisões\*\* \(bypass\) por luvittor: Urgência no teste\./);
 });
 
 test('review-pr: menção, imagem e link no texto do achado não chegam ao PR com efeito', t => {
@@ -423,8 +517,8 @@ test('review-pr: --pr lê os prompts de origin/develop, marca touchesReviewer e 
   const context = readFileSync(path.join(manifest.runDir, 'context', 'general.md'), 'utf8');
   assert.match(context, /REGRAS DA DEVELOP general/);
   assert.doesNotMatch(context, /AFROUXADAS/, 'o PR não afrouxa o próprio revisor');
-  assert.match(comments(s)[0].body, /touchesReviewer:\*\* o PR altera o próprio `\/sdd-review`/);
-  assert.doesNotMatch(comments(s)[0].body, /bootstrap/);
+  assert.match(comments(s).at(-1).body, /touchesReviewer:\*\* o PR altera o próprio `\/sdd-review`/);
+  assert.doesNotMatch(comments(s).at(-1).body, /bootstrap/);
 });
 
 test('review-pr: sem os prompts em develop a rodada usa os da branch e o resumo avisa o bootstrap', t => {
@@ -436,7 +530,7 @@ test('review-pr: sem os prompts em develop a rodada usa os da branch e o resumo 
   const { manifest } = publish(s, { findings: [] });
   assert.equal(manifest.bootstrap, true);
   assert.match(readFileSync(path.join(manifest.runDir, 'context', 'general.md'), 'utf8'), /REGRAS DA BRANCH general/);
-  assert.match(comments(s)[0].body, /bootstrap:\*\* os prompts dos revisores ainda não existem em `develop`/);
+  assert.match(comments(s).at(-1).body, /bootstrap:\*\* os prompts dos revisores ainda não existem em `develop`/);
 });
 
 test('review-pr: marcador de achado de não-membro, de outro membro ou numa resposta não conta como já comentado', t => {
@@ -585,6 +679,49 @@ test('review-pr: achado só no resumo de outro membro é incorporado ao registro
   assert.deepEqual(context.incorporate.map(item => item.title), ['Comparação frouxa']);
 });
 
+test('review-pr: só o resumo mais recente de outro membro conta; o item que o mais novo já não lista não volta ao registro (REQ-051)', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  publish(s, { findings: [code('bugs')] });
+  const summaryOf = (id, createdAt, withItem, comment) => ({ id, user: { login: 'outro-membro' }, author_association: 'MEMBER', created_at: createdAt, body: `Resumo.\n${withItem ? comment.body : ''}\n<!-- sdd-review:summary {"headSha":"head-antigo","patchHash":"${'a'.repeat(64)}"} -->` });
+  let comment;
+  s.change(state => {
+    [comment] = state.reviewComments[101];
+    state.reviewComments[101] = [];
+    state.threads[101] = [];
+    state.pulls[101].head.ref = 'feat/00027-technical-fixture-27';
+  });
+  const incorporated = list => {
+    s.change(state => { state.comments[101] = list(comment); });
+    const manifest = s.json('review-context', ['--pr', '101', '--full']);
+    return JSON.parse(readFileSync(path.join(manifest.runDir, 'pr-context.json'), 'utf8')).incorporate.map(item => item.title);
+  };
+  // The older summary has the item and the newer one dropped it: it was fixed.
+  assert.deepEqual(incorporated(c => [summaryOf(901, '2026-01-01T00:00:00Z', true, c), summaryOf(902, '2026-01-02T00:00:00Z', false, c)]), []);
+  // The creation date decides, not the id.
+  assert.deepEqual(incorporated(c => [summaryOf(901, '2026-01-02T00:00:00Z', true, c), summaryOf(902, '2026-01-01T00:00:00Z', false, c)]), ['Comparação frouxa']);
+  // Same creation second: the larger id is the latest, whatever the order of the list.
+  assert.deepEqual(incorporated(c => [summaryOf(902, '2026-01-01T00:00:00Z', false, c), summaryOf(901, '2026-01-01T00:00:00Z', true, c)]), []);
+  assert.deepEqual(incorporated(c => [summaryOf(901, '2026-01-01T00:00:00Z', false, c), summaryOf(902, '2026-01-01T00:00:00Z', true, c)]), ['Comparação frouxa']);
+});
+
+test('review-pr: repetir a rodada fora da branch no mesmo commit atualiza o resumo, sem duplicar (REQ-051)', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  const first = publish(s, { findings: [code('bugs'), outside('general')] });
+  assert.equal(first.manifest.record, false);
+  assert.equal(comments(s).length, 1);
+  const again = s.cli('review-pr', ['--run', first.manifest.runDir]);
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(again.stdout, /resumo já estava atualizado/);
+  assert.equal(comments(s).length, 1);
+  s.change(state => { state.comments[101][0].body += '\nAlterado à mão.'; });
+  const fixed = s.cli('review-pr', ['--run', first.manifest.runDir]);
+  assert.equal(fixed.status, 0, fixed.stderr);
+  assert.match(fixed.stdout, /resumo da rodada atualizado/);
+  assert.equal(comments(s).length, 1, 'a rodada não versionada repetida não posta um segundo resumo');
+});
+
 test('review-context --pr: falha da API de contents (503) ao ler a spec interrompe a rodada, sem cair no risco alto', t => {
   const s = setup(t);
   s.pull({ contents });
@@ -605,7 +742,7 @@ test('review-pr: evidência enorme de colchetes aninhados é limitada e não dem
 });
 
 const onBranch = s => s.change(state => { state.pulls[101].head.ref = 'feat/00027-technical-fixture-27'; });
-const summaryOf = s => comments(s)[0].body;
+const summaryOf = s => comments(s).at(-1).body;
 
 test('review-pr: achado só no resumo corrigido antes da rodada versionada entra no registro e pode sair corrigido na mesma rodada', t => {
   const s = setup(t);
