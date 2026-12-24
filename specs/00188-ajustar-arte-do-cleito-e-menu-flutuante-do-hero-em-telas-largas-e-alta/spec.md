@@ -14,7 +14,7 @@ Ajustar arte do Cleito e menu flutuante do hero em telas largas e altas.
 
 Seguir estritamente a Issue, sem ampliar o escopo. Só CSS do hero e do menu flutuante e o `sizes` das imagens do hero.
 
-- Desktop (>= 1024px): a arte desktop (16:9) nunca é mais larga que 1600px, a largura em que ela cobre os 900px de altura máxima do hero sem corte vertical. Acima disso ela recua progressivamente até 120px para a esquerda do centro, e o halo do Cleito encosta na borda direita do `.container`. As bordas laterais se fundem ao fundo do hero com degradê.
+- Desktop (>= 1024px): a arte desktop (16:9) nunca é mais larga que 1600px, a largura em que ela cobre os 900px de altura máxima do hero sem corte vertical. Acima disso ela recua progressivamente até 120px para a esquerda do centro, e o halo do Cleito encosta na borda direita do `.container`. As bordas laterais se fundem ao fundo do hero com o mesmo degradê de 80px, e as faixas escuras dos dois lados ficam com a mesma largura (a borda esquerda esconde o dobro do recuo, que é só fundo vazio).
 - Desktop (>= 1024px): o menu flutuante fica alinhado à borda direita do conteúdo do `.container` (1180px, padding 32px).
 - Tablet (768–1023px): a arte mobile ocupa a largura toda da tela, como no mobile, em vez de travar em 768px.
 - Mobile (< 768px): sem mudança.

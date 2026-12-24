@@ -149,7 +149,7 @@
   .footer-links { justify-content: center; max-width: 360px; }
   .footer-links ul { justify-content: center; }
   .footer-author { text-align: right; }
-  .hero { min-height: 680px; height: min(900px, 56.25vw); justify-content: center; }
+  .hero { min-height: 680px; height: min(900px, 56.25vw); justify-content: center; container-type: inline-size; }
   .hero-content { max-width: 1180px; padding-block: 64px; }
   /* Até 1600px a arte (16:9) cabe na altura do hero sem corte vertical. Acima disso ela para em 1600px e
      recua até 120px para a esquerda, à medida que sobra espaço, para o halo do Cleito encostar na borda do .container. */
@@ -196,7 +196,9 @@
   .final-cta { padding-block: 112px; }
   .final-cta .section-heading h2 { max-width: none; }
 }
-/* Acima de 1600px a arte não cobre a largura toda: as bordas laterais se fundem ao fundo do hero. */
+/* Acima de 1600px a arte não cobre a largura toda: as bordas laterais se fundem ao fundo do hero com o mesmo degradê
+   de 80px. Como a arte recua até 120px para a esquerda, a borda esquerda esconde o dobro do recuo (só fundo vazio):
+   as faixas escuras dos dois lados ficam iguais. 100cqw é a largura do .hero, sem a barra de rolagem. */
 @media (min-width: 1601px) {
-  .hero-art img { mask-image: linear-gradient(to right, transparent, #000 80px, #000 calc(100% - 80px), transparent); }
+  .hero-art img { --hero-art-hidden: clamp(0px, 100cqw - 1600px, 240px); mask-image: linear-gradient(to right, transparent var(--hero-art-hidden), #000 calc(var(--hero-art-hidden) + 80px), #000 calc(100% - 80px), transparent); }
 }
