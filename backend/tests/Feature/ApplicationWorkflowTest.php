@@ -24,7 +24,6 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    $this->travelTo(CarbonImmutable::parse('2026-12-24 10:00:00', 'America/Sao_Paulo'));
     config([
         'mail.from.address' => 'admin@example.test',
         'applications.support_whatsapp' => '5511999999999',
