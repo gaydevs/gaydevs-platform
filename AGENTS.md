@@ -84,7 +84,23 @@ Não interpretar falha de rede como credencial inválida sem verificar a causa.
   `sdd-pr-check` valida o contrato sem mover Project. Use `pr-sync.mjs` para
   sincronizar PR de trabalho e `release-sync.mjs` para finalizar release
   develop -> main quando solicitado, sempre relendo GitHub real antes. Não
-  automatizar aprovação/review/merge nem converter tasks em Issues.
+  aprovar PR nem converter tasks em Issues. O merge em develop só depois da
+  aprovação de outro gdev e com os checks obrigatórios verdes; em main, só admin.
+- Ao precisar de um gdev, siga com tudo que não depende da resposta e entregue as
+  decisões juntas, no fim, cada uma com recomendação. Isso não antecipa os gates de
+  spec, plan e checkpoint.
+- Revisão `/sdd-review` (specs com `SDD review: v1` no cabeçalho; sem a marcação
+  a spec é isenta). Skill em `.agents/skills/sdd-review/`; registros imutáveis em
+  `specs/NNNNN-*/reviews/`. Gatilhos: `--spec`/`--plan`/`--tasks` ao fim de cada
+  artefato (High; no Medium, antes do checkpoint), `--task ID` por task que altera
+  arquivos, `--branch` antes do PR e `--pr` depois do PR e a cada push, seguido de
+  `review-pr.mjs`. `review-check.mjs --stage plan|tasks|implement|pr` mostra o que
+  falta; `pr-create.mjs` e `pr-check.mjs` bloqueiam sem as revisões. O agente pode
+  recusar achados baixos/médios com `review-decide.mjs`; achados altos ou de
+  segurança, `accepted-risk`, redução de risco, dispensa (`--waive ETAPA`) e bypass de tudo no PR (`--waive all`) só com um
+  gdev (`--gdev` e `--human-approved`, nunca registrados em nome dele). A revisão
+  não aprova, não faz merge e não substitui os gates humanos: o merge é um passo do
+  agente ou do gdev, fora do comando.
 - Antes de retomar, consulte novamente Issue e dependências e procure branch/spec
   pelo ID existente. Erros parciais podem deixar branch, arquivos ou card criados.
 - Helpers resolvem a spec pela branch Git do worktree e exigem uma única pasta

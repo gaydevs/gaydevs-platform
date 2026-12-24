@@ -1,0 +1,290 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 3,
+  "createdAt": "2026-12-22T17:24:10.052Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "7137941091092bad7208a9b0383a430d33af86d52af102da892a81561cfe6d58"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 34918,
+      "tokens": 134006,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 12148,
+      "tokens": 105036,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 66846,
+      "tokens": 188369,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "node scripts/sdd (suíte)": "358 passando, 0 falhas"
+  },
+  "findings": [
+    {
+      "fingerprint": "bac462f9bb49d500ceaf",
+      "reviewer": "tasks",
+      "severity": "medium",
+      "category": "tasks",
+      "title": "Ativação do bloqueio de push de segredos exigida pelo REQ-040 não tem task",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-040)"
+      },
+      "quote": "A barreira mecânica é a do GitHub (detecção e\n  bloqueio de push de segredos), ativada nas configurações do repositório por um gdev;",
+      "evidence": "O REQ-040 faz dessa configuração a única barreira mecânica contra segredo em registro versionado e imutável, e os scripts não têm verificador próprio. Nenhuma task de tasks.md manda ativar nem reler essa configuração: a única task de alteração remota é a T045, só para o check obrigatório. Lido via gh api em 2026-12-22, o repositório tem secret_scanning enabled, mas secret_scanning_push_protection disabled. Com todas as tasks marcadas, o requisito continuaria não atendido.",
+      "suggestion": "Criar na Fase 6 uma task de gdev/admin para ativar a detecção e o bloqueio de push de segredos, reler security_and_analysis via gh e registrar o resultado na Issue.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "0838e836436b4cdaca37",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "REQ-046 (divisão de mudança grande em partes) não tem task",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-046)"
+      },
+      "quote": "- REQ-046: Uma mudança grande demais para um revisor deve ser dividida em partes, com",
+      "evidence": "Nenhuma task cita a divisão em partes, o teto de 5 partes ou a recusa quando falta a resposta de uma parte. O código já existe (scripts/sdd/review-parts.mjs e review-parts.test.mjs), mas, ao contrário do REQ-047 (T055) e do review-run (T054), entrou sem task. A T051 só registra a decisão, não a implementação nem os testes, e a rastreabilidade REQ -> task se perde.",
+      "suggestion": "Adicionar uma task para o REQ-046, com os arquivos alterados e os testes de divisão, teto e parte sem resposta.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c44ea327391b22760184",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Bloqueios de CI dos REQ-042 e REQ-043 (publicação incompleta e achado só no resumo) não têm task",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 5 — T033"
+      },
+      "quote": "  - falhar com revisão exigida faltante, revisão do PR vencida, achado alto ou\n    de segurança sem decisão, redução de risco ou sequência repetida;",
+      "evidence": "A T033 é a única task que lista as condições de falha do pr-check. A lista não inclui a publicação da última rodada incompleta (REQ-043) nem o achado que só existe no resumo do PR (REQ-042), e ainda diz só alto ou de segurança, enquanto o REQ-024 emendado inclui o médio. A T053 também não cita o pr-check. O comportamento já está em scripts/sdd/review-remote.mjs, mas quem conferir a implementação pelas tasks não verá essas condições.",
+      "suggestion": "Anotar a emenda na T033 (como foi feito na T012) ou criar uma task para REQ-024 emendado, REQ-042 e REQ-043, com os testes correspondentes.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f02cc8ef2d3b1f062850",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7f89d2a0301de31eaeba",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2784a07968b1eff8de0d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5cad513e6c3099d3cdc9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c523f9c6d514695e849",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 29
+}

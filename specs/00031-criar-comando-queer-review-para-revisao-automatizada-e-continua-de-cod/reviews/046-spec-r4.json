@@ -1,0 +1,228 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 4,
+  "createdAt": "2026-12-22T21:38:43.119Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "0cfeeb63a9e75be62bf6e23300d7f0e2c0d69510be9483b7a678e91cd84ecd68"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 52224,
+      "tokens": 131147,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 47476,
+      "tokens": 111066,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 12452,
+      "tokens": 88375,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 60385,
+      "tokens": 131093,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "f6631f5bbb6c0b778026",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Critério de aceite do --pr sem resumo contradiz a primeira rodada encadeada com --branch (REQ-015)",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Critérios de aceite"
+      },
+      "quote": "- Dado um `--pr` cujo último commit revisado não existe mais no PR, ou sem comentário",
+      "evidence": "O critério manda revisar o PR inteiro quando não há comentário de resumo. O REQ-015 e a seção Revisão de PR (ajuste de 2026-12-22) dizem que, na primeira rodada sem resumo, o --pr parte do commit da última rodada de --branch e só volta ao PR inteiro em rebase, merge ou aumento de risco. Um teste escrito pelo critério reprova o comportamento exigido pelo REQ-015, e a regra nova (encadeamento) não tem critério de aceite próprio.",
+      "suggestion": "Ajustar o critério para o caso sem rodada de --branch (ou com rebase, merge ou risco maior) e acrescentar critério para a primeira rodada encadeada.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "6c1abdbc4d1ce44fd348",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Definição da impressão digital contradiz o REQ-040 quanto à localização",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Achados"
+      },
+      "quote": "- impressão digital estável: arquivo ou seção do artefato, categoria e hash do",
+      "evidence": "A seção Achados compõe a impressão digital com arquivo ou seção, categoria e hash do trecho. O REQ-040 afirma que ela não inclui a localização. A deduplicação (REQ-014, seção Deduplicação) e o gatilho de reabertura dependem dessa definição: com localização, o mesmo trecho movido de arquivo vira achado novo; sem ela, não. O teste não consegue decidir qual vale.",
+      "suggestion": "Definir uma só composição (por exemplo, categoria e hash do trecho, sem localização) e alinhar Achados, Deduplicação e REQ-040.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Spec trata o CodeRabbit como encerrado, mas a Issue o descreve como ferramenta a complementar",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Problema e objetivo"
+      },
+      "quote": "que será encerrado: o review automático dele já foi desligado",
+      "evidence": "O comentário de 2026-12-15 da Issue justifica a feature como solução 'própria e complementar' ao CodeRabbit e não decide encerrá-lo; a spec afirma o encerramento como fato e a motivação depende dele. A única base citada (#156) só desliga o review automático.",
+      "suggestion": "Reescrever como 'o review automático dele foi desligado (#156)' ou citar a decisão de gdev que encerra o CodeRabbit.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Decisão 6 do T051 inclui 'intenção para o futuro' que o comentário da Issue não registra",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "Intenção para o futuro, fora desta Issue",
+      "evidence": "O comentário de 2026-12-22 da Issue registra só que a IA pode fazer o merge depois da aprovação de outro gdev e não aprova PR. A spec atribui à mesma decisão do gdev uma intenção futura (IA aprovar, spec e plan juntos em High) que não consta na Issue, e isso sugere mudança do item 7 da constitution sem registro.",
+      "suggestion": "Registrar a intenção na Issue ou removê-la da spec, ou marcá-la como observação do agente, não decisão de gdev.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 46
+}

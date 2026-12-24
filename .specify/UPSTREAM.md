@@ -91,3 +91,13 @@ OEM/ANSI: nas páginas 437/850, a seta do template era convertida em SUB (0x1A),
 invalidando o JSON; em 1252 havia perda silenciosa de caracteres. A sandbox
 também explicita UTF-8 no launcher. A regressão executa o helper real após
 selecionar 437, 850, 1252 e 65001 e exige igualdade integral do conteúdo.
+
+## Revisão em camadas (`/sdd-review`) — adaptação local
+
+Os "Gate local obrigatório" de `commands/speckit.plan.md`, `speckit.tasks.md` e
+`speckit.implement.md`, e o passo 7 de `speckit.specify.md`, ganharam os gatilhos
+do `/sdd-review` (`review-check --stage ...` e a revisão da etapa). O
+`templates/overrides/spec-template.md` ganhou `SDD review: v1` e `Risk: High` no
+cabeçalho, e o `from-issue.mjs` grava `SDD review: v1`, `Risk:` e
+`Fast-track risk:` nas specs de fast-track. Uma atualização do Spec Kit deve
+reaplicar essas linhas.
