@@ -3,7 +3,7 @@
 SDD review: v1
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/196
-Estado: fast-track Medium Risk aguardando checkpoint humano.
+Estado: fast-track Medium Risk com checkpoint humano aprovado.
 Fast-track risk: Medium
 
 ## Objetivo

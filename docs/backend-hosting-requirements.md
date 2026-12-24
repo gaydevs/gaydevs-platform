@@ -64,6 +64,25 @@ crawlers sociais.
 - Antes de trocar de servidor, deve existir backup restaurável do banco e dos
   arquivos externos usados pela instalação.
 
+### Logs persistentes
+
+No deploy DreamHost, os logs do backend ficam fora da pasta substituída da
+release em:
+
+```text
+/home/dh_jirb5e/vettoretti.dev_logs/gaydevs_api/
+```
+
+O workflow cria esse diretório quando necessário e configura
+`storage/logs` da release ativa como um link simbólico para ele. Assim,
+`laravel.log`, `scheduler-*.log`, `operational-*.log` e
+`applications-*.log` continuam sendo resolvidos por `storage_path('logs/...')`
+e sobrevivem à troca de releases, mantendo a rotação diária configurada.
+
+Não remova o diretório persistente nem seus arquivos durante o deploy. A
+limpeza da pasta `api_old` deve remover somente a release antiga e nunca seguir
+ou apagar o destino do link de `storage/logs`.
+
 ## Scheduler
 
 O host deve executar `php artisan schedule:run` a cada minuto. O Laravel usa
