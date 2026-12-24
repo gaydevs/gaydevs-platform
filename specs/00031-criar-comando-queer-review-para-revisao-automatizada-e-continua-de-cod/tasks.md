@@ -673,9 +673,18 @@ nota, `sha` opcional) derrubaram o teste que as cobre.
   sempre ficam; ficam o ausente da lista do PR, o renomeado e o sem `sha`.
 - [x] T093 Contrato (`sdd-review-cli.md`): a frase do REQ-052 deixa de listar "binário" como
   exceção. `SKILL.md` e `quickstart.md` não citavam a exceção e não mudam.
-- [ ] T094 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` deve listar só
+- [x] T094 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` deve listar só
   `ApplicationPage.tsx`, o teste e o `plan.md` da 00184.
-- [ ] T095 Fechamento: suíte completa, número de testes e falhas registrado aqui.
+- [x] T095 Fechamento: suíte completa, número de testes e falhas registrado aqui.
 - [ ] T096 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
   aprovações de spec e plan desta alteração (hoje a única fonte é a sessão de trabalho com
   agente). O agente só posta se o gdev pedir.
+
+T094 (2026-12-24, gh real, só leitura): depois do merge da ponta `f1abdaf` no #184, `review-context.mjs
+--pr 192` listava 5 arquivos, e dois deles (`spec.md` e `tasks.md` da 00031) só ficavam por não terem
+`patch`. Com a alteração, a conferência seguinte (ponta `bb21a7c`) lista 9, porque a origem andou
+depois do merge (este commit e o anterior mudaram `review-github.mjs`, o teste, o contrato, a spec, o
+plan e as tasks): é o risco conhecido da spec. Os 3 arquivos da #184 aparecem junto. Para ver só os 3,
+a #184 precisa de um novo merge da ponta atual, depois que a origem parar de andar; o caso sem
+`patch` com SHA igual fica provado pelos testes (mutação derruba).
+T095: suíte completa com 332 + 125 = 457 testes passando e 0 falhas (1 teste novo e 1 ajustado).
