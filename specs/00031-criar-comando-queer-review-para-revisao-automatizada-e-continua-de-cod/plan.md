@@ -52,7 +52,7 @@ Peças:
    `--human-approved`, auditável mas não à prova de adulteração. O resumo do PR
    expõe todas para o segundo gdev, que aprova o PR (D5).
 5. **PR:** comentários de linha, de arquivo ou item do resumo, numa review
-   `COMMENT`. Há marcadores ocultos, um resumo único editado a cada rodada e
+   `COMMENT`. Há marcadores ocultos, um comentário de resumo novo a cada rodada (REQ-051; só o de mesma identidade é atualizado) e
    threads resolvidas pelo agente só para achados baixos e médios (D6).
 6. **Corte e risco:** `SDD review: v1` e `Risk:` no cabeçalho das novas specs. A
    redução de risco exige decisão. A 00031 também
@@ -145,7 +145,9 @@ branch: a primeira rodada do `--pr` trouxe 77 arquivos, contra 9 do que ele acre
     página (`per_page=100&page=N`), filtra pelo nome e, para cada candidata, lê
     `compare/candidata...head` (arquivos, linhas, `status`, `merge_base_commit`). Acima do limite (REQ-050)
     as candidatas não se cortam nem se ordenam: o `--pr` revisa o PR inteiro, com o motivo.
-    Um compare com os arquivos truncados, ou qualquer erro de API, também vira "PR inteiro".
+    Qualquer erro de API também vira "PR inteiro". Um compare com 300 arquivos ou mais (o limite da
+    lista) é descartado só como candidata, sem desistir das outras; se o próprio PR tem 300
+    arquivos ou mais, volta ao "PR inteiro" com o motivo (complemento aprovado do REQ-050).
     O desempate pelo commit mais recente só se paga quando há empate em arquivos e linhas:
     aí lê `GET .../commits/{sha da ponta}` das empatadas e compara a data do commit.
   - `--branch` (git local, `review-scope.mjs`): lê `origin/*` com `git for-each-ref`, mede
@@ -202,8 +204,9 @@ a primeira rodada revisar o PR inteiro.
     branch. O guarda da sandbox já aceita `branch`.
 - **Fluxo de `originBase` e `firstRoundIncrement`.** Lista as branches, tira o próprio ID e
   as fora do padrão, aplica o teto de 200, descobre as integradas, aplica `limitCandidates`,
-  e só então mede as restantes (o `compare` de três pontos) e escolhe a origem pela função
-  que já existe. A nota passa a dizer quantas integradas foram ignoradas, e o motivo de
+  e só então mede as restantes (o `compare` de três pontos). Uma medida truncada (300
+  arquivos ou mais) descarta aquela candidata, ou, se o PR tem 300 arquivos ou mais, volta ao
+  PR inteiro com o motivo; a origem é escolhida entre as demais pela função que já existe. A nota passa a dizer quantas integradas foram ignoradas, e o motivo de
   desistência quando acima do limite.
 - **A opção `--max-candidates N`** entra em `review-context.mjs`, no `parseArguments`, e é
   recusada fora de `--branch` e `--pr`. O valor segue como parâmetro para `originBase` e
@@ -215,11 +218,107 @@ a primeira rodada revisar o PR inteiro.
   branches do caso real em escala (53 integradas, 3 não), o limite acima e abaixo com
   `--max-candidates`, erro na checagem de integrada e a nota com a contagem. No git real:
   branches criadas em um ancestral de `develop` (sem `git merge`, que a sandbox proíbe)
-  contam como integradas. Cada comportamento novo é conferido por uma mutação que o teste
+  contam como integradas. Candidata de 300 arquivos: descartada com outra candidata menor
+  escolhida, e PR de 300 arquivos voltando ao PR inteiro com o motivo, cada um com sua
+  mutação (já implementados). Cada comportamento novo é conferido por uma mutação que o teste
   precisa derrubar.
 - **Documentos:** contrato (`review-context.mjs --pr` e `--branch`, a opção nova), `SKILL.md`
   e `tasks.md`. A conferência de leitura no PR #192 fica numa task à parte, porque depende
   do `gh` real.
+
+### Ajuste de 2026-12-23: um comentário de resumo novo a cada rodada (REQ-051)
+
+Spec aprovada por `luvittor` em 2026-12-23 ("Aprovo a spec"). O motivo é o PR #192, em que
+o gdev preferiu ver comentários novos a ter o resumo editado a cada rodada.
+
+Onde o resumo único está hoje, e o que muda:
+
+- `review-github.mjs`, `markedComments` (leitura do PR): hoje pega o resumo do executor com
+  o menor id (`summaries[0]`) e lê os itens dele. Passa a pegar o **mais recente válido**
+  pelo `created_at` do GitHub, com desempate pelo maior id do comentário (a sequência só identifica), e a ler os itens só dele. Se o
+  mais recente foi apagado ou perdeu o marcador, vale o anterior; sem nenhum, vale o
+  caminho da primeira rodada (REQ-015). Um segundo ponto de leitura, `readSummaries`, já
+  devolve todos os resumos e é usado por `isPublished`, que continua valendo (basta um
+  resumo da rodada).
+- `review-pr.mjs` (publicação): hoje edita o resumo se o corpo mudou e posta se não existe.
+  Passa a **postar um resumo novo** quando nenhum resumo do executor tem a identidade da
+  rodada (sequência e commit; fora da branch, commit, hash do PR e executor) e a
+  **atualizar o de mesma identidade** quando o corpo mudou. O rodapé passa a dizer que cada
+  rodada publica um comentário novo e que os anteriores ficam como histórico. Os itens
+  abertos fora dos arquivos do PR do resumo anterior entram no novo (a leitura já os
+  carrega em `summaryItems`), até o `verifier` confirmar a correção.
+- `review-remote.mjs` (check de CI): o "resumo dessa rodada" continua sendo achado por
+  `isPublished`; os itens "só no resumo" passam a vir só do resumo mais recente válido de
+  cada executor, em vez de todos os resumos.
+- Resumos antigos, editados em rodadas passadas, valem como resumos anteriores sem
+  migração. Nada muda nos comentários de achado nem nas threads (REQ-016, REQ-017).
+
+Risco: o ruído (um comentário por rodada, mais notificações) e o custo de ordenar por
+`created_at` (um comentário editado mantém a data de criação). Os dois são os de escolha da
+spec; não há mitigação além de documentar.
+
+Fases (após a 8, no fim): 9. leitura do mais recente e identidade da rodada no
+`review-github.mjs`; 10. publicação nova ou atualização no `review-pr.mjs`; 11. leitura do
+CI no `review-remote.mjs`; 12. fake-gh (datas de criação), testes e mutações; 13. contrato,
+`SKILL.md` e conferência real (só leitura) no #192. A ordem de execução é a das tasks T075 a T082: o suporte do fake-gh (fase 12) vem
+primeiro, porque os testes das outras fases dependem dele, e a conferência da fase 13 só
+prova a leitura de um resumo editado (os PRs reais só têm um), a regra do mais recente fica
+provada pelos testes com o gh simulado. Cada fase de 9 a 12 termina com a sandbox
+verde (`node scripts/sdd/test.mjs`) e cada regra nova com uma mutação derrubada pelo teste; a
+fase 13 termina com a conferência no #192 relatada.
+
+### Ajuste de 2026-12-23: o merge da origem fora das rodadas incrementais (REQ-052)
+
+Spec aprovada por `luvittor` em 2026-12-23 ("Aprovo a spec"). O motivo é o PR #192: a
+segunda rodada listou 17 arquivos, 3 do PR e 14 trazidos por um merge da branch de origem.
+
+Onde isso acontece hoje, e o que muda:
+
+- `review-github.mjs`, `loadPullRequest`: numa rodada incremental sem `fromBranch`, a lista
+  é a comparação `incrementalFrom...head` restrita aos arquivos do PR (`reviewed`). Passa a
+  receber uma função `originFiles(pr, files, reviewed)` (injetável, como `branchBase`) e, só quando o
+  PR tem origem e a rodada é incremental e sem `--full`, cortar de `reviewed` os arquivos
+  que têm o mesmo blob na ponta da origem. Sem origem, com falha ou com 300 arquivos, nada
+  é cortado e a nota diz o motivo.
+- `review-github.mjs`, nova `originDiff(pr, files, reviewed, options)` (`files`: lista do PR, com `sha`, `status` e `patch`; `reviewed`: a da comparação): reaproveita a escolha de
+  `originBase` (mesmas candidatas, filtro das integradas e limite, REQ-049 e REQ-050; sai
+  refatorada para devolver também o nome e a ponta da origem). A igualdade é **por arquivo
+  contra a ponta atual**, não por comparação de três pontos (que usaria o merge-base e
+  tiraria justamente os arquivos de um merge antigo que a origem mudou depois): uma única
+  leitura da árvore da ponta (`git/trees/<ponta>?recursive=1`, com o SHA de blob de cada
+  caminho) e, para cada arquivo da rodada, o SHA de blob no head (campo `sha` da lista de
+  arquivos do PR, não da comparação; "ausente" é decidido por `status: removed`, nunca pela
+  falta de `sha`, porque o GitHub traz o `sha` do blob antigo também para o removido) é comparado ao da árvore (caminho
+  ausente vale "ausente"). Só sai da rodada o arquivo com o mesmo blob nos dois ou ausente
+  nos dois. Ficam sempre na rodada, mesmo com blob igual: o arquivo renomeado
+  (`status: renamed`, o nome anterior não é conferido), e o que não tem `sha` (o
+  arquivo sem `patch`, grande ou binário, é comparado pelo blob; ver o ajuste de 2026-12-24). Custo: uma leitura da árvore por
+  rodada incremental, além das da escolha da origem (REQ-050). Árvore cortada
+  (`truncated`), erro da API ou limite de taxa: nada é cortado e a nota diz o motivo, sem
+  nova tentativa; a rodada com 300 arquivos ou mais também não corta (a lista pode estar
+  incompleta, como na spec).
+- `review-context.mjs`: passa `originFiles` a `loadPullRequest` junto com `--max-candidates`.
+  `checks.incremental` já é a nota da rodada (`manifest.incrementalNote`, texto, REQ-049);
+  segue texto, sem mudar o formato nem o `validateRecord`: o texto passa a dizer também a
+  origem, a ponta usada (7 caracteres) e a lista dos arquivos excluídos por virem da origem.
+- Não mudam: a primeira rodada, o `--full`, o PR sem origem (REQ-049 já cobre a primeira
+  rodada) e o hash do PR, que continua cobrindo o PR inteiro.
+
+Risco: a merge antiga da origem, já descrita na spec (os arquivos dela ainda entram) e o
+conflito resolvido com a versão da origem (sai da rodada); os dois ficam visíveis no registro
+dos arquivos excluídos. Custo: mais chamadas de leitura ao gh (candidatas e uma comparação
+por rodada incremental), com o mesmo limite do REQ-050.
+
+Fases (após a 13, no fim): 14. fake-gh e testes primeiro (PR empilhado com rodada anterior
+e merge da origem, arquivo alterado pelo PR, remoção e renomeação, sem origem, comparação
+falha, árvore cortada ou 300 arquivos, `sha` devolvido para arquivo removido e o texto de
+checks.incremental (origem, ponta de 7 caracteres, arquivos excluídos e o motivo quando não corta, com mutação), origem que avançou depois do merge, arquivo
+removido só na origem, renomeado com blob igual ao da ponta, `--full`, primeira rodada); 15. `originDiff` e o corte em
+`loadPullRequest`; 16. `review-context.mjs` e o registro em `checks.incremental`; 17.
+contrato, `SKILL.md`, quickstart e conferência real (só leitura) no #192: deve listar só
+`ApplicationPage.tsx`, o teste e o `plan.md` da spec 00184 (se o head do PR ainda não tiver o
+merge ou tiver outro estado, relato o que o gh mostra). Cada fase termina com a sandbox
+verde (`node scripts/sdd/test.mjs`) e cada regra nova com uma mutação derrubada pelo teste.
 
 ## Impactos e dependências
 
@@ -247,7 +346,11 @@ a primeira rodada revisar o PR inteiro.
   [quickstart.md](quickstart.md). Cobre REQ-005 a 017, 020 a 024, 026, 031 a 037 e
   REQ-049 e REQ-050 (a escolha da origem, o filtro das integradas e o limite em
   `review-origin.mjs`, e a primeira rodada do `--pr` e do `--branch` com o gh simulado e o
-  git real). O ajuste do REQ-015 (primeira rodada do
+  git real), e REQ-052 (merge da origem fora da rodada incremental, com o gh simulado), e REQ-051 (dois resumos e o mais recente por `created_at`, com desempate pelo id
+  do comentário; resumo apagado ou sem marcador; item aberto carregado para o resumo novo;
+  CI lendo só o mais recente; mesma identidade atualiza e a outra posta; resumo antigo
+  editado vale como anterior; rodapé novo), com o gh simulado em `fake-gh.cjs` (datas de criação
+  e `created_at` igual). O ajuste do REQ-015 (primeira rodada do
   `--pr` que continua da rodada de `--branch`, T061) já tem seus testes.
 - Manual (dogfood): Claude Code e Codex nesta Issue. Cobre REQ-001 a 004,
   REQ-019 e REQ-025 (instruções em comentário tratadas como dado).
@@ -279,3 +382,37 @@ Ajuste de 2026-12-23 (REQ-049, seção acima): aprovado por `luvittor` em sessã
 Aprovado por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861881562
 
 Ajuste de 2026-12-23 (REQ-050, seção acima): spec aprovada por `luvittor` em sessão de trabalho com agente ("Aprovo a spec"); plan aprovado por `luvittor` na mesma sessão ("Aprovo o plan"). Referência verificável: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499.
+
+Ajuste de 2026-12-23 (REQ-051, seção acima): spec aprovada por `luvittor` em sessão de
+trabalho com agente ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma
+sessão ("Aprovo o plan"), em 2026-12-23. Referência verificável: ainda não há comentário na
+Issue #31 registrando as aprovações do REQ-051; até lá a única fonte é a sessão.
+
+### Ajuste de 2026-12-24: arquivo sem `patch` comparado pelo SHA (REQ-052)
+
+Spec alterada e aprovada por `luvittor` em 2026-12-24 ("Aprovo a spec"). O motivo é a
+conferência real no PR #192: `spec.md` e `tasks.md` do 00031 (grandes demais para a API
+devolver o `patch`) ficavam na rodada com o SHA igual ao da ponta da origem.
+
+- `review-github.mjs`, `originDiff`: sai a condição `typeof item.patch !== 'string'` da
+  lista dos que sempre ficam. Ficam, mesmo com blob igual, só o arquivo ausente da lista do PR,
+  o renomeado e o sem `sha` (string). Um arquivo sem `patch` entra na mesma comparação de
+  SHA dos demais: igual à ponta, sai; diferente, fica.
+- Testes (antes do código): o caso "binário fica" do REQ-052 passa a ser "sem `patch` com SHA
+  igual sai, e com SHA diferente fica", com mutação (voltar a manter todo arquivo sem `patch`
+  deve quebrar o teste). Os casos de removido, renomeado e sem `sha` seguem.
+- Docs: contrato (`sdd-review-cli.md`), `SKILL.md` e `quickstart.md` deixam de citar
+  "binário" como arquivo que sempre fica. Conferência real (só leitura) no #192 de novo:
+  espera-se só `ApplicationPage.tsx`, o teste e o `plan.md` da 00184.
+- Não muda mais nada: a nota, o limite de 10 nomes, a rodada que só veio por merge e as
+  demais exceções. Risco: nenhum novo; o SHA é igual só se o conteúdo é idêntico.
+
+Ajuste de 2026-12-23 (REQ-052, seção acima): spec aprovada por `luvittor` em sessão de
+trabalho com agente ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma
+sessão ("Aprovo o plan"), em 2026-12-24 (UTC). Referência verificável: ainda não há comentário na Issue #31 registrando as aprovações do
+REQ-052; até lá a única fonte é a sessão.
+
+Ajuste de 2026-12-24 (REQ-052, arquivo sem `patch`): spec aprovada por `luvittor` na mesma
+sessão ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma sessão ("Aprovo o
+plan"), em 2026-12-24 (UTC). Referência verificável: ainda não há comentário na Issue #31
+registrando esta aprovação; até lá a única fonte é a sessão.

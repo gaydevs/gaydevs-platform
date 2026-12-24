@@ -137,12 +137,49 @@ export function originBase(pr, files, { branches = listBranches, measure = measu
     const chosen = chooseOrigin({ candidates, ownFiles: files.length, date: candidate => (tips.get(candidate.name) ? date(tips.get(candidate.name)) : null) });
     if (chosen.reason) return { reason: chosen.reason };
     if (!plainRefSha(chosen.origin.mergeBase)) return { reason: `a base de ${chosen.origin.name} não é um commit válido` };
-    return { from: chosen.origin.mergeBase, origin: chosen.origin.name, ignored: limited.ignored };
+    return { from: chosen.origin.mergeBase, origin: chosen.origin.name, tip: tips.get(chosen.origin.name) ?? null, ignored: limited.ignored };
   } catch (error) {
     return { reason: `não deu para achar a branch de origem (${error.message})` };
   }
 }
 const plainRefSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
+
+// Blob of every path in the tree of a commit, in one read (REQ-052); null when the list is cut.
+export function readTree(sha) {
+  const tree = api(`repos/${repository}/git/trees/${sha}?recursive=1`);
+  if (tree.truncated || !Array.isArray(tree.tree)) return null;
+  return new Map(tree.tree.filter(entry => entry.type === 'blob').map(entry => [entry.path, entry.sha]));
+}
+
+// In an incremental round of a PR built on another work branch (REQ-052): what came in by a
+// merge of that branch is not the PR's own. A file leaves the round only when its blob at the
+// head is the one at the origin tip (or it is absent from both); anything that cannot be
+// compared stays. Null when there is no origin; { reason } when it was not used.
+export function originDiff(pr, files, reviewed, { origin = originBase, tree = readTree, limit = defaultLimit } = {}) {
+  try {
+    const found = origin(pr, files, { limit });
+    if (!found || (found.reason && !found.origin)) return found ? { reason: found.reason } : null;
+    if (!found.origin) return null;
+    if (!plainRefSha(found.tip)) return { reason: `a ponta de ${found.origin} não é um commit válido` };
+    const blobs = tree(found.tip);
+    if (!blobs) return { reason: `a árvore de ${found.origin} veio cortada` };
+    const own = new Map(files.map(file => [file.filename, file]));
+    const excluded = [];
+    const kept = reviewed.filter(file => {
+      const item = own.get(file.filename);
+      // Renamed or without a blob: nothing to compare, it stays. A missing patch (too large or
+      // binary) does not matter: the blob says whether the content is the same.
+      if (!item || item.status === 'renamed') return true;
+      const atTip = blobs.get(file.filename);
+      const same = item.status === 'removed' ? atTip === undefined : typeof item.sha === 'string' && item.sha === atTip;
+      if (same) excluded.push(file.filename);
+      return !same;
+    });
+    return { kept, excluded, origin: found.origin, tip: found.tip };
+  } catch (error) {
+    return { reason: `não deu para conferir a branch de origem (${error.message})` };
+  }
+}
 
 export const readPr = number => readPullRequest(number);
 export const prFiles = number => listPullRequestFiles(number);
@@ -325,15 +362,28 @@ export function readMarked(number) {
   const summaryComments = issueComments(number).filter(comment => isTrusted(comment) && parseMarkers(comment.body).summary).sort((a, b) => a.id - b.id);
   // Only the executor's own summary is the baseline and the one to edit; the findings other
   // members keep only in their summaries (outside the diff) are still there to be taken over.
+  // Only the most recent summary of each of them counts (REQ-051): an item that a later summary
+  // of the same member no longer lists was fixed, and must not come back from the old one.
+  const latestOfOthers = new Map();
   for (const comment of summaryComments.filter(item => item.user?.login !== me)) {
+    const current = latestOfOthers.get(comment.user?.login);
+    if (!current || (Date.parse(comment.created_at) || 0) > (Date.parse(current.created_at) || 0) || ((Date.parse(comment.created_at) || 0) === (Date.parse(current.created_at) || 0) && comment.id > current.id)) latestOfOthers.set(comment.user?.login, comment);
+  }
+  for (const comment of latestOfOthers.values()) {
     for (const item of parseMarkers(comment.body).findings) fromSummary(others, item);
   }
-  const summaries = summaryComments.filter(comment => comment.user?.login === me);
-  const summary = summaries[0] ? { id: summaries[0].id, body: summaries[0].body, ...parseMarkers(summaries[0].body).summary } : null;
+  // Each round posts its own summary (REQ-051): the base is the most recent one by creation date
+  // (an edit keeps it), the larger id breaking a tie; a summary that was deleted or lost its
+  // marker is no longer here, so the previous valid one takes its place.
+  const createdAt = comment => Date.parse(comment.created_at) || 0;
+  const ownSummaries = summaryComments.filter(comment => comment.user?.login === me)
+    .map(comment => ({ id: comment.id, body: comment.body, createdAt: createdAt(comment), ...parseMarkers(comment.body).summary }))
+    .sort((a, b) => b.createdAt - a.createdAt || b.id - a.id);
+  const summary = ownSummaries[0] ?? null;
   if (summary) {
     for (const item of parseMarkers(summary.body).findings) fromSummary(found, item);
   }
-  return { me, found, others, summary, threads };
+  return { me, found, others, summary, ownSummaries, threads };
 }
 
 // The /sdd-review summaries of a PR, for the CI check. The PR author counts too: the token
@@ -341,15 +391,25 @@ export function readMarked(number) {
 export function readSummaries(pr) {
   return issueComments(pr.number)
     .filter(comment => isTrusted(comment) || (comment.user?.login && comment.user.login === pr.user?.login))
-    .map(comment => parseMarkers(comment.body))
+    .map(comment => ({ ...parseMarkers(comment.body), id: comment.id, login: comment.user?.login ?? null, createdAt: Date.parse(comment.created_at) || 0 }))
     .filter(markers => markers.summary);
+}
+// Only the most recent summary of each executor speaks for it (REQ-051): by creation date, the
+// larger id breaking a tie. The earlier ones stay as history and are not read for findings.
+export function latestSummaries(summaries) {
+  const latest = new Map();
+  for (const item of summaries) {
+    const current = latest.get(item.login);
+    if (!current || item.createdAt > current.createdAt || (item.createdAt === current.createdAt && item.id > current.id)) latest.set(item.login, item);
+  }
+  return [...latest.values()];
 }
 // Whether the publication of a versioned round reached its last step, the summary.
 export const isPublished = (summaries, { sequence, patchHash: patch }) => summaries.some(({ summary }) => summary.patchHash === patch && (summary.sequence ?? 0) >= sequence);
 
 // The PR as a round sees it. `incrementalFrom` is the last reviewed head from the
 // summary, unless the whole PR is asked for or that commit is no longer behind the head.
-export function loadPullRequest(number, { full = false, branchBase = () => null } = {}) {
+export function loadPullRequest(number, { full = false, branchBase = () => null, originFiles = () => null } = {}) {
   const pr = readPr(number);
   if (pr.state !== 'open' || pr.merged) throw new Error(`O PR #${number} está fechado ou mergeado: nada a revisar nem a publicar.`);
   const files = prFiles(number);
@@ -403,12 +463,32 @@ export function loadPullRequest(number, { full = false, branchBase = () => null 
     incrementalFrom = null;
     reviewed = files;
   }
+  // What a merge of the origin branch brought in is not the PR's own (REQ-052).
+  let originOnly = false;
+  if (incrementalFrom && incrementalFrom !== headSha && !fromBranch) {
+    const cut = originFiles(pr, files, reviewed);
+    if (cut?.kept) {
+      // Everything the round had came by the merge: it still publishes, with nothing to read.
+      originOnly = cut.excluded.length > 0 && cut.kept.every(isRegistryChange);
+      reviewed = cut.kept;
+      note = `${note ? `${note} ` : ''}Origem ${cut.origin} (ponta ${cut.tip.slice(0, 7)}): ${excludedText(cut.excluded)}`;
+    } else if (cut?.reason) note = `${note ? `${note} ` : ''}Arquivos vindos da branch de origem não foram separados (${cut.reason}); vale a lista da comparação.`;
+  }
   const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patch, incrementalFrom };
   return {
-    pr, files, marked, scope, note, fromBranch,
+    pr, files, marked, scope, note, fromBranch, originOnly,
     reviewedFiles: reviewed.filter(file => !isRegistryChange(file)),
     reviewFiles: files.filter(file => !isRegistryChange(file)),
   };
+}
+// Names of files in a note: the PR author chose them, so no line breaks, control characters or
+// backticks, and only the first few (REQ-052).
+const shownFiles = 10;
+export function excludedText(names) {
+  if (!names.length) return 'nenhum arquivo da rodada veio dela.';
+  const shown = names.slice(0, shownFiles).map(name => `\`${String(name).replace(/[\u0000-\u001f\u007f\u2028\u2029`]/g, '?').slice(0, 200)}\``).join(', ');
+  const more = names.length > shownFiles ? ` e mais ${names.length - shownFiles}` : '';
+  return `${names.length} ${names.length === 1 ? 'arquivo' : 'arquivos'} da rodada ${names.length === 1 ? 'veio' : 'vieram'} dela e ${names.length === 1 ? 'ficou' : 'ficaram'} de fora: ${shown}${more}.`;
 }
 // The scope as it is now, for review-record to compare with the one review-context saw.
 export function currentPullRequestScope(number, incrementalFrom) {

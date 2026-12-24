@@ -576,3 +576,121 @@ gravado de novo e reabre em vez de contar como duplicata. Suíte: 271 testes.
 Critério de parada (decisão do gdev `luvittor`, 2026-12-21, `proposals/criterio-de-parada.md`):
 `isBlocking` (alto, médio e segurança), baixo informativo, válvula de custo de 10 rodadas,
 spec emendada (REQ-010), resumo do PR com bloqueante/informativo. Suíte: 273 testes.
+
+## Ajuste de 2026-12-23: um comentário de resumo novo a cada rodada (REQ-051)
+
+Os testes vêm antes da implementação, e cada task termina com a suíte da sandbox verde
+(`node scripts/sdd/test.mjs`, em dois grupos paralelos) e com a mutação da regra derrubada.
+
+- [x] T075 `fake-gh.cjs`: `created_at` por comentário (inclusive igual entre dois resumos) e
+  a ordem dos ids, para os cenários de aceite do REQ-051. Primeiro, porque os testes das
+  T076 a T078 dependem dele. Termina com a suíte verde.
+- [x] T076 `review-github.mjs`: o resumo do executor passa a ser o mais recente válido por
+  `created_at` (desempate pelo maior id), com o anterior válido se o mais recente foi apagado
+  ou perdeu o marcador, e a busca do resumo de mesma identidade. Os itens abertos fora do PR
+  vêm só do mais recente. Testes de ponta a ponta em `review-context.mjs --pr` da base da
+  rodada: mais recente, apagado, sem marcador e nenhum válido (rodada inteira, REQ-015).
+  Cenário de ordem: resumos de rodada versionada, de rodada fora da branch e um resumo
+  antigo editado, com sequência e id em ordem contrária ao `created_at`; vale o de criação
+  mais recente. Mutações. Termina com a suíte verde.
+- [x] T077 `review-pr.mjs`: posta um resumo novo quando nenhum resumo do executor tem a
+  identidade da rodada (sequência e commit; fora da branch, commit, hash do PR e executor) e
+  atualiza o de mesma identidade quando o corpo mudou. Rodapé novo. Os itens abertos do
+  resumo anterior entram no novo. Testes e mutações. Termina com a suíte verde.
+- [x] T078 `review-remote.mjs` (check de CI): os itens "só no resumo" vêm só do resumo mais
+  recente válido de cada executor. Testes e mutações. Termina com a suíte verde.
+- [x] T079 Contrato (`sdd-review-cli.md`: o resumo novo por rodada e a leitura do mais
+  recente), `SKILL.md` e `quickstart.md`, com os cenários do REQ-051. Termina com a suíte
+  verde (`review-skill.test.mjs` incluso).
+- [x] T080 Conferência com o gh real, só leitura. No #192 (alvo do plan): que
+  `review-context.mjs --pr 192` lê o resumo existente como o anterior. O #192 e o #168 só
+  têm um resumo (editado), então essa conferência só prova a leitura de um resumo editado
+  como anterior; a regra do mais recente fica provada pelos testes com o gh simulado.
+  Publicar um segundo resumo em PR real só se o usuário pedir.
+- [x] T081 Fechamento (fase 13): suíte completa, número de testes e falhas registrado aqui.
+- [ ] T082 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev,
+  as aprovações de spec e plan do REQ-051 (hoje a única fonte é a sessão de trabalho com
+  agente) e pôr a referência na spec e no plan. O agente só posta se o gdev pedir.
+
+T080 (2026-12-23, gh real, só leitura): `review-context.mjs --pr 168` e `--pr 192` leem o único
+resumo existente de cada PR como base (incrementalFrom `70ae724` e `5976d78`); a regra do mais
+recente está provada pelos testes com o gh simulado. T081: suíte completa com 320 + 125 = 445
+testes passando e 0 falhas (4 novos do REQ-051); oito mutações derrubaram o teste que as cobre.
+
+## Ajuste de 2026-12-24: o merge da origem fora das rodadas incrementais (REQ-052)
+
+Plano aprovado por `luvittor` em 2026-12-24 ("Aprovo o plan"). Fases 14 a 17 do plan, na
+ordem das tasks: o suporte do fake-gh vem primeiro, porque os testes das outras dependem dele.
+
+- [x] T083 `fake-gh.cjs`: `git/trees/<ref>?recursive=1` (com `truncated` opcional) e `sha` por
+  arquivo na lista de arquivos do PR (inclusive `sha` para arquivo `removed`, `status:
+  renamed` e arquivo sem `patch`). Termina com a suíte verde.
+- [x] T084 `review-github.mjs`: `originBase` passa a devolver também o nome e a ponta da
+  origem, e nova `originDiff(pr, files, reviewed, options)` (árvore da ponta, blob por arquivo; fica
+  o renomeado e o sem `sha`; sem `patch` é comparado pelo blob (T091); "ausente" por `status: removed`). Testes
+  unitários com as dependências injetadas: blob igual sai, blob diferente fica, removido só
+  de um lado fica, ausente nos dois sai, renomeado com blob igual fica, origem
+  que avançou depois do merge fica, árvore cortada, erro, 300 arquivos e sem origem. Mutações.
+  Termina com a suíte verde.
+- [x] T085 `review-github.mjs`, `loadPullRequest`: recebe `originFiles` e corta a lista da
+  rodada incremental só quando o PR tem origem, a rodada é incremental e sem `--full`; a
+  nota diz origem, ponta de 7 caracteres e arquivos excluídos, ou o motivo de não cortar.
+  Testes: rodada de 300 arquivos ou mais sem corte e com o motivo na nota; `originFiles` com
+  falha ou árvore cortada sem corte; primeira rodada, `--full` e PR sem origem inalterados.
+  Mutações. Termina com a suíte verde.
+- [x] T086 `review-context.mjs`: liga `originFiles` e `--max-candidates`; `checks.incremental`
+  (texto da nota) com origem, ponta e arquivos excluídos. Testes de ponta a ponta de
+  `review-context.mjs --pr` com o gh simulado (o caso do #192: merge da origem e um commit
+  próprio, só os arquivos do commit próprio entram; arquivo do merge também alterado pelo PR
+  entra; sem origem, falha e `--full`), e asserções do texto de `checks.incremental`, com
+  mutação. Mais um teste de ponta a ponta com `--max-candidates` (mais candidatas que o
+  padrão, origem só achada com o limite maior), com mutação. Termina com a suíte verde.
+- [x] T087 Contrato (`sdd-review-cli.md`), `SKILL.md`, `quickstart.md` com os
+  cenários do REQ-052. Termina com a suíte verde (`review-skill.test.mjs` incluso).
+- [ ] T088 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` e o que lista (os 3
+  arquivos da spec 00184 aparecem; os demais vêm de merge de ponta antiga da origem, e o gh mostra
+  o que sobra).
+- [x] T089 Fechamento (fase 17): suíte completa, número de testes e falhas registrado aqui.
+- [ ] T090 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
+  aprovações de spec e plan do REQ-052 (hoje a única fonte é a sessão de trabalho com agente)
+  e pôr a referência na spec e no plan. O agente só posta se o gdev pedir.
+
+T088 (2026-12-24, gh real, só leitura): `review-context.mjs --pr 192` passou a tirar 26 arquivos da
+rodada por virem da origem (ponta `e69e882`), mas ainda lista 11: os 3 da spec 00184 e 8 que a
+origem alterou depois do merge que o #184 trouxe (SKILL.md, `review-github.mjs`, spec, plan, tasks
+e contrato da 00031, fake-gh e teste). É o risco conhecido da spec (merge de uma ponta antiga):
+a lista fica só com os 3 arquivos da #184 quando o #184 receber um merge da ponta atual da origem.
+T089: suíte completa com 327 + 125 = 452 testes passando e 0 falhas (5 novos do REQ-052); oito
+mutações (primeira rodada, removido, renomeado, binário, árvore cortada, nunca cortar, lista na
+nota, `sha` opcional) derrubaram o teste que as cobre.
+
+### Alteração de 2026-12-24: arquivo sem `patch` comparado pelo SHA (REQ-052)
+
+- [x] T091 Teste primeiro em `review-remote.test.mjs`: arquivo sem `patch` com blob igual ao
+  da ponta sai da rodada; com blob diferente, sem `sha` ou renomeado fica. O teste antigo de
+  "binário fica" foi ajustado. Com mutação (voltar a manter todo arquivo sem `patch`).
+- [x] T092 `review-github.mjs`, `originDiff`: sai a condição de `patch` ausente da lista dos que
+  sempre ficam; ficam o ausente da lista do PR, o renomeado e o sem `sha`.
+- [x] T093 Contrato (`sdd-review-cli.md`): a frase do REQ-052 deixa de listar "binário" como
+  exceção. `SKILL.md` e `quickstart.md` não citavam a exceção e não mudam.
+- [ ] T094 Conferência com o gh real, só leitura: `review-context.mjs --pr 192` lista os 3
+  arquivos da 00184 (`ApplicationPage.tsx`, o teste e o `plan.md`); os demais só aparecem se a
+  origem andou depois do merge que o #184 trouxe (risco conhecido da spec). A lista exata de 3
+  só vale com o head tendo o merge da ponta atual.
+- [x] T095 Fechamento: suíte completa, número de testes e falhas registrado aqui.
+- [ ] T096 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
+  aprovações de spec e plan desta alteração (hoje a única fonte é a sessão de trabalho com
+  agente). O agente só posta se o gdev pedir.
+
+T094 (2026-12-24, gh real, só leitura): depois do merge da ponta `f1abdaf` no #184, `review-context.mjs
+--pr 192` listava 5 arquivos, e dois deles (`spec.md` e `tasks.md` da 00031) só ficavam por não terem
+`patch`. Com a alteração, a conferência seguinte (ponta `bb21a7c`) lista 9, porque a origem andou
+depois do merge (este commit e o anterior mudaram `review-github.mjs`, o teste, o contrato, a spec, o
+plan e as tasks): é o risco conhecido da spec. Os 3 arquivos da #184 aparecem junto. Para ver só os 3,
+a #184 precisa de um novo merge da ponta atual, depois que a origem parar de andar; o caso sem
+`patch` com SHA igual fica provado pelos testes (mutação derruba).
+T095: suíte completa com 332 + 125 = 457 testes passando e 0 falhas (1 teste novo e 1 ajustado).
+
+T088/T094 seguem abertas: a conferência real no #192 só pode mostrar os 3 arquivos da 00184 com o
+head tendo o merge da ponta atual da origem e a origem parada. Fica para depois do último
+commit do #31, com um novo merge no #184 (a pedir ao gdev). Os testes simulados cobrem o caso.

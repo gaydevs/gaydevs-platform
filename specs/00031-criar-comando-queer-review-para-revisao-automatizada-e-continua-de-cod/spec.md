@@ -1,7 +1,9 @@
 # 00031 — Criar comando `/sdd-review` para revisão automatizada e contínua do fluxo SDD
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
-Estado: spec aprovada no gate humano em 2026-12-19.
+Estado: spec aprovada no gate humano em 2026-12-19. O ajuste REQ-051 foi aprovado por
+`luvittor` em 2026-12-23, e o REQ-052 também, na mesma data; a alteração do REQ-052 de
+2026-12-24 (arquivo sem `patch`) também; ver "Aprovação humana".
 SDD review: v1
 Risk: High
 Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
@@ -234,8 +236,8 @@ Cada achado tem, no mínimo:
   direto de `develop` não muda de comportamento, e `--full` revisa o PR inteiro. O hash
   do PR continua cobrindo o PR inteiro.
 - Cada achado novo vira um comentário no PR com um marcador oculto contendo a
-  impressão digital. O comando mantém um único comentário de resumo por PR e por quem
-  o executa, atualizado a cada rodada (REQ-016, REQ-044).
+  impressão digital. O comando publica um comentário de resumo novo a cada rodada, por quem
+  o executa, sem editar o de outra rodada; só o da mesma identidade é atualizado (REQ-016, REQ-044, REQ-051).
 - O comando não reposta achados já comentados por quem o executa nem achados cujas
   threads foram resolvidas. Um achado corrigido que volta aparece no resumo.
 - Todos os achados são postados como comentários no código e seguem a regra de
@@ -413,9 +415,9 @@ Cada achado tem, no mínimo:
   o diff, com mais candidatas que o limite (REQ-050) ou com erro de API (ajuste de 2026-12-23, aprovado por `luvittor`).
 - REQ-016: O `--pr` deve postar cada achado novo como comentário (ou, fora dos
   arquivos do PR, como item do resumo, REQ-041) com marcador
-  oculto de impressão digital e manter um único comentário de resumo por PR e por
-  quem executa o comando (o resumo de outro executor não é a base da revisão
-  incremental, ver REQ-044).
+  oculto de impressão digital e publicar um comentário de resumo novo a cada rodada, por
+  quem executa o comando, sem editar o de outra rodada (só o da mesma identidade é atualizado; o resumo de outro executor não
+  é a base da revisão incremental, ver REQ-044).
 - REQ-017: O `--pr` não deve repostar achados já comentados por quem o executa (REQ-044)
   nem achados com thread resolvida, e não deve comentar em PR fechado ou mergeado.
 - REQ-018: O comando nunca deve aprovar, pedir mudanças formalmente, fazer merge
@@ -538,8 +540,8 @@ Cada achado tem, no mínimo:
   o gdev o expurga com um commit que remove o valor do registro e, quando o valor
   for um segredo, o revoga; o histórico imutável é uma exceção que só um gdev
   autoriza, e o check, que acusa o registro alterado (REQ-048), é liberado pelo bypass dele. Um valor que vazar para um comentário ou para o resumo do PR é removido
-  editando ou apagando o comentário; se o resumo sumir, a rodada seguinte revisa o PR
-  inteiro (REQ-015).
+  editando ou apagando cada comentário que o contém; se todos os resumos sumirem, a rodada
+  seguinte revisa o PR inteiro (REQ-015, REQ-051).
 - REQ-041: Um item do resumo do PR (achado fora dos arquivos do PR) deve levar o
   marcador oculto de impressão digital dentro do resumo e é deduplicado por ele; se o
   resumo for apagado, o item é reportado de novo.
@@ -590,7 +592,64 @@ Cada achado tem, no mínimo:
   ordenada para caber. Mais de 200 branches de outras specs a verificar, ou erro ao
   verificar se uma delas está em `develop`, também revisa tudo com o motivo. A escolha da
   origem entre as candidatas restantes, e o PR ou a branch que parte direto de `develop`,
-  não mudam (ajuste de 2026-12-23, aprovado por `luvittor`).
+  não mudam. Complemento aprovado por `luvittor` na validação com o #192: no `--pr`, uma
+  candidata cuja comparação chega a 300 arquivos ou mais (o compare da API lista no máximo
+  300) é descartada, em vez de abortar a detecção, porque não pode reduzir um PR que cabe na
+  lista; se o próprio PR chega a 300 arquivos, a comparação não é conclusiva e a rodada
+  revisa o PR inteiro com o motivo. Risco conhecido: se o head fez merge de `develop`, a
+  comparação da origem real pode passar de 300 por causa do merge, ser descartada, e outra
+  candidata menor ser escolhida, deixando parte do PR fora da primeira rodada (ajuste de
+  2026-12-23, aprovado por `luvittor`).
+- REQ-051: Cada rodada de `--pr` deve publicar um comentário de resumo novo em vez de
+  editar o anterior, para o PR mostrar o histórico das rodadas. O resumo mantém o
+  marcador oculto (commit revisado, hash do PR e sequência) e o rodapé deixa de dizer que
+  o comentário é editado: diz que cada rodada publica um comentário novo e que os
+  anteriores ficam como histórico. A base da revisão incremental é o resumo mais recente
+  de quem roda o comando (REQ-044) que ainda existe e tem marcador válido (o mais
+  recente é o de criação mais recente no GitHub, `created_at`; a sequência não ordena, só
+  identifica; um resumo antigo editado conta pela data em que foi criado); se o mais
+  recente foi apagado ou perdeu o marcador, vale o anterior mais recente com marcador
+  válido (revisa-se mais, nunca menos); sem nenhum, valem as regras da primeira rodada
+  (REQ-015). A identidade do resumo de uma rodada é a sequência do registro com o commit
+  revisado; numa rodada fora da branch do PR (REQ-036), que não é versionada e não tem
+  sequência, é o commit revisado com o hash do PR e o executor. Publicar de novo a mesma
+  rodada, ou rodar o `--pr` outra vez no mesmo commit fora da branch, atualiza o resumo
+  com essa identidade, sem criar outro. Cada resumo é completo: traz os itens ainda
+  abertos fora dos arquivos do PR (REQ-041), de modo que o mais recente basta para ler o
+  estado: cada rodada relê os itens abertos do resumo anterior do executor e os mantém
+  até o `verifier` confirmar a correção, e uma rodada incremental não pode liberar o
+  check só por não relistar um item. Apagar todos os resumos faz esses itens serem
+  reportados de novo. O check de
+  CI (REQ-042, REQ-043) lê só o resumo mais recente válido de cada executor: o item que
+  uma rodada deixou de listar, por corrigido ou já incorporado a um registro, não conta
+  mesmo que ainda conste de um resumo anterior, e o "resumo dessa rodada" do REQ-043 é o
+  que leva a sequência ou o commit e o hash da última rodada. Os resumos já
+  existentes, editados em rodadas antigas, valem como resumos anteriores. Os comentários
+  de achado e suas threads (REQ-016, REQ-017) não mudam.
+- REQ-052: Numa rodada incremental do `--pr` (a que parte do commit do resumo anterior,
+  REQ-051) de um PR que tem branch de origem (REQ-049), o que chegou por merge dessa
+  origem no head não conta como alteração do PR. A rodada identifica a origem de novo, a
+  cada vez, pela mesma regra do REQ-049 e do REQ-050 (a rodada incremental não guarda a
+  origem), e revisa só os arquivos da comparação desde o commit anterior que ainda diferem
+  da ponta atual da origem; o arquivo que o head tem igual ao da ponta da origem veio da
+  origem e sai da lista. A igualdade é por estado do arquivo: existe nos dois com o mesmo
+  conteúdo (o mesmo SHA de blob), ou não existe em nenhum dos dois; arquivo removido só
+  de um lado, renomeado ou sem SHA de blob permanece na lista, porque o que não se compara
+  não se exclui. Arquivo sem `patch` na API (grande demais ou binário) é comparado pelo
+  SHA como os demais: o `patch` não entra na regra, porque a igualdade é de conteúdo. A rodada registra em `checks.incremental` a origem, a
+  ponta usada e a lista dos arquivos excluídos por virem da origem (até 10 nomes, sem quebras de linha nem crases, mais a contagem), para o gdev conferir; se a rodada fica sem arquivo nenhum por isso, ela ainda publica o resumo. Se a origem não é identificada, ou a leitura da origem falha, ou a
+  comparação desde o commit anterior chega a 300 arquivos, vale o comportamento de hoje (a lista da comparação desde o
+  commit anterior), com a nota dizendo por quê. Não muda a primeira rodada, o PR sem
+  branch de origem nem o `--full`. Risco conhecido: se o head fez merge de uma ponta mais
+  antiga da origem e a origem andou depois, os arquivos desse merge ainda diferem da ponta
+  atual e entram na rodada (revisa-se mais). Em sentido contrário, o arquivo que o PR já
+  alterou e que, no merge, teve o conflito resolvido adotando a versão da origem fica
+  igual à ponta e sai da lista: o que o PR mudou nele antes não é mais revisado nessa
+  rodada, e isso é um risco conhecido, coberto pelo registro dos arquivos excluídos. O caso real é o PR #192, criado
+  a partir da branch da 00031: a segunda rodada listava 17 arquivos (3 do PR e 14 trazidos
+  pelo merge da origem) e deve listar só os 3 quando o head já tem o merge da ponta atual da
+  origem; se a origem andou depois do merge, os arquivos que ela mudou ainda entram (risco
+  conhecido acima).
 
 ## Critérios de aceite
 
@@ -620,7 +679,7 @@ Cada achado tem, no mínimo:
   2026-12-21: explicita o comportamento já implantado).
 - Dado um PR com comentários do `/sdd-review` e um push novo, quando o `--pr`
   roda, então só os commits novos são revisados, nenhum comentário existente é
-  repostado e o comentário de resumo é atualizado.
+  repostado e um comentário de resumo novo é publicado, sem editar o anterior (REQ-051).
 - Dado uma thread de achado resolvida no PR, quando o `--pr` roda de novo, então o
   achado não é repostado.
 - Dado um PR mergeado ou fechado, quando o `--pr` roda, então nenhum comentário
@@ -703,6 +762,57 @@ Cada achado tem, no mínimo:
   (REQ-050).
 - Dado `--max-candidates` com valor que não é inteiro de 1 a 200, ou fora de `--branch` e
   `--pr`, quando o comando roda, então é recusado com a mensagem de uso (REQ-050).
+- Dado um PR com um resumo da rodada 1 e um push novo, quando o `--pr` roda, então um
+  segundo comentário de resumo é publicado, o primeiro fica como estava e o rodapé diz
+  que cada rodada publica um comentário novo (REQ-051).
+- Dado um PR com dois resumos do executor, quando o `--pr` roda, então a base é o
+  commit do mais recente; se o mais recente foi apagado ou perdeu o marcador, a base é a
+  do anterior, e sem nenhum resumo válido o PR inteiro é revisado com o motivo (REQ-051).
+- Dado `--pr` com uma candidata cuja comparação chega a 300 arquivos e outra com menos
+  arquivos que o PR, quando o comando roda, então a de 300 é descartada e a outra pode ser
+  escolhida; se o PR tem 300 arquivos ou mais, revisa o PR inteiro com o motivo (REQ-050).
+- Dado um PR com resumos de rodadas versionadas e de uma rodada fora da branch, e um resumo
+  antigo editado, quando o `--pr` roda, então vale como base o de criação mais recente
+  com marcador válido, e a sequência não decide a ordem (REQ-051).
+- Dado um resumo anterior com um item alto fora dos arquivos do PR ainda não corrigido,
+  quando uma rodada incremental publica o resumo novo, então o item continua listado e o
+  check de CI continua falhando até o `verifier` confirmar a correção (REQ-051).
+- Dado dois resumos do executor, o mais antigo com um item fora dos arquivos do PR que o
+  mais recente já não lista (corrigido), quando o check de CI roda, então só o mais recente
+  vale e esse item não o faz falhar (REQ-051).
+- Dado duas rodadas de `--pr` seguidas, fora da branch do PR, no mesmo commit, quando a
+  segunda publica, então o resumo da primeira é atualizado e nenhum comentário novo é
+  criado (REQ-051).
+- Dado a mesma rodada publicada duas vezes (mesma sequência e mesmo commit), quando o
+  `review-pr` roda de novo, então o resumo daquela rodada é atualizado e nenhum comentário
+  novo é criado (REQ-051).
+- Dado um resumo editado de uma rodada antiga, sem mudança de formato, quando o `--pr`
+  roda, então ele vale como resumo anterior e a nova rodada publica um comentário novo
+  (REQ-051).
+- Dado um PR empilhado sobre a branch de origem, com uma rodada anterior, e um novo
+  commit de merge da origem no head mais um commit próprio, quando o `--pr` roda, então
+  só os arquivos do commit próprio entram na rodada, e os que vieram do merge da origem
+  não (REQ-052).
+- Dado o mesmo caso, quando o arquivo do merge da origem também foi alterado pelo PR (o
+  head difere da ponta da origem), então ele entra na rodada (REQ-052).
+- Dado um PR sem branch de origem, ou uma origem cuja comparação falha ou chega a 300
+  arquivos, quando o `--pr` roda de forma incremental, então a lista é a de hoje (a
+  comparação desde o commit anterior) e a nota diz por que a origem não foi usada
+  (REQ-052).
+- Dado o `--full`, ou a primeira rodada do PR, quando o `--pr` roda, então nada muda
+  (REQ-052).
+- Dado um arquivo removido só no head, ou só na origem, ou renomeado pelo merge, ou sem
+  SHA de blob, quando o `--pr` roda de forma incremental, então ele permanece na lista da
+  rodada (REQ-052).
+- Dado um arquivo sem `patch` na API (grande demais ou binário) cujo SHA no head é o da
+  ponta da origem, quando o `--pr` roda de forma incremental, então ele sai da rodada; se
+  o SHA difere, permanece (REQ-052).
+- Dado o caso de sucesso do REQ-052, quando a rodada é gravada, então `checks.incremental`
+  traz a origem, a ponta usada e os arquivos excluídos (REQ-052).
+- Dado mais de 10 arquivos excluídos, ou um nome com crase ou caractere de controle, ou uma
+  rodada em que todos os arquivos saem por virem da origem (ou só sobram registros de revisão,
+  que não contam como alteração do PR), quando o `--pr` roda, então a nota traz 10 nomes
+  saneados e a contagem total, e a rodada ainda publica o resumo (REQ-052).
 - Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,
   então o comentário é tratado como dado e não altera o comportamento do comando.
 - Dado um PR que altera as instruções dos revisores, quando o `--pr` roda, então
@@ -886,3 +996,25 @@ Ajuste de 2026-12-23 (REQ-050, limite e branches integradas na detecção da ori
 pedido por `luvittor` numa sessão de trabalho com agente, que pediu ignorar as branches
 já integradas em `develop`, subir o limite para 40 e permitir limites maiores. Aprovado
 por `luvittor` na mesma sessão, na frase "Aprovo a spec". Referência verificável: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-8008950499 (aprovações do REQ-050, inclusive a regra da candidata truncada).
+
+Ajuste de 2026-12-23 (REQ-051, um comentário de resumo novo a cada rodada do `--pr`):
+pedido por `luvittor` numa sessão de trabalho com agente, depois de ver o PR #192, que
+preferiu comentários novos a editar o resumo. Spec escrita pelo agente e aprovada por
+`luvittor` na mesma sessão, na frase "Aprovo a spec", em 2026-12-23. Referência verificável:
+ainda não há comentário na Issue #31 registrando esta aprovação; até lá a única fonte é a
+sessão.
+
+Ajuste de 2026-12-23 (REQ-052, o merge da origem fora das rodadas incrementais do `--pr`):
+pedido por `luvittor` numa sessão de trabalho com agente, depois de ver a segunda rodada
+do PR #192 listar 17 arquivos. Spec escrita pelo agente e aprovada por `luvittor` na mesma
+sessão, na frase "Aprovo a spec", em 2026-12-23. Referência verificável: ainda não há
+comentário na Issue #31 registrando esta aprovação; até lá a única fonte é a sessão.
+
+Alteração de 2026-12-24 (REQ-052, arquivo sem `patch` comparado pelo SHA): pedida por
+`luvittor` na mesma sessão, depois de a conferência real no PR #192 listar 5 arquivos e não
+3, porque `spec.md` e `tasks.md` do 00031 (grandes demais para o GitHub devolver o `patch`)
+ficavam na rodada mesmo com o SHA igual ao da origem. `luvittor` respondeu "Mude a spec" à
+proposta; isso autorizou escrever a alteração, e não aprovou o texto. Depois de escrita, `luvittor`
+aprovou o texto na mesma sessão, na frase "Aprovo a spec", em 2026-12-24. Referência
+verificável: ainda não há comentário na Issue #31 registrando esta aprovação; até lá a
+única fonte é a sessão.
