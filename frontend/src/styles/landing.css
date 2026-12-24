@@ -128,7 +128,6 @@
 }
 @media (min-width: 768px) {
   .hero-content { max-width: 700px; padding-top: 72px; }
-  .hero-art { width: 768px; max-width: 100%; margin: -410px auto 0; }
   .hero-subtitle { max-width: 28ch; }
   .events-grid { grid-template-columns: .9fr 1.1fr; gap: 48px 32px; }
   .event--roles, .event--comitivas { grid-column: 1 / -1; }
@@ -152,7 +151,9 @@
   .footer-author { text-align: right; }
   .hero { min-height: 680px; height: min(900px, 56.25vw); justify-content: center; }
   .hero-content { max-width: 1180px; padding-block: 64px; }
-  .hero-art { position: absolute; inset: 0; margin: 0; width: 100%; max-width: none; }
+  /* Até 1600px a arte (16:9) cabe na altura do hero sem corte vertical. Acima disso ela para em 1600px e
+     recua até 120px para a esquerda, à medida que sobra espaço, para o halo do Cleito encostar na borda do .container. */
+  .hero-art { position: absolute; inset-block: 0; left: 50%; width: min(100%, 1600px); margin: 0; transform: translateX(calc(-50% - clamp(0px, (100vw - 1600px) / 2, 120px))); }
   .hero-art img { width: 100%; height: 100%; object-fit: cover; object-position: right center; mask-image: none; }
   .hero h1 { gap: 10px; font-size: clamp(5.5rem, 8vw, 6.5rem); margin-top: 24px; }
   .hero-brand-icon { width: .82em; height: .82em; transform: translateY(.1em); }
@@ -194,4 +195,8 @@
   .lore-grid { gap: 48px; }
   .final-cta { padding-block: 112px; }
   .final-cta .section-heading h2 { max-width: none; }
+}
+/* Acima de 1600px a arte não cobre a largura toda: as bordas laterais se fundem ao fundo do hero. */
+@media (min-width: 1601px) {
+  .hero-art img { mask-image: linear-gradient(to right, transparent, #000 80px, #000 calc(100% - 80px), transparent); }
 }
