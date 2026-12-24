@@ -1,0 +1,75 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 2,
+  "createdAt": "2026-12-24T14:48:49.213Z",
+  "risk": "low",
+  "scope": {
+    "number": 192,
+    "baseSha": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headSha": "44519a1ec8af462f27d65f2ac1d1761c0d74eb1a",
+    "patchHash": "e8bee4bf44bdf77a55c8b9c6f7299377d1ba29b499520bfdf668280b664814d9",
+    "incrementalFrom": "5976d78b64d9734fa2f9f5e01e425434be22dcf1"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 13795,
+      "tokens": 64702,
+      "agent": "claude-code"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 9981,
+      "tokens": 62023,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 0
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 192,
+      "sha": "44519a1ec8af462f27d65f2ac1d1761c0d74eb1a",
+      "total": 9,
+      "success": 7,
+      "failing": [],
+      "pending": [
+        "Backend Test / test (sqlite)",
+        "Backend Test / test (mysql)"
+      ]
+    },
+    "pr": "checks do PR conforme o contexto da rodada",
+    "incremental": "Origem feat/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod (ponta c00afc4): 54 arquivos da rodada vieram dela e ficaram de fora: `.agents/skills/sdd-review/SKILL.md`, `scripts/sdd/review-context.mjs`, `scripts/sdd/review-context.test.mjs`, `scripts/sdd/review-github.mjs`, `scripts/sdd/review-origin.mjs`, `scripts/sdd/review-origin.test.mjs`, `scripts/sdd/review-pr.mjs`, `scripts/sdd/review-pr.test.mjs`, `scripts/sdd/review-remote.mjs`, `scripts/sdd/review-remote.test.mjs` e mais 44."
+  },
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 3
+}
