@@ -701,8 +701,9 @@ commit do #31, com um novo merge no #184 (a pedir ao gdev). Os testes simulados 
   (local), em `remoteReviewCheck`/`pr-check` e em `pr-create`; com a marcação acrescentada
   deixa de bloquear; com `--waive all` de gdev o bloqueio sai e a dispensa é anunciada; spec
   que a base já tem, sem marcação, continua isenta; PR sem spec continua isento; renomear o
-  slug da pasta não torna a spec nova. Confirmar que `review-decide --waive all` grava a
-  dispensa numa spec sem marcação.
+  slug da pasta não torna a spec nova; spec marcada e sem `Risk:` vale High. A spec nova
+  trazida como outra spec do PR usa o mesmo `evaluateSpec` e não tem teste próprio. Confirmar
+  que `review-decide --waive all` grava a dispensa numa spec sem marcação.
 - [x] T098 `review-scope.mjs`: helper `specNewAtBase(target)` (prefixo do ID, na árvore de
   `origin/develop`) e, em `review-check.mjs` `evaluate`, o bloqueio no lugar de `exempt` para
   spec nova sem marcação (mesmo formato do caso "marcação removida").
@@ -714,6 +715,6 @@ commit do #31, com um novo merge no #184 (a pedir ao gdev). Os testes simulados 
   "sempre bloqueia" derruba o teste da spec antiga.
 - [x] T102 Contrato (`sdd-review-cli.md`), `SKILL.md` e `docs/sdd-implementation.md`: a
   isenção vale só para spec que a `develop` já tem.
-- [x] T103 Fechamento: suíte completa, número de testes e falhas registrado aqui: 464 passaram (339 + 125), 0 falharam, com 7 testes novos; as 4 mutações (local nunca nova, local sempre nova, remoto sempre isento, remoto sempre bloqueia) foram mortas.
+- [x] T103 Fechamento: suíte completa, número de testes e falhas registrado aqui: 465 passaram (340 + 125), 0 falharam, com 8 testes novos; as 4 mutações (local nunca nova, local sempre nova, remoto sempre isento, remoto sempre bloqueia) foram mortas.
 - [ ] T104 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
   aprovações da spec e do plan do REQ-053.

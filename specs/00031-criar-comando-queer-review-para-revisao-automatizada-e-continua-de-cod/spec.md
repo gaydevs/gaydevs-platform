@@ -3,7 +3,8 @@
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
 Estado: spec aprovada no gate humano em 2026-12-19. O ajuste REQ-051 foi aprovado por
 `luvittor` em 2026-12-23, e o REQ-052 também, na mesma data; a alteração do REQ-052 de
-2026-12-24 (arquivo sem `patch`) também; ver "Aprovação humana".
+2026-12-24 (arquivo sem `patch`) também; o REQ-053 (spec nova sem a marcação bloqueia) foi
+aprovado por `luvittor` em 2026-12-24; ver "Aprovação humana".
 SDD review: v1
 Risk: High
 Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
@@ -662,9 +663,15 @@ Cada achado tem, no mínimo:
   bloqueando como hoje. O caso real é a Issue #195 (PR #200): o fast-track foi pedido a
   partir da branch da 00031, mas o `spec.md` saiu sem `SDD review: v1` e sem `Risk:`, e
   `review-check` e `pr-check` apenas imprimiram "isenta". Não se sabe como a spec foi
-  criada (fora do `from-issue.mjs` ou com outra versão dele); a regra não depende disso.
-  Riscos conhecidos: enquanto este trabalho não está em `develop`, o `pr-check` do CI roda
-  o código de `develop` e não bloqueia; e um PR que não traz spec nenhuma continua isento.
+  criada (fora do `from-issue.mjs` ou com outra versão dele); a regra não depende disso. O
+  início do trabalho (`from-issue.mjs`, inclusive o fast-track) já grava a marcação e a
+  linha `Risk:`: o REQ-053 é a rede de segurança para quando a spec nasce sem elas, e não
+  substitui esse passo. Riscos conhecidos: enquanto este trabalho não está em `develop`, o
+  `pr-check` do CI roda o código de `develop` e não bloqueia; um PR que não traz spec
+  nenhuma continua isento; no `review-check` local, se a base não puder ser lida não se
+  sabe se a spec é nova e vale a isenção de hoje; e uma spec que o PR traz por merge de uma
+  branch de origem ainda fora de `develop` conta como nova, mas só bloqueia se estiver sem
+  a marcação.
 
 ## Critérios de aceite
 
@@ -728,8 +735,8 @@ Cada achado tem, no mínimo:
   alto continua aberta até um gdev resolvê-la.
 - Dado um PR criado manualmente, de spec com a linha `SDD review: v1`, sem as
   revisões exigidas, quando o check de contrato SDD roda, então ele falha e aponta
-  as revisões faltantes. Um PR sem spec, ou de spec sem a marcação, fica isento
-  (REQ-035).
+  as revisões faltantes. Um PR sem spec, ou de spec sem a marcação que a `develop` já tem,
+  fica isento (REQ-035); o de spec nova sem a marcação bloqueia (REQ-053).
 - Dado um achado corrigido que reaparece em rodada posterior, quando a rodada é
   gravada, então o achado é reaberto e a rodada registra a evidência de por que voltou.
 - Dado um valor de segredo no código, quando o `security` o reporta, então o
@@ -1047,7 +1054,6 @@ verificável: ainda não há comentário na Issue #31 registrando esta aprovaç�
 Proposta de 2026-12-24 (REQ-053, spec nova sem a marcação `SDD review: v1` bloqueia): pedida
 por `luvittor` na mesma sessão, depois de a Issue #195 (PR #200) chegar com a spec sem a
 marcação e passar isenta. `luvittor` respondeu "Abra o REQ-053"; isso autorizou escrever a
-proposta, e não a aprova. Aguardando a leitura e a aprovação de `luvittor` ou de outro gdev
-antes do plan. Depois de escrita, `luvittor` aprovou o texto na mesma sessão, na frase
-"Aprovo a spec", em 2026-12-24. Referência verificável: ainda não há comentário na Issue
+proposta, e não a aprovou. Depois de escrita, `luvittor` aprovou o texto na mesma sessão, na
+frase "Aprovo a spec", em 2026-12-24. Referência verificável: ainda não há comentário na Issue
 #31 registrando esta aprovação; até lá a única fonte é a sessão.

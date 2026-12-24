@@ -48,6 +48,14 @@ test('review-check: a dispensa de um gdev libera a spec nova sem a marcação e 
   assert.match(report.warnings.join('\n'), /dispensado: spec: spec nova sem a marcação/);
 });
 
+test('review-check: spec nova marcada e sem a linha Risk vale High (REQ-053, REQ-035)', t => {
+  const s = setup(t, { risk: '' });
+  specNewOnBase(s);
+  const report = s.report(['--stage', 'plan']);
+  assert.equal(report.risk, 'high');
+  assert.doesNotMatch(JSON.stringify(report.blocking), /spec nova sem a marcação/);
+});
+
 test('review-check: spec nova com a marcação não cai no REQ-053', t => {
   const s = setup(t);
   specNewOnBase(s);

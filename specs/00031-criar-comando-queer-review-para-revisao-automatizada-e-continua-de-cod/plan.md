@@ -458,9 +458,15 @@ regras de marcação, de Risk, de severidade nem de dispensa.
   branch de origem trouxe por merge ainda não está na `develop` e conta como nova; ela só
   bloqueia se estiver sem a marcação, caso que a origem marcada não tem. (4) Até o merge, o
   `pr-check` do CI roda o código da `develop` e não aplica a regra, como já ocorre com as
-  demais.
+  demais. (5) No `review-check` local, se `origin/develop` não pode ser lido, `specNewAtBase`
+  devolve falso e a spec vale como isenta, como hoje: sem base não se sabe se a spec é nova,
+  e bloquear tudo num checkout sem `origin/develop` quebraria o uso normal. O lado remoto
+  usa a árvore do `pr.base.sha`, que o GitHub sempre devolve.
 
 Ajuste de 2026-12-24 (REQ-053, seção acima): spec aprovada por `luvittor` na mesma sessão
 ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma sessão ("Aprovo o plan"), em
 2026-12-24 (UTC). Referência verificável: ainda não há comentário na Issue #31 registrando
 esta aprovação; até lá a única fonte é a sessão.
+
+Texto do risco (5) acrescentado depois da aprovação do plan, para documentar um caso que a
+revisão `--plan` apontou; ele descreve o comportamento já implementado e não muda o plan.
