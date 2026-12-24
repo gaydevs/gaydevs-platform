@@ -1,0 +1,57 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "plan",
+  "round": 2,
+  "createdAt": "2026-12-24T21:32:56.845Z",
+  "risk": "medium",
+  "scope": {
+    "artifact": "plan",
+    "path": "specs/00196-manter-os-logs-do-backend-fora-da-pasta-da-release-no-deploy/plan.md",
+    "contentHash": "f2e6107a9049fe6ede415070c563a3bf8bd5d202f68855473e822b4e710f950a"
+  },
+  "reviewers": [
+    {
+      "id": "plan",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": false,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 1
+    }
+  ],
+  "independence": "reduced",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "git diff --check": "pass"
+  },
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 7
+}
