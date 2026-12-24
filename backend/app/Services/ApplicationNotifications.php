@@ -41,10 +41,19 @@ class ApplicationNotifications
         }
 
         return Cache::lock('application:notification-worker', 120)->get(function () use ($recipient, $base): int {
+            $now = now();
+            $dueAt = $now->copy()->startOfDay()->setTime(9, 0);
+            if ($now->lt($dueAt)) {
+                return 0;
+            }
+
             // A crashed process may already have delivered the message.
             DB::table('application_notifications')->where('status', 'sending')
                 ->where('claimed_at', '<', now()->subMinutes(15))
                 ->update(['status' => 'unknown', 'updated_at' => now()]);
+            if (DB::table('application_notifications')->where('sent_at', '>=', $dueAt)->exists()) {
+                return 0;
+            }
             $ids = DB::table('application_notifications')->where('status', 'pending')
                 ->where('available_at', '<=', now())->orderBy('available_at')->limit(self::BATCH_LIMIT)->pluck('applicant_id');
             if ($ids->isEmpty()) {
