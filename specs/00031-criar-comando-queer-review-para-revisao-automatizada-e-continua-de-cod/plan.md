@@ -389,6 +389,6 @@ sessão ("Aprovo o plan"), em 2026-12-23. Referência verificável: ainda não h
 Issue #31 registrando as aprovações do REQ-051; até lá a única fonte é a sessão.
 
 Ajuste de 2026-12-23 (REQ-052, seção acima): spec aprovada por `luvittor` em sessão de
-trabalho com agente ("Aprovo a spec"). Plan **ainda não aprovado**: aguarda "Aprovo o plan".
-Referência verificável: ainda não há comentário na Issue #31 registrando as aprovações do
+trabalho com agente ("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma
+sessão ("Aprovo o plan"), em 2026-12-24 (UTC). Referência verificável: ainda não há comentário na Issue #31 registrando as aprovações do
 REQ-052; até lá a única fonte é a sessão.
