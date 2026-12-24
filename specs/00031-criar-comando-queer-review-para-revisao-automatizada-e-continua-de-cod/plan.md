@@ -461,5 +461,6 @@ regras de marcação, de Risk, de severidade nem de dispensa.
   demais.
 
 Ajuste de 2026-12-24 (REQ-053, seção acima): spec aprovada por `luvittor` na mesma sessão
-("Aprovo a spec"). Plan aguardando a aprovação de `luvittor` ou de outro gdev; nenhuma
-aprovação do plan está registrada.
+("Aprovo a spec"). Plan aprovado pelo mesmo `luvittor` na mesma sessão ("Aprovo o plan"), em
+2026-12-24 (UTC). Referência verificável: ainda não há comentário na Issue #31 registrando
+esta aprovação; até lá a única fonte é a sessão.
