@@ -1,0 +1,379 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 4,
+  "createdAt": "2026-12-22T20:37:20.041Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headCommit": "2e77d0e2f041f8583211e238cb540da71653055f",
+    "diffHash": "a9afb52b881be1be8137ec0e2ffdf46786a0dc75ad6cab288aceb3db54f723d2"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 14841,
+      "tokens": 89555,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 25485,
+      "tokens": 91212,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 18988,
+      "tokens": 88458,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 23149,
+      "tokens": 88424,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 17623,
+      "tokens": 89687,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 21894,
+      "tokens": 96945,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 237255,
+      "tokens": 137220,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "suite": "node --test scripts/sdd: 403 passaram, 0 falharam",
+    "incremental": "revisão incremental: só o que mudou desde b4401c73bbfca3ab70ba4beb629ceac3aca37df3 (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json."
+  },
+  "findings": [
+    {
+      "fingerprint": "73c4b839deaca8420553",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Sem teste das recusas do bypass na spec mergeada (bypass da base, PR sem spec própria)",
+      "location": {
+        "path": "scripts/sdd/pr-check.mjs",
+        "startLine": 34,
+        "endLine": 42
+      },
+      "quote": "if (merged.blocking.length && !merged.bypass && requiresSpec) {",
+      "evidence": "A nova condição depende de `requiresSpec` e de `own.bypass` valer só para registro criado no PR. Os testes novos cobrem apenas o caminho feliz; não há caso em que o waiver já esteja na base (de outro PR, como em 'o bypass que já está na base é de outro PR e não vale') nem em que o PR não tenha spec própria marcada, e nenhum para registro novo na spec mergeada sendo dispensado. Uma regressão que libere bypass alheio ou sem spec própria não seria travada.",
+      "suggestion": "Usar mergedSpecFixture com waiver presente também na base e com PR sem spec própria, esperando falha com 'O PR altera a spec 00099'.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "84645c1635d3688521ff",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "Fixture do teste tem atribuição sem efeito e desestruturação redundante",
+      "location": {
+        "path": "scripts/sdd/review-remote.test.mjs",
+        "startLine": 626,
+        "endLine": 626
+      },
+      "quote": "state.pulls[101].body = state.pulls[101].body;",
+      "evidence": "A linha atribui o body a ele mesmo e não faz nada; junto com `const { base } = { base: state.pulls[101].base.sha }` sugere que algo (talvez reescrever o body) foi esquecido e confunde quem for manter a fixture.",
+      "suggestion": "Remover a atribuição sem efeito e usar `const base = state.pulls[101].base.sha`.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e54f8748ec6d243397f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f7bd781b69a005b7a244",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ccb9406706607d2c4470",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7561aa879c0b8026d8a0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed05b1fb0c4dbf704042",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9dcfcd38822aef53d7c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82de72f29db31e4e246d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4709a47fe8952e7e383",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "13aca485d17c644a118d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "04ab9070a32b2bdc4434",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a5a5cefa618c31d403d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bd1ab261b3f995219fbb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "607cca3e1cdd8843b759",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "820f2d5c662cb7027ea8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b65ec08c876dee2fa52f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97f212a4d28ee9277e1a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "df26ee824085cbd8a46a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3b163179d9276352e627",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e9ea314b4ecc1ef688f6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b6f00906a4ddf5d98039",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2c65d17964d33fcc8f16",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "15a22872eeeb5f34c284",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "53fdca748447638f233a",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "e6b74f655288207d638b",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "6a4d115b19897b5709a3",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "security",
+      "title": "Bypass da spec do PR libera também adulteração de registros imutáveis de outra spec mergeada",
+      "reason": "O bypass (--waive all) é, por desenho e pela spec (REQ-047), a dispensa de gdev do PR inteiro, registrado antes do PR, só aceito com --gdev e --human-approved, e agora é anunciado à vista no resumo do job com cada bloqueio dispensado; o achado aberto 2c65d17 (medium) exige justamente essa liberação. Não há premissa nova nem escopo não nomeado: o gdev aprova o bypass do PR, e o PR é o que edita a spec mergeada.",
+      "by": "verifier",
+      "severity": "low",
+      "category": "security"
+    },
+    {
+      "reviewer": "tests",
+      "title": "Teste do bypass na spec mergeada não prova que o bypass é o que libera o bloqueio",
+      "reason": "Sem o novo ramo do pr-check o mesmo PR falharia: o teste usa ok(), que exige saída 0, e a mesma classe de bloqueio (marcação removida em spec mergeada) já é provada sem waiver pelo teste de recusa existente (/já mergeada[\\s\\S]*marcação SDD review: v1 foi removida/). Remover o ramo derrubaria o teste, então ele prova que o bypass libera o bloqueio; a ausência da linha dispensada é só uma asserção a mais, não uma lacuna que deixe a regressão passar.",
+      "by": "verifier",
+      "severity": "medium",
+      "category": "tests"
+    }
+  ],
+  "sequence": 45
+}
