@@ -1,0 +1,83 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 3,
+  "createdAt": "2026-12-24T16:56:13.111Z",
+  "risk": "low",
+  "scope": {
+    "number": 199,
+    "baseSha": "c1fc0ee478cd2fc587ab64e173e61bc8faefbdb6",
+    "headSha": "1e9c751e1aadd38551307cb9d0275cd28d676816",
+    "patchHash": "8db5d04ed835734aca1305a424a6a09a14cda0d25cdd90c67ebd03328a354d0f",
+    "incrementalFrom": "f436b43282ad72696d09276bb15365c7c752c41d"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 11194,
+      "tokens": 65764,
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 12804,
+      "tokens": 65399,
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 5000,
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 199,
+      "sha": "1e9c751e1aadd38551307cb9d0275cd28d676816",
+      "total": 9,
+      "success": 7,
+      "failing": [],
+      "pending": [
+        "Backend Test / test (sqlite)",
+        "Backend Test / test (mysql)"
+      ]
+    },
+    "incremental": "Origem feat/00184-avisar-membro-inativo-apos-o-otp-que-o-cadastro-existe-e-esta-inativo (ponta 1eb169c): nenhum arquivo da rodada veio dela."
+  },
+  "findings": [],
+  "verifications": [
+    {
+      "fingerprint": "3e606f64b779b3732968",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 6
+}
