@@ -1,0 +1,156 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 4,
+  "createdAt": "2026-12-25T19:21:05.966Z",
+  "risk": "high",
+  "scope": {
+    "number": 168,
+    "baseSha": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headSha": "acf9442643b763a5f1f4656f432a6dca9d7fb5d7",
+    "patchHash": "f394f140e3623f15d49ee9295911c80c2643ba704f2fde651627d20de863c393",
+    "incrementalFrom": "cab122882ad64a85eb532b130423b81fbdc8825e"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 19423,
+      "tokens": 97329,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 53262,
+      "tokens": 109177,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 36223,
+      "tokens": 103520,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 14816,
+      "tokens": 88205,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 18789,
+      "tokens": 90239,
+      "agent": "claude-code"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 30954,
+      "tokens": 100463,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 9478,
+      "tokens": 79003,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 17521,
+      "tokens": 88974,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 168,
+      "sha": "acf9442643b763a5f1f4656f432a6dca9d7fb5d7",
+      "total": 11,
+      "success": 11,
+      "failing": [],
+      "pending": []
+    },
+    "suite": "node --test scripts/sdd: 466 passaram, 0 falharam",
+    "incremental": "Origem techdebt/00196-manter-os-logs-do-backend-fora-da-pasta-da-release-no-deploy (ponta 4d8564b): 1 arquivo da rodada veio dela e ficou de fora: `specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/reviews/090-pr-r3.json`."
+  },
+  "findings": [
+    {
+      "fingerprint": "209cb61aedcda57876e6",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Ramo fail-open de specNewAtBase (base ilegível mantém a isenção) não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 47,
+        "endLine": 54
+      },
+      "quote": "try { names = git('ls-tree', '--name-only', `${baseRef()}:specs`).split('\\n').filter(Boolean); } catch { return false; }",
+      "evidence": "O comentário declara que sem base legível a spec mantém a isenção, mas nenhum teste novo exercita esse catch: os testes só cobrem base com a pasta (antiga) e base sem a pasta (nova). Se alguém trocar o catch para devolver true, ou remover o try, nenhum teste falha, e a escolha fail-open (spec nova sem marcação passa isenta quando a base não é lida) fica sem trava.",
+      "suggestion": "Acrescentar teste em review-check.test.mjs que remove ou corrompe refs/remotes/origin/develop (ou a árvore specs/ na base) com spec sem marcação e afirma o resultado esperado (isenta, ou bloqueio se a decisão mudar).",
+      "preExisting": false
+    }
+  ],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 95
+}
