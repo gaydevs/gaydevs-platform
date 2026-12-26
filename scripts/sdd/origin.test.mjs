@@ -163,6 +163,7 @@ test('pr-check: a waiver does not authorize a stacked base', t => {
   const s = sandbox(t);
   stackedPr(s, { spec: '# 00027\n\nDispensa de origem: luvittor; 2026-12-25; Issue #202\n' });
   fail(s.cli('pr-check', [101]), /\(ausente\), não para/);
+  assert.deepEqual(s.mutations(), []);
 });
 
 test('pr-check: after the parent reaches develop the child PR points to develop and stays green', t => {
@@ -193,6 +194,7 @@ test('pr-check: a PR to a branch that is not develop and has no spec is refused'
     v.pullFiles[101] = [{ filename: 'docs/fix.md' }];
   });
   fail(s.cli('pr-check', [101]), /PR deve apontar para develop/);
+  assert.deepEqual(s.mutations(), []);
 });
 
 test('pr-sync: a stacked PR merged into its parent leaves the Project status untouched', t => {

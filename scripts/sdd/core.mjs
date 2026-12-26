@@ -143,7 +143,10 @@ export function parseOrigin(text = '') {
     throw new Error(`Origem inválida: ${origin}. Use ${config.baseBranch} ou uma branch de trabalho SDD.`);
   }
   // Waiver: a gdev, a date and a reference, all recorded in the spec header.
-  const waived = /^Dispensa de origem:[ \t]*[^;\n]+;[ \t]*[^;\n]+;[ \t]*\S[^\n]*$/mi.test(text);
+  const waived = text.split('\n').some(line => {
+    const [label, ...parts] = line.split(';');
+    return /^Dispensa de origem:\s*\S/i.test(label) && parts.length >= 2 && parts.every(part => part.trim());
+  });
   return { origin, waived };
 }
 export function originRequirement(text, { required }) {
