@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/waiver@1",
+  "createdAt": "2026-12-22T18:04:42.328Z",
+  "stage": "spec",
+  "kind": "stale",
+  "coversScope": "2c7b2e772a0ce15a0f0e86b46bbe413c3f4492c1c5fc708d34d4e36d5ccb654b",
+  "gdev": "luvittor",
+  "humanApproved": true,
+  "reason": "Dispensa confirmada por luvittor em sessão em 2026-12-22 para reiniciar a contagem do limite de 10 rodadas da spec; a spec é revisada de novo em seguida (https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7961990269)",
+  "sequence": 31
+}

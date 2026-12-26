@@ -1,0 +1,534 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 1,
+  "createdAt": "2026-12-22T18:48:50.624Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "2c7b2e772a0ce15a0f0e86b46bbe413c3f4492c1c5fc708d34d4e36d5ccb654b"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 2,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 38782,
+      "tokens": 138330,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 6,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 56119,
+      "tokens": 120886,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 22682,
+      "tokens": 116140,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 463189,
+      "tokens": 303027,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "suite": "392 testes, 392 passando em 67e0d4f"
+  },
+  "findings": [
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Seção Deduplicação contradiz as exceções do REQ-014 e a regra de que só um gdev reabre a decisão de gdev",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Deduplicação"
+      },
+      "quote": "motivo; a regra de não repetir vale para os demais estados. A reabertura por um",
+      "evidence": "A seção diz que só o achado corrigido volta e que a regra de não repetir vale para todos os demais estados. O REQ-014 manda gravar de novo também o achado aberto ou recusado pelo agente que reaparece mais grave e o que a revisão de task chamou de pré-existente. A seção também diz que qualquer decisão deixa de valer quando o quote muda, enquanto o REQ-014 diz que a decisão de um gdev só um gdev reabre. Quem implementar ou testar pela seção esconde um achado agravado.",
+      "suggestion": "Listar na seção as mesmas exceções do REQ-014 e dizer se a mudança do trecho também derruba a decisão de um gdev.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Validade da dispensa comum (não bypass) não está definida quando chega código novo",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis"
+      },
+      "quote": "REQ-023: Uma revisão faltante ou vencida só pode ser dispensada por decisão de",
+      "evidence": "O REQ-047 define que o bypass vale para o código enviado depois, mas nem o REQ-023 nem os critérios dizem se a dispensa de uma etapa continua valendo após novo commit ou edição do documento. O critério da revisão do PR vencida só cobre o momento da dispensa. As duas leituras dão resultados opostos no merge de código não revisado. O contrato da CLI limita a dispensa ao escopo atual, mas a regra não está na spec.",
+      "suggestion": "Dizer no REQ-023 que a dispensa cobre só o conteúdo existente quando foi dada e deixa de valer quando ele muda, com um critério de aceite para o push posterior.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-043 aceita resumo de quem abriu o PR, e o REQ-044 só aceita OWNER, MEMBER ou COLLABORATOR",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis"
+      },
+      "quote": "publicação, não estiver no PR (de autor do repositório ou de quem abriu o PR). Falha de leitura do",
+      "evidence": "O REQ-044 diz que só marcadores de autores do repositório valem no resumo e que o de terceiro deve ser ignorado. O REQ-043 aceita também o de quem abriu o PR, que pode não ter nenhum desses vínculos, sem declarar a exceção. Os dois requisitos dão resultados diferentes para o mesmo comentário no check de publicação incompleta.",
+      "suggestion": "Declarar no REQ-044 a exceção do autor do PR, limitada à prova de publicação, ou retirá-la do REQ-043.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Agente deve perguntar ao gdev se roda uma revisão faltante, contra o item 13 da constitution",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Verificação das etapas"
+      },
+      "quote": "- Quando uma revisão falta ou está vencida, o agente pergunta ao gdev se roda",
+      "evidence": "O item 13 da constitution diz que a IA conduz a revisão sozinha e só para quando a decisão é de um gdev, e rodar uma revisão não está nessa lista (dispensar está). A seção Gatilhos também manda o agente rodar cada gatilho sozinho. Já a revisão anterior vencida é só aviso nesta mesma seção, mas aqui gera pergunta. O critério de aceite do plan que não rodou repete a pergunta, então o agente para sem necessidade.",
+      "suggestion": "Trocar por: o agente roda a revisão faltante sozinho e só chama o gdev quando propõe dispensá-la. Ajustar o critério de aceite correspondente.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "9ef19a34147899e6a73a",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Regra nova do REQ-014 sobre pré-existente de task não consta dos ajustes confirmados pelo gdev",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "- o achado que reaparece mais grave é reaberto (REQ-014);",
+      "evidence": "A lista apresenta os ajustes feitos depois da rodada 8 e confirmados. O mesmo commit de correção (c355b4e) também acrescentou ao REQ-014 a reabertura do achado que uma revisão de task chamou de pré-existente e a escolha da maior severidade entre dois revisores. Nenhum dos dois aparece na lista. A constitution, item 6, exige nova aprovação do que mudou.",
+      "suggestion": "Incluir os dois ajustes na lista só se o gdev os confirmou; caso contrário, pedir a confirmação e registrá-la.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7f89d2a0301de31eaeba",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "2784a07968b1eff8de0d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "78557db0ec0bd810a406",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5cad513e6c3099d3cdc9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c523f9c6d514695e849",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9d88a50876b9e28022f4",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "2ea289a15f3a6737df0f",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bbc37bb62a27f9fb76ce",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "0b72016ccf12f4e484c8",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "85d1b09d18274c90129c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "bac462f9bb49d500ceaf",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "0838e836436b4cdaca37",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "c44ea327391b22760184",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a7993359e09119eb55e1",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "2a4b13a368f4fb497745",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a4a6bd0813c7b672f960",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "1ac5362bc63f00506752",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "689358dc6092b5b23fee",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b0fe0f9496372ee5c36c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "4651a532ff201f554f0e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "554fc438245204094e41",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f950645f995b1af32692",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "9811fd05ba072dfba5e8",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "c13cc612f32984d2e569",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "eaab701b0e88c441fea5",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f8ff22ce3884a4ebc3a0",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "c9f5c80bc6be1380c8e1",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "bca9677c7b246b166f19",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "8abe16d2bf9412aa6398",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "cafff50474cdeaf5fd51",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "5b63a84e97de279fa9f9",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "5ba771f86e10b76b633b",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4dad0406d412d4002dc4",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "fbf5fd9af344726f9973",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "6bb34390cab881371167",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a110873e4a4b09ed3569",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "3506da96777a567fdc8f",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "433e6ce5ec52c4081427",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a02e76decefb4e38fae2",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "443f91f2a956c25012b2",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f9bddcf3a5b6584b4abf",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "ba2385002e9c5bbf251d",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "3e40a5c3d0a53bfbbc9f",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "168f0b101806865dcce6",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "c4c5f5718ea2fe1ea4cc",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "bb0d05bede9d471e43df",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b5c57b7084ab2e3b8749",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Seção Deduplicação contradiz a decisão 8 do gdev: ainda diz que só o achado corrigido é reaberto",
+      "reason": "Duplicata de \"Seção Deduplicação contradiz as exceções do REQ-014 e a regra de que só um gdev reabre a decisão de gdev\" (spec-quality): mesmo trecho e mesma causa. Mantido o do spec-quality, que cobre também a reabertura da decisão de gdev.",
+      "by": "triage",
+      "severity": "low",
+      "category": "spec"
+    },
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Reabertura do achado pré-existente de task entrou no REQ-014 sem constar entre os ajustes confirmados pelo gdev",
+      "reason": "Duplicata de \"Regra nova do REQ-014 sobre pré-existente de task não consta dos ajustes confirmados pelo gdev\" (spec-quality): mesma causa, regra nova do REQ-014 fora da lista de ajustes confirmados. Mantido o do spec-quality, que cobre também a escolha da maior severidade.",
+      "by": "triage",
+      "severity": "low",
+      "category": "spec"
+    },
+    {
+      "reviewer": "spec-quality",
+      "title": "Lista do que o bypass libera não inclui as falhas do REQ-048",
+      "reason": "O alcance já está definido em outros pontos da spec: o REQ-047 abre dizendo que o bypass dispensa todas as regras do /sdd-review; o REQ-024 lista as falhas do REQ-048 e do REQ-042 sob \"salvo bypass (REQ-047)\"; e o REQ-040 diz que o check que acusa o registro alterado é liberado pelo bypass. A enumeração do REQ-047 é incompleta, mas não deixa dúvida sobre o efeito.",
+      "by": "verifier",
+      "severity": "low",
+      "category": "spec"
+    }
+  ],
+  "sequence": 32
+}

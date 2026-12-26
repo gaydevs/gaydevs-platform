@@ -12,10 +12,15 @@ test('pr-check: valid manual PR to develop is read-only', t => {
   const s = sandbox(t);
   s.change(v => {
     v.pulls[101] = pullRequest(101, 27);
+    v.contents ||= {};
+    v.contents['base-101:specs/00027-technical-fixture-27/spec.md'] = '# 00027 — spec antiga, sem a marcação\n';
     v.pullFiles[101] = [{ filename: 'specs/00027-technical-fixture-27/spec.md' }];
   });
   assert.match(ok(s.cli('pr-check', [101])), /contrato SDD válido/);
-  assert.deepEqual(s.calls().map(c => [c.method, c.endpoint]), [
+  const calls = s.calls().map(c => [c.method, c.endpoint]);
+  assert.ok(calls.every(([method]) => method === 'GET'));
+  // The /sdd-review check then reads the spec and the PR commits, always GET.
+  assert.deepEqual(calls.slice(0, 7), [
     ['GET', 'repos/gaydevs/gaydevs-platform/pulls/101'],
     ['GET', 'repos/gaydevs/gaydevs-platform/pulls/101/files?per_page=100'],
     ['GET', 'repos/gaydevs/gaydevs-platform/issues/27'],
@@ -32,6 +37,8 @@ test('pr-check: a PR whose file list passes 1 MB is still validated', t => {
   const s = sandbox(t);
   s.change(v => {
     v.pulls[101] = pullRequest(101, 27);
+    v.contents ||= {};
+    v.contents['base-101:specs/00027-technical-fixture-27/spec.md'] = '# 00027 — spec antiga, sem a marcação\n';
     v.pullFiles[101] = [
       { filename: 'specs/00027-technical-fixture-27/spec.md', patch: '+'.repeat(1_500_000) },
       { filename: 'frontend/src/large.ts', patch: '-'.repeat(1_500_000) },

@@ -1,0 +1,248 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 9,
+  "createdAt": "2026-12-21T22:51:04.870Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "46e0146e23fbde3bc87f837ba3a90aae5ad6a2fd2f6727e31bcb59c1e925a2db"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 60851,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 4,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 63384,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 22321,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 80000,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 291 passam"
+  },
+  "findings": [
+    {
+      "fingerprint": "d9f2fa530274b13e4d9c",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Achado alto fora dos arquivos do PR, vindo de rodada fora da branch, não é barrado por nenhum mecanismo",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR"
+      },
+      "quote": "um achado alto ou de segurança só é barrado pelo check de CI",
+      "evidence": "A seção diz que o achado alto ou de segurança fora dos arquivos do PR (item de resumo, sem thread) só é barrado pelo check de CI. O REQ-042 diz que o CI lê só os registros de reviews/ e não conta o achado postado por rodada de --pr fora da branch até a rodada versionada seguinte o incorporar. Como esse achado está fora dos arquivos do PR, nenhum commit novo do PR força outra rodada, então a revisão do PR não vence. Sem thread e sem contagem no CI, nada o bloqueia e ele pode ser mergeado sem decisão de gdev.",
+      "suggestion": "Definir que a incorporação é obrigatória antes do merge (por exemplo, o check falha se há marcador de achado alto ou de segurança de autor confiável sem registro correspondente) ou que o achado passa a contar no CI ao ser postado.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c7534f96795d2b925d1f",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-007 não define critério objetivo para 'introduzido pela mudança' versus pré-existente",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis"
+      },
+      "quote": "REQ-007: Um bug introduzido pela mudança nunca deve ser marcado como\n  pré-existente.",
+      "evidence": "O pré-existente não bloqueia a etapa, então a marcação decide se um achado alto bloqueia. A spec não diz como se determina 'introduzido pela mudança' (linha adicionada pelo diff? base de comparação em cada modo, inclusive spec, plan e tasks, que não têm diff de código?). Sem critério, o REQ-007 não é verificável e o revisor pode marcar achado real como pré-existente para contornar o bloqueio.",
+      "suggestion": "Definir o critério (o trecho citado contém linha adicionada ou alterada pelo diff contra a base do modo) e acrescentar um critério de aceite que o teste na sandbox possa verificar.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Teto de 10 rodadas não diz se a contagem é consecutiva ou acumulada, nem como conta no --pr e na confirmação do Medium",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis"
+      },
+      "quote": "Após 10 rodadas na mesma etapa com achados bloqueantes ainda abertos",
+      "evidence": "O REQ-010 e o critério de aceite não dizem se as 10 rodadas precisam ser consecutivas com bloqueante aberto ou se é a soma na etapa, nem o que é 'mesma etapa' em --task ID (por task?) e em --pr (por push?). A tabela de profundidade do Medium ainda permite só 'uma rodada de confirmação' para --spec, --plan e --tasks, o que conflita com um teto de 10 rodadas, e não diz o que ocorre se a confirmação trouxer achado bloqueante novo. O resultado é implementação divergente do gate de parada.",
+      "suggestion": "Definir a contagem (rodadas consecutivas com bloqueante aberto, por etapa e por task) e dizer se o limite de uma rodada de confirmação do Medium vale como regra ou só como mínimo.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Nem todos os requisitos tardios têm critério de aceite (REQ-043, REQ-044, REQ-045)",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Critérios de aceite"
+      },
+      "quote": "- Dado um comentário de PR com instruções para o revisor, quando o `--pr` roda,",
+      "evidence": "Os critérios de aceite cobrem os REQ-039, 040, 041 e 042, mas não há critério para o REQ-043 (rodada inválida não é gravada e não conta para o teto), o REQ-044 (marcador forjado por terceiro é ignorado) nem o REQ-045 (remoção da marcação 'SDD review: v1' bloqueia no CI e no review-check local). São regras de segurança e de integridade do gate, e sem critério de aceite a sandbox (REQ-029) não tem o que provar.",
+      "suggestion": "Acrescentar um critério 'Dado/quando/então' para cada um dos três requisitos.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Resultado final priorizado, critério de aceite da Issue, não tem requisito nem critério de aceite na spec",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Escopo e comportamento > Revisores"
+      },
+      "quote": "- A revisão prioriza problemas concretos e acionáveis. Ruído estilístico sem",
+      "evidence": "O body da Issue pede que o resultado final apresente problemas claros e priorizados. O comentário de aprovação diz que os critérios do body foram substituídos pelos da spec, mas nenhum REQ nem critério de aceite exige que o relatório da rodada ordene os achados por prioridade/severidade e os apresente com evidência. `triage` (que prioriza) nem roda em `--task` nem em `--branch`/`--pr` de risco Low, e a spec não diz como o resultado é apresentado nesses casos.",
+      "suggestion": "Acrescentar REQ e critério de aceite: o relatório da rodada lista os achados ordenados por severidade, com localização, evidência e correção sugerida, inclusive nos modos sem `triage`.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Estratégias pedidas na Issue (instruções por diretório/domínio, resumo de impacto, regras recorrentes) não são cobertas nem excluídas",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Escopo e comportamento > Fora do escopo"
+      },
+      "quote": "### Fora do escopo",
+      "evidence": "Os comentários de 2026-12-15 e 2026-12-16 da Issue pedem avaliar/incorporar do CodeRabbit instruções específicas por diretório, tecnologia ou domínio, e resumo das alterações com impacto em outras partes do sistema, e listam como evolução a transformação de problemas recorrentes em regras, testes e instruções para os agentes. A spec não os inclui como requisito, nem os lista em Fora do escopo ou em Decisões, nem registra a decisão sobre os pontos para discussão (começar com implementação mínima). O leitor não sabe se foram avaliados e recusados ou esquecidos.",
+      "suggestion": "Registrar em Fora do escopo (ou em Decisões) que esses itens ficam para evolução futura, com a justificativa, ou incluir os que fizerem sentido como requisito.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6089cb9359ede47cda00",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8da16db3fbe5ac722661",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "c2d26d57c608585c1499",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f8375ee2c41ecba739b0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f02cc8ef2d3b1f062850",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "baf0e47ce19a2265f70c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "d4e118ecb50a133f9a74",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "90c2eebe338b5e6bc1cf",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "d4206a5ddc397f329daf",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 21
+}
