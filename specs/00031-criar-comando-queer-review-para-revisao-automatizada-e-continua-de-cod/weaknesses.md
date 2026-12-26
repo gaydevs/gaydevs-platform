@@ -2,8 +2,9 @@
 
 Análise de 2026-12-25, feita a pedido de um gdev antes de continuar o desenvolvimento.
 Os problemas encontrados nas rodadas e nos PRs que usaram o `/sdd-review` (#168, #192, #199,
-#200) não são soltos: eles se repetem em cinco padrões. As correções estão em `tasks.md`
-(T105 a T112) e na Issue #202. Nenhuma delas muda regra sem passar pelos gates normais.
+#200) não são soltos: eles se repetem em cinco padrões. As correções estão nas Issues #204
+(proibir PR empilhado), #205 (simplificar as regras) e #206 (medir modelos), registradas antes
+como tasks T105 a T112 em `tasks.md`. Nenhuma delas muda regra sem passar pelos gates normais.
 
 ## 1. "Na dúvida, libera"
 
@@ -19,8 +20,8 @@ Quando o script não consegue ter certeza, ele isenta em vez de bloquear.
 Todos os buracos sérios encontrados tarde eram deste tipo.
 
 **Como corrigir:** na dúvida, bloqueia, e um gdev dispensa por escrito. Trocar o REQ-053 e a
-isenção do REQ-035 por "spec sem a marcação sempre bloqueia" (T107) e revisar os demais
-caminhos que isentam (T108).
+isenção do REQ-035 por "spec sem a marcação sempre bloqueia" e revisar os demais
+caminhos que isentam (#205).
 
 ## 2. Adivinhar de onde o PR saiu
 
@@ -36,9 +37,10 @@ para a `develop`.
 
 Um chute errado tira arquivos da revisão sem aviso.
 
-**Como corrigir:** gravar a origem na spec (linha `Origem:`) e permitir o PR empilhado nos
-helpers: Issue #202. Depois dela, reanalisar e remover as regras que só existem pela
-adivinhação (T105, T106).
+**Como corrigir:** proibir o PR empilhado (#204), para a origem ser sempre a `develop`, e depois
+reanalisar e remover as regras que só existem pela adivinhação (#205). A alternativa de gravar
+a origem e suportar o empilhamento (#202, PR #203) foi tentada e encerrada: espalhava mudanças
+pelo CI, pelo contrato do PR e pela sincronização do Project.
 
 ## 3. Acreditar no que a IA diz que fez
 
@@ -54,7 +56,7 @@ foi boa.
 A qualidade depende do modelo e de quem orquestra, o que pesa mais com modelos mais baratos.
 
 **Como corrigir:** assumir como limite e dizer no resumo o que é autodeclarado; medir cada modelo
-novo contra os achados já registrados antes de adotá-lo (T111); de vez em quando, um gdev
+novo contra os achados já registrados antes de adotá-lo (#206); de vez em quando, um gdev
 confere uma amostra.
 
 ## 4. Crescer por remendo
@@ -69,7 +71,7 @@ Cada problema novo virou um requisito novo, acrescentado no fim da spec (REQ-049
 Por isso é difícil ver o todo: não existe uma página única com as regras.
 
 **Como corrigir:** uma passada de consolidação, com uma tabela única de regras, a emenda do item
-13 da constitution (aprovada por um gdev) e o registro da T097 corrigido (T109, T112).
+13 da constitution (aprovada por um gdev) e o registro da T097 corrigido (#205).
 
 ## 5. Caro e frágil de rodar
 
@@ -81,7 +83,7 @@ Por isso é difícil ver o todo: não existe uma página única com as regras.
 Quanto mais cara a rodada, maior a tentação de pulá-la, como na #195.
 
 **Como corrigir:** menos revisores onde eles quase não acham nada, revisar só o que mudou e
-decidir os achados baixos em lote (T110).
+decidir os achados baixos em lote (#205).
 
 ## O que está firme
 

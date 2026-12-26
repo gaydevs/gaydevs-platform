@@ -719,36 +719,39 @@ commit do #31, com um novo merge no #184 (a pedir ao gdev). Os testes simulados 
 - [ ] T104 Pendência de gdev (não bloqueia o código): registrar na Issue #31, por um gdev, as
   aprovações da spec e do plan do REQ-053.
 
-## Pendências de 2026-12-26: origem gravada (Issue #202), simplificação e padrões de fraqueza
+## Pendências de 2026-12-26: simplificação e padrões de fraqueza (movidas para #204 a #206)
 
-A análise dos padrões de fraqueza está em `weaknesses.md`. Cada mudança de regra abaixo passa
-pelos gates normais (spec aprovada, plan aprovado, rodadas) antes do código. As tasks T105 a
-T111 dependem da Issue #202; a decisão de o #31 esperar por elas ou seguir antes é de um gdev.
+A análise dos padrões de fraqueza está em `weaknesses.md`. Em 2026-12-26 um gdev decidiu
+proibir o PR empilhado em vez de suportá-lo: a #202 (registrar a origem e permitir o
+empilhamento) foi encerrada sem implementar, e o PR #203 foi fechado sem merge. Também
+decidiu fazer o merge do #31 como está e levar estas tasks para Issues próprias, que esperam o
+#31 entrar na `develop`: a proibição na #204, a simplificação na #205, a medição de modelos na
+#206. A possibilidade de um novo PR da mesma Issue depois do merge é avaliada na #207. As tasks
+abaixo ficam marcadas como movidas e não são feitas no #31.
 
-- [ ] T105 Bloqueada pela #202: quando a #202 entrar, conferir que o `/sdd-review` lê a linha
-  `Origem:` da spec nas rodadas `--branch` e `--pr` e não usa mais a heurística, e que o
-  resumo diz qual origem foi usada (padrão 2).
-- [ ] T106 Depois da #202, reanalisar e, se de fato deixaram de ser necessárias, remover as
+- [x] T105 Movida para a #205 (não feita no #31). Com o PR empilhado proibido (#204), a origem é sempre a `develop`: conferir que o
+  `/sdd-review` não usa mais a heurística de origem e que o resumo deixa isso claro (padrão 2).
+- [x] T106 Movida para a #205 (não feita no #31). Depois da #204, reanalisar e, se de fato deixaram de ser necessárias, remover as
   regras que só existem porque a origem é adivinhada: REQ-049 (detecção da origem,
   `review-origin.mjs`), REQ-050 (limite de candidatas, `--max-candidates`, branches
   integradas) e a parte do REQ-052 que exclui o que veio por merge da origem e compara por
   SHA os arquivos sem `patch`. Registrar aqui o que saiu e o que ficou, com o motivo.
-- [ ] T107 Trocar o REQ-053 e a isenção do REQ-035 por uma regra só: spec sem a marcação
+- [x] T107 Movida para a #205 (não feita no #31). Trocar o REQ-053 e a isenção do REQ-035 por uma regra só: spec sem a marcação
   `SDD review: v1` sempre bloqueia, e um gdev dispensa. Remover `specNewAtBase` e o caso
   "base ilegível isenta". Antes, conferir se algum PR toca uma spec antiga sem ser o
   trabalho dela (padrões 1 e 4).
-- [ ] T108 Inverter o "na dúvida, libera" nos demais pontos: listar no código cada caminho
+- [x] T108 Movida para a #205 (não feita no #31). Inverter o "na dúvida, libera" nos demais pontos: listar no código cada caminho
   que isenta quando não consegue ler ou decidir (por exemplo `catch` que devolve isento), e
   decidir cada um; PR sem spec que altera código passa a exigir dispensa de gdev (padrão 1).
-- [ ] T109 Reanálise geral depois de T106 a T108: procurar outras regras que possam ser
+- [x] T109 Movida para a #205 (não feita no #31). Reanálise geral depois de T106 a T108: procurar outras regras que possam ser
   simplificadas ou apagadas; consolidar as regras da spec numa tabela única, sem remendos;
   propor a emenda do item 13 da constitution (só um gdev aprova) (padrão 4).
-- [ ] T110 Rodada `--pr` mais leve: reavaliar quantos revisores cada modo e risco precisam
+- [x] T110 Movida para a #205 (não feita no #31). Rodada `--pr` mais leve: reavaliar quantos revisores cada modo e risco precisam
   (as últimas rodadas com 6 quase não acharam nada) e decidir em lote os achados baixos
   abertos (121 em 2026-12-25) (padrão 5).
-- [ ] T111 Antes de adotar um modelo novo nos revisores, medi-lo contra os achados já
+- [x] T111 Movida para a #206 (não feita no #31). Antes de adotar um modelo novo nos revisores, medi-lo contra os achados já
   registrados (rodar os revisores nos commits dos achados conhecidos e contar quantos ele
   encontra), e dizer no resumo da rodada o que é autodeclarado (padrão 3).
-- [ ] T112 Corrigir o registro da T097: o `pr-create` não tem teste próprio do bloqueio do
+- [x] T112 Movida para a #205 (não feita no #31). Corrigir o registro da T097: o `pr-create` não tem teste próprio do bloqueio do
   REQ-053 (achado da rodada `--pr` de 2026-12-24); acrescentar o teste, junto com o da base
   ilegível (achado de `095-pr-r4.json`), ou registrar que a T107 os torna desnecessários.
