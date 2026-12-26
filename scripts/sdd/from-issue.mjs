@@ -1,17 +1,23 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { config, root, readIssue, identity, assertUnblocked, git, project, setStatus, api, fastTrackRisk, main } from './core.mjs';
+import { config, root, readIssue, identity, assertUnblocked, git, project, setStatus, api, fastTrackRisk, workBranchPattern, main } from './core.mjs';
 
 main(() => {
   const args = process.argv.slice(2);
   const number = args.shift();
   const flags = new Set();
   let riskValue;
+  let baseValue;
   for (let index = 0; index < args.length; index += 1) {
     const value = args[index];
     if (value === '--risk') {
       if (riskValue !== undefined || index + 1 >= args.length) throw new Error('--risk exige exatamente um valor: low, medium ou high.');
       riskValue = args[++index];
+      continue;
+    }
+    if (value === '--base') {
+      if (baseValue !== undefined || index + 1 >= args.length || args[index + 1].startsWith('--')) throw new Error('--base exige exatamente uma branch de trabalho existente no remoto.');
+      baseValue = args[++index];
       continue;
     }
     if (!['--start', '--trivial', '--fast-track', '--human-approved', '--without-project'].includes(value)) throw new Error(`Opção desconhecida: ${value}`);
@@ -28,9 +34,14 @@ main(() => {
   const risk = fastTrack ? fastTrackRisk(legacyTrivial ? 'low' : riskValue) : null;
   if (fastTrack && risk === 'high') throw new Error('High Risk não usa fast-track. Inicie a Issue pelo SDD normal sem --fast-track.');
 
+  if (baseValue !== undefined && baseValue !== config.baseBranch && !workBranchPattern.test(baseValue)) throw new Error(`--base deve ser ${config.baseBranch} ou uma branch de trabalho SDD (ex.: feat/00031-slug).`);
+  const origin = baseValue ?? config.baseBranch;
+  const stacked = origin !== config.baseBranch;
+
   const context = readIssue(number);
   const work = identity(context.issue, fastTrack);
-  if (!flags.has('--start')) return console.log(JSON.stringify({ ...work, fastTrack, risk, context }, null, 2));
+  if (stacked && origin === work.branch) throw new Error('--base não pode ser a própria branch da Issue.');
+  if (!flags.has('--start')) return console.log(JSON.stringify({ ...work, origin, fastTrack, risk, context }, null, 2));
   if (fastTrack && !humanApproved) throw new Error('Fast-track exige aprovação humana explícita: use --human-approved somente após recebê-la.');
   assertUnblocked(context);
   const withoutProject = flags.has('--without-project');
@@ -54,7 +65,11 @@ main(() => {
   const local = git('branch', '--list', `*/${work.id}-*`);
   const remoteBranches = git('ls-remote', '--heads', 'origin', `*/${work.id}-*`);
   if (local || remoteBranches) throw new Error('Já existe branch para esta Issue. Retome o trabalho existente.');
-  git('switch', '--no-track', '-c', work.branch, `origin/${config.baseBranch}`);
+  if (stacked) {
+    if (!git('ls-remote', '--heads', 'origin', `refs/heads/${origin}`)) throw new Error(`A branch ${origin} não existe em origin; publique-a antes de empilhar trabalho sobre ela.`);
+    git('fetch', 'origin', `refs/heads/${origin}:refs/remotes/origin/${origin}`);
+  }
+  git('switch', '--no-track', '-c', work.branch, `origin/${origin}`);
   if (work.needsSpec || fastTrack) {
     const directory = path.join(root, work.directory);
     mkdirSync(directory, { recursive: true });
@@ -63,13 +78,13 @@ main(() => {
       const riskLabel = risk[0].toUpperCase() + risk.slice(1);
       const medium = risk === 'medium';
       const approval = 'Fast-track aprovado por um gdev antes da implementação.';
-      writeFileSync(path.join(directory, 'spec.md'), `# ${work.id} — ${issue.title}\n\nIssue: ${issue.html_url}\nEstado: ${medium ? 'fast-track Medium Risk aguardando checkpoint humano.' : 'fast-track Low Risk aprovado para implementação.'}\nFast-track risk: ${riskLabel}\n\n## Objetivo\n\n${issue.title}.\n\n## Escopo\n\nSeguir estritamente a Issue, sem ampliar o escopo.\n\n## Critérios de aceite\n\n- O resultado pedido na Issue é atendido.\n- O risco permanece no nível registrado ou é escalado antes de continuar.\n\n## Aprovação\n\n${approval}${medium ? ' Um checkpoint humano adicional é obrigatório antes da implementação.' : ''}\n`);
+      writeFileSync(path.join(directory, 'spec.md'), `# ${work.id} — ${issue.title}\n\nIssue: ${issue.html_url}\nOrigem: ${origin}\nEstado: ${medium ? 'fast-track Medium Risk aguardando checkpoint humano.' : 'fast-track Low Risk aprovado para implementação.'}\nFast-track risk: ${riskLabel}\n\n## Objetivo\n\n${issue.title}.\n\n## Escopo\n\nSeguir estritamente a Issue, sem ampliar o escopo.\n\n## Critérios de aceite\n\n- O resultado pedido na Issue é atendido.\n- O risco permanece no nível registrado ou é escalado antes de continuar.\n\n## Aprovação\n\n${approval}${medium ? ' Um checkpoint humano adicional é obrigatório antes da implementação.' : ''}\n`);
       writeFileSync(path.join(directory, 'plan.md'), `# Plano técnico\n\nIssue: ${issue.html_url} · Spec: [spec.md](spec.md)\nFast-track risk: ${riskLabel}\n\n## Abordagem\n\nAplicar a menor alteração necessária para atender a Issue, preservando os contratos existentes.\n\n## Validação\n\nExecutar os testes diretamente relacionados e verificações de integridade do diff.\n\n## Aprovação\n\n${approval} ${medium ? 'Implementação pendente do checkpoint Medium Risk.' : 'Esta aprovação cobre spec, plan e início da implementação enquanto o risco permanecer Low.'}\n`);
       writeFileSync(path.join(directory, 'tasks.md'), `# Tasks\n\nIssue: ${issue.html_url} · Plano: [plan.md](plan.md)\n\n- [ ] T001 Implementar: ${issue.title}.\n- [ ] T002 Validar a mudança com os testes/verificações relevantes.\n\nTasks permanecem neste arquivo; não gerar Issues automaticamente.\n`);
     } else {
       const template = readFileSync(path.join(root, '.specify/templates/overrides/spec-template.md'), 'utf8');
-      const values = { TITLE: context.issue.title, ISSUE: context.issue.html_url, ID: work.id };
-      writeFileSync(path.join(directory, 'spec.md'), template.replace(/\{\{(TITLE|ISSUE|ID)\}\}/g, (_, key) => values[key]));
+      const values = { TITLE: context.issue.title, ISSUE: context.issue.html_url, ID: work.id, ORIGIN: origin };
+      writeFileSync(path.join(directory, 'spec.md'), template.replace(/\{\{(TITLE|ISSUE|ID|ORIGIN)\}\}/g, (_, key) => values[key]));
     }
   }
   const targetStatus = fastTrack ? (risk === 'medium' ? 'Specifying' : 'In Progress') : 'Specifying';
@@ -84,7 +99,8 @@ main(() => {
   }
   const projectDetail = withoutProject ? 'Project: sincronização pendente por limitação de acesso/configuração.' : (fastTrack ? `Project sincronizado em ${targetStatus}.` : 'Project sincronizado.');
   const publicationDetail = fastTrack ? 'A branch/artefatos ainda precisam ser publicados.' : 'A branch/spec ainda precisa ser publicada.';
-  api(`repos/${config.repository}/issues/${context.issue.number}/comments`, { method: 'POST', body: { body: `Trabalho iniciado localmente em \`${work.branch}\`.\n\n${detail}\n\n${projectDetail}\n${publicationDetail} No primeiro push, use \`git push -u origin HEAD\` para criar e rastrear a branch remota de mesmo nome.` } });
+  const originDetail = stacked ? `Origem: \`${origin}\` (PR empilhado; o PR deve apontar para ela até que entre na ${config.baseBranch}).\n\n` : '';
+  api(`repos/${config.repository}/issues/${context.issue.number}/comments`, { method: 'POST', body: { body: `Trabalho iniciado localmente em \`${work.branch}\`.\n\n${originDetail}${detail}\n\n${projectDetail}\n${publicationDetail} No primeiro push, use \`git push -u origin HEAD\` para criar e rastrear a branch remota de mesmo nome.` } });
   console.error('Branch criada sem upstream. No primeiro push, use: git push -u origin HEAD');
-  console.log(JSON.stringify({ ...work, risk }, null, 2));
+  console.log(JSON.stringify({ ...work, origin, risk }, null, 2));
 });

@@ -1,4 +1,5 @@
 import {
+  config,
   currentStatus,
   listPullRequestFiles,
   main,
@@ -23,6 +24,9 @@ main(() => {
     if (terminal || current === 'Review') target = current;
     else if (current === 'In Progress') target = 'Review';
     else throw new Error(`Transição inválida para PR aberto: ${current} não pode virar Review.`);
+  } else if (pr.merged && pr.base?.ref !== config.baseBranch) {
+    // Stacked PR merged into its parent branch: the work only reaches develop with the parent.
+    target = current;
   } else if (pr.merged) {
     if (terminal || current === 'Ready for Release') target = current;
     else if (current === 'Review') target = 'Ready for Release';

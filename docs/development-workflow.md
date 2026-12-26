@@ -40,6 +40,12 @@ recomendável. O processo também funciona executando os comandos manualmente.
    medium|high`; a mesma branch/spec é preservada. Medium passa a exigir checkpoint;
    High exige expandir os artefatos e retomar os gates normais. Tasks ficam em
    `tasks.md`, sem Issues automáticas.
+   Toda spec nova traz no cabeçalho a linha `Origem:` (`develop` ou a branch de
+   trabalho de que a branch nasceu). Para empilhar sobre outra branch de trabalho já
+   publicada, use `from-issue.mjs 27 --start --base feat/00031-slug`: a branch nasce
+   dela e a spec grava `Origem: feat/00031-slug`. Spec nova sem `Origem:` é recusada
+   por `pr-create` e `pr-check`, salvo a linha `Dispensa de origem: GDEV; DATA;
+   REFERÊNCIA` registrada por um gdev. Specs anteriores sem a linha não são afetadas.
 6. A branch criada por `from-issue --start` ainda não possui upstream. Faça a
    primeira publicação explicitamente e só depois crie o PR para `develop`:
 
@@ -50,6 +56,11 @@ recomendável. O processo também funciona executando os comandos manualmente.
 
    O primeiro comando cria a branch remota de mesmo nome e passa a rastreá-la.
    Não use `git push` sem destino para tentar publicar uma branch SDD inédita.
+   O PR aponta para a `Origem:` da spec (`develop` por padrão); o `sdd-pr-check`
+   aceita como base `develop` ou a origem declarada. Quando a branch-mãe entra na
+   `develop`, o GitHub aponta o PR filho para a `develop` ao apagar a branch-mãe; o
+   merge segue como **Create a merge commit**. Um PR empilhado mergeado na branch-mãe
+   não move o card: ele só vai a Ready for Release quando o trabalho entra na `develop`.
    O título do PR é opcional (por padrão usa o da Issue), assim como o texto adicional.
    O comando resolve `Refs #ID` e `Spec: NNNNN` pela branch/Issue/spec e falha
    diante de conteúdo conflitante; não faz push. PR manual continua permitido,

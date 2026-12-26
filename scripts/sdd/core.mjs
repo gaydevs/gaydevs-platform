@@ -134,7 +134,49 @@ export function currentSddBranch() {
 export function publishedBranch(branch) {
   return git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`).length > 0;
 }
-export function validatePrContract(pr, { files, requireBase = config.baseBranch } = {}) {
+export const workBranchPattern = /^(?:feat|fix|refactor|techdebt)\/\d{5,}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export function parseOrigin(text = '') {
+  const origins = [...text.matchAll(/^Origem:[ \t]*(\S+)[ \t]*$/gmi)].map(match => match[1]);
+  if (origins.length > 1) throw new Error('A spec deve ter no máximo uma linha Origem:.');
+  const origin = origins[0];
+  if (origin && origin !== config.baseBranch && !workBranchPattern.test(origin)) {
+    throw new Error(`Origem inválida: ${origin}. Use ${config.baseBranch} ou uma branch de trabalho SDD.`);
+  }
+  // Waiver: a gdev, a date and a reference, all recorded in the spec header.
+  const waived = /^Dispensa de origem:[ \t]*[^;\n]+;[ \t]*[^;\n]+;[ \t]*\S[^\n]*$/mi.test(text);
+  return { origin, waived };
+}
+export function originRequirement(text, { required }) {
+  const { origin, waived } = parseOrigin(text);
+  if (required && !origin && !waived) {
+    throw new Error('Spec nova exige a linha Origem: (develop ou a branch de trabalho de origem), salvo dispensa registrada por um gdev.');
+  }
+  return origin;
+}
+function readPrSpecText(pr, filename) {
+  const file = api(`repos/${config.repository}/contents/${filename.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(pr.head?.sha)}`);
+  return Buffer.from(file.content || '', 'base64').toString('utf8');
+}
+function assertPrOrigin(pr, files, number) {
+  const base = pr.base?.ref;
+  const id = specIdForIssue(number);
+  const specFile = files?.find(file => file.filename?.startsWith(`specs/${id}-`) && file.filename.endsWith('/spec.md'));
+  const added = specFile?.status === 'added';
+  const stacked = base !== config.baseBranch;
+  if (!added && !stacked) return;
+  let text;
+  if (specFile) text = readPrSpecText(pr, specFile.filename);
+  else {
+    const directory = localSpecDirectory(number);
+    if (directory) text = readFileSync(path.join(directory, 'spec.md'), 'utf8');
+  }
+  if (text === undefined) throw new Error(`PR deve apontar para ${config.baseBranch} ou para a Origem: declarada na spec, mas a spec não foi encontrada.`);
+  const origin = originRequirement(text, { required: added });
+  if (stacked && origin !== base) {
+    throw new Error(`PR deve apontar para ${config.baseBranch} ou para a Origem: declarada na spec (${origin ?? 'ausente'}), não para ${base}.`);
+  }
+}
+export function validatePrContract(pr, { files, requireBase } = {}) {
   if (requireBase && pr.base?.ref !== requireBase) throw new Error(`PR deve apontar para ${requireBase}.`);
   const contract = parsePrContract(pr.body || '');
   const context = readIssue(contract.issueNumber);
@@ -144,6 +186,10 @@ export function validatePrContract(pr, { files, requireBase = config.baseBranch 
   if (requiresSpec && !contract.specId) throw new Error('Trabalho com spec exige exatamente um Spec: NNNNN.');
   if (!requiresSpec && contract.specId) throw new Error('Spec: NNNNN só deve ser informado quando houver spec.');
   if (contract.specId && contract.specId !== specIdForIssue(contract.issueNumber)) throw new Error('Spec: NNNNN deve corresponder ao mesmo ID de Refs #ID.');
+  if (!requireBase) {
+    if (!requiresSpec && pr.base?.ref !== config.baseBranch) throw new Error(`PR deve apontar para ${config.baseBranch}.`);
+    if (requiresSpec) assertPrOrigin(pr, files, contract.issueNumber);
+  }
   return { ...contract, context, identity, requiresSpec };
 }
 export function assertUnblocked(context) {

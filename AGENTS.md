@@ -53,6 +53,9 @@ Não interpretar falha de rede como credencial inválida sem verificar a causa.
   checkpoint adicional é obrigatório. Os três artefatos continuam obrigatórios.
 - Templates e instruções do Spec Kit estão em `.specify/`; leia os comandos como
   Markdown se o agente não possuir integração de slash commands.
+- Toda spec nova tem a linha `Origem:` (`develop` ou a branch de trabalho de origem).
+  Para empilhar, use `from-issue.mjs N --start --base BRANCH`; `pr-create.mjs` abre o
+  PR contra a origem gravada. Não edite `Origem:` para contornar o check.
 - Mantenha Status via `status.mjs`. `--without-project` exige relatar a pendência;
   não diga que sincronizou se a API falhar. Consulte o registro de implantação.
 - PR de trabalho usa `Refs #N`, nunca `Closes #N`, e aponta para develop.

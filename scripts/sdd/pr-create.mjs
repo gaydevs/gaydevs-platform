@@ -1,8 +1,14 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   api,
   config,
   currentSddBranch,
+  git,
+  localSpecDirectory,
+  originRequirement,
   localSpecExists,
+  root,
   main,
   publishedBranch,
   readIssue,
@@ -47,12 +53,25 @@ main(() => {
   }
   if (!publishedBranch(branch)) throw new Error(`A branch ${branch} ainda não está publicada em origin.`);
 
+  let base = config.baseBranch;
+  if (hasSpec) {
+    const directory = localSpecDirectory(issueNumber);
+    const file = path.join(directory, 'spec.md');
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    let isNew = false;
+    try { git('cat-file', '-e', `origin/${config.baseBranch}:${relative}`); } catch { isNew = true; }
+    base = originRequirement(readFileSync(file, 'utf8'), { required: isNew }) || base;
+    if (base !== config.baseBranch && !publishedBranch(base)) {
+      throw new Error(`A origem ${base} não está publicada em origin (talvez já tenha entrado na ${config.baseBranch} e sido apagada). Corrija a linha Origem: da spec antes de abrir o PR.`);
+    }
+  }
+
   const pull = api(`repos/${config.repository}/pulls`, {
     method: 'POST',
     body: {
       title: options['--title'] || context.issue.title,
       head: branch,
-      base: config.baseBranch,
+      base,
       body,
     },
   });

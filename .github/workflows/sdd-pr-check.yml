@@ -4,6 +4,10 @@ on:
   pull_request:
     branches:
       - develop
+      - 'feat/**'
+      - 'fix/**'
+      - 'refactor/**'
+      - 'techdebt/**'
     types:
       - opened
       - edited

@@ -93,7 +93,7 @@ function serve() {
       const values = Object.values(pulls).filter(pr => (!base || pr.base?.ref === base) && (prState === 'all' || pr.state === prState));
       return output(pages(values));
     } else if (method === 'POST' && !suffix) {
-      assert.equal(body.base, 'develop');
+      assert.equal(typeof body.base, 'string');
       assert.equal(typeof body.title, 'string');
       assert.equal(typeof body.head, 'string');
       assert.equal(typeof body.body, 'string');
@@ -110,6 +110,14 @@ function serve() {
       return output(pull);
     }
     throw new Error(`Unexpected pull endpoint: ${method} ${endpoint}`);
+  }
+  const contentsMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/contents\/([^?]+)\?ref=(.+)$/);
+  if (contentsMatch) {
+    assert.equal(method, 'GET');
+    const key = `${decodeURIComponent(contentsMatch[1])}@${decodeURIComponent(contentsMatch[2])}`;
+    const text = state.contents?.[key];
+    assert.notEqual(text, undefined, `Missing fixture contents ${key}`);
+    return output({ content: Buffer.from(text).toString('base64'), encoding: 'base64' });
   }
   if (endpoint === 'repos/gaydevs/gaydevs-platform/merges') {
     assert.equal(method, 'POST');
