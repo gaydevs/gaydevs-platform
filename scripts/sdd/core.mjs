@@ -164,7 +164,8 @@ function assertPrOrigin(pr, files, number) {
   const base = pr.base?.ref;
   const id = specIdForIssue(number);
   const specFile = files?.find(file => file.filename?.startsWith(`specs/${id}-`) && file.filename.endsWith('/spec.md'));
-  const added = specFile?.status === 'added';
+  const isSpecPath = name => name?.startsWith(`specs/${id}-`) && name.endsWith('/spec.md');
+  const added = specFile?.status === 'added' || (specFile?.status === 'renamed' && !isSpecPath(specFile.previous_filename));
   const stacked = base !== config.baseBranch;
   if (!added && !stacked) return;
   let text;

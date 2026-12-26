@@ -60,7 +60,7 @@ recomendável. O processo também funciona executando os comandos manualmente.
    aceita como base `develop` ou a origem declarada. Quando a branch-mãe entra na
    `develop`, o GitHub aponta o PR filho para a `develop` ao apagar a branch-mãe; o
    merge segue como **Create a merge commit**. Um PR empilhado mergeado na branch-mãe
-   não move o card: ele só vai a Ready for Release quando o trabalho entra na `develop`.
+   não move o card. Limitação conhecida: os helpers ainda não avançam sozinhos a Issue filha quando a mãe chega à `develop`; esse avanço é manual até haver descoberta de descendentes no `pr-sync`/`release-sync`.
    O título do PR é opcional (por padrão usa o da Issue), assim como o texto adicional.
    O comando resolve `Refs #ID` e `Spec: NNNNN` pela branch/Issue/spec e falha
    diante de conteúdo conflitante; não faz push. PR manual continua permitido,

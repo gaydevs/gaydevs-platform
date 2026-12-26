@@ -58,6 +58,8 @@ main(() => {
     const directory = localSpecDirectory(issueNumber);
     const file = path.join(directory, 'spec.md');
     const relative = path.relative(root, file).split(path.sep).join('/');
+    try { git('fetch', 'origin', `refs/heads/${config.baseBranch}:refs/remotes/origin/${config.baseBranch}`); }
+    catch { throw new Error(`Não foi possível atualizar origin/${config.baseBranch} para decidir se a spec é nova.`); }
     let isNew = false;
     try { git('cat-file', '-e', `origin/${config.baseBranch}:${relative}`); } catch { isNew = true; }
     base = originRequirement(readFileSync(file, 'utf8'), { required: isNew }) || base;

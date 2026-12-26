@@ -209,3 +209,35 @@ test('pr-sync: a stacked PR merged into its parent leaves the Project status unt
   assert.equal(s.state().items.I_27.status, 'Review');
   noWrites(s);
 });
+
+test('pr-check: a spec moved in from a non-spec path counts as new and needs Origem', t => {
+  const s = sandbox(t);
+  stackedPr(s, { base: 'develop', spec: '# 00027\n', status: 'renamed' });
+  s.change(v => { v.pullFiles[101][0].previous_filename = 'notes.md'; });
+  fail(s.cli('pr-check', [101]), /Spec nova exige a linha Origem:/);
+  s.change(v => { v.pullFiles[101][0].previous_filename = 'specs/00027-old-name/spec.md'; });
+  assert.match(ok(s.cli('pr-check', [101])), /contrato SDD válido/);
+});
+
+test('from-issue --base: a parent with an older template still yields a spec with Origem', t => {
+  const s = sandbox(t);
+  const template = '.specify/templates/overrides/spec-template.md';
+  const current = s.git('branch', '--show-current');
+  s.git('remote', 'set-url', 'origin', s.remote);
+  s.git('switch', '-c', PARENT);
+  writeFileSync(path.join(s.repo, template), readFileSync(path.join(s.repo, template), 'utf8').replace(/^Origem:.*\n/m, ''));
+  s.git('add', template);
+  s.git('commit', '-m', 'older template');
+  s.git('push', '-u', 'origin', 'HEAD');
+  s.git('switch', current);
+  s.git('remote', 'set-url', 'origin', GITHUB);
+  const work = JSON.parse(ok(s.cli('from-issue', [27, '--start', '--base', PARENT])));
+  assert.match(readFileSync(path.join(s.repo, work.directory, 'spec.md'), 'utf8'), new RegExp(`^Issue: .*\\nOrigem: ${PARENT}$`, 'm'));
+});
+
+test('pr-create: a legacy spec is recognised even without a local origin/develop ref', t => {
+  const s = sandbox(t, { branch: 'feat/00027-technical-fixture-27', specs: ['00027-technical-fixture-27'] });
+  s.git('update-ref', '-d', 'refs/remotes/origin/develop');
+  ok(s.cli('pr-create'));
+  assert.equal(s.state().pulls[101].base.ref, 'develop');
+});

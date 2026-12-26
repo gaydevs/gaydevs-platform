@@ -84,7 +84,10 @@ main(() => {
     } else {
       const template = readFileSync(path.join(root, '.specify/templates/overrides/spec-template.md'), 'utf8');
       const values = { TITLE: context.issue.title, ISSUE: context.issue.html_url, ID: work.id, ORIGIN: origin };
-      writeFileSync(path.join(directory, 'spec.md'), template.replace(/\{\{(TITLE|ISSUE|ID|ORIGIN)\}\}/g, (_, key) => values[key]));
+      let content = template.replace(/\{\{(TITLE|ISSUE|ID|ORIGIN)\}\}/g, (_, key) => values[key]);
+      // A parent branch can carry a template older than this contract: never leave a new spec without Origem:.
+      if (!/^Origem:/mi.test(content)) content = content.replace(/^Issue:.*$/m, line => `${line}\nOrigem: ${origin}`);
+      writeFileSync(path.join(directory, 'spec.md'), content);
     }
   }
   const targetStatus = fastTrack ? (risk === 'medium' ? 'Specifying' : 'In Progress') : 'Specifying';
