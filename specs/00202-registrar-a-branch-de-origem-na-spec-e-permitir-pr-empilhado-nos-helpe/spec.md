@@ -2,6 +2,7 @@
 
 Issue: https://github.com/gaydevs/gaydevs-platform/issues/202
 Estado: fast-track Low Risk aprovado para implementação.
+Origem: develop
 Fast-track risk: Low
 
 ## Objetivo
