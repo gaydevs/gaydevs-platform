@@ -765,3 +765,5 @@ normais (spec aprovada, plan aprovado, rodadas) antes do código.
   resolver os conflitos de `pr-check.mjs`, `pr-create.mjs`, `pr-sync.mjs` e `release-sync.mjs`
   mantendo a trava contra PR empilhado (#204) e o novo PR da mesma Issue (#207), rodar a suíte e
   uma rodada `--pr`.
+  Parte da #204 feita em 2026-12-29 (merge commit `e95b795`, suíte com 474 testes passando);
+  falta a #207 e a rodada `--pr`.
