@@ -57,8 +57,10 @@ test('reentry: a deleted branch recreated from develop returns once it has chang
   s.git('branch', '-D', branch);
   s.git('switch', '-c', branch, 'origin/develop');
   fail(status(s), /não tem mudanças/);
+  assert.equal(s.state().items.I_27.status, 'Ready for Release');
   commit(s, 'adjustment.txt');
   ok(status(s));
+  assert.equal(s.state().items.I_27.status, 'In Progress');
 });
 
 test('reentry: requires the branch of the Issue, human approval and no blockers', t => {
