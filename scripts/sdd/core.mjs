@@ -117,7 +117,7 @@ const specFolder = /^specs\/((\d{5,})-[^/]+)\//;
 export function foreignSpecFolders(filenames, number) {
   const own = specIdForIssue(number);
   const folders = filenames.map(name => specFolder.exec(name)).filter(match => match && match[2] !== own).map(match => match[1]);
-  return [...new Set(folders)].sort();
+  return [...new Set(folders)].sort((a, b) => a.localeCompare(b));
 }
 export function assertNotStacked(foreignFolders, baseFolders) {
   const inBase = new Set(baseFolders.map(name => name.split('-')[0]));
