@@ -756,8 +756,8 @@ normais (spec aprovada, plan aprovado, rodadas) antes do código.
 - [ ] T112 Depois da #204: corrigir o registro da T097: o `pr-create` não tem teste próprio do bloqueio do
   REQ-053 (achado da rodada `--pr` de 2026-12-24); acrescentar o teste, junto com o da base
   ilegível (achado de `095-pr-r4.json`), ou registrar que a T107 os torna desnecessários.
-- [ ] T113 Depois da #204: aplicar no `review-check.mjs` a mesma trava contra PR empilhado que a
-  #204 põe no `sdd-pr-check` e no `pr-create` (o `review-check` só existe no #31).
+- [x] T113 Dispensada por um gdev em 2026-12-29: a trava contra PR empilhado no `sdd-pr-check`
+  e no `pr-create` (#204) basta; no `review-check` ela só avisaria mais cedo.
 - [ ] T114 Depois da #207: fazer o `/sdd-review` aceitar o novo PR da mesma Issue que a #207
   permite (Issue de volta de Ready for Release para In Progress): rodadas `--branch` e `--pr`
   sobre o que a branch traz de novo e numeração do registro continuando a da spec.
