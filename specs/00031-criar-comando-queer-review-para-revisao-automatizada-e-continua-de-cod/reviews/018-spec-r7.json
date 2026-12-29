@@ -1,0 +1,288 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 7,
+  "createdAt": "2026-12-21T22:40:01.287Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "51affaa8324bbbb36796fc2affeac2cd4ae87cf913a2a4df22e0f85aa11006e0"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 59083,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 8,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 97221,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 32376,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 60000,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 290 passam"
+  },
+  "findings": [
+    {
+      "fingerprint": "cdc8b32c7b7e74d7049e",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Passada única do Medium contradiz a regra de que achado só vira corrigido na rodada seguinte",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Profundidade por risco"
+      },
+      "quote": "uma passada única antes do checkpoint, com os revisores de documento",
+      "evidence": "No Medium, --spec/--plan/--tasks rodam em uma passada única, mas achado médio bloqueia a etapa (seção Achados) e REQ-032 só permite o estado corrigido quando a rodada seguinte confirma. Com uma única passada, um achado médio corrigido pelo agente continua aberto e bloqueante, e só sai por recusa ou decisão de gdev. A spec não diz se a passada única admite uma segunda rodada de confirmação nem como o checkpoint trata o achado corrigido e ainda não confirmado.",
+      "suggestion": "Definir que 'passada única' significa uma rodada obrigatória, com rodada de confirmação permitida (e exigida para achados bloqueantes corrigidos), ou dizer como achado corrigido vale no Medium sem nova rodada.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "fe8e6bd9657508ec59ca",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Falha ou saída inválida de revisor, do verifier ou do gh durante a rodada não tem comportamento definido",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisores"
+      },
+      "quote": "`meta.json` que o agente grava (tempos, `triage` e `verifier`), valida o formato e",
+      "evidence": "A spec define o caminho feliz (revisores, verifier, review-run valida o formato), mas não define o que acontece quando um revisor falha, estoura tempo, devolve JSON inválido, quando o verifier não roda, ou quando a leitura/postagem via gh falha no meio do --pr. Não diz se a rodada é abortada, gravada como parcial (com a lista de revisores que não completaram) ou se conta como rodada para o teto de 10. Sem isso, uma rodada com revisor ausente pode ser gravada e satisfazer a verificação das etapas, contrariando o princípio de nunca tratar como revisado o que não foi e o AGENTS.md ('Falhas de API interrompem a operação').",
+      "suggestion": "Adicionar requisito: rodada com revisor obrigatório ausente ou saída inválida não é gravada como válida (ou é gravada como incompleta e não satisfaz a verificação), falhas de gh interrompem sem gravar estado parcial, e a rodada incompleta não conta para o teto.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "57ee48ea3fe2ed78a908",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Sem regra para diff ou artefato maior que o contexto dos revisores, apesar de o problema ser PRs que crescem",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Problema e objetivo"
+      },
+      "quote": "planos e código, e os PRs crescem em tamanho e complexidade. Quanto mais autonomia",
+      "evidence": "A motivação é revisar PRs grandes, e cada revisor recebe contexto próprio e isolado. A spec não define o que acontece quando o diff (--branch, --pr --full) ou o conjunto de artefatos não cabe no contexto de um revisor: truncar, dividir em partes, recusar ou registrar cobertura parcial. Sem regra, o revisor pode ver só parte do código e a rodada ainda ser registrada como a revisão exigida do estágio.",
+      "suggestion": "Definir o comportamento (por exemplo, dividir por arquivo/commit e registrar a cobertura, ou recusar a rodada e pedir decisão de gdev) e registrar no JSON da rodada qualquer cobertura parcial.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Significado de 'não roda' na tabela de profundidade é ambíguo: não exigido ou recusado quando invocado",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Profundidade por risco"
+      },
+      "quote": "| `--task ID` | não roda | `general` + `verifier` | `general` + `verifier` |",
+      "evidence": "Para Low, --spec/--plan/--tasks/--task ID constam como 'não roda', mas o modo é um comando que um gdev ou agente pode invocar a qualquer momento (REQ-001) e o gatilho 'Ao concluir cada task' não ressalva o risco. REQ-003 manda executar 'os revisores definidos para ele e para o risco', sem dizer qual é a profundidade de uma invocação explícita onde a tabela diz 'não roda' (recusa, roda com revisores do Medium, roda sem registro).",
+      "suggestion": "Trocar por 'não exigido' e declarar o que acontece quando alguém invoca o modo mesmo assim (roda com a profundidade do Medium, ou é recusado).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Critério para 'task que altera arquivos' não está definido, e a verificação é determinística",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Profundidade por risco"
+      },
+      "quote": "só é exigido para tasks que alteram arquivos.",
+      "evidence": "A verificação das etapas é determinística e sem IA, mas a spec não diz como ela sabe que uma task altera arquivos: marca em tasks.md, diff do commit da task ou declaração do agente. Sem esse critério, uma task de código pode ser classificada como 'sem arquivos' para escapar da revisão, e REQ-034 não é verificável.",
+      "suggestion": "Definir a fonte (por exemplo, campo/marca na linha da task em tasks.md validado pelo diff do intervalo de commits) e como o script a lê.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "f8375ee2c41ecba739b0",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Detecção de comentário de resumo 'editado' não é definida, mas o próprio comando o edita a cada rodada",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR"
+      },
+      "quote": "primeira rodada, quando o comentário de resumo não existe ou foi apagado ou",
+      "evidence": "O comando mantém um único resumo atualizado a cada rodada, então 'editado' não pode ser decidido pelo timestamp de edição. A spec não diz como distinguir uma edição legítima do comando de uma edição de terceiro (por exemplo, hash ou assinatura do conteúdo no marcador). Como o último commit revisado vem desse comentário, a base do incremental depende dessa detecção, e REQ-015 não é verificável sem ela.",
+      "suggestion": "Especificar o mecanismo de integridade do resumo (marcador oculto com hash do conteúdo ou do commit base) e o critério de 'alterado' de REQ-015.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "f02cc8ef2d3b1f062850",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Spec descreve mecânica de implementação (review-run.mjs, meta.json, raw/, verified.json), contra a constitution item 5",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisores"
+      },
+      "quote": "O orquestrador (o agente que roda o comando) executa os revisores e depois fecha a",
+      "evidence": "A constitution (item 5) diz que spec.md define o quê e as decisões técnicas ficam em plan.md. O parágrafo descreve nomes de script, arquivos intermediários e o fluxo interno do review-run.mjs, que são decisão técnica. Isso mistura contrato com implementação e faz uma mudança interna do script exigir nova aprovação de spec (item 6).",
+      "suggestion": "Manter na spec só o contrato observável (scripts, não o modelo, calculam impressão digital, hash, sequência e estado; a rodada é validada antes de gravar) e mover a mecânica de review-run.mjs para o plan.md.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Decisões de gdev da Fase 2 na Issue (task sem diff recusada, tudo commitado, accepted-risk só de gdev) não aparecem na spec",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Profundidade por risco"
+      },
+      "quote": "Isso dispensa convenção de mensagem de commit.",
+      "evidence": "O comentário de 2026-12-20 (issuecomment-7896623414) registra decisões confirmadas por luvittor que ainda valem: task sem diff é recusada; --task e --branch exigem tudo commitado, exceto os registros em reviews/; accepted-risk é sempre decisão de gdev (sem --gdev o comando recusa). A spec descreve só a base da primeira revisão de task e não traz essas regras nem referencia esse comentário na seção de aprovação humana, que lista apenas os comentários de spec, plan e emenda de 2026-12-21. O comportamento implantado fica sem requisito nem critério de aceite na spec aprovada.",
+      "suggestion": "Acrescentar à spec (ou à seção Aprovação humana, com link para o comentário) as regras de task sem diff, de árvore commitada em --task/--branch e de accepted-risk exclusivo de gdev, com requisito e critério de aceite.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Decisão de que decisões e dispensas de gdev aparecem no resumo do PR, registrada na Issue, não está na spec",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Decisões sobre achados"
+      },
+      "quote": "decisão. O agente nunca registra uma decisão de gdev sem instrução humana",
+      "evidence": "O comentário de aprovação do plan (issuecomment-7861881562) registra que decisões de gdev e dispensas seguem o modelo de confiança procedimental do --human-approved, auditável mas não à prova de adulteração, e que todas aparecem no resumo do PR para o gdev que aprova o PR. A spec não tem requisito nem critério de aceite para esse resumo de decisões e dispensas, e mantém a pergunta de como impedir a forja de decisão de gdev como questão aberta, embora a Issue já tenha fixado o modelo de confiança.",
+      "suggestion": "Registrar na spec o modelo de confiança aprovado e exigir que decisões e dispensas de gdev sejam listadas no resumo do PR, com critério de aceite.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ad5337616fdf616a366d",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "6089cb9359ede47cda00",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2130b4e40e54a9cacb78",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "e78e14860b499444965e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "8da16db3fbe5ac722661",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "e55318e471208506ca0d",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "c2d26d57c608585c1499",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e86fd400c74472b8a8b8",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "4fdb227ff5a49984c02c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "4ff072ede78921925579",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-quality",
+      "title": "Seção de aprovação humana isenta de invalidar a revisão, mas carrega texto de escopo (emendas)",
+      "reason": "A isenção é deliberada (REQ-033); a seção só aponta emendas que já estão no corpo, e o impacto é hipotético.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 18
+}

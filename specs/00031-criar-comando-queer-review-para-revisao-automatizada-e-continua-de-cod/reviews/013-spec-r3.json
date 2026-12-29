@@ -1,0 +1,138 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 3,
+  "createdAt": "2026-12-21T18:54:14.849Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "0b2d3de73d369e65f20d3a2cb9563834918a71224725382c607c4066f1e3d47b"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 33018,
+      "tokens": 101852,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 33166,
+      "tokens": 100494,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 11935,
+      "tokens": 86548,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 28838,
+      "tokens": 103996,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Questões abertas para o plan continuam listadas, inclusive a que condiciona REQ-009 e REQ-023",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Dependências e questões abertas"
+      },
+      "quote": "Como registrar a decisão de um gdev de forma que um agente não consiga\n  forjá-la",
+      "evidence": "A spec está aprovada e o plan já foi aprovado, mas a seção ainda lista como aberta a questão de como registrar uma decisão de gdev sem que o agente a forje. REQ-009, REQ-023 e REQ-024 (e a regra 'achado de gdev') dependem dessa resposta para serem verificáveis; sem ela ou sem referência ao plan que a fecha, o contrato fica ambíguo para quem lê só a spec.",
+      "suggestion": "Marcar cada questão como resolvida no plan (com referência à decisão) ou remover a seção de questões já respondidas.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Revisor triage declarado para todos os modos, mas ausente da tabela de profundidade em vários casos",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisores / Profundidade por risco"
+      },
+      "quote": "| `triage` | consolida, remove duplicatas e prioriza | todos |",
+      "evidence": "A tabela de profundidade não inclui `triage` em Low (`--branch`/`--pr`) nem em `--task ID`, e para `--spec/--plan/--tasks` diz apenas 'revisores do modo'. Mas a deduplicação (REQ-014) é atribuída ao `triage`. Não fica claro se nesses casos a deduplicação de texto diferente roda, o que afeta REQ-003 e REQ-014.",
+      "suggestion": "Dizer na tabela se `triage` roda em cada célula, ou limitar a coluna Modos de `triage` aos casos em que de fato roda.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7f62c6a21e845e64f6c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "73b485be8d2dff64ddbe",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 13
+}

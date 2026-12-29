@@ -1,0 +1,387 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 7,
+  "createdAt": "2026-12-22T00:51:48.965Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "0ba42dd70bbfe007a42a907765e848e5a70ea858",
+    "headCommit": "6314ee9e137bc53234a838cd335b9e55e9e35f5e",
+    "diffHash": "76830238c665cea392adbfa777f5643603942c0057ed03f189b08bb9080f47e7"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 21188,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 169977,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 68457,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 47207,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 38458,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 25008,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 123719,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 321 passam"
+  },
+  "findings": [
+    {
+      "fingerprint": "57d7524b7bbcf486e43c",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "Comentário de taskDiff/taskBase fica entre export e function, e descreve a função errada",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 133,
+        "endLine": 140
+      },
+      "quote": "export // A task review covers the commits since the previous task review (or since develop): the",
+      "evidence": "O `export` está separado de `function taskBase` por um bloco de comentário. O comentário explica o que `taskDiff` cobre (patches first-parent, sem merges, sem spec/plan/tasks), mas aparece colado em `taskBase`, que só escolhe a base. Quem lê `taskDiff` não encontra a explicação, e quem lê `taskBase` recebe uma descrição que não é a dele. A forma `export // ...` também engana ferramentas e leitores que procuram `export function`.",
+      "suggestion": "Escrever `export function taskBase(records)` com um comentário curto próprio e mover o comentário longo para cima de `taskDiff`.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "addedLines não tem teste para hunk com contagem omitida (@@ -1 +1 @@) nem para marcador '\\ No newline'",
+      "location": {
+        "path": "scripts/sdd/review-core.mjs",
+        "startLine": 431,
+        "endLine": 431
+      },
+      "quote": "if (hunk) { oldLeft = Number(hunk[1] ?? 1); newLeft = Number(hunk[2] ?? 1); continue; }",
+      "evidence": "Os testes de addedLines (review-core.test.mjs) só usam hunks com contagens explícitas (-1,1 +1,3). O ramo `?? 1`, usado pelo git em hunks de uma linha, e o tratamento de linhas '\\ No newline at end of file' dentro do hunk não são exercitados. Um erro nos contadores faria o parser tratar linha adicionada como cabeçalho ou perder linhas, e touchedByChange classificaria como pré-existente (não bloqueante) um achado em linha introduzida pela mudança.",
+      "suggestion": "Adicionar teste de addedLines com diff contendo '@@ -1 +1 @@' seguido de outro arquivo, e hunk com '\\ No newline at end of file', afirmando as linhas adicionadas por arquivo.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Dispensa de redução de risco é por par inicial->atual, mas só o par high->medium/low coberto pelo teste; segunda redução sem nova dispensa não é testada",
+      "location": {
+        "path": "scripts/sdd/review-check.mjs",
+        "startLine": 51,
+        "endLine": 53
+      },
+      "quote": "const scope = `${startRisk}->${risk}`;",
+      "evidence": "Os testes de review-check e review-decide registram a dispensa de um par (high->low ou high->medium) e confirmam que o bloqueio some. Nenhum teste reduz o risco de novo depois da dispensa (high->medium dispensado, depois medium->low) para provar que a dispensa antiga deixa de cobrir e o bloqueio volta, nem que subir o risco de volta ao inicial remove o bloqueio. Se coversScope passasse a ser comparado só pela etapa, a redução de risco seguinte passaria sem decisão de gdev.",
+      "suggestion": "Em review-check.test.mjs, gravar waiver 'high->medium', baixar a spec para Low e afirmar que o bloqueio 'redução de high para low' reaparece.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "reviewersFor('pr', medium|high) e modo/risco inválidos não têm teste direto",
+      "location": {
+        "path": "scripts/sdd/review-core.mjs",
+        "startLine": 346,
+        "endLine": 347
+      },
+      "quote": "const reviewers = [...codeReviewers[risk], ...(mode === 'pr' ? ['pr-threads'] : [])];",
+      "evidence": "review-core.test.mjs afirma a lista exata só para pr/low. A ordem e a composição de pr em Medium e High (com triage, security e pr-threads) e as recusas 'Modo desconhecido' e 'Risco inválido' só aparecem indiretamente, e validateRound depende dessa função para decidir quais rodadas contam. Uma mudança que tirasse pr-threads ou triage em Medium/High não seria travada por um teste unitário.",
+      "suggestion": "Acrescentar asserts: reviewersFor('pr','medium') e ('pr','high') com a lista completa; assert.throws para reviewersFor('x','high') e reviewersFor('branch','critical').",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f02cc8ef2d3b1f062850",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c7534f96795d2b925d1f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7f89d2a0301de31eaeba",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2784a07968b1eff8de0d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "78557db0ec0bd810a406",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "06296eda7e568c28d638",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "8ac023c581b01a8cb781",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8317ee838733be48ae05",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "dadafd61fad7caa82be7",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "1ad3bbf31b3f76542f95",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "25278ce898ecf3f36992",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "966d60412685f47301a1",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5cad513e6c3099d3cdc9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c523f9c6d514695e849",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "security",
+      "title": "Decisão e dispensa de gdev são autodeclaradas: qualquer registro com gdev e humanApproved true passa o gate",
+      "reason": "O modelo de confiança é decisão declarada (research.md D5 e plan.md): decisões e dispensas de gdev seguem o mesmo modelo procedimental do fast-track --human-approved, auditáveis mas não à prova de adulteração. O resumo do PR lista decisões e dispensas para o segundo gdev, cuja aprovação obrigatória é o sinal humano independente. A premissa de que o gate deveria ser infalível contradiz a spec.",
+      "by": "verifier",
+      "severity": "medium",
+      "category": "security"
+    }
+  ],
+  "sequence": 27
+}

@@ -30,7 +30,7 @@ function guarded(command, args = [], options = {}) {
   } else if (command === 'git' || command === env.SDD_GIT_BIN) {
     executable = env.SDD_GIT_BIN;
     if (!['init', 'config', 'add', 'commit', 'clone', 'switch', 'rev-parse', 'remote', 'fetch', 'push',
-      'ls-remote', 'status', 'branch', 'worktree', 'update-ref', 'ls-tree', 'cat-file', 'log', 'diff', 'rm'].includes(args[0])) deny(`Git operation: ${args[0]}`);
+      'ls-remote', 'status', 'branch', 'worktree', 'update-ref', 'ls-tree', 'cat-file', 'log', 'diff', 'rm', 'merge-base'].includes(args[0])) deny(`Git operation: ${args[0]}`);
     if (args[0] === 'push') {
       if (args.length !== 4 || args[1] !== '-u' || args[2] !== 'origin' || args[3] !== 'HEAD') deny('Git push outside first-publication contract');
       if (!inside(base, env.SDD_BARE_REMOTE)) deny('remote outside sandbox');

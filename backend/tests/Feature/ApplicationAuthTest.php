@@ -183,10 +183,22 @@ test('active inactive and unknown email challenges have the same public shape', 
         $otp = OtpRequest::findOrFail($challenge[0]);
         if ($email !== 'unknown@example.test') {
             expect($otp->applicant_id)->toBeNull();
-            verifyApplicationCode($this, $challenge)->assertOk()->assertExactJson(['status' => 'member', 'next' => 'login']);
+            // The shape before the code is the same; after it, only an inactive member is told apart.
+            $verified = verifyApplicationCode($this, $challenge)->assertOk();
+            $email === 'active@example.test'
+                ? $verified->assertExactJson(['status' => 'member', 'next' => 'login'])
+                : $verified->assertExactJson(['status' => 'inactive_member', 'whatsapp_url' => 'https://wa.me/5511999999999']);
         }
     }
     expect(Applicant::count())->toBe(1)->and(AuthenticatedSession::count())->toBe(0);
+});
+
+test('a wrong code for an inactive member does not reveal the account', function () {
+    User::factory()->inactive()->create(['email' => 'inactive@example.test']);
+    $challenge = requestApplicationCode($this, 'inactive@example.test');
+
+    verifyApplicationCode($this, [$challenge[0], $challenge[1] === '000000' ? '000001' : '000000'])
+        ->assertUnprocessable()->assertExactJson(['message' => 'Código inválido ou expirado.']);
 });
 
 test('registration verification refuses login OTP and locks after five wrong codes', function () {

@@ -1,0 +1,377 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 10,
+  "createdAt": "2026-12-22T17:24:09.890Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "08758e97bcfe7cb8ce3ca54de57af0cc2bf46c2cfee72cbd3a2f7473241887ab"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 42982,
+      "tokens": 150326,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 6,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 47134,
+      "tokens": 118702,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 15066,
+      "tokens": 114272,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 81659,
+      "tokens": 196945,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "node scripts/sdd (suíte)": "358 passando, 0 falhas"
+  },
+  "findings": [
+    {
+      "fingerprint": "9d88a50876b9e28022f4",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Bypass não diz o que acontece com as threads abertas, que continuam impedindo o merge em develop",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-047)"
+      },
+      "quote": "dispensou, por quê e cada item dispensado. O bypass não vale para outro PR: um registro",
+      "evidence": "REQ-047 promete dispensar todas as regras do /sdd-review num só comando e libera 'achado aberto', mas só trata do check. Todo achado do --pr vira thread, a regra de develop exige resolver as conversas antes do merge ('Revisão de PR') e REQ-037 reserva a um gdev as threads altas ou de segurança e só deixa o agente resolver baixas e médias corrigidas ou recusadas. Com o bypass registrado, o check passa e o merge continua bloqueado pelas threads. O texto que lista o que o bypass não dispensa (aprovação de outro gdev e outros checks) não menciona isso.",
+      "suggestion": "Definir em REQ-047 se o bypass permite ao agente resolver as threads do comando, com a justificativa na resposta, ou declarar que elas continuam exigindo resolução por um gdev; acrescentar critério de aceite.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "2ea289a15f3a6737df0f",
+      "reviewer": "spec-fidelity",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Decisões de gdev de 2026-12-22 (REQ-039 a REQ-047) não têm referência, e o comentário vigente da Issue as dá como pendentes",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "Decisões do T051 tomadas por `luvittor` em sessão de trabalho com agente:",
+      "evidence": "As aprovações de 2026-12-19 e a emenda de 2026-12-21 apontam para comentários da Issue #31. As sete decisões de 2026-12-22 (bypass, limite de 5 partes, segredos, publicação incompleta, constitution 1.3.0, REQ-039 a REQ-045) só trazem gdev e data, sem link. O comentário mais recente da Issue (7923462072, 2026-12-21) ainda diz que os ajustes de texto não foram confirmados por gdev e lista review-run.mjs e a T051 como pendentes. A Issue contradiz a spec, e o gdev que aprova o PR não consegue conferir a aprovação da mudança de escopo (constitution, item 6; AGENTS.md pede gdev, data e referência).",
+      "suggestion": "Com autorização do gdev, registrar as decisões de 2026-12-22 num comentário da Issue #31 e citar o link nesta seção, como foi feito na emenda de 2026-12-21.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Lista de condições de falha do check ficou desatualizada frente aos REQ-042, REQ-043, REQ-045 e REQ-047",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Verificação das etapas"
+      },
+      "quote": "- O check de CI falha quando:",
+      "evidence": "A lista (e o REQ-024) traz só três condições. Outras seções também fazem o check falhar: achado só no resumo (REQ-042), publicação incompleta (REQ-043) e marcação removida (REQ-045). Além disso, a lista não ressalva o bypass: lida literalmente, 'achado bloqueante aberto, sem decisão de gdev nem recusa' falha no mesmo caso em que o REQ-047 manda passar. O bypass não aparece em nenhum ponto de 'Escopo e comportamento'.",
+      "suggestion": "Completar a lista e o REQ-024 com as demais condições e com a exceção 'salvo bypass (REQ-047)'.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "bbc37bb62a27f9fb76ce",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-047 só define o efeito do bypass no check, não no pr-create nem na verificação de início de etapa",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-047)"
+      },
+      "quote": "registro inválido, redução de risco e marcação removida. O check passa e mostra quem",
+      "evidence": "A seção 'Verificação das etapas' faz a verificação local e o pr-create recusarem com revisão faltante ou achado bloqueante aberto. REQ-047 diz que o bypass vale 'para o PR inteiro' e que 'o check passa', sem dizer se pode ser registrado antes de o PR existir nem se libera essas recusas. Não dá para testar o comportamento esperado do pr-create com bypass, e os critérios de aceite só citam o check de contrato.",
+      "suggestion": "Dizer explicitamente se o bypass pode ser registrado antes do PR e se libera pr-create e review-check, com critério de aceite.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "0b72016ccf12f4e484c8",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Regra de que o bypass não vale para outro PR não cobre PR reaberto como novo a partir da mesma branch",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-047)"
+      },
+      "quote": "que a base já tem é ignorado.",
+      "evidence": "O único mecanismo descrito para limitar o bypass a um PR é ignorar registro já presente na base. Se o primeiro PR for fechado sem merge e outro for aberto da mesma branch, o registro não está na base e o bypass vale no segundo PR, contra a própria frase 'O bypass não vale para outro PR'. O critério de aceite só cobre o PR seguinte ao merge.",
+      "suggestion": "Definir o caso: vincular o registro ao número do PR ou declarar que o bypass vale para a branch até entrar na base.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "85d1b09d18274c90129c",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Unicidade do resumo e deduplicação por comentários de outros autores se contradizem entre seções",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR"
+      },
+      "quote": "impressão digital. O comando mantém um único comentário de resumo por PR,",
+      "evidence": "A seção promete um único resumo por PR, mas REQ-016 e REQ-044 determinam um por executor. Também diverge a deduplicação: REQ-014 e REQ-017 proíbem repostar achado já comentado no PR, enquanto REQ-044 aceita que outro executor reposte; e a primeira frase do REQ-044 diz que marcadores de OWNER, MEMBER ou COLLABORATOR valem na deduplicação, e adiante que só os do usuário autenticado deduplicam.",
+      "suggestion": "Alinhar a seção, REQ-014 e REQ-017 à regra por executor e tirar 'deduplicação' da primeira frase do REQ-044.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f02cc8ef2d3b1f062850",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c7534f96795d2b925d1f",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7f89d2a0301de31eaeba",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2784a07968b1eff8de0d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8ac023c581b01a8cb781",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5cad513e6c3099d3cdc9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c523f9c6d514695e849",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "57d7524b7bbcf486e43c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Limites do bypass omitem as conversas do PR, que continuam impedindo o merge",
+      "reason": "Duplicata do achado de spec-quality sobre o bypass e as threads abertas do PR (mesmo REQ-047 e mesma causa); mantido o mais fundamentado, com severidade média.",
+      "by": "triage",
+      "severity": "low",
+      "category": "spec"
+    },
+    {
+      "reviewer": "spec-quality",
+      "title": "Decisões do T051 que mudam escopo são registradas sem referência verificável",
+      "reason": "Duplicata do achado de spec-fidelity sobre as decisões de 2026-12-22 sem referência (mesmo trecho e mesma causa); mantido o mais fundamentado, com severidade média.",
+      "by": "triage",
+      "severity": "low",
+      "category": "spec"
+    }
+  ],
+  "sequence": 28
+}

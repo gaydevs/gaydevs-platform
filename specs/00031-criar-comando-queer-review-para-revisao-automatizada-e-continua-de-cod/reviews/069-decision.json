@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-23T18:27:18.524Z",
+  "fingerprints": [
+    "0b737bc06a28d092257c"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "Mesmo risco do achado de segurança d9d20e9cf25f2e7be95a, aceito por luvittor em 067-decision.json: a origem não é imposta por check; a spec já declara o limite e a conferência da origem fica com o gdev que aprova o PR.",
+  "sequence": 69
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-21T22:40:13.551Z",
+  "fingerprints": [
+    "57ee48ea3fe2ed78a908"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "Capacidade de contexto do revisor é limite de execução, não requisito desta entrega: registrada como questão aberta na spec para decisão de gdev; até lá o orquestrador relata que o contexto não coube.",
+  "sequence": 19
+}

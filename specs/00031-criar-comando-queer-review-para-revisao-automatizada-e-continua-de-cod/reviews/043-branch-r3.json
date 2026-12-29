@@ -1,0 +1,415 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 3,
+  "createdAt": "2026-12-22T20:27:01.200Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headCommit": "b4401c73bbfca3ab70ba4beb629ceac3aca37df3",
+    "diffHash": "e7cc35949729e4bc5755b8577298a8a7ad66e5c4627fcdfd2175bfdb20a61122"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 55634,
+      "tokens": 106566,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 68445,
+      "tokens": 116346,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 71655,
+      "tokens": 116003,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 253679,
+      "tokens": 108508,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 65645,
+      "tokens": 104612,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 20000,
+      "tokens": 90000,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 45000,
+      "tokens": 115000,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "suite": "node --test scripts/sdd: 401 passaram, 0 falharam",
+    "incremental": "revisão incremental: só o que mudou desde 6f372b61179a7a781d455dbb9170cf4f4c4851ff (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json."
+  },
+  "findings": [
+    {
+      "fingerprint": "2c65d17964d33fcc8f16",
+      "reviewer": "acceptance",
+      "severity": "medium",
+      "category": "acceptance",
+      "title": "Bypass de gdev do PR não libera os bloqueios de integridade de uma spec já mergeada",
+      "location": {
+        "path": "scripts/sdd/pr-check.mjs",
+        "startLine": 31,
+        "endLine": 37
+      },
+      "quote": "  for (const id of others.merged) {\n    const merged = remoteReviewCheck(pr, number, id, { integrityOnly: true });",
+      "evidence": "REQ-047 exige que um gdev possa dispensar todas as regras do /sdd-review num só comando, valendo para o PR inteiro, inclusive redução de risco e marcação removida. O laço novo só considera um waiver gravado em reviews/ da própria spec mergeada (activeBypass sobre o registro dela); o `--waive all` da spec do PR não alcança esses bloqueios. Para seguir a mensagem 'peça a dispensa de um gdev', o waiver teria de ser gravado na pasta da spec mergeada (review-decide resolve a spec pela branch) e, quando a spec do PR é marcada, esse arquivo é acusado pelo strayReviewFiles dela como 'não é registro de revisão da spec', exigindo um segundo bypass. Ou seja, a dispensa deixa de ser um único comando para o PR inteiro.",
+      "suggestion": "Aplicar ao laço de specs mergeadas o bypass ativo da spec do PR (ou documentar na spec/contrato que a spec mergeada exige bypass próprio e como gravá-lo), e ajustar a mensagem de erro ao caminho real.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "15a22872eeeb5f34c284",
+      "reviewer": "tests",
+      "severity": "medium",
+      "category": "tests",
+      "title": "Registro apagado ou alterado numa spec já mergeada não tem teste: tirar lostAtHead do specIntegrity passa a suíte",
+      "location": {
+        "path": "scripts/sdd/review-remote.test.mjs",
+        "startLine": 587,
+        "endLine": 587
+      },
+      "quote": "  // But its integrity still holds: no lower Risk, no removed marker, no new record.",
+      "evidence": "O contrato (sdd-review-cli.md) e a T060 dizem que, numa spec marcada já mergeada que o PR só edita, o pr-check recusa registro apagado ou alterado. O teste novo cobre só Risk reduzido, marcação removida e registro novo (status 'added'). Mutação feita numa cópia: trocar `const blocking = [...errors, ...lostAtHead(directory, specPaths, pr, commits)];` por `const blocking = [...errors];` em specIntegrity mantém os 49 testes de review-remote.test.mjs verdes. É exatamente o caminho do achado médio anterior (registros da spec mergeada alterados sem verificação), e uma regressão dele passaria sem aviso.",
+      "suggestion": "No mesmo teste, com a spec na base, remover do head um registro que a base tem (ex.: apagar `${base}:${dir}/reviews/001-spec-r1.json` só do head e incluí-lo em pullFiles como 'removed') e, depois, alterar o conteúdo de um registro existente (status 'modified'); esperar falha com /já mergeada[\\s\\S]*(apagado|alterado)/.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "53fdca748447638f233a",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Linha Risk: inválida numa spec já mergeada não tem teste: o bloqueio pode virar High silencioso",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 226,
+        "endLine": 226
+      },
+      "quote": "    try { risk = specRisk(specText) ?? 'high'; } catch { blocking.push('spec: a linha Risk: do spec.md é inválida (use Low, Medium ou High)'); }",
+      "evidence": "Mutação feita numa cópia: trocar o push do bloqueio por `risk = 'high'` mantém a suíte de review-remote.test.mjs verde. Um PR poderia trocar a linha Risk: de uma spec mergeada por texto ilegível sem que nenhum teste note a perda do bloqueio.",
+      "suggestion": "No teste de spec mergeada, gravar no head `specText({ risk: 'Critical' })` e esperar /já mergeada[\\s\\S]*linha Risk: do spec.md é inválida/.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "e6b74f655288207d638b",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Dispensa (bypass) da integridade de spec já mergeada não tem teste",
+      "location": {
+        "path": "scripts/sdd/pr-check.mjs",
+        "startLine": 37,
+        "endLine": 37
+      },
+      "quote": "    if (merged.bypass) announceBypass(merged);",
+      "evidence": "A mensagem de erro manda pedir a dispensa de um gdev, e a dispensa é um registro waiver novo na própria spec mergeada, o mesmo tipo de arquivo que specIntegrity acusa como 'registro novo'. Nenhum teste prova que o waiver 'all' do PR libera o bloqueio, que ele é anunciado (anotação/resumo), nem que um waiver que já está na base não libera. Uma regressão em qualquer lado (bypass que nunca vale ou que vale vindo da base) passaria.",
+      "suggestion": "Com a spec na base e o Risk reduzido no head, adicionar `${dir}/reviews/0NN-waiver.json` com waiver(N,'all','bypass','all') no head e em pullFiles: esperar sucesso e a linha '/sdd-review dispensado por luvittor'; depois pôr o mesmo arquivo também na base e esperar a falha de volta.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "6a4d115b19897b5709a3",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "Regra de integridade da spec mergeada foi registrada dentro da T060 (--branch incremental), com testes apontados para arquivos que não a cobrem",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "startLine": 420,
+        "endLine": 424
+      },
+      "quote": "primeira rodada, depois de rebase, de merge ou de escalada de risco. Numa spec marcada\n  já mergeada que o PR só edita, o `pr-check` não pede revisões, mas recusa marcação\n  removida, Risk reduzido e registro apagado, alterado ou novo (rodada 11). Testes em\n  `review-context.test.mjs` e `review-record.test.mjs`; o caso de merge não tem teste,",
+      "evidence": "A T060 trata do --branch incremental. A nova regra do pr-check sobre specs já mergeadas não tem relação com ela, mas ficou no meio da frase, logo antes de 'Testes em review-context.test.mjs e review-record.test.mjs'. Os testes da regra estão em review-remote.test.mjs, e nenhum desses dois arquivos menciona spec mergeada. Por isso a rastreabilidade task -> teste fica errada para a regra, e 'o caso de merge não tem teste' parece se referir a ela.",
+      "suggestion": "Registrar a regra em uma task própria (ou na task do pr-check), citando review-remote.test.mjs, e deixar a T060 só com o --branch incremental.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e54f8748ec6d243397f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f7bd781b69a005b7a244",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ccb9406706607d2c4470",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7561aa879c0b8026d8a0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed05b1fb0c4dbf704042",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9dcfcd38822aef53d7c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82de72f29db31e4e246d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4709a47fe8952e7e383",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "13aca485d17c644a118d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "04ab9070a32b2bdc4434",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a5a5cefa618c31d403d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bd1ab261b3f995219fbb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "607cca3e1cdd8843b759",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "820f2d5c662cb7027ea8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b65ec08c876dee2fa52f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97f212a4d28ee9277e1a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "df26ee824085cbd8a46a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3b163179d9276352e627",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e9ea314b4ecc1ef688f6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b6f00906a4ddf5d98039",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ae4609f57b222e6eff7a",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "61b5a6d3c4a35cdfa3a6",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f482b8baba096dae6d72",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "acceptance",
+      "title": "Integridade de spec mergeada ignora arquivo estranho em reviews/ (REQ-048)",
+      "reason": "Não se confirma: isReviewRecord casa qualquer arquivo sob specs/*/reviews/, então um arquivo estranho adicionado ou alterado na pasta de uma spec já mergeada cai no mesmo bloqueio de registro novo ou alterado (review-remote.mjs, specIntegrity).",
+      "by": "verifier",
+      "severity": "low",
+      "category": "acceptance"
+    }
+  ],
+  "sequence": 43
+}

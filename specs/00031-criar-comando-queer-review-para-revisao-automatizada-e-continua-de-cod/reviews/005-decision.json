@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-21T12:23:59.083Z",
+  "fingerprints": [
+    "dffdb6b6ce357f81f2c8"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "O status inesperado do review-check em pr-create só ocorre se uma pré-condição anterior já falhou; o ramo é defensivo e coberto pelos testes de status 2 e de falha geral. Baixo risco.",
+  "sequence": 5
+}

@@ -79,7 +79,7 @@ class ApplicationAuthController extends Controller
         ], 202);
     }
 
-    public function verify(Request $request, ApplicationOtp $otp, ApplicationRateLimiter $limits, ApplicantSessions $sessions, AuthenticatedSessionManager $members, ApplicationTerms $terms): Response
+    public function verify(Request $request, ApplicationOtp $otp, ApplicationRateLimiter $limits, ApplicantSessions $sessions, AuthenticatedSessionManager $members, ApplicationTerms $terms, ApplicationAvailability $availability): Response
     {
         $limits->verify($request->ip());
         if ($request->bearerToken() !== null) {
@@ -108,7 +108,11 @@ class ApplicationAuthController extends Controller
         }
         $sessions->revoke($request, 'replaced');
         if ($subject instanceof User) {
-            $response = response()->json(['status' => 'member', 'next' => 'login']);
+            // The code proved the e-mail: only now may an inactive account be told apart, so the candidate
+            // knows to ask for reactivation instead of hitting a login that refuses them.
+            $response = $subject->status === User::STATUS_ACTIVE
+                ? response()->json(['status' => 'member', 'next' => 'login'])
+                : response()->json(['status' => 'inactive_member', 'whatsapp_url' => $availability->whatsapp()]);
             $response->headers->setCookie($sessions->cookie('', true));
 
             return $response;

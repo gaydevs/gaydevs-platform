@@ -1,0 +1,161 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 1,
+  "createdAt": "2026-12-21T14:29:50.473Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "1ee8afe548ab5a5298a694e9a05cc3e692273901",
+    "headCommit": "48026cccbcfbe98b788db7bf4ef0ba115381c189",
+    "diffHash": "d530f4f6227090644fe6b433467f64fa180314daeb2f94cfaea376816ff59b53"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 1,
+      "durationMs": 90296,
+      "tokens": 144920,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 87585,
+      "tokens": 144893,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 13060,
+      "tokens": 86915,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 26504,
+      "tokens": 100375,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 16506,
+      "tokens": 88371,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 12532,
+      "tokens": 92559,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 22126,
+      "tokens": 97699,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 263/263"
+  },
+  "findings": [
+    {
+      "fingerprint": "6a98dc832effd0fde4e3",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "bug",
+      "title": "addedLines confunde linha adicionada que começa com '++ ' com cabeçalho de arquivo",
+      "location": {
+        "path": "scripts/sdd/review-core.mjs",
+        "startLine": 368,
+        "endLine": 368
+      },
+      "quote": "if (line.startsWith('+++ ')) { file = line === '+++ /dev/null' ? null : line.slice(4).replace(/^b\\//, ''); continue; }",
+      "evidence": "Dentro de um hunk, uma linha adicionada cujo texto começa com '++ ' aparece no diff como '+++ ...'. O parser a trata como cabeçalho, troca o arquivo corrente por um nome falso e descarta as linhas adicionadas seguintes desse arquivo. touchedByChange passa a dizer que o trecho não foi tocado, e um achado sobre código novo pode ser gravado como preExisting: true, o que não bloqueia, contra a regra de que trecho tocado nunca é pre-existente.",
+      "suggestion": "Só tratar '+++ ' como cabeçalho logo depois de uma linha '--- ' e fora de hunk (acompanhar os contadores do '@@'), ou reiniciar o estado em 'diff --git' e aceitar '+++ ' apenas antes do primeiro '@@' do arquivo.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "30196888af8f1f4003cb",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Recusa da escalada sem linha Risk reescrita anunciada no teste, mas nunca exercitada",
+      "location": {
+        "path": "scripts/sdd/review-flow.test.mjs",
+        "startLine": 74,
+        "endLine": 82
+      },
+      "quote": "test('fast-track escalate funciona com spec e plan em CRLF e falha se nenhuma linha Risk for reescrita', t => {",
+      "evidence": "O título promete cobrir a falha quando nenhuma linha Risk: é reescrita (o throw 'Nenhuma linha Risk: foi reescrita em spec.md' em fast-track.mjs), mas o corpo só afirma o caminho CRLF bem-sucedido. Nenhum teste da sandbox produz um spec.md sem linha Risk/Fast-track risk no cabeçalho e confere o erro. Além disso, setStatus(Specifying) e o comentário de escalada dependem da ordem em relação a esse throw, e nada trava se o Status é movido antes da recusa.",
+      "suggestion": "Adicionar um caso que remova ou corrompa as linhas Risk: do cabeçalho, execute fast-track escalate e afirme falha com /Nenhuma linha Risk/, sem mutação de comentário/Status e sem alterar o spec.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "329f1be5ef911efcbcb1",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "83b463c3db04508f9af2",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "114bf316456fabe673c9",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 7
+}

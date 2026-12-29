@@ -1,0 +1,315 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "plan",
+  "round": 2,
+  "createdAt": "2026-12-22T18:48:50.780Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "plan",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+    "contentHash": "e5537bf7e73431d6c940660980979d0eccee7c718924cb2d8af776f7dcc182ff"
+  },
+  "reviewers": [
+    {
+      "id": "plan",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 5,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 47575,
+      "tokens": 149590,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 19996,
+      "tokens": 107030,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 744000,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "suite": "392 testes, 392 passando em 67e0d4f"
+  },
+  "findings": [
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "REQ-039 a REQ-048 não têm abordagem nem verificação no plan",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Validação"
+      },
+      "quote": "- Proteção relida via gh depois da alteração. Cobre REQ-038.",
+      "evidence": "A cobertura da seção Validação termina no REQ-038, e nenhuma peça, fase ou impacto do plan trata dos REQ-039 a REQ-048 (bypass, divisão em partes, registros imutáveis, marcadores só de autores confiáveis, publicação incompleta, segredos nos registros). O contrato da CLI descreve parte deles, mas o quickstart, que o plan cita como lista de cenários, não tem cenário para bypass, partes nem registro apagado. O REQ-040 ainda depende de um gdev ativar o bloqueio de push de segredos, dependência que não aparece em Impactos e dependências.",
+      "suggestion": "Acrescentar ao plan a abordagem (ou o ponteiro para a seção do contrato) e a linha de validação dos REQ-039 a REQ-048, incluir os cenários no quickstart e registrar a ativação do bloqueio de push como dependência de infraestrutura.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "review-run.mjs não está entre os scripts do plan, embora a spec remeta a mecânica dele ao plan",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Abordagem"
+      },
+      "quote": "2. **Scripts novos** em `scripts/sdd/`: `review-context.mjs`,",
+      "evidence": "A spec (seção Revisores) diz que a rodada é fechada pelo review-run.mjs e que a mecânica da montagem fica no plan e no contrato da CLI. O plan lista só cinco scripts (context, record, decide, check e pr), e as fases também não citam o review-run.mjs. Quem seguir o plan grava a rodada direto pelo review-record, sem a conferência de que todo achado proposto foi mantido ou descartado, que só o review-run faz.",
+      "suggestion": "Incluir o review-run.mjs na lista de scripts e na fase correspondente, com referência à seção dele no contrato.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "Plan da constitution 1.3.0 não cobre as regras de merge e de decisões entregues juntas do REQ-027",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Abordagem"
+      },
+      "quote": "- um novo princípio torna a revisão em camadas com `/sdd-review` parte do",
+      "evidence": "O REQ-027 exige que a constitution também diga quando a IA para e chama um gdev, quem pode fazer o merge em develop e que as decisões são entregues juntas (itens 13 e 14). O plan prevê só a mudança do item 8 e um princípio novo sobre a revisão em camadas, e o Constitution check cita apenas o item 8. A mudança de quem pode fazer o merge fica sem registro no plan.",
+      "suggestion": "Atualizar a peça 10 e o Constitution check com o conteúdo dos itens 13 e 14.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "Plan afirma que a branch não pode afrouxar o revisor, mas a skill e os scripts da revisão rodam da branch",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Impactos e dependências"
+      },
+      "quote": "- O revisor não pode ser afrouxado pela própria branch (D4).",
+      "evidence": "A D4 do research diz que só os prompts dos revisores vêm de origin/develop e que a skill que orquestra continua vindo da branch. O REQ-026 e o contrato confirmam que os scripts da revisão também rodam da branch e que a mudança é apenas sinalizada por touchesReviewer. A garantia absoluta esconde esse risco residual, que depende de o segundo gdev ver a sinalização.",
+      "suggestion": "Restringir a afirmação aos prompts e registrar o risco residual da skill e dos scripts, com a mitigação por touchesReviewer no resumo do PR.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "ce605fcf8570afa261e4",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "Contrato define o coversScope da redução de risco de duas formas diferentes",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/contracts/sdd-review-cli.md",
+        "section": "review-decide.mjs --waive risk"
+      },
+      "quote": "- Grava a dispensa da redução de risco, com `coversScope` `inicial->atual`",
+      "evidence": "Esta seção usa inicial->atual, mas a seção do review-check.mjs no mesmo contrato e o data-model.md usam maior->atual, a regra vigente do REQ-031. Numa spec iniciada em Low, escalada para High e reduzida para Medium, inicial->atual seria low->medium, que nem é uma redução, enquanto a verificação espera high->medium.",
+      "suggestion": "Trocar por maior->atual, explicando que é o maior risco da base e da branch.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2784a07968b1eff8de0d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5cad513e6c3099d3cdc9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 33
+}

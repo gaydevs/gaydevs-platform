@@ -1,0 +1,118 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "plan",
+  "round": 4,
+  "createdAt": "2026-12-23T13:55:39.328Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "plan",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+    "contentHash": "6333e6cfd5ab7ac4bdceef1e7b66478509417711dce29c6fda42b0074c09d1bd"
+  },
+  "reviewers": [
+    {
+      "id": "plan",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 30756,
+      "tokens": 97938,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 9448,
+      "tokens": 77162,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 29001,
+      "tokens": 92079,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "Adaptador git do --branch lê origin/* sem atualizar as refs remotas",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Ajuste de 2026-12-23: trabalho importado de outra branch (REQ-049)"
+      },
+      "quote": "lê `origin/*` com `git for-each-ref`",
+      "evidence": "O --pr mede as candidatas pela API, que é sempre atual. O --branch usa só as refs locais de origin/*, sem fetch no plan. Refs desatualizadas podem fazer o script escolher uma origem velha ou nenhuma. Isso muda o escopo da primeira rodada e o hash registrado, sem aviso. O plan não diz como o adaptador trata isso, nem o contrato.",
+      "suggestion": "Prever um git fetch das branches candidatas antes de medir, ou registrar em checks.incremental que a escolha usou refs locais, e voltar à branch inteira se o fetch falhar. Cobrir com teste no git real.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ce605fcf8570afa261e4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e8f23e6f2d209da2862",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7ec4a46f4fc5a1839880",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "906f0762f50ff3f94808",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 60
+}

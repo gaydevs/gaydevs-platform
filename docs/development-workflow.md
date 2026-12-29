@@ -56,7 +56,8 @@ recomendável. O processo também funciona executando os comandos manualmente.
    desde que informe as mesmas referências. Não use `Closes`, `Fixes` ou
    `Resolves` para a Issue SDD nesse PR. O check `SDD PR contract` valida o
    contrato, mas a revisão de outro gdev continua sendo o gate humano antes do
-   merge. Use **Create a merge commit**.
+   merge. Depois dela, com os checks obrigatórios verdes, um agente ou um gdev faz o
+   merge em `develop`. Use **Create a merge commit**.
 7. Depois do PR aberto, mergeado ou fechado, um agente/gdev executa
    `node scripts/sdd/pr-sync.mjs PR_NUMERO` para sincronizar o Project.
    Merge em `develop` deixa a Issue aberta em `Ready for Release`.
@@ -168,6 +169,41 @@ mensagem livre de commit ou data como heurística. Ele deduplica por Issue,
 finaliza apenas Issues em `Ready for Release`, move para Done e fecha como
 completed. Antes de finalizar as Issues, sincroniza o `merge_commit_sha` exato da release de volta em `develop` pela API de merge do GitHub; isso preserva commits novos já existentes em `develop` e evita divergência puramente de histórico entre `main` e `develop`. Deploy não é pré-requisito para Done nesta fase, e falha posterior
 de deploy não reabre Issue automaticamente.
+
+## Revisão em camadas (`/sdd-review`)
+
+Specs com `SDD review: v1` e `Risk:` no cabeçalho passam por revisores isolados,
+com verificação e registro versionado em `specs/NNNNN-*/reviews/`. O normal nasce
+com `Risk: High` até o gdev classificar; no fast-track o `Risk:` acompanha o
+`Fast-track risk:`, inclusive na escalada. High exige revisão de spec, plan, tasks,
+branch e PR, com a revisão por task como aviso; Medium, a mesma matriz; Low,
+apenas branch e PR.
+
+- **Gatilhos:** `--spec`, `--plan` e `--tasks` ao fim de cada artefato, `--task ID`,
+  `--branch` antes do PR e `--pr` depois do PR e a cada push.
+- **Modelo de confiança:** a IA propõe achados; os scripts calculam impressões
+  digitais, conferem as citações, aplicam o critério de parada (só alto, médio e segurança bloqueiam) e gravam os registros. Em
+  `--branch` e `--pr`, os prompts dos revisores vêm de `origin/develop`, para que a
+  mudança em revisão não afrouxe a própria revisão. Exceção de bootstrap: se o
+  prompt ainda não existe em `develop`, a rodada usa o da branch e se marca
+  `bootstrap` (no registro e no resumo do PR). Em `--spec`, `--plan`, `--tasks`,
+  `--task` e `--staged`, os prompts vêm sempre da árvore de trabalho, sem essa
+  proteção. Comentários do PR só valem como marcador se forem de
+  OWNER, MEMBER ou COLLABORATOR.
+- **Decisões:** o agente recusa achados baixos e médios; achados altos ou de
+  segurança, risco aceito, redução de risco e dispensa são sempre de um gdev.
+- **Checks:** `node scripts/sdd/review-check.mjs --stage pr` localmente;
+  `pr-create.mjs` recusa o PR sem as revisões e o `sdd-pr-check` lê spec e
+  `reviews/` do head pela API e confere que a publicação da última rodada de `--pr`
+  terminou (o resumo dela está no PR) e que nenhum achado bloqueante existe só num
+  resumo, sem registro. Por isso, rode o `review-pr.mjs` antes de
+  enviar o commit do registro. Specs sem a marcação e PRs sem spec ficam isentos.
+- Um gdev pode dispensar todas as revisões do PR de uma vez (bypass), com motivo:
+  `node scripts/sdd/review-decide.mjs --waive all --reason "MOTIVO" --gdev LOGIN --human-approved`,
+  seguido de commit e push do registro. O check passa e mostra o que foi dispensado.
+  Vale até o merge do PR, inclusive para código novo; testes, lint e a aprovação de
+  outro gdev continuam obrigatórios. O agente só registra quando um gdev pede.
+- A revisão não aprova, não faz merge e não substitui a revisão de outro gdev.
 
 Com Project indisponível, `--without-project` permite iniciar com aviso explícito
 de sincronização pendente. Não equivale a card criado. Depois sincronize via

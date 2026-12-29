@@ -1,0 +1,649 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 12,
+  "createdAt": "2026-12-24T00:40:48.274Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headCommit": "7cde4bae46f268f857480355521aecda6da190c0",
+    "diffHash": "47445a26dc9f3b863e62cc6b73c2e2fb8114ba3f25cdc160250b7277fedb335f"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 18749,
+      "tokens": 83454,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 31552,
+      "tokens": 95829,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 21708,
+      "tokens": 90499,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 18210,
+      "tokens": 90667,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 20109,
+      "tokens": 90329,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 12190,
+      "tokens": 83332,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 48813,
+      "tokens": 106080,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "suite": "node --test scripts/sdd: 455 passaram, 0 falharam",
+    "incremental": "revisão incremental: só o que mudou desde a940f6c34a3d970f6b27e21560275710aa22318f (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json."
+  },
+  "findings": [
+    {
+      "fingerprint": "f917646fbd09db5ea189",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "Rodada só com registro de revisão mais merge da origem aborta em vez de publicar",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 471,
+        "endLine": 472
+      },
+      "quote": "originOnly = cut.kept.length === 0 && cut.excluded.length > 0;",
+      "evidence": "originOnly olha cut.kept, que ainda contém registros de revisão (isRegistryChange), mas review-context usa pull.reviewedFiles, que os filtra. Entrada: push incremental com um merge da origem (arquivos excluídos) mais um commit com só specs/.../reviews/*.json. kept = [registro], excluded > 0, então originOnly = false; reviewedFiles = [], files = [], fromBranch = false, e review-context lança 'O PR não tem alterações a revisar desde a última revisão'. A rodada que o REQ-052 quer que publique sem arquivos falha, e é o caso comum, pois cada rodada comita registros. O teste cobre só kept vazio.",
+      "suggestion": "Calcular originOnly depois de filtrar os registros: cut.kept.filter(file => !isRegistryChange(file)).length === 0 && cut.excluded.length > 0. Cobrir com teste de merge da origem mais registro.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "cb1e1f7b9a7779216d76",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Nota de origem sem nenhum arquivo excluído não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 487,
+        "endLine": 487
+      },
+      "quote": "if (!names.length) return 'nenhum arquivo da rodada veio dela.';",
+      "evidence": "Quando há origem e a árvore é lida, mas nenhum arquivo da rodada coincide com a ponta da origem, loadPullRequest ainda anexa a nota 'Origem X (ponta Y): nenhum arquivo da rodada veio dela.'. Nenhum dos testes novos de REQ-052 cobre esse caminho: todos os casos com origem e árvore lida têm ao menos um arquivo excluído, e o caso sem origem só verifica a ausência da nota. Uma regressão nessa mensagem ou em originOnly/kept para o caso 'nada excluído' passaria despercebida.",
+      "suggestion": "Acrescentar teste em review-remote.test.mjs: origem presente, árvore sem blobs iguais aos do PR; afirmar que out.files mantém todos os arquivos da comparação e que incrementalNote casa /nenhum arquivo da rodada veio dela/.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ce605fcf8570afa261e4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e54f8748ec6d243397f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f7bd781b69a005b7a244",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ccb9406706607d2c4470",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7561aa879c0b8026d8a0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed05b1fb0c4dbf704042",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9dcfcd38822aef53d7c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82de72f29db31e4e246d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4709a47fe8952e7e383",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "13aca485d17c644a118d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "04ab9070a32b2bdc4434",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a5a5cefa618c31d403d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bd1ab261b3f995219fbb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "607cca3e1cdd8843b759",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "820f2d5c662cb7027ea8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b65ec08c876dee2fa52f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97f212a4d28ee9277e1a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "df26ee824085cbd8a46a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3b163179d9276352e627",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e9ea314b4ecc1ef688f6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b6f00906a4ddf5d98039",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6a4d115b19897b5709a3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "73c4b839deaca8420553",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "84645c1635d3688521ff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2afe5df1fec4a01fbc6e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d906f049499bd0a96420",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "969acf8434ad8016acdd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "47fbca1a5e994a04899e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ef89927872a39b71b6e9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ead5f1cbeecd0c7377e6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "997a843a1b68519f08ce",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ae3a75b6293d7727330",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "71048a75e5dac35b1e2e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f9c4664489fa80fa1d7e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "2a07572ede24e90da976",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "95d5b48ae0db983534ac",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "0a94c8b062a8fcf704aa",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "c444afbe9847896c7395",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "678bbc800a26d444e4fc",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "d3d772b81b497d73a46e",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "security",
+      "title": "Arquivo some da revisão do PR se o blob coincide com a ponta de qualquer branch de trabalho escolhida como origem, sem exigir que essa ponta tenha sido revisada",
+      "reason": "Duplicata semantica do achado ja registrado (decided-by-gdev, medium, security) 'Branch de origem escolhida entre branches do repositorio permite esconder codigo do PR da primeira rodada': mesma causa (origem escolhida por heuristica entre branches do repositorio, sem exigir revisao da ponta) e mesma severidade; ha decisao de gdev.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "security"
+    },
+    {
+      "reviewer": "security",
+      "title": "Arquivo some da revisão do PR se o blob coincide com a ponta de qualquer branch de trabalho escolhida como origem, sem exigir que essa ponta tenha sido revisada",
+      "reason": "Duplicata semantica do achado ja registrado (decided-by-gdev, medium, security) 'Branch de origem escolhida entre branches do repositorio permite esconder codigo do PR da primeira rodada': mesma causa (origem escolhida por heuristica entre branches do repositorio, sem exigir revisao da ponta) e mesma severidade; ha decisao de gdev.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 84
+}

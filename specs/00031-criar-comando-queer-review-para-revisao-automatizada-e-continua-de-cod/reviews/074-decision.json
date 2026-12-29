@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-23T20:16:38.536Z",
+  "fingerprints": [
+    "094316e03764027b8b05"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "A regra de descartar candidata truncada foi aprovada por luvittor em 2026-12-23 (resposta \"aprovar\") e está registrada no plan.md, na seção do REQ-050. O achado pedia exatamente esse registro.",
+  "sequence": 74
+}

@@ -1,0 +1,72 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 1,
+  "createdAt": "2026-12-23T21:22:22.557Z",
+  "risk": "low",
+  "scope": {
+    "number": 192,
+    "baseSha": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headSha": "5976d78b64d9734fa2f9f5e01e425434be22dcf1",
+    "patchHash": "e1e5ac25305e79dfb6e1e8e86d922e8574f8e3f12aaf71ca44b45860b5389d87",
+    "incrementalFrom": "cc5ee7461a3e580966ea0eaf7c8969d6b584f15b"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 16679,
+      "tokens": 71515,
+      "agent": "claude-code"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 12912,
+      "tokens": 62525,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 0
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 192,
+      "sha": "5976d78b64d9734fa2f9f5e01e425434be22dcf1",
+      "total": 11,
+      "success": 11,
+      "failing": [],
+      "pending": []
+    },
+    "pr": "checks do PR conforme o contexto da rodada",
+    "incremental": "Primeira rodada do PR, sem revisão de branch registrada: o PR parte da branch feat/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod e só o que ele acrescentou a ela é revisado, desde cc5ee7461a3e580966ea0eaf7c8969d6b584f15b. 53 branches já integradas em develop foram ignoradas. O hash do PR continua cobrindo o PR inteiro."
+  },
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 2
+}

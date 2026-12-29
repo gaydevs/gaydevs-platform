@@ -1,0 +1,125 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 5,
+  "createdAt": "2026-12-22T20:06:44.623Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "18c6e03b3d3a6d20105d3d6a36200828fe72bbccd3e5137e9a4a2671e4c33666"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 36179,
+      "tokens": 108884,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 20188,
+      "tokens": 88913,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 35799,
+      "tokens": 100899,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "5bffda2ba8b2fea0ee93",
+      "reviewer": "tasks",
+      "severity": "medium",
+      "category": "tasks",
+      "title": "T060 não cobre a volta à branch inteira em rebase ou merge nem o registro do motivo em checks.incremental",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 6 — Dogfood e proteção"
+      },
+      "quote": "- [x] T060 `--branch` incremental depois da primeira rodada, com `--full` para a branch\n  inteira (REQ-001). Testes em `review-context.test.mjs` e `review-record.test.mjs`.",
+      "evidence": "A emenda da spec (seção de modos) exige que o --branch incremental volte a revisar a branch inteira quando o commit da rodada anterior saiu do histórico (rebase) ou quando há merge desde ela, que o escopo registrado continue sendo o da branch inteira e que o motivo vá para checks.incremental. A T060 só cita o modo incremental e o --full; nenhuma task nem teste rastreia os dois casos de volta, o escopo registrado nem o motivo. Sem eles, um merge de develop na branch entraria no diff incremental ou um rebase deixaria a rodada sem base, e a task aparece concluída sem essa verificação. Conferido no código: review-scope.mjs volta à branch inteira com merge desde a rodada anterior e review-run.mjs grava o motivo em checks.incremental, e review-context.test.mjs testa o rebase e o --full; o caso de merge e o registro do motivo não têm teste nem task que os rastreie.",
+      "suggestion": "Detalhar a T060 (ou criar uma task) com os casos de volta à branch inteira (rebase, merge desde a rodada anterior, --full), o escopo registrado como o da branch inteira e o motivo em checks.incremental, cada um com teste citado.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Fase 6 não tem task de suíte completa depois das correções T057, T059 e T060",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 6 — Dogfood e proteção"
+      },
+      "quote": "`review-decide.test.mjs` e `review-remote.test.mjs`. Suíte: 358 testes, 358 passando.",
+      "evidence": "As convenções mandam rodar a suíte completa ao fim de cada fase, e as Fases 1 a 5 têm uma task para isso (T009, T014, T022, T029, T039). A Fase 6 passou a receber tasks de código (T055, T056, T057, T059, T060), mas o último resultado da suíte registrado é o da T055; T057, T059 e T060 alteram scripts depois dele sem resultado registrado, e não há task de validação da fase.",
+      "suggestion": "Adicionar à Fase 6 uma task \"Rodar a suíte completa e registrar o resultado\" depois das tasks de código, com a contagem de testes.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 38
+}
