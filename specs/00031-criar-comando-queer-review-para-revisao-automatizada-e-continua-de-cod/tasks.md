@@ -724,7 +724,7 @@ commit do #31, com um novo merge no #184 (a pedir ao gdev). Os testes simulados 
 A análise dos padrões de fraqueza está em `weaknesses.md`. Em 2026-12-26 um gdev decidiu
 proibir o PR empilhado em vez de suportá-lo: a #202 (registrar a origem e permitir o
 empilhamento) foi encerrada sem implementar, e o PR #203 foi fechado sem merge. A proibição
-fica na #204, que entra antes do #31 (o #31 está bloqueado por ela). Em 2026-12-29 o gdev
+fica na #204, que entra antes do #31; em 2026-12-29 a #207 também passou a entrar antes (o #31 está bloqueado pelas duas). Em 2026-12-29 o gdev
 decidiu que a simplificação do `/sdd-review` é feita aqui no #31, depois da #204, e não numa
 Issue própria (a #205 foi fechada). A medição de modelos fica na #206 e um novo PR da mesma
 Issue depois do merge é avaliado na #207. Cada mudança de regra abaixo passa pelos gates
@@ -758,3 +758,6 @@ normais (spec aprovada, plan aprovado, rodadas) antes do código.
   ilegível (achado de `095-pr-r4.json`), ou registrar que a T107 os torna desnecessários.
 - [ ] T113 Depois da #204: aplicar no `review-check.mjs` a mesma trava contra PR empilhado que a
   #204 põe no `sdd-pr-check` e no `pr-create` (o `review-check` só existe no #31).
+- [ ] T114 Depois da #207: fazer o `/sdd-review` aceitar o novo PR da mesma Issue que a #207
+  permite (Issue de volta de Ready for Release para In Progress): rodadas `--branch` e `--pr`
+  sobre o que a branch traz de novo e numeração do registro continuando a da spec.
