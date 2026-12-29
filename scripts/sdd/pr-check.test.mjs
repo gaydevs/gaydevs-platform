@@ -127,6 +127,16 @@ test('pr-check: a spec already in develop does not count as stacking', t => {
   noWrites(s);
 });
 
+test('pr-check: a truncated file list fails closed', t => {
+  const s = sandbox(t);
+  s.change(v => {
+    v.pulls[101] = pullRequest(101, 27, { changed_files: 2 });
+    v.pullFiles[101] = [{ filename: 'specs/00027-technical-fixture-27/spec.md' }];
+  });
+  fail(s.cli('pr-check', [101]), /incompleta \(1 de 2\)/);
+  noWrites(s);
+});
+
 test('pr-check workflow uses pull_request and read-only permissions only', t => {
   const workflow = readFileSync(path.join(root, '.github/workflows/sdd-pr-check.yml'), 'utf8');
   assert.match(workflow, /pull_request:/);

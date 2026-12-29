@@ -46,7 +46,8 @@ Não interpretar falha de rede como credencial inválida sem verificar a causa.
   `sdd-pr-check` e o `pr-create.mjs` recusam branch que traz `specs/NNNNN-*` de
   outra spec ausente na develop. Quando um trabalho depende de outro ainda aberto,
   marque "blocked by", escreva e aprove spec e plan a partir da develop e comece o
-  código depois do merge da mãe, trazendo a develop com merge commit. Se só falta
+  código depois do merge da mãe, trazendo a develop com merge commit. Os
+  helpers seguem recusando a filha até a Issue-mãe fechar no release. Se só falta
   um pedaço pequeno da mãe, ele vira um PR próprio, que entra primeiro.
 - Se o risco aumentar durante fast-track, pare o código e execute
   `fast-track.mjs ISSUE escalate medium|high`; preserve branch/spec e siga o novo

@@ -101,12 +101,13 @@ function commitSpec(s, folder) {
   s.git('add', 'specs');
   s.git('commit', '-m', `add ${folder}`);
 }
-// The sandbox only allows first-publication pushes, so the bare remote pulls develop instead.
-const publishDevelop = s => ok(s.run('git', ['fetch', s.repo, '+refs/heads/develop:refs/heads/develop'], s.remote));
+// The sandbox only allows first-publication pushes, so the bare remote pulls the branch instead.
+const publish = (s, branch) => ok(s.run('git', ['fetch', s.repo, `+refs/heads/${branch}:refs/heads/${branch}`], s.remote));
 
 test('pr-create: refuses a branch stacked on another open work branch', t => {
   const s = sandbox(t, { branch: 'fix/00028-stacked' });
   commitSpec(s, '00099-open-parent');
+  publish(s, 'fix/00028-stacked');
   fail(s.cli('pr-create'), /Trabalho empilhado.*specs\/00099-open-parent/);
   noWrites(s);
 });
@@ -115,7 +116,7 @@ test('pr-create: bringing develop in with a merge commit is not stacking', t => 
   const s = sandbox(t, { branch: 'fix/00028-merged-develop' });
   s.git('switch', 'develop');
   commitSpec(s, '00099-merged-parent');
-  publishDevelop(s);
+  publish(s, 'develop');
   s.git('switch', 'fix/00028-merged-develop');
   s.git('merge', '--no-ff', '-m', 'merge develop', 'develop');
   assert.match(ok(s.cli('pr-create')), /PR #101 criado/);
@@ -124,9 +125,32 @@ test('pr-create: bringing develop in with a merge commit is not stacking', t => 
 test('pr-create: a parent merged into develop stops counting without updating the branch', t => {
   const s = sandbox(t, { branch: 'fix/00028-parent-merged' });
   commitSpec(s, '00099-merged-parent');
+  publish(s, 'fix/00028-parent-merged');
   s.git('switch', 'develop');
   s.git('merge', '--no-ff', '-m', 'merge parent', 'fix/00028-parent-merged');
-  publishDevelop(s);
+  publish(s, 'develop');
   s.git('switch', 'fix/00028-parent-merged');
   assert.match(ok(s.cli('pr-create')), /PR #101 criado/);
+});
+
+test('pr-create: a parent squashed into develop counts as present in the base', t => {
+  const s = sandbox(t, { branch: 'fix/00028-parent-squashed' });
+  commitSpec(s, '00099-integração');
+  publish(s, 'fix/00028-parent-squashed');
+  s.git('switch', 'develop');
+  commitSpec(s, '00099-integração');
+  s.git('commit', '--allow-empty', '-m', 'keep develop apart');
+  publish(s, 'develop');
+  s.git('switch', 'fix/00028-parent-squashed');
+  assert.match(ok(s.cli('pr-create')), /PR #101 criado/);
+});
+
+test('pr-create: validates the published tip, not the local HEAD', t => {
+  const s = sandbox(t, { branch: 'fix/00028-unpushed-removal' });
+  commitSpec(s, '00099-open-parent');
+  publish(s, 'fix/00028-unpushed-removal');
+  s.git('rm', '-r', 'specs/00099-open-parent');
+  s.git('commit', '-m', 'remove parent spec locally');
+  fail(s.cli('pr-create'), /Trabalho empilhado/);
+  noWrites(s);
 });

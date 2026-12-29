@@ -70,9 +70,12 @@ spec que ainda não está na `develop`. Quando a Issue filha depende da mãe:
 1. Marque a dependência nativa "blocked by" (`node scripts/sdd/dependency.mjs add FILHA MAE`).
 2. Comece a filha a partir da `develop`; escreva e aprove spec e plan antes. Como o
    `from-issue.mjs --start` recusa Issue com blocker aberto, a branch `prefixo/NNNNN-slug`
-   e a spec são criadas manualmente enquanto a mãe não entra.
+   e a spec são criadas manualmente enquanto a mãe não entra. Coloque o card em
+   Specifying com `node scripts/sdd/status.mjs FILHA Specifying`.
 3. Comece o código depois do merge da mãe, trazendo a `develop` para a branch com
-   merge commit.
+   merge commit. Esse merge não libera os helpers: a Issue-mãe só fecha no release
+   `develop` → `main`, e até lá `from-issue.mjs --start`, o status In Progress e o
+   checkpoint Medium continuam recusando a filha.
 4. Se a filha precisa só de um pedaço pequeno da mãe, esse pedaço vira um PR próprio,
    que entra primeiro.
 

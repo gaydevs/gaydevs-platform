@@ -150,8 +150,8 @@ export function currentSddBranch() {
   const number = Number(match[2]);
   return { branch, prefix: match[1], issueNumber: issueNumber(number) };
 }
-export function publishedBranch(branch) {
-  return git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`).length > 0;
+export function publishedBranchTip(branch) {
+  return git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`).split(/\s/)[0];
 }
 export function validatePrContract(pr, { files, requireBase = config.baseBranch } = {}) {
   if (requireBase && pr.base?.ref !== requireBase) throw new Error(`PR deve apontar para ${requireBase}.`);

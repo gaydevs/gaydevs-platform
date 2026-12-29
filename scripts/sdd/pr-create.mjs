@@ -7,7 +7,7 @@ import {
   git,
   localSpecExists,
   main,
-  publishedBranch,
+  publishedBranchTip,
   readIssue,
   sddIdentity,
   specIdForIssue,
@@ -48,14 +48,16 @@ main(() => {
   if (contract.issueNumber !== issueNumber || contract.specId !== specId) {
     throw new Error('O texto adicional conflita com as referências SDD obrigatórias.');
   }
-  if (!publishedBranch(branch)) throw new Error(`A branch ${branch} ainda não está publicada em origin.`);
+  const tip = publishedBranchTip(branch);
+  if (!tip) throw new Error(`A branch ${branch} ainda não está publicada em origin.`);
 
-  git('fetch', 'origin', config.baseBranch);
+  // The PR head is the published tip, which may differ from the local HEAD.
+  git('fetch', 'origin', config.baseBranch, branch);
   const base = `origin/${config.baseBranch}`;
-  const changed = git('diff', '--name-only', '--no-renames', '--diff-filter=d', '-z', `${base}...HEAD`).split('\0');
+  const changed = git('diff', '--name-only', '--no-renames', '--diff-filter=d', '-z', `${base}...${tip}`).split('\0');
   const foreign = foreignSpecFolders(changed, issueNumber);
   if (foreign.length) {
-    const baseFolders = git('ls-tree', '-d', '--name-only', base, 'specs/').split('\n').map(name => name.replace(/^specs\//, ''));
+    const baseFolders = git('ls-tree', '-d', '--name-only', '-z', base, 'specs/').split('\0').map(name => name.replace(/^specs\//, ''));
     assertNotStacked(foreign, baseFolders);
   }
 

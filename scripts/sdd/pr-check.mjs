@@ -13,6 +13,8 @@ main(() => {
   const [number] = process.argv.slice(2);
   const pr = readPullRequest(number);
   const files = listPullRequestFiles(number);
+  // The files endpoint stops at 3000 entries; a foreign spec past that limit would go unseen.
+  if (files.length < pr.changed_files) throw new Error(`Lista de arquivos do PR incompleta (${files.length} de ${pr.changed_files}): não dá para verificar empilhamento. Divida o PR.`);
   const { context, requiresSpec, specId } = validatePrContract(pr, { files });
   const foreign = foreignSpecFolders(files.filter(file => file.status !== 'removed').map(file => file.filename), context.issue.number);
   if (foreign.length) {
