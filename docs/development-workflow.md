@@ -76,6 +76,10 @@ spec que ainda não está na `develop`. Quando a Issue filha depende da mãe:
    merge commit. Esse merge não libera os helpers: a Issue-mãe só fecha no release
    `develop` → `main`, e até lá `from-issue.mjs --start`, o status In Progress e o
    checkpoint Medium continuam recusando a filha.
+   No fluxo Medium, a implementação espera o checkpoint aprovado, portanto espera o
+   release. Depois que a mãe fechar, faça a transição aprovada por um gdev:
+   `node scripts/sdd/fast-track.mjs FILHA checkpoint --human-approved` no Medium, ou
+   `node scripts/sdd/status.mjs FILHA "In Progress" --human-approved` nos demais.
 4. Se a filha precisa só de um pedaço pequeno da mãe, esse pedaço vira um PR próprio,
    que entra primeiro.
 
