@@ -190,9 +190,33 @@ commits do release e pelos PRs de trabalho mergeados em `develop` cujo
 `merge_commit_sha` persistido pelo GitHub está nesse intervalo. O corpo do PR
 de release pode ficar vazio; o comando não usa título, branch parecida,
 mensagem livre de commit ou data como heurística. Ele deduplica por Issue,
-finaliza apenas Issues em `Ready for Release`, move para Done e fecha como
+finaliza apenas Issues em `Ready for Release` sem trabalho pendente (ver "Novo PR
+da mesma Issue"), move para Done e fecha como
 completed. Antes de finalizar as Issues, sincroniza o `merge_commit_sha` exato da release de volta em `develop` pela API de merge do GitHub; isso preserva commits novos já existentes em `develop` e evita divergência puramente de histórico entre `main` e `develop`. Deploy não é pré-requisito para Done nesta fase, e falha posterior
 de deploy não reabre Issue automaticamente.
+
+### Novo PR da mesma Issue
+
+Enquanto a Issue está em Ready for Release, ela pode receber outro PR. Só dela o
+fluxo volta, e apenas para In Progress; Done, Rejected e Canceled não voltam.
+
+1. Na branch da Issue, traga a develop com merge commit:
+   `git fetch origin develop` e `git merge origin/develop`. Se a branch foi apagada,
+   recrie com o mesmo nome: `git fetch origin develop` e
+   `git switch -c <mesmo-nome> origin/develop`. O histórico dela já está na develop.
+2. Faça as mudanças e o commit. As tasks novas entram no `tasks.md` da mesma spec, e
+   o registro de revisões, quando houver, continua a numeração.
+3. O novo PR mantém o Risk da Issue. Se mudar requisito da spec, passe antes pelos
+   gates de spec e plan.
+4. `node scripts/sdd/status.mjs 27 "In Progress" --human-approved`. O comando exige
+   mudanças que a develop não tem (merge da develop não conta) e registra a retomada
+   em um comentário na Issue.
+5. Publique a branch, rode `pr-create.mjs` e `pr-sync.mjs` no PR novo.
+
+O `release-sync.mjs` mantém aberta, e lista na saída, a Issue com PR aberto com
+`Refs #N`, com PR mergeado na develop depois do release ou retomada ainda sem PR.
+O `pr-sync.mjs` de um PR já fechado não muda o Status enquanto houver outro PR aberto
+da Issue. Uma retomada abandonada fica em In Progress; só Canceled a encerra.
 
 Com Project indisponível, `--without-project` permite iniciar com aviso explícito
 de sincronização pendente. Não equivale a card criado. Depois sincronize via

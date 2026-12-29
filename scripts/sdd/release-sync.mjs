@@ -11,6 +11,8 @@ import {
   project,
   readIssue,
   readPullRequest,
+  reentryMarker,
+  refersTo,
   setStatusIfNeeded,
   terminalStatuses,
   validatePrContract,
@@ -77,7 +79,21 @@ main(() => {
   const missingExclusions = [...excluded].filter(number => !foundExclusions.has(number));
   if (missingExclusions.length) throw new Error(`Exclusões não encontradas no release: ${missingExclusions.map(number => `#${number}`).join(', ')}.`);
 
-  const candidates = [...byIssue.values()].map(entry => ({ ...entry, status: currentStatus(entry.context.issue, board) }));
+  const openPrs = listPullRequests({ state: 'open' });
+  // Work of the Issue that this release does not deliver: closing it now would be too early.
+  const pendingWork = ({ context, status }) => {
+    const number = context.issue.number;
+    if (terminalStatuses.includes(status)) return null;
+    if (openPrs.some(pr => refersTo(pr, number))) return 'PR aberto';
+    if (mergedDevelopPrs.some(pr => Date.parse(pr.merged_at) > Date.parse(release.merged_at) && refersTo(pr, number))) return 'PR mergeado depois do release';
+    if (status === 'In Progress' && context.comments.some(comment => comment.body?.includes(reentryMarker))) return 'trabalho retomado';
+    return null;
+  };
+  const discovered = [...byIssue.values()]
+    .map(entry => ({ ...entry, status: currentStatus(entry.context.issue, board) }))
+    .map(entry => ({ ...entry, pending: pendingWork(entry) }));
+  const held = discovered.filter(entry => entry.pending);
+  const candidates = discovered.filter(entry => !entry.pending);
   const invalid = candidates.filter(entry => !['Ready for Release', ...terminalStatuses].includes(entry.status));
   if (invalid.length) {
     throw new Error(`Issues em estado incompatível para release: ${invalid.map(entry => `#${entry.context.issue.number} (${entry.status})`).join(', ')}`);
@@ -109,5 +125,6 @@ main(() => {
   }
 
   const exclusions = excluded.size ? ` Excluídas explicitamente: ${[...excluded].map(number => `#${number}`).join(', ')}.` : '';
-  console.log(`PR #${number}: ${candidates.length} Issue(s) SDD descoberta(s), ${changed} finalizada(s).${exclusions}`);
+  const kept = held.length ? ` Mantidas abertas: ${held.map(entry => `#${entry.context.issue.number} (${entry.pending})`).join(', ')}.` : '';
+  console.log(`PR #${number}: ${discovered.length} Issue(s) SDD descoberta(s), ${changed} finalizada(s).${kept}${exclusions}`);
 });

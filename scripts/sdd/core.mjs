@@ -190,12 +190,24 @@ export function setStatusIfNeeded(issue, status, board = project()) {
   setStatus(issue, status, board);
   return { changed: true, status };
 }
-export function currentStatus(issue, board = project()) {
+export function findStatus(issue, board = project()) {
   const data = graphql(`query($issue:ID!){node(id:$issue){... on Issue{projectItems(first:100){nodes{id project{id} fieldValues(first:100){nodes{... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2SingleSelectField{id name}}}}}}}}}}`, { issue: issue.node_id });
   const item = data.node?.projectItems.nodes.find(item => item.project.id === board.id);
-  const value = item?.fieldValues.nodes.find(value => value.field?.name === 'Status');
-  if (!value?.name) throw new Error('Status atual não encontrado no Project.');
-  return value.name;
+  return item?.fieldValues.nodes.find(value => value.field?.name === 'Status')?.name;
+}
+export function currentStatus(issue, board = project()) {
+  const status = findStatus(issue, board);
+  if (!status) throw new Error('Status atual não encontrado no Project.');
+  return status;
+}
+// Recorded on the Issue when it leaves Ready for Release, so release-sync tells resumed work from an inconsistent Status.
+export const reentryMarker = '<!-- gaydevs-sdd:reentry -->';
+export function openPullRequestsFor(number) {
+  return listPullRequests({ state: 'open' }).filter(pr => refersTo(pr, number));
+}
+export function refersTo(pr, number) {
+  try { return parsePrContract(pr.body || '').issueNumber === number; }
+  catch { return false; }
 }
 export const terminalStatuses = ['Rejected', 'Canceled', 'Done'];
 export function closeNotPlanned(issue) {
