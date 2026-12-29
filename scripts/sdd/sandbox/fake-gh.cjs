@@ -159,7 +159,7 @@ function serve() {
       const match = /^([^:]+):specs\/([^/]+)\//.exec(key);
       if (match && baseRefs.has(match[1])) names.add(match[2]);
     }
-    return output([...names].sort().map(name => ({ name, type: 'dir', sha: 'tree' })));
+    return output([...names].sort((a, b) => a.localeCompare(b)).map(name => ({ name, type: 'dir', sha: 'tree' })));
   }
   const pullMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/pulls(?:\/(\d+))?(.*)$/);
   if (pullMatch) {
