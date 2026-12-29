@@ -63,6 +63,28 @@ test('reentry: changes that develop already has do not count', t => {
   noWrites(s);
 });
 
+test('reentry: delivered changes do not count when develop also changed the same file', t => {
+  const s = setup(t);
+  const lines = (first, last) => [first, 2, 3, 4, 5, 6, 7, 8, 9, last, ''].join('\n');
+  const write = (cwd, content) => {
+    writeFileSync(path.join(cwd, 'shared.txt'), content);
+    ok(s.run('git', ['add', 'shared.txt'], cwd));
+    ok(s.run('git', ['commit', '-m', 'shared'], cwd));
+  };
+  const other = path.join(s.base, 'same-file');
+  s.git('worktree', 'add', '-b', 'same-file', other, 'origin/develop');
+  const publish = () => ok(s.run('git', ['fetch', other, 'same-file:develop'], s.remote));
+  write(other, lines('original', 'old'));
+  publish();
+  s.git('fetch', 'origin', 'develop');
+  s.git('merge', 'origin/develop');
+  write(s.repo, lines('delivered', 'old'));
+  write(other, lines('delivered', 'new'));
+  publish();
+  fail(status(s), /não tem mudanças/);
+  noWrites(s);
+});
+
 test('reentry: a failed Status update is retried without a duplicate record', t => {
   const s = setup(t);
   commit(s, 'adjustment.txt');

@@ -1,6 +1,6 @@
 import {
   api, assertUnblocked, closeNotPlanned, config, currentSddBranch, currentStatus, findStatus, git, identity, main, project,
-  readIssue, reentryMarker, sddIdentity, setStatus, terminalStatuses,
+  mergeAddsNothing, readIssue, reentryMarker, sddIdentity, setStatus, terminalStatuses,
 } from './core.mjs';
 
 // Only new changes justify another PR: merges of the base branch, empty commits and delivered content do not count.
@@ -8,10 +8,7 @@ function assertNewWork(number) {
   const { branch, issueNumber } = currentSddBranch();
   if (issueNumber !== number) throw new Error(`A branch atual pertence à Issue #${issueNumber}, não à #${number}.`);
   git('fetch', 'origin', config.baseBranch);
-  const base = `origin/${config.baseBranch}`;
-  const changed = git('diff', '--name-only', '--no-renames', '-z', `${base}...HEAD`).split('\0').filter(Boolean);
-  // The base may have received the same content through another branch.
-  if (!changed.length || !git('diff', '--name-only', '--no-renames', base, 'HEAD', '--', ...changed.map(file => `:(literal)${file}`))) {
+  if (mergeAddsNothing(`origin/${config.baseBranch}`, 'HEAD')) {
     throw new Error(`A branch ${branch} não tem mudanças fora da ${config.baseBranch}: faça o commit das novas mudanças antes de retomar a Issue #${number}.`);
   }
 }

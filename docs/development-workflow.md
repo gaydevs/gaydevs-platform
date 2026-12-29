@@ -210,7 +210,7 @@ fluxo volta, e apenas para In Progress; Done, Rejected e Canceled não voltam.
    gates de spec e plan.
 4. `node scripts/sdd/status.mjs 27 "In Progress" --human-approved`. O comando exige
    mudanças que a develop não tem (merge da develop e conteúdo já entregue não
-   contam) e registra o pedido de retomada em um comentário na Issue.
+   contam) e registra o pedido de retomada em um comentário na Issue. A verificação usa `git merge-tree` (Git 2.38 ou mais novo).
 5. Publique a branch, rode `pr-create.mjs` e `pr-sync.mjs` no PR novo.
 
 O `release-sync.mjs` mantém aberta, e lista na saída, a Issue com PR aberto com

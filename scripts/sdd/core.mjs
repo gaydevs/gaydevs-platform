@@ -15,6 +15,13 @@ export function run(command, args, input) {
   return result.stdout.trim();
 }
 export const git = (...args) => run('git', args);
+// True when merging head into base would change nothing there; a conflict means head still has its own work.
+export function mergeAddsNothing(base, head) {
+  const result = spawnSync('git', ['merge-tree', '--write-tree', base, head], { cwd: root, encoding: 'utf8', shell: false, maxBuffer });
+  if (result.status === 1) return false;
+  if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr || `git merge-tree failed (${result.status})`);
+  return result.stdout.trim() === git('rev-parse', `${base}^{tree}`);
+}
 export function api(endpoint, { method = 'GET', body, paginate = false, version = '2026-03-10' } = {}) {
   const args = ['api', endpoint, '-X', method, '-H', `X-GitHub-Api-Version: ${version}`];
   if (paginate) args.push('--paginate', '--slurp');
