@@ -761,3 +761,7 @@ normais (spec aprovada, plan aprovado, rodadas) antes do código.
 - [ ] T114 Depois da #207: fazer o `/sdd-review` aceitar o novo PR da mesma Issue que a #207
   permite (Issue de volta de Ready for Release para In Progress): rodadas `--branch` e `--pr`
   sobre o que a branch traz de novo e numeração do registro continuando a da spec.
+- [ ] T115 Depois do merge da #204 e da #207: trazer a `develop` para esta branch (merge commit),
+  resolver os conflitos de `pr-check.mjs`, `pr-create.mjs`, `pr-sync.mjs` e `release-sync.mjs`
+  mantendo a trava contra PR empilhado (#204) e o novo PR da mesma Issue (#207), rodar a suíte e
+  uma rodada `--pr`.
