@@ -51,6 +51,32 @@ test('reentry: a branch without changes of its own stays in Ready for Release', 
   noWrites(s);
 });
 
+test('reentry: changes that develop already has do not count', t => {
+  const s = setup(t);
+  commit(s, 'adjustment.txt');
+  const other = path.join(s.base, 'same-content');
+  s.git('worktree', 'add', '-b', 'same-content', other, 'origin/develop');
+  commit(s, 'adjustment.txt', other);
+  commit(s, 'unrelated.txt', other);
+  ok(s.run('git', ['fetch', other, 'same-content:develop'], s.remote));
+  fail(status(s), /não tem mudanças/);
+  noWrites(s);
+});
+
+test('reentry: a failed Status update is retried without a duplicate record', t => {
+  const s = setup(t);
+  commit(s, 'adjustment.txt');
+  const field = s.state().project.fields.nodes[0];
+  s.change(v => { v.project.fields.nodes[0].options = field.options.filter(option => option.name !== 'In Progress'); });
+  fail(status(s), /não configurado/);
+  assert.equal(s.state().items.I_27.status, 'Ready for Release');
+  assert.doesNotMatch(s.state().comments[27][0].body, /Ready for Release -> In Progress/);
+  s.change(v => { v.project.fields.nodes[0] = field; });
+  ok(status(s));
+  assert.equal(s.state().items.I_27.status, 'In Progress');
+  assert.equal(s.state().comments[27].length, 1);
+});
+
 test('reentry: a deleted branch recreated from develop returns once it has changes', t => {
   const s = setup(t);
   s.git('switch', 'develop');
@@ -114,6 +140,8 @@ for (const [name, options] of [
   ['an open PR', { current: 'Ready for Release', pulls: [pullRequest(103, 27)] }],
   ['an open PR under review', { current: 'Review', pulls: [pullRequest(103, 27)] }],
   ['a PR merged after the release', { current: 'Ready for Release', pulls: [merged(103, 27, '2026-10-13T14:00:00Z')] }],
+  ['a PR merged at the same instant but left out', { current: 'Ready for Release', pulls: [merged(103, 27, '2026-10-13T13:00:00Z')] }],
+  ['an open PR whose contract is invalid', { current: 'Ready for Release', pulls: [pullRequest(103, 27, { body: 'Refs #27\nSpec: 00027\nCloses #28' })] }],
   ['work resumed without a PR', { current: 'In Progress', comments: marker }],
 ]) {
   test(`release-sync: keeps the Issue open with ${name} and finalizes the others`, t => {
@@ -125,6 +153,29 @@ for (const [name, options] of [
     assert.match(output, /Mantidas abertas: #27/);
   });
 }
+
+test('release-sync: a delivered PR merged at the release instant does not hold the Issue', t => {
+  const s = release(t, { current: 'Ready for Release', pulls: [merged(101, 27, '2026-10-13T13:00:00Z')] });
+  ok(s.cli('release-sync', [200]));
+  assert.equal(s.state().items.I_27.status, 'Done');
+});
+
+test('release-sync: lists open PRs before merged ones', t => {
+  const s = release(t, { current: 'Ready for Release' });
+  ok(s.cli('release-sync', [200]));
+  const lists = s.calls().map(call => call.endpoint).filter(endpoint => endpoint.includes('/pulls?'));
+  assert.ok(lists.findIndex(e => e.includes('state=open')) < lists.findIndex(e => e.includes('state=closed')));
+});
+
+test('release-sync: an Issue resumed while the release runs is not finalized', t => {
+  const s = release(t, { current: 'Ready for Release' });
+  s.change(v => { v.itemsAfterMerge = { I_27: { id: 'ITEM_I_27', status: 'In Progress' } }; });
+  const output = ok(s.cli('release-sync', [200]));
+  assert.equal(s.state().items.I_27.status, 'In Progress');
+  assert.equal(s.state().issues[27].state, 'open');
+  assert.equal(s.state().items.I_28.status, 'Done');
+  assert.match(output, /Mantidas abertas: #27/);
+});
 
 test('release-sync: In Progress without a resume record still fails', t => {
   const s = release(t, { current: 'In Progress' });

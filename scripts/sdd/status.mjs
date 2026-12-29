@@ -3,12 +3,15 @@ import {
   readIssue, reentryMarker, sddIdentity, setStatus, terminalStatuses,
 } from './core.mjs';
 
-// Only new changes justify another PR: the three-dot diff ignores merges of the base branch and empty commits.
+// Only new changes justify another PR: merges of the base branch, empty commits and delivered content do not count.
 function assertNewWork(number) {
   const { branch, issueNumber } = currentSddBranch();
   if (issueNumber !== number) throw new Error(`A branch atual pertence à Issue #${issueNumber}, não à #${number}.`);
   git('fetch', 'origin', config.baseBranch);
-  if (!git('diff', '--name-only', `origin/${config.baseBranch}...HEAD`)) {
+  const base = `origin/${config.baseBranch}`;
+  const changed = git('diff', '--name-only', '--no-renames', '-z', `${base}...HEAD`).split('\0').filter(Boolean);
+  // The base may have received the same content through another branch.
+  if (!changed.length || !git('diff', '--name-only', '--no-renames', base, 'HEAD', '--', ...changed.map(file => `:(literal)${file}`))) {
     throw new Error(`A branch ${branch} não tem mudanças fora da ${config.baseBranch}: faça o commit das novas mudanças antes de retomar a Issue #${number}.`);
   }
 }
@@ -45,7 +48,10 @@ main(() => {
   if (current === 'Ready for Release') {
     if (status !== 'In Progress') throw new Error('Uma Issue em Ready for Release só pode voltar para In Progress.');
     assertNewWork(context.issue.number);
-    api(`repos/${config.repository}/issues/${context.issue.number}/comments`, { method: 'POST', body: { body: `${reentryMarker}\nTrabalho retomado depois do merge em ${config.baseBranch}: Ready for Release -> In Progress, para um novo PR.` } });
+    // Written before the Status, so resumed work is never left without the record; it does not claim the change happened.
+    if (!context.comments.some(comment => comment.body?.includes(reentryMarker))) {
+      api(`repos/${config.repository}/issues/${context.issue.number}/comments`, { method: 'POST', body: { body: `${reentryMarker}\nRetomada pedida depois do merge em ${config.baseBranch}, para um novo PR. O Status atual está no Project.` } });
+    }
   }
   setStatus(context.issue, status, board);
   console.log(`Issue #${number}: ${status}`);

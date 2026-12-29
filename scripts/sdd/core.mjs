@@ -205,9 +205,9 @@ export const reentryMarker = '<!-- gaydevs-sdd:reentry -->';
 export function openPullRequestsFor(number) {
   return listPullRequests({ state: 'open' }).filter(pr => refersTo(pr, number));
 }
+// Only the reference, not the whole contract: a PR with an invalid body still holds work of the Issue.
 export function refersTo(pr, number) {
-  try { return parsePrContract(pr.body || '').issueNumber === number; }
-  catch { return false; }
+  return new RegExp(`(?:^|\\n)Refs #${number}\\b`).test(pr.body || '');
 }
 export const terminalStatuses = ['Rejected', 'Canceled', 'Done'];
 export function closeNotPlanned(issue) {

@@ -43,6 +43,8 @@ main(() => {
   const delivered = new Set((comparison.commits || []).map(commit => commit.sha));
   if (!delivered.size) throw new Error('Intervalo de release sem commits rastreáveis.');
 
+  // Listed before the merged ones: a PR that merges in between shows up in one of the two.
+  const openPrs = listPullRequests({ state: 'open' });
   const mergedDevelopPrs = listPullRequests({ base: config.baseBranch, state: 'closed' })
     .filter(pr => pr.merged_at);
   const board = project();
@@ -79,13 +81,12 @@ main(() => {
   const missingExclusions = [...excluded].filter(number => !foundExclusions.has(number));
   if (missingExclusions.length) throw new Error(`Exclusões não encontradas no release: ${missingExclusions.map(number => `#${number}`).join(', ')}.`);
 
-  const openPrs = listPullRequests({ state: 'open' });
   // Work of the Issue that this release does not deliver: closing it now would be too early.
   const pendingWork = ({ context, status }) => {
     const number = context.issue.number;
     if (terminalStatuses.includes(status)) return null;
     if (openPrs.some(pr => refersTo(pr, number))) return 'PR aberto';
-    if (mergedDevelopPrs.some(pr => Date.parse(pr.merged_at) > Date.parse(release.merged_at) && refersTo(pr, number))) return 'PR mergeado depois do release';
+    if (mergedDevelopPrs.some(pr => Date.parse(pr.merged_at) >= Date.parse(release.merged_at) && !delivered.has(pr.merge_commit_sha) && refersTo(pr, number))) return 'PR mergeado depois do release';
     if (status === 'In Progress' && context.comments.some(comment => comment.body?.includes(reentryMarker))) return 'trabalho retomado';
     return null;
   };
@@ -119,6 +120,12 @@ main(() => {
       continue;
     }
     if (entry.status !== 'Ready for Release') continue;
+    // Read again: the Issue may have been resumed since the list above was built.
+    const live = currentStatus(entry.context.issue, board);
+    if (live !== 'Ready for Release' && live !== 'Done') {
+      held.push({ ...entry, pending: `Status mudou para ${live}` });
+      continue;
+    }
     const status = setStatusIfNeeded(entry.context.issue, 'Done', board);
     closeCompleted(entry.context.issue);
     if (status.changed || entry.context.issue.state !== 'closed' || entry.context.issue.state_reason !== 'completed') changed += 1;
