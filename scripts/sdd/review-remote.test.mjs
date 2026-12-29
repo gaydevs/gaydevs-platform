@@ -625,12 +625,13 @@ test('pr-check: citar no Refs outra Issue não tira do check a spec marcada da b
   // A Bug without spec in the body; the branch is feat/00027-... and the spec is marked.
   s.change(state => { state.pulls[101].body = 'Refs #28'; });
   assert.match(failed(s.cli('pr-check', [101])), /também traz a spec 00027[\s\S]*tasks: revisão faltante/);
-  // The same through the files alone, from a branch without the SDD ID.
+  // Through the files alone, from a branch without the SDD ID, the spec folder is one develop
+  // does not have yet: stacked work (#204), blocked before the review.
   s.change(state => {
     state.pulls[101].head.ref = 'conserto-rapido';
     state.pullFiles[101] = [appFile, { filename: `${dir}/notas.md`, status: 'added', patch: '@@ -0,0 +1 @@\n+nota' }];
   });
-  assert.match(failed(s.cli('pr-check', [101])), /também traz a spec 00027/);
+  assert.match(failed(s.cli('pr-check', [101])), /Trabalho empilhado[\s\S]*specs\/00027-/);
   // A spec the base already has is finished work: editing its folder does not make it the PR's.
   s.change(state => { state.contents[`${state.pulls[101].base.sha}:${dir}/spec.md`] = specText(); });
   ok(s.cli('pr-check', [101]));

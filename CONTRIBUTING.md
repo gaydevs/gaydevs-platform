@@ -30,6 +30,10 @@ para em Specifying até `fast-track.mjs ISSUE checkpoint --human-approved`. High
 segue o SDD normal. `--trivial` permanece apenas como alias legado de Low Risk.
 Priority e Risk são independentes. Se o risco aumentar, use `fast-track.mjs ISSUE
 escalate medium|high`, preserve branch/spec e siga o fluxo do novo nível.
+Não há PR empilhado: crie a branch de trabalho a partir da `develop`, nunca de outra
+branch de trabalho. Dependências seguem o
+[fluxo de trabalho](docs/development-workflow.md#dependências-entre-trabalhos).
+
 Após publicar a branch, `node scripts/sdd/pr-create.mjs` cria o PR para
 `develop` com `Refs #ID` e `Spec: NNNNN` quando houver spec. `--title` e `--body`
 são opcionais; o comando valida o texto adicional e não faz push. PRs manuais

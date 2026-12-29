@@ -106,6 +106,46 @@ for (const [label, changes, pattern] of [
   noWrites(s);
 });
 
+const stackedPull = v => {
+  v.pulls[101] = pullRequest(101, 27);
+  v.pullFiles[101] = [
+    { filename: 'specs/00027-technical-fixture-27/spec.md', status: 'added' },
+    { filename: 'specs/00099-open-parent/spec.md', status: 'added' },
+  ];
+};
+
+test('pr-check: a spec of another work that is not in develop fails and explains the alternative', t => {
+  const s = sandbox(t);
+  s.change(stackedPull);
+  const result = s.cli('pr-check', [101]);
+  fail(result, /Trabalho empilhado.*specs\/00099-open-parent/);
+  assert.match(result.stderr, /blocked by/);
+  assert.match(result.stderr, /merge commit/);
+  noWrites(s);
+});
+
+test('pr-check: a spec already in develop does not count as stacking', t => {
+  const s = sandbox(t);
+  s.change(v => {
+    stackedPull(v);
+    // The PR's own spec is in develop too: unmarked and not new, it is exempt from the
+    // /sdd-review (REQ-053), so only the stacking rule is under test.
+    v.baseSpecs = ['00027-technical-fixture-27', '00099-open-parent'];
+  });
+  assert.match(ok(s.cli('pr-check', [101])), /contrato SDD válido/);
+  noWrites(s);
+});
+
+test('pr-check: a truncated file list fails closed', t => {
+  const s = sandbox(t);
+  s.change(v => {
+    v.pulls[101] = pullRequest(101, 27, { changed_files: 2 });
+    v.pullFiles[101] = [{ filename: 'specs/00027-technical-fixture-27/spec.md' }];
+  });
+  fail(s.cli('pr-check', [101]), /incompleta \(1 de 2\)/);
+  noWrites(s);
+});
+
 test('pr-check workflow uses pull_request and read-only permissions only', t => {
   const workflow = readFileSync(path.join(root, '.github/workflows/sdd-pr-check.yml'), 'utf8');
   assert.match(workflow, /pull_request:/);

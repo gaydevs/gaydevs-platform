@@ -148,6 +148,19 @@ function serve() {
     assert.equal(method, 'GET');
     return output({ login: 'sandbox-bot' });
   }
+  // develop and the PRs' base commits are snapshots of the same branch: the spec folders a
+  // fixture puts in either one (baseSpecs, or files under a PR's base sha) are in both.
+  const specsRef = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/contents\/specs\?ref=(.+)$/)?.[1];
+  const baseRefs = new Set(Object.values(state.pulls || {}).map(pull => pull.base?.sha).filter(Boolean));
+  if (specsRef === 'develop' || baseRefs.has(specsRef)) {
+    assert.equal(method, 'GET');
+    const names = new Set(state.baseSpecs || []);
+    for (const key of Object.keys(state.contents)) {
+      const match = /^([^:]+):specs\/([^/]+)\//.exec(key);
+      if (match && baseRefs.has(match[1])) names.add(match[2]);
+    }
+    return output([...names].sort().map(name => ({ name, type: 'dir', sha: 'tree' })));
+  }
   const pullMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/pulls(?:\/(\d+))?(.*)$/);
   if (pullMatch) {
     const number = pullMatch[1] ? Number(pullMatch[1]) : null;
