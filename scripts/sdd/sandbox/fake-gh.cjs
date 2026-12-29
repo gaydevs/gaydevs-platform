@@ -76,6 +76,10 @@ function serve() {
     assert.equal(method, 'GET');
     return output({ id: 456 });
   }
+  if (endpoint === 'repos/gaydevs/gaydevs-platform/contents/specs?ref=develop') {
+    assert.equal(method, 'GET');
+    return output((state.baseSpecs || []).map(name => ({ name, type: 'dir' })));
+  }
   const pullMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/pulls(?:\/(\d+))?(.*)$/);
   if (pullMatch) {
     const number = pullMatch[1] ? Number(pullMatch[1]) : null;
