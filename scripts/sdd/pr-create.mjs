@@ -1,7 +1,10 @@
 import {
   api,
+  assertNotStacked,
   config,
   currentSddBranch,
+  foreignSpecFolders,
+  git,
   localSpecExists,
   main,
   publishedBranch,
@@ -46,6 +49,15 @@ main(() => {
     throw new Error('O texto adicional conflita com as referências SDD obrigatórias.');
   }
   if (!publishedBranch(branch)) throw new Error(`A branch ${branch} ainda não está publicada em origin.`);
+
+  git('fetch', 'origin', config.baseBranch);
+  const base = `origin/${config.baseBranch}`;
+  const changed = git('diff', '--name-only', '--no-renames', '--diff-filter=d', '-z', `${base}...HEAD`).split('\0');
+  const foreign = foreignSpecFolders(changed, issueNumber);
+  if (foreign.length) {
+    const baseFolders = git('ls-tree', '-d', '--name-only', base, 'specs/').split('\n').map(name => name.replace(/^specs\//, ''));
+    assertNotStacked(foreign, baseFolders);
+  }
 
   const pull = api(`repos/${config.repository}/pulls`, {
     method: 'POST',

@@ -61,6 +61,24 @@ recomendável. O processo também funciona executando os comandos manualmente.
    `node scripts/sdd/pr-sync.mjs PR_NUMERO` para sincronizar o Project.
    Merge em `develop` deixa a Issue aberta em `Ready for Release`.
 
+## Dependências entre trabalhos
+
+Não empilhe uma branch de trabalho sobre outra ainda aberta. O `sdd-pr-check` e o
+`pr-create.mjs` recusam um PR ou uma branch que traz a pasta `specs/NNNNN-*` de outra
+spec que ainda não está na `develop`. Quando a Issue filha depende da mãe:
+
+1. Marque a dependência nativa "blocked by" (`node scripts/sdd/dependency.mjs add FILHA MAE`).
+2. Comece a filha a partir da `develop`; escreva e aprove spec e plan antes. Como o
+   `from-issue.mjs --start` recusa Issue com blocker aberto, a branch `prefixo/NNNNN-slug`
+   e a spec são criadas manualmente enquanto a mãe não entra.
+3. Comece o código depois do merge da mãe, trazendo a `develop` para a branch com
+   merge commit.
+4. Se a filha precisa só de um pedaço pequeno da mãe, esse pedaço vira um PR próprio,
+   que entra primeiro.
+
+Specs que já estão na `develop` e merges da `develop` na branch não contam como
+empilhamento.
+
 O contexto local vem da branch Git; Issue, comentários, Priority e dependências
 devem ser relidos do GitHub. Não há ponteiro global nem cache de Issue. Resíduos
 antigos de `.specify/feature.json` e `.specify/context/` são ignorados e nunca

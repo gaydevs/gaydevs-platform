@@ -112,6 +112,25 @@ export function prFilesIncludeSpec(files, number) {
   const id = specIdForIssue(number);
   return files.some(file => file.filename?.startsWith(`specs/${id}-`) && file.filename.endsWith('/spec.md'));
 }
+// A spec folder of another ID that the base branch does not have means the work was stacked on an open work branch.
+const specFolder = /^specs\/((\d{5,})-[^/]+)\//;
+export function foreignSpecFolders(filenames, number) {
+  const own = specIdForIssue(number);
+  const folders = filenames.map(name => specFolder.exec(name)).filter(match => match && match[2] !== own).map(match => match[1]);
+  return [...new Set(folders)].sort();
+}
+export function assertNotStacked(foreignFolders, baseFolders) {
+  const inBase = new Set(baseFolders.map(name => name.split('-')[0]));
+  const stacked = foreignFolders.filter(name => !inBase.has(name.split('-')[0]));
+  if (!stacked.length) return;
+  const base = config.baseBranch;
+  throw new Error([
+    `Trabalho empilhado: a branch traz spec de outro trabalho que ainda não está na ${base}: ${stacked.map(name => `specs/${name}`).join(', ')}.`,
+    `Crie a branch a partir da ${base} e marque a dependência nativa "blocked by". Escreva e aprove spec e plan,`,
+    `espere o merge da Issue-mãe e traga a ${base} para a branch com merge commit antes de começar o código.`,
+    'Se só precisa de um pedaço pequeno da mãe, abra um PR próprio para esse pedaço e integre-o primeiro.',
+  ].join('\n'));
+}
 export function localSpecDirectory(number) {
   const specs = path.join(root, 'specs');
   if (!existsSync(specs)) return null;
