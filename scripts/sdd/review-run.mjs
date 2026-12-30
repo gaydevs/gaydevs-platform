@@ -56,9 +56,9 @@ export function assemble(run) {
     const read = name => {
       const answer = readJson(path.join(run, 'raw', `${name}.json`), `raw/${name}.json`);
       const extra = answer && typeof answer === 'object' && !Array.isArray(answer)
-        ? Object.keys(answer).filter(key => !['reviewer', 'findings', 'durationMs'].includes(key) && !(timingKeys.includes(key) && answer[key] === measured[key]))
+        ? Object.keys(answer).filter(key => !['reviewer', 'findings'].includes(key) && !(key === 'durationMs' && answer[key] === 0) && !(timingKeys.includes(key) && answer[key] === measured[key]))
         : ['(não é objeto)'];
-      if (extra.length) throw new Error(`raw/${name}.json: só findings (e reviewer) vêm do revisor; ${extra.join(', ')} vão em meta.json (timings.${id}).`);
+      if (extra.length) throw new Error(`raw/${name}.json: do revisor vêm só reviewer, findings e o durationMs 0 do prompt; ${extra.join(', ')} vão em meta.json (timings.${id}).`);
       if (answer.reviewer !== undefined && answer.reviewer !== id) throw new Error(`raw/${name}.json: reviewer deve ser ${id}.`);
       return validateReviewerOutput({ reviewer: id, ...measured, findings: answer.findings }, id);
     };

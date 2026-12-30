@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-30T19:16:23.649Z",
+  "fingerprints": [
+    "7ae3a75b6293d7727330"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "Os dois casos principais já têm teste local em review-context.test.mjs (commit 0c2b22b): branch com ponta ancestral estrita de develop contada como integrada, e o teto de 200 com 202 candidatas voltando à branch inteira com o motivo. A falha do git ao listar é um catch que devolve o motivo, coberto no caminho do PR; reproduzir essa falha no git real da sandbox exigiria afrouxar a guarda.",
+  "sequence": 103
+}

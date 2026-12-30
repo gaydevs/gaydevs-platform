@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { setup, dir } from './sandbox/review-fixture.mjs';
 
 // Direct calls into review-scope.mjs, loaded from the sandbox copy of the repository
@@ -152,6 +153,11 @@ test('review-scope: taskDiff traz o texto novo de spec, plan e tasks, mas não a
   s.git('merge', '-q', '--no-edit', 'origin/develop');
   assert.doesNotMatch(call(s, `m.taskDiff(${JSON.stringify(tip)})`), /00040-outra/);
   assert.doesNotMatch(call(s, `m.taskDiff(${JSON.stringify(head)})`), /00040-outra/);
+  // After the merge the branch only marks a task: the document counts per own commit, so nothing new to review.
+  const merged = s.git('rev-parse', 'HEAD').trim();
+  s.write(`${dir}/tasks.md`, s.read(`${dir}/tasks.md`).replace('- [ ] T002', '- [x] T002'));
+  s.commit('marca T002', `${dir}/tasks.md`);
+  assert.equal(call(s, `m.taskDiff(${JSON.stringify(merged)})`), '');
 });
 
 test('review-scope: o diff da task não depende da configuração git de quem roda', t => {
@@ -162,8 +168,12 @@ test('review-scope: o diff da task não depende da configuração git de quem ro
   s.write('src/app.mjs', 'export const a = 1;\nexport const b = 20;\nexport const c = 3;\nexport const d = 40;\nexport const e = 5;\n');
   s.write(`${dir}/tasks.md`, '# Tasks\n\n- [ ] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n- [ ] T003 Novo.\n');
   s.commit('app 2', 'src/app.mjs', `${dir}/tasks.md`);
+  s.write('src/z.mjs', 'export const z = 1;\n');
+  s.write('src/app.mjs', 'export const a = 2;\n');
+  s.commit('z', 'src/z.mjs', 'src/app.mjs');
   const before = call(s, `m.taskDiff(${JSON.stringify(head)})`);
-  for (const [key, value] of [['core.abbrev', '12'], ['diff.context', '1'], ['diff.algorithm', 'histogram'], ['diff.interHunkContext', '5'], ['diff.renames', 'copies'], ['diff.noprefix', 'true'], ['diff.mnemonicPrefix', 'true'], ['log.showSignature', 'false']]) {
+  s.write('.git-order', 'src/z.mjs\nsrc/app.mjs\n');
+  for (const [key, value] of [['core.abbrev', '12'], ['diff.context', '1'], ['diff.algorithm', 'histogram'], ['diff.interHunkContext', '5'], ['diff.renames', 'copies'], ['diff.noprefix', 'true'], ['diff.mnemonicPrefix', 'true'], ['log.showSignature', 'false'], ['diff.orderFile', path.join(s.repo, '.git-order')]]) {
     s.git('config', key, value);
   }
   assert.equal(call(s, `m.taskDiff(${JSON.stringify(head)})`), before);

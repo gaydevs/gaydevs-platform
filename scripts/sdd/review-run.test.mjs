@@ -285,7 +285,7 @@ test('review-run: chamado por um link simbólico, ainda roda (a guarda compara o
 });
 
 test('review-run: medida ou campo desconhecido em raw/ é recusado, em vez de sumir', t => {
-  for (const [extra, message] of [[{ tokens: 999 }, /tokens vão em meta\.json/], [{ notas: 'x' }, /notas vão em meta\.json/], [{ reviewer: 'outro' }, /reviewer deve ser/]]) {
+  for (const [extra, message] of [[{ tokens: 999 }, /tokens vão em meta\.json/], [{ durationMs: 1234 }, /durationMs vão em meta\.json/], [{ notas: 'x' }, /notas vão em meta\.json/], [{ reviewer: 'outro' }, /reviewer deve ser/]]) {
     const s = setup(t);
     const manifest = prepare(s);
     const file = path.join(manifest.runDir, 'raw', 'spec-quality.json');

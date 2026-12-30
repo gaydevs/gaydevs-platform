@@ -54,16 +54,20 @@ export const documentsPathspec = documentGlobs.map(glob => `:(exclude,glob)${glo
 // A hashed diff must read the same on every machine: everything git config could change in
 // the text (prefixes, abbreviated index hashes, context, algorithm, renames) is fixed here.
 export const stableDiffArgs = ['diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '--full-index',
-  '-U3', '--inter-hunk-context=0', '--diff-algorithm=myers', '--indent-heuristic', '--no-renames'];
-export function branchDiffHash(git, base) {
-  const raw = git(...stableDiffArgs, `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
-  const changed = git('diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
+  '-U3', '--inter-hunk-context=0', '--diff-algorithm=myers', '--indent-heuristic', '--no-renames', '-O/dev/null'];
+// Of these spec.md, plan.md and tasks.md, the ones whose text at `head` differs from `base` beyond
+// the administrative edits (a checkbox, the state line, the approval): [[file, hash at HEAD or
+// null]]. Only those count as work to review (REQ-033).
+export function changedDocuments(git, base, files, head = 'HEAD') {
   const hashAt = (ref, file) => {
     try { return documentHash(git('cat-file', '-p', `${ref}:${file}`)); } catch { return null; }
   };
-  // A document whose only change is administrative (a checkbox, the state line) hashes like
-  // the base: it adds nothing, so the branch review does not go stale (REQ-033).
-  const documents = changed.map(file => [file, hashAt('HEAD', file)]).filter(([file, hash]) => hash === null || hash !== hashAt(base, file));
+  return files.map(file => [file, hashAt(head, file)]).filter(([file, hash]) => hash === null || hash !== hashAt(base, file));
+}
+export function branchDiffHash(git, base) {
+  const raw = git(...stableDiffArgs, `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  const changed = git('diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
+  const documents = changedDocuments(git, base, changed);
   return textHash(documents.length ? `${raw}\n\0documents ${JSON.stringify(documents)}` : raw);
 }
 

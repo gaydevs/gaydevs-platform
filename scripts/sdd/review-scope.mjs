@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config, currentSddBranch, git, localSpecDirectory, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
 import { branchSpec, chooseOrigin, defaultLimit, limitCandidates, originCandidates } from './review-origin.mjs';
-import { activeBypass, branchDiffHash, documentGlobs, stableDiffArgs, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
+import { activeBypass, branchDiffHash, changedDocuments, documentGlobs, stableDiffArgs, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
 
 export const baseRef = () => `origin/${config.baseBranch}`;
 export const repoPath = file => path.relative(root, file).replaceAll('\\', '/');
@@ -243,16 +243,16 @@ export function taskBase(records) {
 // the task done, the state line), like in the branch hash (REQ-033). Conflict resolutions
 // inside a merge commit are not part of it (the branch review sees them).
 export function taskDiff(base) {
-  const range = ['--first-parent', '--no-merges', '--reverse', '--format=', `${base}..HEAD`];
+  const range = ['--first-parent', '--no-merges', '--reverse', '--no-show-signature', '--format=', `${base}..HEAD`];
   const patch = paths => git('log', '-p', ...range, ...stableDiffArgs.slice(1), '--', ...paths);
   const code = patch(['.', reviewsPathspec, ...documentsPathspec]);
-  const touched = [...new Set(git('log', ...range, '--name-only', '--no-renames', '-z', '--', ...documentGlobs.map(glob => `:(glob)${glob}`))
-    .split('\0').map(file => file.trim()).filter(Boolean))].sort();
-  const hashAt = (ref, file) => {
-    try { return documentHash(git('cat-file', '-p', `${ref}:${file}`)); } catch { return null; }
-  };
-  // Only the administrative edits (marking the task, the state line) leave a document out.
-  const documents = touched.filter(file => { const now = hashAt('HEAD', file); return now === null || now !== hashAt(base, file); });
+  // A document counts when one of the branch's own commits changed it beyond the administrative
+  // edits, compared with that commit's parent: what develop brought by a merge does not count.
+  const log = git('log', ...range.filter(arg => arg !== '--format='), '--format=%x00%H', '--name-only', '--no-renames', '--', ...documentGlobs.map(glob => `:(glob)${glob}`));
+  const documents = [...new Set(log.split('\0').filter(Boolean).flatMap(entry => {
+    const [commit, ...files] = entry.split('\n').map(line => line.trim()).filter(Boolean);
+    return changedDocuments(git, `${commit}^`, files, commit).map(([file]) => file);
+  }))].sort((a, b) => (a < b ? -1 : Number(a > b)));
   if (!documents.length) return code;
   const text = patch(documents.map(file => `:(literal)${file}`));
   return code ? `${code.replace(/\n?$/, '\n')}${text}` : text;
