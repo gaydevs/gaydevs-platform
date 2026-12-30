@@ -12,7 +12,8 @@ function prepare(s, proposals = [], meta = {}) {
   mkdirSync(path.join(manifest.runDir, 'raw'), { recursive: true });
   for (const id of manifest.reviewers.filter(id => !['triage', 'verifier'].includes(id))) {
     const own = proposals.filter(item => item.reviewer === id).map(strip);
-    writeFileSync(path.join(manifest.runDir, 'raw', `${id}.json`), JSON.stringify({ reviewer: id, findings: own }));
+    // As the reviewer prompts ask: durationMs 0, replaced by the measured time.
+    writeFileSync(path.join(manifest.runDir, 'raw', `${id}.json`), JSON.stringify({ reviewer: id, durationMs: 0, findings: own }));
   }
   const timings = Object.fromEntries(manifest.reviewers.map((id, i) => [id, { durationMs: 100 + i, tokens: 1000 + i, agent: 'claude-code' }]));
   writeFileSync(path.join(manifest.runDir, 'meta.json'), JSON.stringify({

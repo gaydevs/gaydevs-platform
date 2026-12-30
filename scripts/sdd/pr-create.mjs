@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import {
   api,
   assertNotStacked,
+  root,
   config,
   currentSddBranch,
   foreignSpecFolders,
@@ -65,7 +66,8 @@ main(() => {
   if (!tip) throw new Error(`A branch ${branch} ainda não está publicada em origin.`);
   // The check above read the working tree: the PR must carry what it read.
   if (hasSpec) {
-    const pending = git('status', '--porcelain', '--', path.relative(process.cwd(), localSpecDirectory(issueNumber)) || '.');
+    // git runs at the repository root, so the pathspec is relative to it, wherever this runs from.
+    const pending = git('status', '--porcelain', '--', `:(literal)${path.relative(root, localSpecDirectory(issueNumber)).split(path.sep).join('/')}`);
     if (pending) throw new Error(`PR não criado: a spec tem alterações não commitadas (registros de revisão incluídos). Faça commit e push antes.\n${pending}`);
     if (git('rev-parse', 'HEAD') !== tip) throw new Error(`PR não criado: o HEAD local não é o commit publicado de ${branch}. Faça push (ou atualize a branch) antes, para o PR levar as revisões conferidas.`);
   }

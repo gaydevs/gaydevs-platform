@@ -323,6 +323,22 @@ test('review-check: registro apagado ou editado depois do commit bloqueia, e o b
   assert.equal(s.report().status, 0);
 });
 
+test('review-check: registro renumerado (nome e sequence) depois de um merge não é acusado como apagado', t => {
+  const s = setup(t);
+  assert.equal(s.round('--spec', { findings: [] }).result.status, 0);
+  s.commit('record', `${dir}/reviews`);
+  // Another branch took 001 in develop: this one moves its record to 002, content otherwise intact.
+  const record = { ...s.reviewJson('001-spec-r1.json'), sequence: 2 };
+  s.git('rm', '-q', '--', `${dir}/reviews/001-spec-r1.json`);
+  s.record('002-spec-r1.json', record);
+  s.commit('renumber', `${dir}/reviews`);
+  assert.doesNotMatch(s.report().blocking.join('\n'), /apagado ou alterado/);
+  // Renumbered and changed is still a change.
+  s.record('002-spec-r1.json', { ...record, independence: 'reduced' });
+  s.commit('edit', `${dir}/reviews`);
+  assert.match(s.report().blocking.join('\n'), /001-spec-r1\.json: registro apagado ou alterado/);
+});
+
 test('review-check: arquivo que não é registro da spec dentro de uma pasta reviews/ bloqueia', t => {
   const s = setup(t);
   s.write('specs/00099-outra/reviews/evil.mjs', 'export const x = 1;\n');

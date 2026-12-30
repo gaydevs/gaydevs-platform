@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config, currentSddBranch, git, localSpecDirectory, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
 import { branchSpec, chooseOrigin, defaultLimit, limitCandidates, originCandidates } from './review-origin.mjs';
-import { activeBypass, branchDiffHash, changedDocuments, stableDiffArgs, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
+import { activeBypass, branchDiffHash, documentGlobs, stableDiffArgs, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
 
 export const baseRef = () => `origin/${config.baseBranch}`;
 export const repoPath = file => path.relative(root, file).replaceAll('\\', '/');
@@ -238,16 +238,23 @@ export function taskBase(records) {
 // merge of develop brings never leaks into the task, not even into a file both sides
 // changed, and a file restored to its develop content still shows up. The review records
 // under reviews/ are left out by the pathspec, since each round would otherwise change the
-// very diff it reviews, and spec.md, plan.md and tasks.md are left out too (checkbox, state and
-// approval edits are not work to review; the document reviews cover their text). Conflict resolutions inside a merge commit are not part of it (the branch review sees them).
-// Everything the branch changed since the task base except reviews/ (decision 2 of Phase 2).
-// spec.md, plan.md and tasks.md enter only when their text changed beyond the administrative
-// edits (marking the task done, the state line), like in the branch hash (REQ-033).
+// very diff it reviews (decision 2 of Phase 2). spec.md, plan.md and tasks.md, from the same
+// own commits, enter only when their text changed beyond the administrative edits (marking
+// the task done, the state line), like in the branch hash (REQ-033). Conflict resolutions
+// inside a merge commit are not part of it (the branch review sees them).
 export function taskDiff(base) {
-  const code = git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', ...stableDiffArgs.slice(1), `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
-  const documents = changedDocuments(git, base, `${base}..HEAD`).map(([file]) => file);
+  const range = ['--first-parent', '--no-merges', '--reverse', '--format=', `${base}..HEAD`];
+  const patch = paths => git('log', '-p', ...range, ...stableDiffArgs.slice(1), '--', ...paths);
+  const code = patch(['.', reviewsPathspec, ...documentsPathspec]);
+  const touched = [...new Set(git('log', ...range, '--name-only', '--no-renames', '-z', '--', ...documentGlobs.map(glob => `:(glob)${glob}`))
+    .split('\0').map(file => file.trim()).filter(Boolean))].sort();
+  const hashAt = (ref, file) => {
+    try { return documentHash(git('cat-file', '-p', `${ref}:${file}`)); } catch { return null; }
+  };
+  // Only the administrative edits (marking the task, the state line) leave a document out.
+  const documents = touched.filter(file => { const now = hashAt('HEAD', file); return now === null || now !== hashAt(base, file); });
   if (!documents.length) return code;
-  const text = git(...stableDiffArgs, `${base}..HEAD`, '--', ...documents.map(file => `:(literal)${file}`));
+  const text = patch(documents.map(file => `:(literal)${file}`));
   return code ? `${code.replace(/\n?$/, '\n')}${text}` : text;
 }
 export function taskScope(base) {

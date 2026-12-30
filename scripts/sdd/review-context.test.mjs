@@ -451,4 +451,14 @@ test('review-context: --max-candidates não vale com --full e, depois da primeir
   s.commit('a2', 'src/a.mjs');
   assert.match(s.json('review-context', ['--branch', '--max-candidates', '5']).incrementalNote, /--max-candidates foi ignorado/);
   assert.doesNotMatch(s.json('review-context', ['--branch']).incrementalNote, /ignorado/);
+  // A merge of develop sends the round back to the whole branch: the limit is still ignored, and said so.
+  s.git('switch', '-q', '-c', 'scratch-develop', 'origin/develop');
+  s.write('src/develop.mjs', 'export const d = 1;\n');
+  s.commit('develop', 'src/develop.mjs');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', '-');
+  s.git('branch', '-q', '-D', 'scratch-develop');
+  s.git('merge', '-q', '--no-edit', 'origin/develop');
+  const whole = s.json('review-context', ['--branch', '--max-candidates', '5']).incrementalNote;
+  assert.match(whole, /revisão da branch inteira[\s\S]*--max-candidates foi ignorado/);
 });

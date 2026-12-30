@@ -141,6 +141,32 @@ test('review-scope: taskDiff traz o texto novo de spec, plan e tasks, mas não a
   s.commit('doc', 'src/doc.mjs');
   const mixed = call(s, `m.taskDiff(${JSON.stringify(head)})`);
   assert.ok(mixed.indexOf('src/doc.mjs') < mixed.indexOf('T003 Documentar'));
+  // The spec of another Issue that arrives by a merge of develop is not this task's.
+  const tip = s.git('rev-parse', 'HEAD').trim();
+  s.git('switch', '-q', '-c', 'scratch-develop', 'origin/develop');
+  s.write('specs/00040-outra/spec.md', '# 00040 — Outra\n\nTexto de outra Issue.\n');
+  s.commit('outra spec', 'specs/00040-outra');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', '-');
+  s.git('branch', '-q', '-D', 'scratch-develop');
+  s.git('merge', '-q', '--no-edit', 'origin/develop');
+  assert.doesNotMatch(call(s, `m.taskDiff(${JSON.stringify(tip)})`), /00040-outra/);
+  assert.doesNotMatch(call(s, `m.taskDiff(${JSON.stringify(head)})`), /00040-outra/);
+});
+
+test('review-scope: o diff da task não depende da configuração git de quem roda', t => {
+  const s = setup(t);
+  const head = s.git('rev-parse', 'HEAD').trim();
+  s.write('src/app.mjs', 'export const a = 1;\nexport const b = 2;\nexport const c = 3;\nexport const d = 4;\nexport const e = 5;\n');
+  s.commit('app', 'src/app.mjs');
+  s.write('src/app.mjs', 'export const a = 1;\nexport const b = 20;\nexport const c = 3;\nexport const d = 40;\nexport const e = 5;\n');
+  s.write(`${dir}/tasks.md`, '# Tasks\n\n- [ ] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n- [ ] T003 Novo.\n');
+  s.commit('app 2', 'src/app.mjs', `${dir}/tasks.md`);
+  const before = call(s, `m.taskDiff(${JSON.stringify(head)})`);
+  for (const [key, value] of [['core.abbrev', '12'], ['diff.context', '1'], ['diff.algorithm', 'histogram'], ['diff.interHunkContext', '5'], ['diff.renames', 'copies'], ['diff.noprefix', 'true'], ['diff.mnemonicPrefix', 'true'], ['log.showSignature', 'false']]) {
+    s.git('config', key, value);
+  }
+  assert.equal(call(s, `m.taskDiff(${JSON.stringify(head)})`), before);
 });
 
 test('review-scope: taskBase parte da revisão de task anterior ou de origin/develop', t => {

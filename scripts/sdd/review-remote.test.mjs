@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { setup, dir, branch, specText, appFile, appText, ok, ranReviewers } from './sandbox/review-fixture.mjs';
 import { documentHash } from './review-core.mjs';
-import { dataMarker, findingMarker, originBase, patchHash, summaryMarker } from './review-github.mjs';
+import { dataMarker, findingMarker, originBase, patchHash, reportedMarker, summaryMarker } from './review-github.mjs';
 import { fingerprint } from './review-core.mjs';
 
 // The command must fail; returns its stderr for the caller's assertion.
@@ -559,6 +559,32 @@ test('pr-check: achado bloqueante que só existe no resumo do PR bloqueia até e
   assert.match(failed(check(item, { records })), new RegExp(`achado aberto ${item.fingerprint}`));
   records['006-decision.json'] = { schema: 'sdd-review/decision@1', sequence: 6, createdAt: '2026-12-19T12:00:00Z', actor: 'gdev', gdev: 'luvittor', humanApproved: true, fingerprints: [item.fingerprint], outcome: 'dismissed', reason: 'Não se aplica.' };
   ok(check(item, { records }));
+});
+
+test('pr-check: achado corrigido que voltou, e está só no resumo, bloqueia até uma rodada versionada o verificar de novo', t => {
+  const base = finding({ severity: 'medium', category: 'bug', title: 'Volta do bug' });
+  const item = { ...base, fingerprint: fingerprint({ path: base.location.path, category: base.category, quote: base.quote }) };
+  const s = setup(t);
+  const scope = { number: 101, baseSha: 'base', headSha: 'head-101', patchHash: patchHash([appFile]), incrementalFrom: null };
+  const records = fresh();
+  records['004-branch-r1.json'].findings = [item];
+  records['005-pr-r1.json'].verifications = [{ fingerprint: item.fingerprint, result: 'fixed' }];
+  const run = recordsNow => {
+    publish(s, { records: recordsNow });
+    // A round run off the branch saw it come back after round 005 and posted it in the summary.
+    s.change(state => {
+      state.comments[101].push({ id: 701, user: { login: 'outro-membro' }, author_association: 'MEMBER', created_at: '2027-01-01T00:00:00Z', body: `${summaryMarker({ headSha: 'head-101', patchHash: patchHash([appFile]) })}\n${findingMarker(item.fingerprint)} ${dataMarker(item)} ${reportedMarker(5)}` });
+    });
+    return s.cli('pr-check', [101]);
+  };
+  assert.match(failed(run(records)), new RegExp(`achado ${item.fingerprint} \\(medium, bug\\) está só no resumo do PR`));
+  // A versioned round takes it over: it is in the registry again, open, and blocks as such.
+  const taken = { ...records, '006-pr-r2.json': round(6, 'pr', scope, { round: 2, findings: [item] }) };
+  const open = failed(run(taken));
+  assert.match(open, new RegExp(`achado aberto ${item.fingerprint}`));
+  assert.doesNotMatch(open, /está só no resumo/);
+  // The next round verifies it fixed: the summary is older than the registry, nothing blocks.
+  ok(run({ ...taken, '007-pr-r3.json': round(7, 'pr', scope, { round: 3, verifications: [{ fingerprint: item.fingerprint, result: 'fixed' }] }) }));
 });
 
 test('pr-check: o item "só no resumo" vem só do resumo mais recente de cada executor (REQ-051)', t => {

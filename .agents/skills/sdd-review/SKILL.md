@@ -61,7 +61,7 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
      resposta vai para `raw/<revisor>.partN.json`. O `review-run` junta as partes e o registro é recusado se faltar
      alguma. Em `timings`, some o tempo e os tokens das partes de cada revisor. Se um revisor disser que não conseguiu
      ler o trecho inteiro, a rodada não vale: relate ao gdev.
-   - Cada revisor grava `raw/<revisor>.json` só com `findings` (e, se quiser, `reviewer`). **Meça o tempo** de cada
+   - Cada revisor grava `raw/<revisor>.json` com `reviewer`, `findings` e o `durationMs: 0` do prompt. **Meça o tempo** de cada
      revisor: ele não mede o próprio tempo. As medidas vão num só lugar, `timings` do `meta.json` (passo 5):
      `durationMs` (milissegundos) e o que você souber da execução, `tokens` (número), `agent` (`claude-code`,
      `codex`...), `model` e `effort` (texto). Esses são opcionais e **autodeclarados**: informe só o que sabe, sem

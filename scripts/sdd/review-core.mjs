@@ -17,8 +17,8 @@ const isApprovalRecord = line => !line.trim() || approvalRecord.test(line.trim()
 // Edits the flow makes on purpose (state line, approval record, task checkboxes)
 // must not make a document review stale.
 // The Medium fast-track checkpoint rewrites this sentence of plan.md (fast-track.mjs).
-const checkpointDone = 'Checkpoint Medium Risk aprovado; implementação autorizada.';
-const checkpointPending = 'Implementação pendente do checkpoint Medium Risk.';
+export const checkpointDone = 'Checkpoint Medium Risk aprovado; implementação autorizada.';
+export const checkpointPending = 'Implementação pendente do checkpoint Medium Risk.';
 
 export function documentHash(text) {
   const lines = String(text).replace(/\r\n?/g, '\n').replaceAll(checkpointDone, checkpointPending).split('\n');
@@ -55,20 +55,15 @@ export const documentsPathspec = documentGlobs.map(glob => `:(exclude,glob)${glo
 // the text (prefixes, abbreviated index hashes, context, algorithm, renames) is fixed here.
 export const stableDiffArgs = ['diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '--full-index',
   '-U3', '--inter-hunk-context=0', '--diff-algorithm=myers', '--indent-heuristic', '--no-renames'];
-// spec.md, plan.md and tasks.md changed from `from` to HEAD beyond administrative edits (a
-// checkbox, the state line, the approval line): [[file, hash at HEAD or null]] (REQ-033).
-export function changedDocuments(git, from, range = `${from}...HEAD`) {
-  const changed = git('diff', '--name-only', '-z', '--no-renames', range, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
+export function branchDiffHash(git, base) {
+  const raw = git(...stableDiffArgs, `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  const changed = git('diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
   const hashAt = (ref, file) => {
     try { return documentHash(git('cat-file', '-p', `${ref}:${file}`)); } catch { return null; }
   };
-  return changed.map(file => [file, hashAt('HEAD', file)]).filter(([file, hash]) => hash === null || hash !== hashAt(from, file));
-}
-export function branchDiffHash(git, base) {
-  const raw = git(...stableDiffArgs, `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
-  // A document whose only change is administrative hashes like the base: it adds nothing, so
-  // the branch review does not go stale (REQ-033).
-  const documents = changedDocuments(git, base);
+  // A document whose only change is administrative (a checkbox, the state line) hashes like
+  // the base: it adds nothing, so the branch review does not go stale (REQ-033).
+  const documents = changed.map(file => [file, hashAt('HEAD', file)]).filter(([file, hash]) => hash === null || hash !== hashAt(base, file));
   return textHash(documents.length ? `${raw}\n\0documents ${JSON.stringify(documents)}` : raw);
 }
 

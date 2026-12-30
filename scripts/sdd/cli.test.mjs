@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { sandbox, issue, ok, fail, snapshot } from './sandbox/index.mjs';
+import { documentHash } from './review-core.mjs';
 
 const endpoint = n => `repos/gaydevs/gaydevs-platform/issues/${n}`;
 const start = (s, n = 27, ...flags) => s.cli('from-issue', [n, '--start', ...flags]);
@@ -156,7 +157,11 @@ test('from-issue Medium Risk pauses in Specifying until one human checkpoint', t
   assert.match(s.state().comments[27][0].body, /checkpoint humano explícito/);
   s.clearCalls();
   fail(s.cli('fast-track', [27, 'checkpoint']), /aprovação humana explícita/); noWrites(s);
+  // The spec and plan reviews made before the checkpoint stay valid after it (REQ-033).
+  const reviewed = ['spec.md', 'plan.md'].map(name => documentHash(readFileSync(path.join(dir, name), 'utf8')));
   ok(s.cli('fast-track', [27, 'checkpoint', '--human-approved']));
+  assert.match(readFileSync(path.join(dir, 'plan.md'), 'utf8'), /Checkpoint Medium Risk aprovado; implementação autorizada\./);
+  assert.deepEqual(['spec.md', 'plan.md'].map(name => documentHash(readFileSync(path.join(dir, name), 'utf8'))), reviewed);
   assert.equal(s.state().items.I_27.status, 'In Progress');
   assert.match(readFileSync(path.join(dir, 'spec.md'), 'utf8'), /checkpoint humano aprovado/);
   assert.match(s.state().comments[27].at(-1).body, /Checkpoint Medium Risk aprovado/);

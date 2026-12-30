@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { api, assertUnblocked, config, currentSddBranch, currentStatus, fastTrackRisk, localSpecDirectory, main, project, readIssue, setStatus } from './core.mjs';
+import { checkpointDone, checkpointPending } from './review-core.mjs';
 
 const riskRank = { low: 0, medium: 1, high: 2 };
 const label = risk => risk[0].toUpperCase() + risk.slice(1);
@@ -56,8 +57,9 @@ main(() => {
     if (!spec.includes(approvedState)) writeFileSync(state.specPath, spec.replace(/^Estado:.*$/mi, approvedState));
     const plan = path.join(state.directory, 'plan.md');
     const planContent = readFileSync(plan, 'utf8');
-    if (planContent.includes('Implementação pendente do checkpoint Medium Risk.')) {
-      writeFileSync(plan, planContent.replace('Implementação pendente do checkpoint Medium Risk.', 'Checkpoint Medium Risk aprovado; implementação autorizada.'));
+    // The same sentences documentHash treats as one: the checkpoint does not make the plan review stale.
+    if (planContent.includes(checkpointPending)) {
+      writeFileSync(plan, planContent.replace(checkpointPending, checkpointDone));
     }
 
     const approvalRecorded = context.comments.some(comment => comment.body?.includes(mediumCheckpointMarker));

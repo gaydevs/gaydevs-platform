@@ -111,11 +111,25 @@ test('pr-create: spec marcada com as dispensas de gdev em dia cria o PR', t => {
   // The waivers were checked in the working tree: until they are committed and pushed, the PR
   // would not carry them.
   fail(s.cli('pr-create'), /alterações não commitadas/);
+  // Run from a subfolder, the check still reads the spec folder at the repository root.
+  fail(s.run(process.execPath, [path.join(s.repo, 'scripts/sdd/pr-create.mjs')], path.join(s.repo, 'scripts/sdd')), /alterações não commitadas/);
   s.commit('dispensas', 'specs');
   fail(s.cli('pr-create'), /HEAD local não é o commit publicado/);
   assert.deepEqual(s.mutations(), []);
   publish(s);
   assert.match(ok(s.cli('pr-create')), /PR #\d+ criado/);
+});
+
+test('pr-create: o bypass de um gdev (--waive all) cria o PR e diz quem dispensou e o quê', t => {
+  const s = setup(t);
+  const done = s.cli('review-decide', ['--waive', 'all', '--reason', 'Urgência do teste.', '--gdev', 'luvittor', '--human-approved']);
+  assert.equal(done.status, 0, done.stderr);
+  s.commit('bypass', 'specs');
+  publish(s);
+  const output = ok(s.cli('pr-create'));
+  assert.match(output, /PR #\d+ criado/);
+  assert.match(output, /revisão dispensada por luvittor .*: Urgência do teste\./);
+  assert.match(output, /dispensado: spec: revisão faltante/);
 });
 
 test('fast-track checkpoint e escalate recusam spec do fluxo normal, que só tem Risk:', t => {
