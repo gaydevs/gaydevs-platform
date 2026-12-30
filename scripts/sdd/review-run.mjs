@@ -50,7 +50,18 @@ export function assemble(run) {
     const timing = timings[id];
     if (!timing || !Number.isInteger(timing.durationMs)) throw new Error(`meta.json: falta timings.${id}.durationMs (tempo medido, em ms).`);
     const measured = Object.fromEntries(timingKeys.filter(key => timing[key] !== undefined).map(key => [key, timing[key]]));
-    const read = name => validateReviewerOutput({ reviewer: id, ...measured, findings: readJson(path.join(run, 'raw', `${name}.json`), `raw/${name}.json`).findings }, id);
+    // The reviewer writes only its findings; the measures come from meta.json. A measure in
+    // raw/ that differs from meta.json (one this script did not write), or an unknown field,
+    // is refused instead of silently dropped.
+    const read = name => {
+      const answer = readJson(path.join(run, 'raw', `${name}.json`), `raw/${name}.json`);
+      const extra = answer && typeof answer === 'object' && !Array.isArray(answer)
+        ? Object.keys(answer).filter(key => !['reviewer', 'findings'].includes(key) && !(timingKeys.includes(key) && answer[key] === measured[key]))
+        : ['(não é objeto)'];
+      if (extra.length) throw new Error(`raw/${name}.json: só findings (e reviewer) vêm do revisor; ${extra.join(', ')} vão em meta.json (timings.${id}).`);
+      if (answer.reviewer !== undefined && answer.reviewer !== id) throw new Error(`raw/${name}.json: reviewer deve ser ${id}.`);
+      return validateReviewerOutput({ reviewer: id, ...measured, findings: answer.findings }, id);
+    };
     // In a split round the reviewer answered once per part; raw/<id>.json joins the answers.
     const divided = manifest.parts && isDivided(id);
     const written = !proposing.includes(id) ? [] : divided ? manifest.parts.flatMap(part => read(partName(id, part.number)).findings) : read(id).findings;

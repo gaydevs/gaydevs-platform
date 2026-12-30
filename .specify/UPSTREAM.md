@@ -99,5 +99,9 @@ Os "Gate local obrigatório" de `commands/speckit.plan.md`, `speckit.tasks.md` e
 do `/sdd-review` (`review-check --stage ...` e a revisão da etapa). O
 `templates/overrides/spec-template.md` ganhou `SDD review: v1` e `Risk: High` no
 cabeçalho, e o `from-issue.mjs` grava `SDD review: v1`, `Risk:` e
-`Fast-track risk:` nas specs de fast-track. Uma atualização do Spec Kit deve
-reaplicar essas linhas.
+`Fast-track risk:` nas specs de fast-track. A linha de aprovação `Pendente. Antes
+do plan, ...` (`templates/overrides/spec-template.md`) e `Pendente. Antes de tasks/implementação, ...`
+(`templates/overrides/plan-template.md`) precisa casar com `approvalPending` em
+`scripts/sdd/review-core.mjs`: senão, registrar a aprovação do gdev muda o hash e
+vence a revisão da spec e do plan. Uma atualização do Spec Kit deve reaplicar
+essas linhas.

@@ -282,3 +282,16 @@ test('review-run: chamado por um link simbólico, ainda roda (a guarda compara o
   assert.notEqual(result.status, 0);
   assert.ok(result.stderr.trim(), 'o script rodou e explicou a recusa');
 });
+
+test('review-run: medida ou campo desconhecido em raw/ é recusado, em vez de sumir', t => {
+  for (const [extra, message] of [[{ tokens: 999 }, /tokens vão em meta\.json/], [{ notas: 'x' }, /notas vão em meta\.json/], [{ reviewer: 'outro' }, /reviewer deve ser/]]) {
+    const s = setup(t);
+    const manifest = prepare(s);
+    const file = path.join(manifest.runDir, 'raw', 'spec-quality.json');
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...extra }));
+    const result = s.cli('review-run', ['--run', manifest.runDir]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+    assert.deepEqual(s.reviews(), []);
+  }
+});

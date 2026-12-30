@@ -61,11 +61,11 @@ Os revisores de cada modo e risco vêm do manifesto. Não escolha revisores por 
      resposta vai para `raw/<revisor>.partN.json`. O `review-run` junta as partes e o registro é recusado se faltar
      alguma. Em `timings`, some o tempo e os tokens das partes de cada revisor. Se um revisor disser que não conseguiu
      ler o trecho inteiro, a rodada não vale: relate ao gdev.
-   - Cada revisor grava `raw/<revisor>.json`. **Meça o tempo** de cada revisor e escreva em `durationMs`
-     (milissegundos). O revisor não mede o próprio tempo.
-   - Registre também, em cada `raw/<revisor>.json`, o que você souber da execução dele: `tokens` (número),
-     `agent` (`claude-code`, `codex`...), `model` e `effort` (texto). São opcionais e **autodeclarados**: informe só
-     o que sabe, sem inventar. Servem às estatísticas por agente, modelo e esforço.
+   - Cada revisor grava `raw/<revisor>.json` só com `findings` (e, se quiser, `reviewer`). **Meça o tempo** de cada
+     revisor: ele não mede o próprio tempo. As medidas vão num só lugar, `timings` do `meta.json` (passo 5):
+     `durationMs` (milissegundos) e o que você souber da execução, `tokens` (número), `agent` (`claude-code`,
+     `codex`...), `model` e `effort` (texto). Esses são opcionais e **autodeclarados**: informe só o que sabe, sem
+     inventar. Servem às estatísticas por agente, modelo e esforço. Outro campo em `raw/` é recusado.
 4. **Consolidação.** Rode `triage` (quando o manifesto o lista) sobre `raw/*.json` e `findings.json`, e depois
    `verifier` sobre a saída do `triage` (ou sobre `raw/*.json`, sem `triage`). Os dois respondem em JSON na própria
    resposta; eles não gravam `raw/`.

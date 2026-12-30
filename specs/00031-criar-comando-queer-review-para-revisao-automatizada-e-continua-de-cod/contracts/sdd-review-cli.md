@@ -176,7 +176,7 @@ não está aberto recusam a gravação inteira.
 
 ### `review-decide.mjs --waive risk --kind risk-reduction --reason TEXTO --gdev LOGIN --human-approved`
 
-- Grava a dispensa da redução de risco, com `coversScope` `inicial->atual`
+- Grava a dispensa da redução de risco, com `coversScope` `maior->atual` (o maior risco da base e da branch)
   calculado pelo script. Recusa se o risco não foi reduzido.
 
 ### `review-decide.mjs --waive all --reason TEXTO --gdev LOGIN --human-approved`

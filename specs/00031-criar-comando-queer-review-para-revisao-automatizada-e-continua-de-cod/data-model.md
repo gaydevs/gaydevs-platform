@@ -112,8 +112,13 @@ open ──(verificação fixed)──────────────▶ fi
 open ──(decision dismissed, agent)──────▶ dismissed-by-agent   (só low/medium não security)
 open ──(decision dismissed|accepted-risk, gdev)─▶ decided-by-gdev
 open ──(preExisting = true)─────────────▶ pre-existing         (não bloqueia)
-qualquer ──(decision reopen | trecho alterado invalida a decisão)─▶ open
+fixed ──(achado de novo numa rodada)────▶ open
+dismissed-by-agent ──(volta mais grave)─▶ open
+pre-existing ──(rodada posterior o considera introduzido)─▶ open
+qualquer ──(decision reopen)────────────▶ open
 ```
+
+- Trecho alterado não reabre nada: muda a impressão digital e cria um achado novo.
 
 - "Corrigido" só vem da verificação de uma rodada seguinte.
 - Bloqueiam: `open` com `high`, `medium` ou `security` (`isBlocking`) no CI, em `pr-create` e na etapa.

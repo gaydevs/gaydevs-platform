@@ -3,7 +3,7 @@
 Análise de 2026-12-25, feita a pedido de um gdev antes de continuar o desenvolvimento.
 Os problemas encontrados nas rodadas e nos PRs que usaram o `/sdd-review` (#168, #192, #199,
 #200) não são soltos: eles se repetem em cinco padrões. As correções estão na Issue #204
-(proibir PR empilhado), nas tasks T105 a T110, T112 e T113 de `tasks.md` (simplificar as regras,
+(proibir PR empilhado), nas tasks T105 a T110 e T112 de `tasks.md` (simplificar as regras,
 aqui no #31, depois da #204) e na Issue #206 (experimentar modelos mais baratos). Nenhuma delas muda regra sem passar pelos gates normais.
 
 ## 1. "Na dúvida, libera"
