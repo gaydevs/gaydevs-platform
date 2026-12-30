@@ -763,10 +763,11 @@ normais (spec aprovada, plan aprovado, rodadas) antes do código.
   sobre o que a branch traz de novo e numeração do registro continuando a da spec.
   Feita em 2026-12-30: o comportamento já existia (rodada `--pr` presa ao patch do PR, bypass
   da base sem efeito); ficou coberto por teste em `review-remote.test.mjs` e documentado.
-- [ ] T115 Depois do merge da #204 e da #207: trazer a `develop` para esta branch (merge commit),
+- [x] T115 Depois do merge da #204 e da #207: trazer a `develop` para esta branch (merge commit),
   resolver os conflitos de `pr-check.mjs`, `pr-create.mjs`, `pr-sync.mjs` e `release-sync.mjs`
   mantendo a trava contra PR empilhado (#204) e o novo PR da mesma Issue (#207), rodar a suíte e
   uma rodada `--pr`.
   Parte da #204 feita em 2026-12-29 (merge commit `e95b795`, suíte com 474 testes passando);
   falta a #207 e a rodada `--pr`. Parte da #207 feita em 2026-12-30 (suíte com 495 testes
-  passando); falta a rodada `--pr`.
+  passando). Concluída em 2026-12-30: rodadas `--pr` 096 e 097 (o achado de segurança da 096 foi
+  corrigido e confirmado na 097) e merge da `develop` com a #213 (suíte com 496 testes passando).
