@@ -170,8 +170,7 @@ test('review-scope: taskDiff traz o texto novo de spec, plan e tasks, mas não a
   s.write(`${dir}/tasks.md`, s.read(`${dir}/tasks.md`).replace('- [ ] T002', '- [x] T002'));
   s.commit('marca T002', `${dir}/tasks.md`);
   const afterMerge = call(s, `m.taskDiff(${JSON.stringify(before)})`);
-  assert.doesNotMatch(afterMerge, /Texto vindo da develop/);
-  assert.doesNotMatch(afterMerge, /tasks\.md/);
+  assert.equal(afterMerge, '');
   // A path git would quote (accent) still enters, with core.quotePath on.
   const quoted = 'specs/00027-ação/spec.md';
   s.write(quoted, '# Spec\n\nTexto da ação.\n');

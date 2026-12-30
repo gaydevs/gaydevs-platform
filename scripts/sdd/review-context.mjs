@@ -116,8 +116,11 @@ function reviewerContext(id, manifest, prompt, part) {
     '',
     '## Saída',
     '',
-    `Grave \`raw/${part ? partName(id, part.number) : id}.json\` no formato descrito em \`contracts/sdd-review-cli.md\` da spec 00031:`,
-    `\`{ "reviewer": "${id}", "durationMs": 0, "findings": [...] }\`, sem \`fingerprint\` (o orquestrador mede o tempo e o grava em meta.json).`,
+    // triage and verifier answer the orchestrator; review-run writes their raw/ with findings: [].
+    ...(['triage', 'verifier'].includes(id)
+      ? ['Responda ao orquestrador com o JSON do formato acima. Não grave `raw/`: o `review-run` o completa.']
+      : [`Grave \`raw/${part ? partName(id, part.number) : id}.json\` no formato descrito em \`contracts/sdd-review-cli.md\` da spec 00031:`,
+        `\`{ "reviewer": "${id}", "durationMs": 0, "findings": [...] }\`, sem \`fingerprint\` (o orquestrador mede o tempo e o grava em meta.json).`]),
     '',
   ].join('\n');
 }
