@@ -51,8 +51,12 @@ export const textHash = text => sha256(String(text).replace(/\r\n?/g, '\n'));
 // count by documentHash instead, which leaves exactly those edits out (REQ-033).
 const documentGlobs = ['spec', 'plan', 'tasks'].map(name => `specs/*/${name}.md`);
 export const documentsPathspec = documentGlobs.map(glob => `:(exclude,glob)${glob}`);
+// A hashed diff must read the same on every machine: everything git config could change in
+// the text (prefixes, abbreviated index hashes, context, algorithm, renames) is fixed here.
+export const stableDiffArgs = ['diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '--full-index',
+  '-U3', '--inter-hunk-context=0', '--diff-algorithm=myers', '--indent-heuristic', '--no-renames'];
 export function branchDiffHash(git, base) {
-  const raw = git('diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  const raw = git(...stableDiffArgs, `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
   const changed = git('diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
   const hashAt = (ref, file) => {
     try { return documentHash(git('cat-file', '-p', `${ref}:${file}`)); } catch { return null; }
@@ -384,14 +388,18 @@ export function withBypass(result, bypass) {
 }
 
 // Rounds count from the last gdev decision or waiver for the stage. The cost valve only
-// applies while the stage still has open blocking findings.
+// applies while the stage still has open blocking findings: those born in it and those its
+// rounds reported again or saw still present, wherever they were born (REQ-010).
 function roundState(records, stage, derived = deriveFindings(records)) {
+  const seen = new Set(records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === stage)
+    .flatMap(record => [...record.findings.map(finding => finding.fingerprint), ...record.verifications.filter(item => item.result === 'still-present').map(item => item.fingerprint)]));
+  const ofStage = id => derived.findings.get(id)?.stage === stage || seen.has(id);
   const resetAt = Math.max(0, ...records.filter(record =>
     (record.schema === 'sdd-review/waiver@1' && [stage, 'all'].includes(record.stage)) ||
-    (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev' && record.fingerprints.some(id => derived.findings.get(id)?.stage === stage)),
+    (record.schema === 'sdd-review/decision@1' && record.actor === 'gdev' && record.fingerprints.some(ofStage)),
   ).map(record => record.sequence));
   const count = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === stage && record.sequence > resetAt).length;
-  const open = [...derived.findings.values()].some(entry => entry.stage === stage && entry.state === 'open' && isBlocking(entry.finding));
+  const open = [...derived.findings.entries()].some(([id, entry]) => ofStage(id) && entry.state === 'open' && isBlocking(entry.finding));
   return { count, exceeded: count >= maxRounds && open };
 }
 export function nextRound(records, stage) {

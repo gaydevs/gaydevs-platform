@@ -8,6 +8,7 @@ import {
   currentSddBranch,
   foreignSpecFolders,
   git,
+  localSpecDirectory,
   localSpecExists,
   main,
   publishedBranchTip,
@@ -62,6 +63,12 @@ main(() => {
   }
   const tip = publishedBranchTip(branch);
   if (!tip) throw new Error(`A branch ${branch} ainda não está publicada em origin.`);
+  // The check above read the working tree: the PR must carry what it read.
+  if (hasSpec) {
+    const pending = git('status', '--porcelain', '--', path.relative(process.cwd(), localSpecDirectory(issueNumber)) || '.');
+    if (pending) throw new Error(`PR não criado: a spec tem alterações não commitadas (registros de revisão incluídos). Faça commit e push antes.\n${pending}`);
+    if (git('rev-parse', 'HEAD') !== tip) throw new Error(`PR não criado: o HEAD local não é o commit publicado de ${branch}. Faça push (ou atualize a branch) antes, para o PR levar as revisões conferidas.`);
+  }
 
   // The PR head is the published tip, which may differ from the local HEAD.
   git('fetch', 'origin', config.baseBranch, branch);

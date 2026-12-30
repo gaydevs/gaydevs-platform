@@ -59,6 +59,17 @@ test('review-pr: comentário de linha, de arquivo e item do resumo, numa review 
   assert.deepEqual(record.checks.ci.failing, []);
 });
 
+test('review-record --pr: arquivo acima de 1 MB é lido pelo blob e o achado não é descartado', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  s.change(state => { state.largeFiles = ['head-101:src/app.mjs']; });
+  const { manifest, result } = s.round('--pr', { findings: [code('bugs')] }, ['101']);
+  assert.equal(result.status, 0, result.stderr);
+  const record = s.reviewJson(path.basename(manifest.recordName ?? '001-pr-r1.json'));
+  assert.deepEqual(record.findings.map(finding => finding.title), ['Comparação frouxa']);
+  assert.deepEqual(record.dropped, []);
+});
+
 test('review-pr: rodada repetida sem push não reposta nada e o resumo não é duplicado', t => {
   const s = setup(t);
   s.pull({ contents });

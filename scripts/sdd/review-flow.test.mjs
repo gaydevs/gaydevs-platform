@@ -47,6 +47,9 @@ test('o template do fluxo normal nasce marcado e com Risk: High até a classific
 import { setup } from './sandbox/review-fixture.mjs';
 import { fail } from './sandbox/index.mjs';
 
+// The only push the sandbox allows: the first publication, to its own bare remote.
+const publish = s => { s.git('remote', 'set-url', 'origin', s.remote); s.git('push', '-u', 'origin', 'HEAD'); };
+
 test('pr-create: spec marcada sem as revisões não cria o PR e orienta rodar ou pedir dispensa', t => {
   const s = setup(t);
   fail(s.cli('pr-create'), /o \/sdd-review exige revisões[\s\S]*spec: revisão faltante[\s\S]*dispensa de um gdev/);
@@ -55,6 +58,7 @@ test('pr-create: spec marcada sem as revisões não cria o PR e orienta rodar ou
 
 test('pr-create: spec sem a marcação é isenta e o PR é criado', t => {
   const s = setup(t, { marker: false });
+  publish(s);
   assert.match(ok(s.cli('pr-create')), /PR #\d+ criado/);
 });
 
@@ -104,6 +108,13 @@ test('pr-create: spec marcada com as dispensas de gdev em dia cria o PR', t => {
     const done = s.cli('review-decide', ['--waive', stage, '--kind', 'missing', ...gdev]);
     assert.equal(done.status, 0, done.stderr);
   }
+  // The waivers were checked in the working tree: until they are committed and pushed, the PR
+  // would not carry them.
+  fail(s.cli('pr-create'), /alterações não commitadas/);
+  s.commit('dispensas', 'specs');
+  fail(s.cli('pr-create'), /HEAD local não é o commit publicado/);
+  assert.deepEqual(s.mutations(), []);
+  publish(s);
   assert.match(ok(s.cli('pr-create')), /PR #\d+ criado/);
 });
 

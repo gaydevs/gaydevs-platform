@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config, currentSddBranch, git, localSpecDirectory, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
 import { branchSpec, chooseOrigin, defaultLimit, limitCandidates, originCandidates } from './review-origin.mjs';
-import { activeBypass, branchDiffHash, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
+import { activeBypass, branchDiffHash, stableDiffArgs, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
 
 export const baseRef = () => `origin/${config.baseBranch}`;
 export const repoPath = file => path.relative(root, file).replaceAll('\\', '/');
@@ -150,10 +150,9 @@ export function assertCommitted() {
   if (files.length) throw new Error(`Há alterações sem commit (${files.slice(0, 5).join(', ')}). Faça commit antes de revisar código.`);
 }
 
-// The prefixes are fixed: the parsers below read a/ and b/, whatever diff.noprefix or
-// diff.mnemonicPrefix say in the user's git config.
-const prefixes = ['--src-prefix=a/', '--dst-prefix=b/'];
-const diffArgs = ['diff', '--no-color', '--no-ext-diff', ...prefixes];
+// The output is fixed whatever the user's git config says: the parsers below read a/ and b/,
+// and the hashes must match on another machine (stableDiffArgs).
+const diffArgs = stableDiffArgs;
 // NUL-delimited: git quotes names with accents or quotes otherwise, and the quoted text is
 // not a path any later git command would accept.
 export function branchFiles() {
@@ -242,7 +241,7 @@ export function taskBase(records) {
 // very diff it reviews, and spec.md, plan.md and tasks.md are left out too (checkbox, state and
 // approval edits are not work to review; the document reviews cover their text). Conflict resolutions inside a merge commit are not part of it (the branch review sees them).
 export function taskDiff(base) {
-  return git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', '--no-color', '--no-ext-diff', ...prefixes, `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  return git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', ...stableDiffArgs.slice(1), `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
 }
 export function taskScope(base) {
   const diff = taskDiff(base);

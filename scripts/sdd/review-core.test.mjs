@@ -251,6 +251,16 @@ test('etapas: dez rodadas com achado bloqueante aberto pedem decisão de gdev (v
   const decided = [...records, decision(maxRounds + 1, { fingerprints: [fp('a')], actor: 'gdev', gdev: 'luvittor', humanApproved: true })];
   assert.deepEqual(evaluateStages({ records: decided, risk: 'low', current: { branch: 'B1' }, until: 'pr' }).escalate, []);
 });
+test('etapas: o teto de rodadas vale para achado bloqueante nascido em outra etapa que a etapa segue vendo', () => {
+  const born = round(1, 'task-T003', 1, { scope: { baseCommit: 'a', headCommit: 'b', diffHash: 'T1' }, findings: [goodFinding({ fingerprint: fp('a') })] });
+  const branch = Array.from({ length: maxRounds }, (_, i) => round(i + 2, 'branch', i + 1, {
+    scope: { baseCommit: 'a', headCommit: 'b', diffHash: 'B1' }, verifications: [{ fingerprint: fp('a'), result: 'still-present' }] }));
+  const records = [born, ...branch];
+  assert.deepEqual(evaluateStages({ records, risk: 'low', current: { branch: 'B1' }, until: 'pr' }).escalate, ['branch']);
+  assert.equal(nextRound(records, 'branch').exceeded, true);
+  const decided = [...records, decision(maxRounds + 2, { fingerprints: [fp('a')], actor: 'gdev', gdev: 'luvittor', humanApproved: true })];
+  assert.equal(nextRound(decided, 'branch').exceeded, false);
+});
 test('etapas: muitas rodadas com só achado baixo aberto não escalam', () => {
   const records = rounds(maxRounds, { findings: [goodFinding({ fingerprint: fp('a'), severity: 'low' })] });
   const result = evaluateStages({ records, risk: 'low', current: { branch: 'B1' }, until: 'pr' });

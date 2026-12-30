@@ -162,6 +162,19 @@ test('review-check: a marcação removida num PR já mergeado não bloqueia a br
   assert.match(ok(s.check(['--stage', 'pr'])), /isenta/);
 });
 
+test('review-check: o hash da branch não depende da configuração git de quem roda', t => {
+  const s = setup(t);
+  s.write('src/app.mjs', 'export const a = 1;\nexport const b = 2;\nexport const c = 3;\nexport const d = 4;\nexport const e = 5;\n');
+  s.commit('app', 'src/app.mjs');
+  s.write('src/app.mjs', 'export const a = 1;\nexport const b = 20;\nexport const c = 3;\nexport const d = 40;\nexport const e = 5;\n');
+  s.commit('app 2', 'src/app.mjs');
+  const before = s.report(['--stage', 'pr']).current.branch;
+  for (const [key, value] of [['core.abbrev', '12'], ['diff.context', '1'], ['diff.algorithm', 'histogram'], ['diff.interHunkContext', '5'], ['diff.renames', 'copies']]) {
+    s.git('config', key, value);
+  }
+  assert.equal(s.report(['--stage', 'pr']).current.branch, before);
+});
+
 test('review-check: dispensa de gdev cobre revisão faltante do escopo atual', t => {
   const s = setup(t);
   const { current } = s.report(['--stage', 'plan']);

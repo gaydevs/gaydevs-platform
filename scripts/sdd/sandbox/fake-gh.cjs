@@ -267,7 +267,17 @@ function serve() {
       if (entries.size) return output([...entries].map(([name, type]) => ({ type, name, sha: type === 'file' ? crypto.createHash('sha256').update(state.contents[`${prefix}${name}`]).digest('hex') : 'tree' })));
       throw new Error(`gh: Not Found (HTTP 404) ${key}`);
     }
-    return output({ type: 'file', encoding: 'base64', content: Buffer.from(state.contents[key]).toString('base64') });
+    const sha = crypto.createHash('sha256').update(state.contents[key]).digest('hex');
+    // GitHub leaves out the content of a file above 1 MB; the fixture marks such files.
+    if ((state.largeFiles || []).includes(key)) return output({ type: 'file', encoding: 'none', content: '', sha });
+    return output({ type: 'file', encoding: 'base64', content: Buffer.from(state.contents[key]).toString('base64'), sha });
+  }
+  const blobMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/git\/blobs\/([0-9a-f]+)$/);
+  if (blobMatch) {
+    assert.equal(method, 'GET');
+    const text = Object.values(state.contents).find(value => crypto.createHash('sha256').update(value).digest('hex') === blobMatch[1]);
+    if (text === undefined) throw new Error('gh: Not Found (HTTP 404) blob');
+    return output({ sha: blobMatch[1], encoding: 'base64', content: Buffer.from(text).toString('base64') });
   }
   // GitHub lists the commits that touched the path; the fixture answers every commit of the PR
   // with that head, which is a superset.

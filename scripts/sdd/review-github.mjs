@@ -245,7 +245,13 @@ const notFound = error => /\(HTTP 404\)/.test(error.message);
 export function fileAt(file, ref) {
   try {
     const answer = api(`repos/${repository}/contents/${encodePath(file)}?ref=${encodeURIComponent(ref)}`);
-    return answer?.encoding === 'base64' ? Buffer.from(answer.content, 'base64').toString('utf8') : null;
+    if (answer?.encoding === 'base64') return Buffer.from(answer.content, 'base64').toString('utf8');
+    if (answer?.type !== 'file') return null;
+    // Above 1 MB the contents API answers without the content (encoding "none"): the file is
+    // there, so it is read as a blob; null stays for a path that does not exist.
+    const blob = answer.sha && api(`repos/${repository}/git/blobs/${answer.sha}`);
+    if (blob?.encoding !== 'base64') throw new Error(`Não foi possível ler ${file} em ${ref}: o GitHub não devolveu o conteúdo.`);
+    return Buffer.from(blob.content, 'base64').toString('utf8');
   } catch (error) {
     if (notFound(error)) return null;
     throw error;
