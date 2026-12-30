@@ -124,6 +124,18 @@ test('pr-check: a spec of another work that is not in develop fails and explains
   noWrites(s);
 });
 
+test('pr-check: a spec folder name with a line break cannot start a workflow command', t => {
+  const s = sandbox(t);
+  s.change(v => {
+    stackedPull(v);
+    v.pullFiles[101].push({ filename: 'specs/00098-x\n::warning::forjado/spec.md', status: 'added' });
+  });
+  const result = s.cli('pr-check', [101]);
+  fail(result, /Trabalho empilhado/);
+  assert.doesNotMatch(result.stderr, /^::/m);
+  noWrites(s);
+});
+
 test('pr-check: a spec already in develop does not count as stacking', t => {
   const s = sandbox(t);
   s.change(v => {

@@ -146,7 +146,8 @@ export function assertNotStacked(foreignFolders, baseFolders) {
   if (!stacked.length) return;
   const base = config.baseBranch;
   throw new Error([
-    `Trabalho empilhado: a branch traz spec de outro trabalho que ainda não está na ${base}: ${stacked.map(name => `specs/${name}`).join(', ')}.`,
+    // Folder names come from the PR: a line break in one would start a workflow command in Actions.
+    `Trabalho empilhado: a branch traz spec de outro trabalho que ainda não está na ${base}: ${stacked.map(name => `specs/${name.replace(/[\u0000-\u001f\u007f]/g, '?')}`).join(', ')}.`,
     `Crie a branch a partir da ${base} e marque a dependência nativa "blocked by". Escreva e aprove spec e plan,`,
     `espere o merge da Issue-mãe e traga a ${base} para a branch com merge commit antes de começar o código.`,
     'Se só precisa de um pedaço pequeno da mãe, abra um PR próprio para esse pedaço e integre-o primeiro.',
