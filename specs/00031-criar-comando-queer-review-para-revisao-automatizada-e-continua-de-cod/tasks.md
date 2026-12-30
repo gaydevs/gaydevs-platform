@@ -697,7 +697,8 @@ commit do #31, com um novo merge no #184 (a pedir ao gdev). Os testes simulados 
 
 ## Ajuste de 2026-12-24: spec nova sem a marcação bloqueia (REQ-053)
 
-- [x] T097 Testes primeiro: spec sem marcação e fora da base bloqueia em `review-check`
+- [x] T097 (Nota de 2026-12-30: o `pr-create` não tem teste próprio desse bloqueio; o teste fica
+  na T112, no novo PR da mesma Issue.) Testes primeiro: spec sem marcação e fora da base bloqueia em `review-check`
   (local), em `remoteReviewCheck`/`pr-check` e em `pr-create`; com a marcação acrescentada
   deixa de bloquear; com `--waive all` de gdev o bloqueio sai e a dispensa é anunciada; spec
   que a base já tem, sem marcação, continua isenta; PR sem spec continua isento; renomear o
@@ -732,7 +733,9 @@ normais (spec aprovada, plan aprovado, rodadas) antes do código.
 Em 2026-12-30 um gdev (luvittor, nesta sessão de trabalho do #31) decidiu que T105 a T110 e
 T112 ficam para um novo PR da mesma Issue, depois do merge do #31 (fluxo da #207), e não entram
 no PR #168. Os achados baixos abertos (69 em 2026-12-30, todos em spec, plan e tasks) são
-decididos em lote na T110.
+decididos em lote na T110. A Issue #31 precisa voltar para In Progress (ou o PR novo precisa
+estar aberto com `Refs #31`) antes do próximo release develop -> main; se ela fechar antes, as
+tasks adiadas vão para uma Issue nova, criada por um gdev.
 
 - [ ] T105 Depois da #204: com o PR empilhado proibido (#204), a origem é sempre a `develop`: conferir que o
   `/sdd-review` não usa mais a heurística de origem e que o resumo deixa isso claro (padrão 2).
@@ -753,7 +756,7 @@ decididos em lote na T110.
   propor a emenda do item 13 da constitution (só um gdev aprova) (padrão 4).
 - [ ] T110 Depois da #204: rodada `--pr` mais leve: reavaliar quantos revisores cada modo e risco precisam
   (as últimas rodadas com 6 quase não acharam nada) e decidir em lote os achados baixos
-  abertos (121 em 2026-12-25) (padrão 5).
+  abertos (121 em 2026-12-25; 69 em 2026-12-30, os `open` de severidade baixa no registro) (padrão 5).
 - [x] T111 Movida para a #206 (não feita no #31). Antes de adotar um modelo novo nos revisores, medi-lo contra os achados já
   registrados (rodar os revisores nos commits dos achados conhecidos e contar quantos ele
   encontra), e dizer no resumo da rodada o que é autodeclarado (padrão 3).
