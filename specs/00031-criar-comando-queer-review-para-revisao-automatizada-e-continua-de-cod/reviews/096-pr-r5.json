@@ -1,0 +1,706 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 5,
+  "createdAt": "2026-12-30T15:21:29.175Z",
+  "risk": "high",
+  "scope": {
+    "number": 168,
+    "baseSha": "0658f39363ff2670bf58563c15d8b0a026776f24",
+    "headSha": "faba9453b67ec53254438ccc655d1c073ed83486",
+    "patchHash": "612799f737b2319b66fbbaac3b03332ab4f47413b663e7338f47999704bb078e",
+    "incrementalFrom": "acf9442643b763a5f1f4656f432a6dca9d7fb5d7"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 106504,
+      "tokens": 129100,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 169807,
+      "tokens": 131926,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 93713,
+      "tokens": 125230,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 121993,
+      "tokens": 127290,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 76523,
+      "tokens": 107592,
+      "agent": "claude-code"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 79602,
+      "tokens": 145697,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 43234,
+      "tokens": 90414,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 176018,
+      "tokens": 144527,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 168,
+      "sha": "faba9453b67ec53254438ccc655d1c073ed83486",
+      "total": 11,
+      "success": 11,
+      "failing": [],
+      "pending": []
+    },
+    "suite": "node --test scripts/sdd: 495 passaram, 0 falharam",
+    "incremental": "Arquivos vindos da branch de origem não foram separados (há 7 branches de trabalho de outras specs ainda fora de develop, mais que o limite de 1; use --max-candidates N (até 200)); vale a lista da comparação."
+  },
+  "findings": [
+    {
+      "fingerprint": "0f4560f4bbf733c630df",
+      "reviewer": "security",
+      "severity": "low",
+      "category": "security",
+      "title": "Nome de pasta de spec vindo do PR entra sem line() na mensagem de erro do sdd-pr-check e permite injetar comandos de workflow do Actions",
+      "location": {
+        "path": "scripts/sdd/core.mjs",
+        "startLine": 137,
+        "endLine": 149
+      },
+      "quote": "    `Trabalho empilhado: a branch traz spec de outro trabalho que ainda não está na ${base}: ${stacked.map(name => `specs/${name}`).join(', ')}.`,",
+      "evidence": "pr-check.mjs declara a regra 'Text from the PR stays on its own line: a line that starts with \"::\" is a command to Actions' e aplica line() nos demais textos vindos do PR, mas o erro de assertNotStacked interpola os nomes das pastas capturados de file.filename do PR por specFolder (/^specs\\/((\\d{5,})-[^/]+)\\//), cujo [^/]+ aceita quebra de linha. Git aceita caminho com '\\n'. Cenário de abuso: um PR de fork adiciona specs/00099-x<LF>::warning::Aprovado por gdev/spec.md (o nome capturado não pode conter \"/\", então o comando injetado não usa barra); o check falha, main() imprime error.message no stderr do job, e o runner interpreta a segunda linha como comando, gerando anotação falsa (por exemplo, simulando um bypass ou aprovação de gdev, que pr-check anuncia justamente por anotação) ou emitindo ::stop-commands:: e ::add-mask:: para esconder a saída real. O workflow é somente leitura, então o impacto se limita a enganar quem lê os checks. O código já está na develop (#204) e chegou ao #168 pelo merge da T115, por isso preExisting. Triage: a linha citada é adicionada por diff.patch desta rodada (chegou pelo merge da develop), então conta como introduzida no PR (preExisting false). Verifier: confirmado em pr-check.mjs linhas 35-38 (filenames do PR vão direto a foreignSpecFolders/assertNotStacked) e main() de core.mjs (console.error(error.message)); o runner do Actions processa comandos também no stderr.",
+      "suggestion": "Passar os nomes por uma limpeza de linha (como line() de pr-check.mjs) antes de montar a mensagem em assertNotStacked, ou recusar em foreignSpecFolders nome de pasta com caractere de controle; acrescentar teste com nome de pasta contendo quebra de linha.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "47bd47cc03b1cc92a633",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Teste da T114 diz exigir rodada --branch própria do novo PR, mas passa sem ela",
+      "location": {
+        "path": "scripts/sdd/review-remote.test.mjs",
+        "startLine": 159,
+        "endLine": 172
+      },
+      "quote": "    '006-branch-r2.json': round(6, 'branch', { baseCommit: 'base-101', headCommit: 'branch-head', diffHash: 'c'.repeat(64) }, { round: 2 }),",
+      "evidence": "A rodada --branch nova usa o mesmo headCommit 'branch-head' da rodada 004 do PR anterior, e o fixture publish() deixa 'branch-head...head-101' como identical. Como o check usa a última rodada de branch e a considera em dia por onlyAdministrativeSince, a 004 do primeiro PR já cobre o novo PR. Conferido numa cópia: tirando a 006 (e renumerando a do PR para 006), o teste continua passando. Só a parte --pr fica provada; o título do teste, a T114 e o texto novo de docs/development-workflow.md ('as rodadas --branch e --pr revisam o que a branch traz de novo... não cobrem o novo PR') afirmam também a --branch. Também não há teste local (review-check --stage pr, usado pelo pr-create) do mesmo cenário. Também apontado por general e acceptance, que notam ainda que a numeração 006/007 é escrita à mão, sem passar por review-record. Verifier: reproduzido numa cópia em scratchpad (sem a 006 e com a rodada --pr renumerada para 006), o teste passa.",
+      "suggestion": "No cenário do novo PR, fazer o compare do headCommit da rodada antiga para head-101 mostrar código novo (status ahead com src/app.mjs) e afirmar o aviso 'branch: revisão vencida' só com as rodadas do primeiro PR; depois gravar a 006 com um headCommit novo, compare identical, e afirmar que o aviso some. Se a regra for só aviso no pr-check, ajustar o nome do teste e o texto da doc; e acrescentar um caso local em que o review-check --stage pr recusa a rodada --branch do PR anterior depois do merge da develop.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c46e5c688223b9118318",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "weaknesses.md aponta correções na T113, que foi dispensada sem implementar",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/weaknesses.md",
+        "startLine": 5,
+        "endLine": 7
+      },
+      "quote": "(proibir PR empilhado), nas tasks T105 a T110, T112 e T113 de `tasks.md` (simplificar as regras,",
+      "evidence": "No tasks.md do mesmo PR, a T113 está marcada '[x] T113 Dispensada por um gdev em 2026-12-29: a trava contra PR empilhado no sdd-pr-check e no pr-create (#204) basta'. Ela não traz correção nenhuma, mas a frase de abertura do weaknesses.md a lista entre as tasks onde 'as correções estão'; quem usa o documento como índice das correções procura no #31 um trabalho que foi dispensado.",
+      "suggestion": "Tirar a T113 da lista (ex.: 'nas tasks T105 a T110 e T112 de tasks.md') ou dizer que ela foi dispensada por estar coberta pela #204.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "21cb347fdf616b904a02",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "O gh simulado iguala develop e base.sha do PR, e nenhum teste vê a divergência entre a trava de empilhamento e a revisão",
+      "location": {
+        "path": "scripts/sdd/sandbox/fake-gh.cjs",
+        "startLine": 151,
+        "endLine": 158
+      },
+      "quote": "  if (specsRef === 'develop' || baseRefs.has(specsRef)) {",
+      "evidence": "No pr-check, a trava de empilhamento lê specs?ref=develop (tip atual), enquanto otherSpecIds/mergedAtBase da revisão lê a pasta specs no pr.base.sha. A resolução do merge da #204 no fake devolve a mesma lista para os dois refs, unindo baseSpecs e as pastas sob qualquer base sha. Assim nenhum teste pode exercitar o caso real em que a spec-mãe entrou na develop depois do base.sha do PR: a trava libera (develop tem a pasta), mas a revisão trata a mesma spec como trabalho do PR (a base não tem) e exige rodadas ou bloqueia com outra mensagem. O comportamento nesse caso fica sem proteção e sem decisão registrada.",
+      "suggestion": "Permitir no fake listas distintas por ref (por exemplo baseSpecs só para develop e as pastas sob base.sha só para esse sha) e acrescentar um teste em pr-check com a spec-mãe só na develop, afirmando o resultado esperado (ou fazer a trava usar pr.base.sha, como a revisão, e testar isso).",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ce605fcf8570afa261e4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e54f8748ec6d243397f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f7bd781b69a005b7a244",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ccb9406706607d2c4470",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7561aa879c0b8026d8a0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed05b1fb0c4dbf704042",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9dcfcd38822aef53d7c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82de72f29db31e4e246d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4709a47fe8952e7e383",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "13aca485d17c644a118d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "04ab9070a32b2bdc4434",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a5a5cefa618c31d403d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bd1ab261b3f995219fbb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "607cca3e1cdd8843b759",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "820f2d5c662cb7027ea8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b65ec08c876dee2fa52f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97f212a4d28ee9277e1a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "df26ee824085cbd8a46a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3b163179d9276352e627",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e9ea314b4ecc1ef688f6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b6f00906a4ddf5d98039",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "73c4b839deaca8420553",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "84645c1635d3688521ff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2afe5df1fec4a01fbc6e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d906f049499bd0a96420",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "969acf8434ad8016acdd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "47fbca1a5e994a04899e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ef89927872a39b71b6e9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ead5f1cbeecd0c7377e6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "997a843a1b68519f08ce",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ae3a75b6293d7727330",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "692ac0fa5019061e155c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "009c35b1b5adce85b205",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "10ff27fce142443a7557",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671ecd6a3b2611146a30",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "3e414a2b1025de621386",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c023411e113b06266c72",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badfd7be2a763f75de8b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "90ff679784e896e845db",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "013fd16480a660d490be",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97dcb634f320eca30d1c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "90d89cf76bde51c7f0b5",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "90ca2c1d8a412774bf09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "209cb61aedcda57876e6",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "general",
+      "title": "Teste do novo PR da mesma Issue diz exigir rodada --branch própria, mas passa sem ela",
+      "reason": "Duplicata do achado de tests sobre o mesmo teste da T114 (006-branch-r2 com headCommit branch-head e compare identical); tests foi mantido por ter conferido numa cópia e trazer sugestão mais completa.",
+      "by": "triage",
+      "severity": "low",
+      "category": "quality"
+    },
+    {
+      "reviewer": "acceptance",
+      "title": "Teste da T114 não mostra que o novo PR exige rodada --branch própria; só a --pr é provada",
+      "reason": "Duplicata do achado de tests sobre o mesmo teste da T114; a observação extra (numeração 006/007 escrita à mão) foi incorporada à evidence do achado mantido.",
+      "by": "triage",
+      "severity": "low",
+      "category": "acceptance"
+    }
+  ],
+  "sequence": 96
+}
