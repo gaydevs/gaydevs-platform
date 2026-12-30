@@ -9,15 +9,16 @@ const windowsGh = 'C:/Program Files/GitHub CLI/gh.exe';
 export const ghBinary = process.env.GH_BIN || (process.platform === 'win32' && existsSync(windowsGh) ? windowsGh : 'gh');
 // Node's default 1 MiB would fail with ENOBUFS on large answers, such as a PR's files with every patch.
 const maxBuffer = 256 * 1024 * 1024;
+const execute = (command, args, input) => spawnSync(command, args, { cwd: root, input, encoding: 'utf8', shell: false, maxBuffer });
 export function run(command, args, input) {
-  const result = spawnSync(command, args, { cwd: root, input, encoding: 'utf8', shell: false, maxBuffer });
+  const result = execute(command, args, input);
   if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr || `${command} failed (${result.status})`);
   return result.stdout.trim();
 }
 export const git = (...args) => run('git', args);
 // True when merging head into base would change nothing there; a conflict means head still has its own work.
 export function mergeAddsNothing(base, head) {
-  const result = spawnSync('git', ['merge-tree', '--write-tree', base, head], { cwd: root, encoding: 'utf8', shell: false, maxBuffer });
+  const result = execute('git', ['merge-tree', '--write-tree', base, head]);
   if (result.status === 1) return false;
   if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr || `git merge-tree failed (${result.status})`);
   return result.stdout.trim() === git('rev-parse', `${base}^{tree}`);
