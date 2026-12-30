@@ -729,6 +729,10 @@ decidiu que a simplificação do `/sdd-review` é feita aqui no #31, depois da #
 Issue própria (a #205 foi fechada). A medição de modelos fica na #206 e um novo PR da mesma
 Issue depois do merge é avaliado na #207. Cada mudança de regra abaixo passa pelos gates
 normais (spec aprovada, plan aprovado, rodadas) antes do código.
+Em 2026-12-30 um gdev (luvittor, nesta sessão de trabalho do #31) decidiu que T105 a T110 e
+T112 ficam para um novo PR da mesma Issue, depois do merge do #31 (fluxo da #207), e não entram
+no PR #168. Os achados baixos abertos (69 em 2026-12-30, todos em spec, plan e tasks) são
+decididos em lote na T110.
 
 - [ ] T105 Depois da #204: com o PR empilhado proibido (#204), a origem é sempre a `develop`: conferir que o
   `/sdd-review` não usa mais a heurística de origem e que o resumo deixa isso claro (padrão 2).
