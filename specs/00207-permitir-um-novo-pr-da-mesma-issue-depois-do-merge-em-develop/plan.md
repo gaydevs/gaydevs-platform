@@ -8,8 +8,10 @@ Fast-track risk: Medium
 - `scripts/sdd/status.mjs`: ler o Status atual sem falhar quando o card não existe
   (uso como fallback de Backlog). Se for Ready for Release: aceitar só In Progress;
   exigir `--human-approved` e blockers fechados, como hoje; exigir branch atual da Issue;
-  `git fetch origin develop` e `git diff origin/develop...HEAD` não vazio. O diff de três
-  pontos ignora merge da `develop` e commit vazio. Depois, comentar na Issue com o
+  `git fetch origin develop` e simular o merge da branch na `develop` com
+  `git merge-tree --write-tree` (Git 2.38 ou mais novo): se o resultado não mudar a `develop`,
+  recusar. Assim merge da `develop`, commit vazio e conteúdo já entregue não contam; conflito
+  conta como trabalho próprio. Depois, comentar na Issue com o
   marcador `gaydevs-sdd:reentry`. Status Done/Rejected/Canceled é recusado.
 - `scripts/sdd/release-sync.mjs`: antes de finalizar, não fechar e listar na saída a Issue
   que tenha PR aberto com `Refs #N`, PR da Issue mergeado na `develop` depois do release,
