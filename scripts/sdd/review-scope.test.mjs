@@ -153,11 +153,31 @@ test('review-scope: taskDiff traz o texto novo de spec, plan e tasks, mas não a
   s.git('merge', '-q', '--no-edit', 'origin/develop');
   assert.doesNotMatch(call(s, `m.taskDiff(${JSON.stringify(tip)})`), /00040-outra/);
   assert.doesNotMatch(call(s, `m.taskDiff(${JSON.stringify(head)})`), /00040-outra/);
-  // After the merge the branch only marks a task: the document counts per own commit, so nothing new to review.
+  // develop brings new text into this spec's own plan.md; after the merge the branch only marks a
+  // task in it: the document counts per own commit, so neither develop's text nor the mark enter.
   const merged = s.git('rev-parse', 'HEAD').trim();
+  // develop already has this branch's commits (an earlier PR of the same Issue) and edits plan.md.
+  s.git('switch', '-q', '-c', 'scratch-develop', 'HEAD');
+  s.write(`${dir}/plan.md`, '# Plano\n\nTexto vindo da develop.\n\n- [ ] P1 Passo.\n');
+  s.commit('plan na develop', `${dir}/plan.md`);
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', '-');
+  s.git('branch', '-q', '-D', 'scratch-develop');
+  const before = merged;
+  s.git('merge', '-q', '--no-ff', '--no-edit', 'origin/develop');
+  s.write(`${dir}/plan.md`, s.read(`${dir}/plan.md`).replace('- [ ] P1', '- [x] P1'));
+  s.commit('marca P1', `${dir}/plan.md`);
   s.write(`${dir}/tasks.md`, s.read(`${dir}/tasks.md`).replace('- [ ] T002', '- [x] T002'));
   s.commit('marca T002', `${dir}/tasks.md`);
-  assert.equal(call(s, `m.taskDiff(${JSON.stringify(merged)})`), '');
+  const afterMerge = call(s, `m.taskDiff(${JSON.stringify(before)})`);
+  assert.doesNotMatch(afterMerge, /Texto vindo da develop/);
+  assert.doesNotMatch(afterMerge, /tasks\.md/);
+  // A path git would quote (accent) still enters, with core.quotePath on.
+  const quoted = 'specs/00027-ação/spec.md';
+  s.write(quoted, '# Spec\n\nTexto da ação.\n');
+  s.commit('spec com acento', quoted);
+  s.git('config', 'core.quotePath', 'true');
+  assert.match(call(s, `m.taskDiff(${JSON.stringify(before)})`), /Texto da ação/);
 });
 
 test('review-scope: o diff da task não depende da configuração git de quem roda', t => {

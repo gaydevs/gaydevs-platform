@@ -117,7 +117,7 @@ function reviewerContext(id, manifest, prompt, part) {
     '## Saída',
     '',
     `Grave \`raw/${part ? partName(id, part.number) : id}.json\` no formato descrito em \`contracts/sdd-review-cli.md\` da spec 00031:`,
-    `\`{ "reviewer": "${id}", "durationMs": N, "findings": [...] }\`, sem \`fingerprint\`.`,
+    `\`{ "reviewer": "${id}", "durationMs": 0, "findings": [...] }\`, sem \`fingerprint\` (o orquestrador mede o tempo e o grava em meta.json).`,
     '',
   ].join('\n');
 }

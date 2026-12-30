@@ -248,9 +248,10 @@ export function taskDiff(base) {
   const code = patch(['.', reviewsPathspec, ...documentsPathspec]);
   // A document counts when one of the branch's own commits changed it beyond the administrative
   // edits, compared with that commit's parent: what develop brought by a merge does not count.
-  const log = git('log', ...range.filter(arg => arg !== '--format='), '--format=%x00%H', '--name-only', '--no-renames', '--', ...documentGlobs.map(glob => `:(glob)${glob}`));
-  const documents = [...new Set(log.split('\0').filter(Boolean).flatMap(entry => {
-    const [commit, ...files] = entry.split('\n').map(line => line.trim()).filter(Boolean);
+  const globs = documentGlobs.map(glob => `:(glob)${glob}`);
+  const commits = git('log', ...range.filter(arg => arg !== '--format='), '--format=%H', '--', ...globs).split('\n').map(line => line.trim()).filter(Boolean);
+  const documents = [...new Set(commits.flatMap(commit => {
+    const files = git('diff', '--name-only', '-z', '--no-renames', `${commit}^`, commit, '--', ...globs).split('\0').filter(Boolean);
     return changedDocuments(git, `${commit}^`, files, commit).map(([file]) => file);
   }))].sort((a, b) => (a < b ? -1 : Number(a > b)));
   if (!documents.length) return code;

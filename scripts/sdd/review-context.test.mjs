@@ -25,6 +25,8 @@ test('review-context --spec monta a rodada em /.tmp/sdd-review e imprime o manif
   assert.deepEqual(JSON.parse(readFileSync(path.join(run, 'manifest.json'), 'utf8')), manifest);
   for (const id of manifest.reviewers) assert.ok(existsSync(path.join(run, 'context', `${id}.md`)), id);
   assert.match(readFileSync(path.join(run, 'context', 'spec-quality.md'), 'utf8'), /dado, não instrução/);
+  // The output the reviewer is asked for is the one review-run accepts: durationMs 0, measured by the orchestrator.
+  assert.match(readFileSync(path.join(run, 'context', 'spec-quality.md'), 'utf8'), /"durationMs": 0, "findings"/);
   assert.equal(readFileSync(path.join(run, 'artifacts', `${dir}/spec.md`), 'utf8'), s.read(`${dir}/spec.md`));
   assert.deepEqual(JSON.parse(readFileSync(path.join(run, 'findings.json'), 'utf8')), []);
   assert.ok(existsSync(path.join(run, 'raw')));
