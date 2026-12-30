@@ -29,6 +29,29 @@ test('splitDiff: um arquivo maior que a parte é cortado entre linhas, com a num
   }
 });
 
+test('splitDiff: continuação de hunk com contexto, remoção e adição, fora da linha 1, numera os dois lados', () => {
+  // Each line carries its own old (o) and new (n) number, so every cut can be checked.
+  let old = 50;
+  let now = 60;
+  const body = [];
+  for (let i = 0; i < 20; i += 1) {
+    body.push(` ctx o${old} n${now}`); old += 1; now += 1;
+    body.push(`-rem o${old}`); old += 1;
+    body.push(`+add n${now}`); now += 1;
+    body.push(`+add n${now}`); now += 1;
+  }
+  const diff = ['diff --git a/src/m.mjs b/src/m.mjs', '--- a/src/m.mjs', '+++ b/src/m.mjs', `@@ -50,40 +60,60 @@`, ...body].join('\n');
+  const parts = splitDiff(diff, { limit: 200, max: 20 });
+  assert.ok(parts.length > 2);
+  for (const part of parts.slice(1)) {
+    const [, before, after, next] = /@@ -(\d+) \+(\d+) @@ continuação\n(.*)/.exec(part.patch);
+    const o = /o(\d+)/.exec(next)?.[1];
+    const n = /n(\d+)/.exec(next)?.[1];
+    if (o) assert.equal(Number(before), Number(o), next);
+    if (n) assert.equal(Number(after), Number(n), next);
+  }
+});
+
 test('splitDiff: conteúdo que imita um cabeçalho não cria arquivo', () => {
   const diff = section('src/a.md', ['diff --git a/x b/x', 'y'.repeat(100)]);
   assert.deepEqual(splitDiff(`${diff}\n${section('src/b.md', ['z'])}`, { limit: 220 }).flatMap(part => part.files), ['src/a.md', 'src/b.md']);
@@ -133,4 +156,31 @@ test('rodada dividida com arquivo renomeado: o nome antigo também está coberto
   const manifest = s.json('review-context', ['--branch']);
   const covered = manifest.parts.flatMap(part => part.files);
   for (const file of ['src/old name.txt', 'src/new name.txt', 'src/ação.txt', 'src/reação.txt']) assert.ok(covered.includes(file), file);
+});
+
+test('rodada --pr dividida: pr-threads fica inteiro, os de código por parte, e a rodada grava e publica', t => {
+  const s = setup(t);
+  const text = name => `${name} ${'x'.repeat(90)}\n`.repeat(Math.ceil(partLimit / 1.5 / 110));
+  const names = ['src/grande1.txt', 'src/grande2.txt'];
+  const files = names.map(name => ({ filename: name, status: 'added', additions: text(name).split('\n').length - 1, deletions: 0,
+    patch: `@@ -0,0 +1,${text(name).split('\n').length - 1} @@\n${text(name).trimEnd().split('\n').map(line => `+${line}`).join('\n')}` }));
+  s.pull({ files, contents: Object.fromEntries(names.map(name => [name, text(name)])) });
+  const manifest = s.json('review-context', ['--pr', '101']);
+  assert.equal(manifest.parts.length, 2);
+  const has = name => existsSync(path.join(manifest.runDir, 'context', name));
+  assert.ok(has('pr-threads.md') && !has('pr-threads.part1.md'));
+  for (const part of manifest.parts) assert.ok(has(`bugs.part${part.number}.md`));
+  assert.ok(manifest.checks.ci, 'o resumo de CI continua no manifesto');
+  assert.match(manifest.checks.partes, /2 partes/);
+  for (const id of proposing) for (const part of manifest.parts) answer(manifest, `${id}.part${part.number}`);
+  answer(manifest, 'pr-threads');
+  writeFileSync(path.join(manifest.runDir, 'meta.json'), JSON.stringify({
+    independence: 'isolated', timings: Object.fromEntries(manifest.reviewers.map(id => [id, { durationMs: 9 }])),
+    triage: { findings: [] }, verifier: { findings: [] },
+  }));
+  const done = s.cli('review-run', ['--run', manifest.runDir]);
+  assert.equal(done.status, 0, done.stderr);
+  assert.match(s.reviewJson('001-pr-r1.json').checks.partes, /2 partes/);
+  const posted = s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.equal(posted.status, 0, posted.stderr);
 });

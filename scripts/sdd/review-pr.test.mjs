@@ -930,3 +930,38 @@ test('review-record --pr: caminho com ? e # vindo do modelo é codificado na URL
   assert.match(record.dropped[0].reason, /trecho não encontrado/);
   assert.ok(manifest);
 });
+
+test('review-context --pr: o resumo de CI separa sucesso, falha (cancelado, tempo esgotado, stale) e pendente', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const run = (name, status, conclusion = null) => ({ name, status, conclusion });
+  s.change(state => {
+    state.checkRuns ||= {};
+    state.checkRuns['head-101'] = [
+      run('lint', 'completed', 'success'), run('skip', 'completed', 'skipped'), run('neutral', 'completed', 'neutral'),
+      run('unit', 'completed', 'failure'), run('e2e', 'completed', 'cancelled'), run('slow', 'completed', 'timed_out'), run('old', 'completed', 'stale'),
+      run('build', 'in_progress'), run('deploy', 'queued'),
+    ];
+  });
+  const manifest = s.json('review-context', ['--pr', '101']);
+  const ci = JSON.parse(readFileSync(path.join(manifest.runDir, 'checks.json'), 'utf8')).ci ?? manifest.checks?.ci;
+  assert.equal(ci.total, 9);
+  assert.equal(ci.success, 3);
+  assert.deepEqual(ci.failing, ['unit', 'e2e', 'slow', 'old']);
+  assert.deepEqual(ci.pending, ['build', 'deploy']);
+});
+
+test('review-context --pr: achado já comentado entra em findings.json como commented ou resolved-thread', t => {
+  const s = setup(t);
+  s.pull({ headRef: 'outra/branch', contents });
+  publish(s, { findings: [code('bugs')] });
+  const stateOf = () => {
+    const manifest = s.json('review-context', ['--pr', '101', '--full']);
+    const read = name => JSON.parse(readFileSync(path.join(manifest.runDir, name), 'utf8'));
+    const known = read('findings.json').find(item => item.source === 'pr-comment');
+    return { state: known?.state, resolved: read('threads.json').map(thread => thread.resolved) };
+  };
+  assert.deepEqual(stateOf(), { state: 'commented', resolved: [false] });
+  s.change(state => { state.threads[101][0].isResolved = true; });
+  assert.deepEqual(stateOf(), { state: 'resolved-thread', resolved: [true] });
+});
