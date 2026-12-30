@@ -240,6 +240,8 @@ function serve() {
     assert.equal(body.base, 'develop');
     assert.equal(typeof body.head, 'string');
     assert.equal(typeof body.commit_message, 'string');
+    // Stands for a Status change made by someone else while release-sync is running.
+    if (state.itemsAfterMerge) { Object.assign(state.items, state.itemsAfterMerge); save(); }
     return output({ sha: `sync-${body.head}` });
   }
   const contentsMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/contents\/([^?]+)\?ref=(.+)$/);

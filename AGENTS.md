@@ -49,6 +49,9 @@ Não interpretar falha de rede como credencial inválida sem verificar a causa.
   código depois do merge da mãe, trazendo a develop com merge commit. Os
   helpers seguem recusando a filha até a Issue-mãe fechar no release. Se só falta
   um pedaço pequeno da mãe, ele vira um PR próprio, que entra primeiro.
+- Para um novo PR depois do merge em develop (Issue em Ready for Release), siga
+  "Novo PR da mesma Issue" em `docs/development-workflow.md`. Não ajuste o card
+  por fora dos helpers.
 - Se o risco aumentar durante fast-track, pare o código e execute
   `fast-track.mjs ISSUE escalate medium|high`; preserve branch/spec e siga o novo
   nível. Medium exige checkpoint para retomar; High exige expandir os artefatos e
