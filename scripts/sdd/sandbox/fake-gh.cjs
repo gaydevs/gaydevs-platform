@@ -285,7 +285,11 @@ function serve() {
   if (touching) {
     assert.equal(method, 'GET');
     const pull = Object.values(state.pulls).find(item => item.head?.sha === decodeURIComponent(touching[1]));
-    return output(pages(state.pullCommits?.[pull?.number] || []));
+    // A commit with declared paths (state.commitPaths) is listed only for a path it touched,
+    // as GitHub does; one without them is listed for every path.
+    const wanted = decodeURIComponent(touching[2]);
+    const touches = commit => !state.commitPaths?.[commit.sha] || state.commitPaths[commit.sha].some(file => file === wanted || file.startsWith(`${wanted}/`));
+    return output(pages((state.pullCommits?.[pull?.number] || []).filter(touches)));
   }
   const checksMatch = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/commits\/([^/]+)\/check-runs\?per_page=100$/);
   if (checksMatch) {

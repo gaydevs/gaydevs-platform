@@ -207,3 +207,37 @@ test('review-scope: incrementDiff com a lista de arquivos fica só neles (origem
   assert.match(only, /src\/own\.mjs/);
   assert.doesNotMatch(only, /alheio/);
 });
+
+// develop gets a commit of its own and the branch merges it with a merge commit.
+function mergeDevelop(s) {
+  s.git('switch', '-q', '-c', 'scratch-develop', 'origin/develop');
+  s.write('src/dev.mjs', 'export const dev = 1;\n');
+  s.commit('develop', 'src/dev.mjs');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', '-');
+  s.git('branch', '-q', '-D', 'scratch-develop');
+  s.git('merge', '-q', '--no-ff', '--no-edit', 'origin/develop');
+}
+
+test('review-scope: merge de develop não entra na revisão de task e, sozinho, não deixa código sem revisão', t => {
+  const s = setup(t);
+  s.write('src/a.mjs', 'export const a = 1;\n');
+  s.commit('a', 'src/a.mjs');
+  const reviewed = s.git('rev-parse', 'HEAD');
+  mergeDevelop(s);
+  const records = [round('task-T001', reviewed)];
+  assert.equal(call(s, `m.uncoveredTaskChanges(${JSON.stringify(records)})`), false);
+  const whole = call(s, `m.taskDiff(${JSON.stringify(s.git('merge-base', 'origin/develop~1', 'HEAD'))})`);
+  assert.match(whole, /src\/a\.mjs/);
+  assert.doesNotMatch(whole, /src\/dev\.mjs/);
+});
+
+test('review-scope: branchIncrement volta à branch inteira quando há merge desde a última rodada', t => {
+  const s = setup(t);
+  s.write('src/a.mjs', 'export const a = 1;\n');
+  s.commit('a', 'src/a.mjs');
+  const records = [{ ...round('branch', s.git('rev-parse', 'HEAD')), risk: 'high' }];
+  assert.deepEqual(call(s, `m.branchIncrement(${JSON.stringify(records)}, 'high')`), { base: s.git('rev-parse', 'HEAD') });
+  mergeDevelop(s);
+  assert.match(call(s, `m.branchIncrement(${JSON.stringify(records)}, 'high')`).reason, /há merge na branch/);
+});

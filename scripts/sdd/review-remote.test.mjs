@@ -38,6 +38,8 @@ function publish(s, { records, spec = specText(), commits = [], base = {}, summa
     for (const [name, text] of Object.entries(files)) state.contents[`${head}:${dir}/${name}`] = text;
     for (const [name, record] of Object.entries(records)) state.contents[`${head}:${dir}/reviews/${name}`] = typeof record === 'string' ? record : JSON.stringify(record);
     state.pullCommits = { 101: commits.map(commit => ({ sha: commit.sha })) };
+    // Each commit says what it touched, so the check must ask GitHub for the right path.
+    state.commitPaths = Object.fromEntries(commits.map(commit => [commit.sha, commit.paths ?? [`${dir}/spec.md`]]));
     for (const commit of commits) state.contents[`${commit.sha}:${dir}/spec.md`] = commit.spec;
     for (const [name, text] of Object.entries(base)) state.contents[`${state.pulls[101].base.sha}:${dir}/${name}`] = text;
     // The summary review-pr posts last, for the newest --pr round of the registry.
@@ -279,6 +281,25 @@ test('pr-check: spec renomeada que perdeu a marcação é apontada, não isentad
     state.contents[`${state.pulls[101].base.sha}:specs/00027-nome-antigo/spec.md`] = specText();
   });
   assert.match(failed(s.cli('pr-check', [101])), /a marcação SDD review: v1 foi removida/);
+});
+
+test('pr-check: renomear a pasta da spec sem levar um registro da base o acusa; levando junto, passa', t => {
+  const old = 'specs/00027-nome-antigo';
+  const lost = round(6, 'branch', { baseCommit: 'base', headCommit: 'x', diffHash: 'e'.repeat(64) }, { findings: [finding()] });
+  const renamed = (s, records) => {
+    publish(s, { records });
+    s.change(state => {
+      state.pullFiles[101] = [...state.pullFiles[101], { filename: `${dir}/spec.md`, previous_filename: `${old}/spec.md`, status: 'renamed' }];
+      state.contents[`${state.pulls[101].base.sha}:${old}/spec.md`] = specText();
+      state.contents[`${state.pulls[101].base.sha}:${old}/reviews/006-branch-r1.json`] = JSON.stringify(lost);
+    });
+  };
+  const s = setup(t);
+  renamed(s, fresh());
+  assert.match(failed(s.cli('pr-check', [101])), /006-branch-r1\.json: registro apagado ou alterado/);
+  const kept = setup(t);
+  renamed(kept, { ...fresh(), '006-branch-r1.json': lost });
+  assert.doesNotMatch(kept.cli('pr-check', [101]).stderr, /registro apagado ou alterado/);
 });
 
 test('pr-check: dispensa do PR vencido, gravada pelo review-decide, libera o check', t => {
@@ -558,6 +579,7 @@ test('pr-check: o item "só no resumo" vem só do resumo mais recente de cada ex
 
 const commitState = (s, sha, entries) => s.change(state => {
   state.pullCommits[101].push({ sha });
+  (state.commitPaths ||= {})[sha] = Object.keys(entries).map(name => `${dir}/${name}`);
   for (const [name, content] of Object.entries(entries)) state.contents[`${sha}:${dir}/${name}`] = typeof content === 'string' ? content : JSON.stringify(content);
 });
 
@@ -567,6 +589,17 @@ test('pr-check: risco elevado num commit do PR não volta ao inicial sem gdev', 
   const commits = [{ sha: 'c1', spec: low }, { sha: 'c2', spec: specText() }, { sha: 'c3', spec: low }];
   publish(s, { records: fresh(low), spec: low, commits });
   assert.match(failed(s.cli('pr-check', [101])), /risk: redução de high para low sem decisão de gdev/);
+});
+
+test('pr-check: commit que só toca reviews/ não conta para o risco, e o que toca a spec conta', t => {
+  const s = setup(t);
+  const low = specText({ risk: 'Low' });
+  // c1 lowered nothing: it only touched a record. The High in its spec text is never read.
+  publish(s, { records: fresh(low), spec: low, commits: [{ sha: 'c1', spec: specText(), paths: [`${dir}/reviews/001-spec-r1.json`] }] });
+  assert.doesNotMatch(s.cli('pr-check', [101]).stderr, /redução de high para low/);
+  const touched = setup(t);
+  publish(touched, { records: fresh(low), spec: low, commits: [{ sha: 'c1', spec: specText() }] });
+  assert.match(failed(touched.cli('pr-check', [101])), /risk: redução de high para low sem decisão de gdev/);
 });
 
 test('pr-check: registro apagado ou alterado depois de um commit do PR ou da base bloqueia; renumerado não', t => {
