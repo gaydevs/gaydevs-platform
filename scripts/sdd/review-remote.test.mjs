@@ -153,6 +153,28 @@ test('pr-check: o bypass que já está na base é de outro PR e não vale', t =>
   assert.match(failed(s.cli('pr-check', [101])), /spec: revisão faltante/);
 });
 
+// The new PR of the same Issue after the first one merged (#207): the spec and the records of
+// the first PR are in the base; the new PR needs its own --branch and --pr rounds, which
+// continue the numbering of the spec, and nothing of the first PR's rounds covers it.
+test('pr-check: o novo PR da mesma Issue exige rodadas próprias, na numeração da spec', t => {
+  const s = setup(t);
+  const first = fresh();
+  first['005-pr-r1.json'] = round(5, 'pr', { number: 100, baseSha: 'base-100', headSha: 'head-100', patchHash: 'e'.repeat(64), incrementalFrom: null });
+  const base = Object.fromEntries([['spec.md', specText()], ...Object.entries(first).map(([name, record]) => [`reviews/${name}`, JSON.stringify(record)])]);
+  publish(s, { records: first, base, summary: false });
+  // Only the first PR's rounds: the --pr round is of another patch.
+  assert.match(failed(s.cli('pr-check', [101])), /pr: revisão vencida/);
+  // The new PR's rounds continue the numbering: 006 for the branch, 007 for the PR.
+  const records = {
+    ...first,
+    '006-branch-r2.json': round(6, 'branch', { baseCommit: 'base-101', headCommit: 'branch-head', diffHash: 'c'.repeat(64) }, { round: 2 }),
+    '007-pr-r2.json': round(7, 'pr', { number: 101, baseSha: 'base-101', headSha: 'head-101', patchHash: patchHash([appFile]), incrementalFrom: null }, { round: 2 }),
+  };
+  publish(s, { records, base });
+  assert.match(ok(s.cli('pr-check', [101])), /\/sdd-review em dia \(Risk: high\)/);
+  assert.deepEqual(s.mutations(), []);
+});
+
 test('pr-check: bypass sem aprovação humana é registro inválido', t => {
   const s = setup(t);
   publish(s, { records: { ...fresh(), '006-waiver.json': { ...waiver(6, 'all', 'bypass', 'all'), humanApproved: false } } });

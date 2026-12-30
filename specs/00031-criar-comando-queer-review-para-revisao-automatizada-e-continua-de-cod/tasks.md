@@ -758,12 +758,15 @@ normais (spec aprovada, plan aprovado, rodadas) antes do código.
   ilegível (achado de `095-pr-r4.json`), ou registrar que a T107 os torna desnecessários.
 - [x] T113 Dispensada por um gdev em 2026-12-29: a trava contra PR empilhado no `sdd-pr-check`
   e no `pr-create` (#204) basta; no `review-check` ela só avisaria mais cedo.
-- [ ] T114 Depois da #207: fazer o `/sdd-review` aceitar o novo PR da mesma Issue que a #207
+- [x] T114 Depois da #207: fazer o `/sdd-review` aceitar o novo PR da mesma Issue que a #207
   permite (Issue de volta de Ready for Release para In Progress): rodadas `--branch` e `--pr`
   sobre o que a branch traz de novo e numeração do registro continuando a da spec.
+  Feita em 2026-12-30: o comportamento já existia (rodada `--pr` presa ao patch do PR, bypass
+  da base sem efeito); ficou coberto por teste em `review-remote.test.mjs` e documentado.
 - [ ] T115 Depois do merge da #204 e da #207: trazer a `develop` para esta branch (merge commit),
   resolver os conflitos de `pr-check.mjs`, `pr-create.mjs`, `pr-sync.mjs` e `release-sync.mjs`
   mantendo a trava contra PR empilhado (#204) e o novo PR da mesma Issue (#207), rodar a suíte e
   uma rodada `--pr`.
   Parte da #204 feita em 2026-12-29 (merge commit `e95b795`, suíte com 474 testes passando);
-  falta a #207 e a rodada `--pr`.
+  falta a #207 e a rodada `--pr`. Parte da #207 feita em 2026-12-30 (suíte com 495 testes
+  passando); falta a rodada `--pr`.

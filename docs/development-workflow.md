@@ -252,6 +252,10 @@ apenas branch e PR.
   seguido de commit e push do registro. O check passa e mostra o que foi dispensado.
   Vale até o merge do PR, inclusive para código novo; testes, lint e a aprovação de
   outro gdev continuam obrigatórios. O agente só registra quando um gdev pede.
+- No novo PR da mesma Issue (ver "Novo PR da mesma Issue"), as rodadas `--branch` e
+  `--pr` revisam o que a branch traz de novo em relação à develop, e o registro continua
+  a numeração da spec. As rodadas e o bypass do PR anterior já estão na develop e não
+  cobrem o novo PR.
 - A revisão não aprova, não faz merge e não substitui a revisão de outro gdev.
 
 Com Project indisponível, `--without-project` permite iniciar com aviso explícito
