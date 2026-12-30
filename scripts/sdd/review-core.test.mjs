@@ -18,6 +18,11 @@ test('hash do documento ignora Estado:, a seção de aprovação, caixas e fins 
   assert.equal(documentHash(spec({ box: '[x]' })), base);
   assert.equal(documentHash(spec().replaceAll('\r\n', '\n')), base);
 });
+test('hash do documento ignora a troca de frase que o checkpoint Medium faz no plan do fast-track', () => {
+  const plan = sentence => `# Plano técnico\n\nFast-track risk: Medium\n\n## Aprovação\n\nAprovado por luvittor em 2026-12-30. ${sentence}\n`;
+  assert.equal(documentHash(plan('Checkpoint Medium Risk aprovado; implementação autorizada.')), documentHash(plan('Implementação pendente do checkpoint Medium Risk.')));
+  assert.notEqual(documentHash(plan('Outra frase.')), documentHash(plan('Implementação pendente do checkpoint Medium Risk.')));
+});
 test('hash do documento: na seção de aprovação só a linha de registro é ignorada', () => {
   const base = documentHash(spec());
   const record = 'Aprovada por `luvittor` em 2026-12-19: https://github.com/gaydevs/gaydevs-platform/issues/31#issuecomment-7861707862';
@@ -307,6 +312,15 @@ test('saída de revisor: aceita achados sem impressão digital e recusa campos d
   assert.throws(() => validateReviewerOutput({ reviewer: 'tests', durationMs: 10, findings: [] }, 'bugs'), /reviewer/);
   assert.throws(() => validateReviewerOutput({ reviewer: 'bugs', findings: [] }, 'bugs'), /durationMs/);
   assert.throws(() => validateReviewerOutput({ reviewer: 'bugs', durationMs: 1, findings: [proposal({ location: { path: '../fora.mjs', startLine: 1, endLine: 1 } })] }, 'bugs'), /path/);
+});
+test('saída de revisor: linhas da location são conferidas mesmo ao lado de section', () => {
+  const out = location => ({ reviewer: 'bugs', durationMs: 1, findings: [proposal({ location: { path: 'spec.md', ...location } })] });
+  assert.doesNotThrow(() => validateReviewerOutput(out({ section: 'Escopo' }), 'bugs'));
+  assert.doesNotThrow(() => validateReviewerOutput(out({ section: 'Escopo', startLine: 3, endLine: 4 }), 'bugs'));
+  assert.throws(() => validateReviewerOutput(out({ section: 'Escopo', startLine: '@org/time <!-- x -->' }), 'bugs'), /startLine/);
+  assert.doesNotThrow(() => validateReviewerOutput(out({ section: 'Escopo', startLine: 3 }), 'bugs'));
+  assert.throws(() => validateReviewerOutput(out({ section: 'Escopo', startLine: 5, endLine: 2 }), 'bugs'), /endLine/);
+  assert.throws(() => validateReviewerOutput(out({ section: 'Escopo', endLine: 2 }), 'bugs'), /endLine/);
 });
 test('resultado verificado: achados com revisor, descartes e verificações', () => {
   const verified = { independence: 'isolated', checks: {}, findings: [{ ...proposal(), reviewer: 'bugs' }], dropped: [{ reviewer: 'tests', title: 'x', reason: 'não confirmado' }], verifications: [{ fingerprint: fp('a'), result: 'fixed' }] };

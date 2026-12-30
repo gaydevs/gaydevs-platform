@@ -53,12 +53,13 @@ export function specNewAtBase(target) {
   return !names.some(name => name.startsWith(`${target.id}-`));
 }
 
-// True when an earlier commit of the spec carried the marker that the current text lacks:
-// removing it must not exempt the spec (the PR check blocks the same case).
+// True when the base of the branch or one of its commits carried the marker that the current
+// text lacks: removing it must not exempt the spec (the PR check blocks the same case). Like
+// the PR check, only the base and the branch's own commits count: a removal a gdev already
+// let through in a merged PR is not this branch's.
 export function markerRemoved(target) {
   const relativeSpec = `${target.relativeDirectory}/spec.md`;
-  const commits = git('log', '--format=%H', '--', relativeSpec).split('\n').filter(Boolean);
-  return commits.some(commit => {
+  return branchCommits(relativeSpec).some(commit => {
     try { return specMarker(git('cat-file', '-p', `${commit}:${relativeSpec}`)); } catch { return false; }
   });
 }

@@ -16,8 +16,12 @@ const isApprovalRecord = line => !line.trim() || approvalRecord.test(line.trim()
 
 // Edits the flow makes on purpose (state line, approval record, task checkboxes)
 // must not make a document review stale.
+// The Medium fast-track checkpoint rewrites this sentence of plan.md (fast-track.mjs).
+const checkpointDone = 'Checkpoint Medium Risk aprovado; implementação autorizada.';
+const checkpointPending = 'Implementação pendente do checkpoint Medium Risk.';
+
 export function documentHash(text) {
-  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  const lines = String(text).replace(/\r\n?/g, '\n').replaceAll(checkpointDone, checkpointPending).split('\n');
   const kept = [];
   let inHeader = true;
   let inApproval = false;
@@ -104,7 +108,10 @@ function validateFinding(finding, where) {
   check(isText(finding.title), `${where}: title obrigatório`);
   check(isObject(finding.location) && isText(finding.location.path), `${where}: location.path obrigatório`);
   const { startLine, endLine, section } = finding.location;
-  check(isText(section) || (isPositive(startLine) && isPositive(endLine) && endLine >= startLine), `${where}: location exige linhas válidas ou section`);
+  check(isText(section) || (isPositive(startLine) && isPositive(endLine)), `${where}: location exige linhas válidas ou section`);
+  // Lines are checked even next to a section: they reach the PR summary as they are.
+  check(startLine === undefined || isPositive(startLine), `${where}: location.startLine deve ser inteiro positivo`);
+  check(endLine === undefined || (isPositive(endLine) && startLine !== undefined && endLine >= startLine), `${where}: location.endLine deve ser inteiro positivo, depois de startLine`);
   check(isText(finding.quote), `${where}: quote obrigatório`);
   check(isText(finding.evidence), `${where}: evidence obrigatório`);
   check(typeof finding.suggestion === 'string', `${where}: suggestion deve ser texto`);

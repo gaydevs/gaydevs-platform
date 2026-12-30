@@ -87,7 +87,7 @@ function findingBody(finding) {
 // Marks the reply of one finding in its thread, so a run that is repeated after a failure
 // does not answer twice.
 const replyMarker = (id, state) => `<!-- sdd-review:reply ${id} ${state} -->`;
-const where = location => location.startLine ? `${safe(location.path)}:${location.startLine}${location.endLine !== location.startLine ? `-${location.endLine}` : ''}` : `${safe(location.path)}${location.section ? ` (${safe(location.section)})` : ''}`;
+const where = location => location.startLine ? `${safe(location.path)}:${location.startLine}${location.endLine && location.endLine !== location.startLine ? `-${location.endLine}` : ''}` : `${safe(location.path)}${location.section ? ` (${safe(location.section)})` : ''}`;
 
 main(() => {
   const { run } = parseArguments(process.argv.slice(2));

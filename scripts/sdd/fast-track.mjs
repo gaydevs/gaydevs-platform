@@ -13,8 +13,9 @@ function readRisk(number) {
   if (!directory) throw new Error('Spec local da Issue não encontrada neste checkout.');
   const specPath = path.join(directory, 'spec.md');
   const content = readFileSync(specPath, 'utf8');
-  // Fast-track risk: is the original line; Risk: is the one /sdd-review reads. Both are kept equal.
-  const match = /^(?:Fast-track risk|Risk):\s*(Low|Medium|High)\s*$/mi.exec(headerOf(content));
+  // Only a fast-track spec carries Fast-track risk:. A normal spec also has Risk: (for
+  // /sdd-review), and checkpoint or escalate must not act on it. Both lines are kept equal.
+  const match = /^Fast-track risk:\s*(Low|Medium|High)\s*$/mi.exec(headerOf(content));
   if (!match) throw new Error('A spec não contém marcador Fast-track risk rastreável.');
   return { directory, specPath, content, risk: match[1].toLowerCase() };
 }

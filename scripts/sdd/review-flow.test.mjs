@@ -106,3 +106,18 @@ test('pr-create: spec marcada com as dispensas de gdev em dia cria o PR', t => {
   }
   assert.match(ok(s.cli('pr-create')), /PR #\d+ criado/);
 });
+
+test('fast-track checkpoint e escalate recusam spec do fluxo normal, que só tem Risk:', t => {
+  const s = sandbox(t); s.change(v => { v.issues[27] = issue(27, 'Feature'); });
+  const work = JSON.parse(ok(start(s, '--fast-track', '--risk', 'medium', '--human-approved')));
+  const specPath = path.join(s.repo, work.directory, 'spec.md');
+  const normal = readFileSync(specPath, 'utf8').replace(/^Fast-track risk:.*\n/m, '');
+  writeFileSync(specPath, normal);
+  s.git('add', '-A'); s.git('commit', '-m', 'spec do fluxo normal');
+  for (const args of [['checkpoint', '--human-approved'], ['escalate', 'high']]) {
+    const result = s.cli('fast-track', [27, ...args]);
+    assert.notEqual(result.status, 0);
+    assert.match(`${result.stderr}${result.stdout}`, /marcador Fast-track risk/);
+    assert.equal(readFileSync(specPath, 'utf8'), normal, 'o spec não foi alterado');
+  }
+});

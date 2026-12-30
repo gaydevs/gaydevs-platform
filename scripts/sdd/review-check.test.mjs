@@ -153,6 +153,15 @@ test('review-check: remover a marcação de uma spec que já a tinha não a isen
   assert.match(result.stdout, /marcação SDD review: v1 foi removida/);
 });
 
+test('review-check: a marcação removida num PR já mergeado não bloqueia a branch nova da mesma spec', t => {
+  const s = setup(t);
+  s.write(`${dir}/spec.md`, specText({ marker: false }));
+  s.commit('remove marker', `${dir}/spec.md`);
+  // The removal went in with a gdev bypass and the PR merged: develop now has it.
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  assert.match(ok(s.check(['--stage', 'pr'])), /isenta/);
+});
+
 test('review-check: dispensa de gdev cobre revisão faltante do escopo atual', t => {
   const s = setup(t);
   const { current } = s.report(['--stage', 'plan']);
