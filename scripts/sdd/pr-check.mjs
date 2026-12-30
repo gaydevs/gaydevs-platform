@@ -34,7 +34,9 @@ main(() => {
   const { context, requiresSpec, specId } = validatePrContract(pr, { files });
   const foreign = foreignSpecFolders(files.filter(file => file.status !== 'removed').map(file => file.filename), context.issue.number);
   if (foreign.length) {
-    const entries = api(`repos/${config.repository}/contents/specs?ref=${config.baseBranch}`);
+    // The base commit of the PR, as the review reads it: both see the same specs, and a mother
+    // spec merged after it counts once the PR is updated with develop.
+    const entries = api(`repos/${config.repository}/contents/specs?ref=${encodeURIComponent(pr.base.sha)}`);
     assertNotStacked(foreign, entries.filter(entry => entry.type === 'dir').map(entry => entry.name));
   }
   const spec = requiresSpec ? ` Spec: ${specId}.` : '';

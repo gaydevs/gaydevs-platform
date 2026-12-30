@@ -152,6 +152,8 @@ function serve() {
   // fixture puts in either one (baseSpecs, or files under a PR's base sha) are in both.
   const specsRef = endpoint.match(/^repos\/gaydevs\/gaydevs-platform\/contents\/specs\?ref=(.+)$/)?.[1];
   const baseRefs = new Set(Object.values(state.pulls || {}).map(pull => pull.base?.sha).filter(Boolean));
+  // A fixture can give a ref its own list, to tell develop's tip from a PR's base commit.
+  if (specsRef && state.specsByRef?.[specsRef]) return output(state.specsByRef[specsRef].map(name => ({ name, type: 'dir', sha: 'tree' })));
   if (specsRef === 'develop' || baseRefs.has(specsRef)) {
     assert.equal(method, 'GET');
     const names = new Set(state.baseSpecs || []);

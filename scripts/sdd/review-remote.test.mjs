@@ -164,16 +164,24 @@ test('pr-check: o novo PR da mesma Issue exige rodadas próprias, na numeração
   first['005-pr-r1.json'] = round(5, 'pr', { number: 100, baseSha: 'base-100', headSha: 'head-100', patchHash: 'e'.repeat(64), incrementalFrom: null });
   const base = Object.fromEntries([['spec.md', specText()], ...Object.entries(first).map(([name, record]) => [`reviews/${name}`, JSON.stringify(record)])]);
   publish(s, { records: first, base, summary: false });
-  // Only the first PR's rounds: the --pr round is of another patch.
-  assert.match(failed(s.cli('pr-check', [101])), /pr: revisão vencida/);
+  // The new PR brings code after the first PR's branch round.
+  s.change(state => { state.compares['branch-head...head-101'] = { status: 'ahead', total_commits: 1, commits: [{ sha: 'head-101' }], files: [appFile] }; });
+  // Only the first PR's rounds: the --pr round is of another patch, and the branch round no
+  // longer covers the code (a warning, as for any earlier stage).
+  const stale = failed(s.cli('pr-check', [101]));
+  assert.match(stale, /pr: revisão vencida/);
+  assert.match(s.cli('pr-check', [101]).stdout, /Aviso: branch: revisão vencida/);
   // The new PR's rounds continue the numbering: 006 for the branch, 007 for the PR.
   const records = {
     ...first,
-    '006-branch-r2.json': round(6, 'branch', { baseCommit: 'base-101', headCommit: 'branch-head', diffHash: 'c'.repeat(64) }, { round: 2 }),
+    '006-branch-r2.json': round(6, 'branch', { baseCommit: 'base-101', headCommit: 'branch-head-2', diffHash: 'c'.repeat(64) }, { round: 2 }),
     '007-pr-r2.json': round(7, 'pr', { number: 101, baseSha: 'base-101', headSha: 'head-101', patchHash: patchHash([appFile]), incrementalFrom: null }, { round: 2 }),
   };
   publish(s, { records, base });
-  assert.match(ok(s.cli('pr-check', [101])), /\/sdd-review em dia \(Risk: high\)/);
+  s.change(state => { state.compares['branch-head-2...head-101'] = { status: 'identical', total_commits: 0, commits: [], files: [] }; });
+  const output = ok(s.cli('pr-check', [101]));
+  assert.match(output, /\/sdd-review em dia \(Risk: high\)/);
+  assert.doesNotMatch(output, /branch: revisão vencida/);
   assert.deepEqual(s.mutations(), []);
 });
 
@@ -1187,11 +1195,12 @@ test('review-context --pr: sem separar a origem vale a lista da comparação, co
 });
 
 test('review-context --pr: sem origem, com --full e na primeira rodada nada muda e a árvore não é lida (REQ-052)', t => {
-  // No other work branch: the incremental round is the one of today.
+  // No other work branch: the incremental round is the one of today, and the note says why
+  // no origin was used (REQ-052).
   const none = incremental(t, { prFiles: [withOwn(0), withOwn(1)], round: [0, 1], tree: [[1, blob(1)]], branches: [] });
   const out = none.json('review-context', ['--pr', '101']);
   assert.deepEqual(out.files, ['src/f0.mjs', 'src/f1.mjs']);
-  assert.ok(!/Origem|origem/.test(out.incrementalNote ?? ''));
+  assert.match(out.incrementalNote, /não foram separados \(nenhuma branch de origem identificada para este PR\)/);
   assert.equal(treeCalls(none).length, 0);
   // --full: the whole PR, no tree.
   const s = incremental(t, { prFiles: [withOwn(0), withOwn(1)], round: [0, 1], tree: [[1, blob(1)]] });

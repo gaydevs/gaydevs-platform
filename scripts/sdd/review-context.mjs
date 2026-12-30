@@ -42,6 +42,8 @@ function parseArguments(args) {
   if (!options.mode) throw new Error(`Informe o modo: ${modes.map(item => `--${item}`).join(', ')}.`);
   if (options.full && !['pr', 'branch'].includes(options.mode)) throw new Error('--full só vale com --branch e --pr.');
   if (Object.hasOwn(options, 'maxCandidates') && !['pr', 'branch'].includes(options.mode)) throw new Error('--max-candidates só vale com --branch e --pr.');
+  // --full reviews everything and never looks for an origin: the limit would do nothing.
+  if (Object.hasOwn(options, 'maxCandidates') && options.full) throw new Error('--max-candidates não vale com --full: a revisão inteira não procura branch de origem.');
   return options;
 }
 
@@ -180,6 +182,9 @@ main(() => {
       // After the first branch round, only what changed since the last one is reviewed, and
       // the open findings are verified; --full reviews the whole branch again.
       const increment = options.full ? { reason: 'revisão da branch inteira pedida com --full' } : branchIncrement(records, risk, options.maxCandidates);
+      // Only the first branch round looks for an origin; after it the limit does nothing.
+      const firstRound = !records.some(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch');
+      const ignoredLimit = Object.hasOwn(options, 'maxCandidates') && !firstRound ? ' --max-candidates foi ignorado: só a primeira rodada da branch procura a branch de origem.' : '';
       if (increment.base) {
         wholeBranch = branchDiff();
         diff = incrementDiff(increment.base, increment.origin ? branchFiles() : null);
@@ -187,11 +192,11 @@ main(() => {
         files = changedFiles(diff);
         branchNote = increment.origin
           ? `revisão incremental: a branch parte de ${increment.origin} e só o que ela acrescentou a essa branch é revisado, desde ${increment.base}, em diff.patch;${increment.ignored ? ` ${increment.ignored} branches já integradas em develop foram ignoradas;` : ''} a branch inteira contra develop está em full.patch, para consulta.`
-          : `revisão incremental: só o que mudou desde ${increment.base} (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json.`;
+          : `revisão incremental: só o que mudou desde ${increment.base} (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json.${ignoredLimit}`;
       } else {
         diff = branchDiff();
         files = branchFiles();
-        branchNote = increment.reason ?? null;
+        branchNote = increment.reason ? `${increment.reason}${ignoredLimit}` : null;
       }
     } else {
       stage = `task-${options.task}`;

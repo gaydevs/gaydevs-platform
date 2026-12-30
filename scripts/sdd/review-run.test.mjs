@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setup, proposal } from './sandbox/review-fixture.mjs';
 
@@ -271,4 +271,14 @@ test('review-run: a proposta mais grave do mesmo trecho não some atrás da mais
   assert.equal(run([low, high], { findings: [low], dropped: [{ reviewer: 'spec-fidelity', title: 'Escopo diverge', reason: 'Só o detalhe procede.' }] }).status, 0);
   assert.equal(run([low, high], { findings: [high] }).status, 0);
   assert.equal(run([high], { findings: [{ ...high, severity: 'medium' }] }).status, 0);
+});
+
+test('review-run: chamado por um link simbólico, ainda roda (a guarda compara o caminho real)', t => {
+  const s = setup(t);
+  const link = path.join(s.base, 'review-run-link.mjs');
+  try { symlinkSync(path.join(s.repo, 'scripts/sdd/review-run.mjs'), link); } catch (error) { t.skip(`sem link simbólico aqui: ${error.code}`); return; }
+  const result = s.run(process.execPath, [link, '--run', path.join(s.base, 'nao-existe')], s.repo);
+  // It ran: a missing run is refused with a message, instead of a silent exit.
+  assert.notEqual(result.status, 0);
+  assert.ok(result.stderr.trim(), 'o script rodou e explicou a recusa');
 });

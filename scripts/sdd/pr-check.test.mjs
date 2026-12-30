@@ -146,6 +146,19 @@ test('pr-check: a spec folder name with a control character cannot start a workf
   }
 });
 
+test('pr-check: the stacking lock reads the PR base commit, like the review, not the develop tip', t => {
+  const s = sandbox(t);
+  s.change(v => {
+    stackedPull(v);
+    // The mother spec reached develop after the PR's base commit.
+    v.specsByRef = { develop: ['00027-technical-fixture-27', '00099-open-parent'], [v.pulls[101].base.sha]: ['00027-technical-fixture-27'] };
+  });
+  fail(s.cli('pr-check', [101]), /Trabalho empilhado.*specs\/00099-open-parent/);
+  s.change(v => { v.specsByRef[v.pulls[101].base.sha].push('00099-open-parent'); });
+  assert.doesNotMatch(s.cli('pr-check', [101]).stderr, /Trabalho empilhado/);
+  noWrites(s);
+});
+
 test('pr-check: a spec already in develop does not count as stacking', t => {
   const s = sandbox(t);
   s.change(v => {

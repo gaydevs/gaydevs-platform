@@ -478,7 +478,11 @@ export function loadPullRequest(number, { full = false, branchBase = () => null,
       originOnly = cut.excluded.length > 0 && cut.kept.every(isRegistryChange);
       reviewed = cut.kept;
       note = `${note ? `${note} ` : ''}Origem ${cut.origin} (ponta ${cut.tip.slice(0, 7)}): ${excludedText(cut.excluded)}`;
-    } else if (cut?.reason) note = `${note ? `${note} ` : ''}Arquivos vindos da branch de origem não foram separados (${cut.reason}); vale a lista da comparação.`;
+    } else {
+      // REQ-052: the note always says why no origin was used, even when there is none.
+      const reason = cut?.reason ?? 'nenhuma branch de origem identificada para este PR';
+      note = `${note ? `${note} ` : ''}Arquivos vindos da branch de origem não foram separados (${reason}); vale a lista da comparação.`;
+    }
   }
   const scope = { number: pr.number, baseSha: pr.base.sha, headSha, patchHash: patch, incrementalFrom };
   return {

@@ -436,3 +436,19 @@ test('review-context --branch: entre várias candidatas escolhe a de menor diff,
   remoteBranch(s, 'feat/00170-nova', dated('nova2', '2010-01-01T00:00:00Z'));
   assert.match(s.json('review-context', ['--branch']).incrementalNote, /parte de feat\/00160-velha/);
 });
+
+test('review-context: --max-candidates não vale com --full e, depois da primeira rodada da branch, é anunciado como ignorado', t => {
+  const s = setup(t);
+  s.write('src/a.mjs', 'export const a = 1;\n');
+  s.commit('a', 'src/a.mjs');
+  const refused = s.cli('review-context', ['--branch', '--full', '--max-candidates', '5']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /--max-candidates não vale com --full/);
+  const { result } = s.round('--branch');
+  assert.equal(result.status, 0, result.stderr);
+  s.commit('registro', dir);
+  s.write('src/a.mjs', 'export const a = 2;\n');
+  s.commit('a2', 'src/a.mjs');
+  assert.match(s.json('review-context', ['--branch', '--max-candidates', '5']).incrementalNote, /--max-candidates foi ignorado/);
+  assert.doesNotMatch(s.json('review-context', ['--branch']).incrementalNote, /ignorado/);
+});
