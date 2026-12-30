@@ -1,0 +1,471 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 10,
+  "createdAt": "2026-12-30T19:33:40.852Z",
+  "risk": "high",
+  "scope": {
+    "number": 168,
+    "baseSha": "c7dc244fe6f8113e10c8fe6968752f2d3c97da8c",
+    "headSha": "131f172b65b7af61b611c19edf3e7db09e19421a",
+    "patchHash": "ffa4b2a74cc8c1222cf301cfe696dc08562d14fa5ae71a8a4c866ef1767f191e",
+    "incrementalFrom": "07ea004f7a3bb577ca9b5c1fd5b2bcd7c426d030"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 66218,
+      "tokens": 119299,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 59467,
+      "tokens": 101952,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 81225,
+      "tokens": 111079,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 66963,
+      "tokens": 109730,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 18986,
+      "tokens": 91392,
+      "agent": "claude-code"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 73847,
+      "tokens": 134351,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 46285,
+      "tokens": 102832,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 74542,
+      "tokens": 116918,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 168,
+      "sha": "131f172b65b7af61b611c19edf3e7db09e19421a",
+      "total": 11,
+      "success": 10,
+      "skipped": 1,
+      "failing": [],
+      "pending": []
+    },
+    "suite": "node --test scripts/sdd/*.test.mjs: 541 passaram, 0 falharam (131f172)",
+    "incremental": "Arquivos vindos da branch de origem não foram separados (há 7 branches de trabalho de outras specs ainda fora de develop, mais que o limite de 1; use --max-candidates N (até 200)); vale a lista da comparação."
+  },
+  "findings": [
+    {
+      "fingerprint": "89aa5f3ec21ab357037d",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Saída gerada manda triage e verifier gravarem raw/ com os achados, contra o contrato alterado e a SKILL",
+      "location": {
+        "path": "scripts/sdd/review-context.mjs",
+        "startLine": 119,
+        "endLine": 120
+      },
+      "quote": "`\\`{ \"reviewer\": \"${id}\", \"durationMs\": 0, \"findings\": [...] }\\`, sem \\`fingerprint\\` (o orquestrador mede o tempo e o grava em meta.json).`,",
+      "evidence": "A seção Saída é gerada igual para todos os ids do manifesto, inclusive triage e verifier (ver context/triage.md e context/verifier.md desta rodada: 'Grave `raw/triage.json` ... { \"reviewer\": \"triage\", \"durationMs\": 0, \"findings\": [...] }'). O mesmo prompt diz antes 'Responda ao orquestrador com este JSON (ele monta o verified.json; você não grava arquivo)', a SKILL.md (passo 4) diz que eles 'não gravam raw/', e a linha do contrato alterada nesta mudança (contracts/sdd-review-cli.md, tabela de arquivos, `raw/<revisor>.json`) diz que 'triage e verifier gravam findings: []'. O review-run ignora raw/triage.json e raw/verifier.json (lê a resposta de meta.json e grava findings vazios). A mudança reescreveu as duas linhas para alinhar o formato de raw/ e manteve três instruções diferentes para triage e verifier: o contrato não descreve o que o código pede, e o agente de triage recebe ordem de gravar um arquivo que o próprio prompt proíbe.",
+      "suggestion": "Em reviewerContext, para triage e verifier, trocar a seção Saída por 'Responda ao orquestrador com o JSON do formato acima; não grave raw/' (o review-run completa raw/ com findings: []), e ajustar a linha do contrato para dizer que raw/triage.json e raw/verifier.json são escritos pelo review-run, não pelos revisores.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "36da757c401291e7d470",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Teste de taskDiff depois do merge trocou a igualdade com '' por duas ausências, e a marcação em plan.md fica provada só por acaso",
+      "location": {
+        "path": "scripts/sdd/review-scope.test.mjs",
+        "startLine": 172,
+        "endLine": 174
+      },
+      "quote": "  const afterMerge = call(s, `m.taskDiff(${JSON.stringify(before)})`);\n  assert.doesNotMatch(afterMerge, /Texto vindo da develop/);\n  assert.doesNotMatch(afterMerge, /tasks\\.md/);",
+      "evidence": "Antes o teste exigia `assert.equal(..., '')` depois do merge; agora só exige a ausência de dois textos. O comentário promete que nem o texto da develop nem a marcação entram, mas não há assert sobre plan.md nem sobre a linha `- [x] P1`: a exclusão da marcação administrativa em plan.md só seria detectada porque o -U3 de stableDiffArgs por acaso põe 'Texto vindo da develop' no contexto do hunk. Uma regressão que deixasse entrar outro conteúdo (por exemplo o patch do commit 'marca P1' com menos contexto, ou o código do merge) passaria. Neste ponto do teste, antes do commit com acento, o resultado esperado é exatamente vazio.",
+      "suggestion": "Trocar as duas verificações por `assert.equal(afterMerge, '')`, ou ao menos acrescentar `assert.doesNotMatch(afterMerge, /plan\\.md/)`.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "47fbca1a5e994a04899e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ef89927872a39b71b6e9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ead5f1cbeecd0c7377e6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3e414a2b1025de621386",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c023411e113b06266c72",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badfd7be2a763f75de8b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "90ff679784e896e845db",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "013fd16480a660d490be",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97dcb634f320eca30d1c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "1c8fd8d745de7a404b03",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "ac3b4e23a277a87a0217",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "cd73c03fdddf5ff8bd8c",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "general",
+      "title": "Contrato diz que raw/<revisor>.json só tem durationMs 0 e recusa outro valor, mas o review-run reescreve raw/ com os tempos medidos e aceita valores iguais aos de meta.json",
+      "by": "verifier",
+      "reason": "A linha da tabela está na coluna \"Escrito por: cada revisor\" e descreve o que o revisor grava; a seção do review-run no mesmo contrato (linha 125) já diz que ele completa raw/<id>.json com os tempos de meta.json. O review-run recusa, na leitura, qualquer medida que não seja o durationMs 0 do prompt ou igual à de meta.json, o que só ocorre na reexecução sobre o raw/ que ele mesmo completou. Não há contradição que quebre o fluxo: o efeito apontado (alguém recusar no review-record um raw com durationMs diferente de 0) é hipotético, sem código que o faça.",
+      "severity": "low",
+      "category": "quality"
+    }
+  ],
+  "sequence": 106
+}
