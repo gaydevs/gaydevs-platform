@@ -15,7 +15,8 @@ function readRisk(number) {
   const content = readFileSync(specPath, 'utf8');
   // Only a fast-track spec carries Fast-track risk:. A normal spec also has Risk: (for
   // /sdd-review), and checkpoint or escalate must not act on it. Both lines are kept equal.
-  const match = /^Fast-track risk:\s*(Low|Medium|High)\s*$/mi.exec(headerOf(content));
+  // Same pattern replaceRisk rewrites, so whatever is read here can be rewritten by escalate.
+  const match = /^Fast-track risk:[ \t]*(Low|Medium|High)[ \t]*\r?$/mi.exec(headerOf(content));
   if (!match) throw new Error('A spec não contém marcador Fast-track risk rastreável.');
   return { directory, specPath, content, risk: match[1].toLowerCase() };
 }

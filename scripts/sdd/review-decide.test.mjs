@@ -178,3 +178,17 @@ test('review-decide --waive all: vale para código enviado depois, mas não depo
   assert.equal(next.status, 2);
   assert.match(next.blocking.join('\n'), /spec: revisão faltante/);
 });
+
+test('review-decide: lista de impressões digitais é atômica, sem repetição, e recusa tudo se um item é alto', t => {
+  const medium2 = proposal('spec-quality', { title: 'Estado vago', quote: 'Estado: rascunho.', location: { path: `${dir}/spec.md`, section: 'Estado' } });
+  const s = withFindings(t, [proposal('spec-quality'), medium2, high]);
+  const found = s.reviewJson('001-spec-r1.json').findings;
+  const alto = found.find(item => item.severity === 'high').fingerprint;
+  const [first, second] = found.filter(item => item.severity === 'medium').map(item => item.fingerprint);
+  const mixed = s.decide(['--fingerprint', `${first},${alto}`, '--outcome', 'dismissed', '--reason', 'Teste.']);
+  assert.equal(mixed.status, 1);
+  assert.deepEqual(s.reviews(), ['001-spec-r1.json']);
+  const done = s.decide(['--fingerprint', `${first}, ${second},${first}`, '--outcome', 'dismissed', '--reason', 'Os dois estão cobertos na seção seguinte.']);
+  assert.equal(done.status, 0, done.stderr);
+  assert.deepEqual(s.reviewJson('002-decision.json').fingerprints, [first, second]);
+});

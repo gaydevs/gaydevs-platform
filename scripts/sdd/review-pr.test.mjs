@@ -900,3 +900,33 @@ test('review-pr: achado em várias linhas vira comentário com start_line e line
   const [comment] = review.body.comments;
   assert.deepEqual({ line: comment.line, side: comment.side, start_line: comment.start_line, start_side: comment.start_side }, { line: 3, side: 'RIGHT', start_line: 1, start_side: 'RIGHT' });
 });
+
+test('review-record --pr: o PR que mudou depois do contexto é recusado e nada é gravado', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const manifest = s.json('review-context', ['--pr', '101']);
+  s.fill(manifest, { findings: [code('bugs')] });
+  s.change(state => {
+    state.pulls[101].head.sha = 'head-102';
+    state.pullFiles[101] = [{ ...appFile, patch: `${appFile.patch}\n+export const d = 4;` }];
+    state.contents['head-102:src/app.mjs'] = `${appText}export const d = 4;\n`;
+  });
+  const result = s.cli('review-record', ['--run', manifest.runDir]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /mudou depois do contexto/);
+  assert.deepEqual(s.reviews(), []);
+});
+
+test('review-record --pr: caminho com ? e # vindo do modelo é codificado na URL e o achado cai', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const { manifest, result } = s.round('--pr', { findings: [code('bugs', { location: { path: 'src/app.mjs?ref=main#x', startLine: 2, endLine: 2 } })] }, ['101']);
+  assert.equal(result.status, 0, result.stderr);
+  const asked = s.calls().filter(call => call.endpoint.includes('/contents/src/app.mjs'));
+  assert.ok(asked.some(call => call.endpoint.includes('app.mjs%3Fref%3Dmain%23x')), JSON.stringify(asked.map(call => call.endpoint)));
+  assert.ok(!asked.some(call => /app\.mjs\?ref=main/.test(call.endpoint)));
+  const record = s.reviewJson('001-pr-r1.json');
+  assert.deepEqual(record.findings, []);
+  assert.match(record.dropped[0].reason, /trecho não encontrado/);
+  assert.ok(manifest);
+});

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, appText } from './sandbox/review-fixture.mjs';
-import { dataMarker, findingMarker, parseMarkers, patchHash, place, summaryMarker, visibleLines } from './review-github.mjs';
+import { dataMarker, excludedText, findingMarker, parseMarkers, patchHash, place, summaryMarker, visibleLines } from './review-github.mjs';
 import { fingerprint } from './review-core.mjs';
 
 const finding = (changes = {}) => ({
@@ -104,4 +104,14 @@ test('review-pr: marcador aninhado no texto do achado n√£o se remonta no coment√
   const body = call.body.comments[0].body;
   assert.doesNotMatch(body, /<!--\s*sdd-review:finding c{20}/);
   assert.equal([...body.matchAll(/<!--/g)].length, [...body.matchAll(/-->/g)].length);
+});
+
+test('excludedText: nomes vindos do PR saem cortados em 200 caracteres e sem controle, separadores de linha nem crase', () => {
+  const long = `src/${'a'.repeat(300)}.mjs`;
+  const text = excludedText([long, 'x\u2028y\u2029z\u007fw`v\nu']);
+  const shown = [...text.matchAll(/`([^`]*)`/g)].map(match => match[1]);
+  assert.equal(shown[0].length, 200);
+  assert.equal(shown[1], 'x?y?z?w?v?u');
+  assert.doesNotMatch(text, /[\u0000-\u001f\u007f\u2028\u2029]/);
+  assert.match(excludedText(Array.from({ length: 12 }, (_, i) => `f${i}`)), /e mais 2\.$/);
 });

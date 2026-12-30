@@ -175,6 +175,43 @@ test('review-check: o hash da branch não depende da configuração git de quem 
   assert.equal(s.report(['--stage', 'pr']).current.branch, before);
 });
 
+test('review-check: registro cujo conteúdo diverge do nome do arquivo bloqueia', t => {
+  for (const [name, record, message] of [
+    ['001-spec-r1.json', roundFor(2, 'spec', {}), /001-spec-r1\.json: sequence diverge do nome/],
+    ['001-spec-r1.json', roundFor(1, 'plan', {}), /001-spec-r1\.json: etapa ou rodada diverge do nome/],
+    ['001-decision.json', roundFor(1, 'spec', {}), /001-decision\.json: tipo diverge do nome/],
+  ]) {
+    const s = setup(t);
+    s.record(name, record);
+    const result = s.check(['--stage', 'plan']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stdout, message);
+  }
+});
+
+test('review-check: spec sem marcação continua isenta quando a base tem a pasta do mesmo ID com outro slug', t => {
+  const s = setup(t, { marker: false });
+  s.git('switch', '-q', '-c', 'scratch-base', 'origin/develop');
+  s.git('rm', '-rq', '--', dir);
+  s.write('specs/00027-outro-slug/spec.md', '# 00027 — Outro nome\n');
+  s.git('add', '-A'); s.git('commit', '-q', '-m', 'base com outro slug');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', '-');
+  s.git('branch', '-q', '-D', 'scratch-base');
+  assert.equal(s.report(['--stage', 'pr']).exempt, true);
+});
+
+test('review-check: base sem pasta specs/ legível mantém a isenção da spec sem marcação', t => {
+  const s = setup(t, { marker: false });
+  s.git('switch', '-q', '-c', 'scratch-base', 'origin/develop');
+  s.git('rm', '-rq', '--', 'specs');
+  s.git('commit', '-q', '-m', 'base sem specs/');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', '-');
+  s.git('branch', '-q', '-D', 'scratch-base');
+  assert.equal(s.report(['--stage', 'pr']).exempt, true);
+});
+
 test('review-check: dispensa de gdev cobre revisão faltante do escopo atual', t => {
   const s = setup(t);
   const { current } = s.report(['--stage', 'plan']);

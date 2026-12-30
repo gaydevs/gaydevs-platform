@@ -157,3 +157,18 @@ test('pr-create: review-check que falha sem ser bloqueio (Risk ilegível) não c
   assert.match(result.stderr, /review-check falhou/);
   assert.deepEqual(s.mutations(), []);
 });
+
+test('fast-track: risco quebrado em duas linhas não é lido, e a escalada não move o Project', t => {
+  const s = sandbox(t); s.change(v => { v.issues[27] = issue(27, 'Feature'); });
+  const work = JSON.parse(ok(start(s, '--fast-track', '--risk', 'low', '--human-approved')));
+  const specPath = path.join(s.repo, work.directory, 'spec.md');
+  const split = readFileSync(specPath, 'utf8').replace(/^Fast-track risk: Low$/m, 'Fast-track risk:\nLow');
+  writeFileSync(specPath, split);
+  s.git('add', '-A'); s.git('commit', '-m', 'risco em duas linhas');
+  const before = s.mutations().length;
+  const result = s.cli('fast-track', [27, 'escalate', 'medium']);
+  assert.notEqual(result.status, 0);
+  assert.match(`${result.stderr}${result.stdout}`, /marcador Fast-track risk/);
+  assert.equal(s.mutations().length, before, 'nem Project nem Issue mudaram');
+  assert.equal(readFileSync(specPath, 'utf8'), split);
+});
