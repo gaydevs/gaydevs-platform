@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-30T19:26:10.924Z",
+  "fingerprints": [
+    "293e49c4ba54457579f5"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "A opção --no-show-signature é do próprio git e desliga log.showSignature só para aquele comando; o teste de configuração já cobre os outros ajustes. Montar um commit assinado na sandbox exige ssh-keygen e gpg.format=ssh com chave temporária, só para conferir uma opção documentada do git; o custo não compensa num achado baixo.",
+  "sequence": 105
+}
