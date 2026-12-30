@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-30T18:49:06.760Z",
+  "fingerprints": [
+    "10ff27fce142443a7557"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "Os registros de revisão (specs/*/reviews/) nunca são conteúdo revisado (reviewsPathspec, REQ-033). Sobrar só registro é o mesmo que todos os arquivos revisáveis terem saído por virem da origem: o caso que o REQ-052 descreve, não um caso novo.",
+  "sequence": 98
+}

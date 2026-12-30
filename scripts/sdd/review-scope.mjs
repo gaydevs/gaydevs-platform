@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { config, currentSddBranch, git, localSpecDirectory, root, specIdForIssue, specMarker, specRisk } from './core.mjs';
 import { branchSpec, chooseOrigin, defaultLimit, limitCandidates, originCandidates } from './review-origin.mjs';
-import { activeBypass, branchDiffHash, stableDiffArgs, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
+import { activeBypass, branchDiffHash, changedDocuments, stableDiffArgs, documentHash, documentsPathspec, lostRecords, reviewsPathspec, riskReduced, strayReviewFiles, textHash } from './review-core.mjs';
 
 export const baseRef = () => `origin/${config.baseBranch}`;
 export const repoPath = file => path.relative(root, file).replaceAll('\\', '/');
@@ -240,8 +240,15 @@ export function taskBase(records) {
 // under reviews/ are left out by the pathspec, since each round would otherwise change the
 // very diff it reviews, and spec.md, plan.md and tasks.md are left out too (checkbox, state and
 // approval edits are not work to review; the document reviews cover their text). Conflict resolutions inside a merge commit are not part of it (the branch review sees them).
+// Everything the branch changed since the task base except reviews/ (decision 2 of Phase 2).
+// spec.md, plan.md and tasks.md enter only when their text changed beyond the administrative
+// edits (marking the task done, the state line), like in the branch hash (REQ-033).
 export function taskDiff(base) {
-  return git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', ...stableDiffArgs.slice(1), `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  const code = git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', ...stableDiffArgs.slice(1), `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  const documents = changedDocuments(git, base, `${base}..HEAD`).map(([file]) => file);
+  if (!documents.length) return code;
+  const text = git(...stableDiffArgs, `${base}..HEAD`, '--', ...documents.map(file => `:(literal)${file}`));
+  return code ? `${code.replace(/\n?$/, '\n')}${text}` : text;
 }
 export function taskScope(base) {
   const diff = taskDiff(base);

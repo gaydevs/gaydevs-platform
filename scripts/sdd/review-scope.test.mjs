@@ -124,6 +124,25 @@ test('review-scope: taskDiff vazio quando nada mudou desde a base', t => {
   assert.equal(scope.diff, '');
 });
 
+test('review-scope: taskDiff traz o texto novo de spec, plan e tasks, mas não a task marcada como feita', t => {
+  const s = setup(t);
+  const head = s.git('rev-parse', 'HEAD').trim();
+  // Only the checkbox: administrative, nothing to review.
+  s.write(`${dir}/tasks.md`, '# Tasks\n\n- [x] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n');
+  s.commit('marca T001', `${dir}/tasks.md`);
+  assert.equal(call(s, `m.taskDiff(${JSON.stringify(head)})`), '');
+  // New text in tasks.md: it enters the task review, with the checkbox in the same diff.
+  s.write(`${dir}/tasks.md`, '# Tasks\n\n- [x] T001 Criar o app.\n- [ ] T002 Ajustar o app.\n- [ ] T003 Documentar.\n');
+  s.commit('T003', `${dir}/tasks.md`);
+  const diff = call(s, `m.taskDiff(${JSON.stringify(head)})`);
+  assert.match(diff, /^\+- \[ \] T003 Documentar\.$/m);
+  // With code in the same range, both come in, code first.
+  s.write('src/doc.mjs', 'export const doc = 1;\n');
+  s.commit('doc', 'src/doc.mjs');
+  const mixed = call(s, `m.taskDiff(${JSON.stringify(head)})`);
+  assert.ok(mixed.indexOf('src/doc.mjs') < mixed.indexOf('T003 Documentar'));
+});
+
 test('review-scope: taskBase parte da revisão de task anterior ou de origin/develop', t => {
   const s = setup(t);
   const develop = s.git('rev-parse', 'origin/develop');

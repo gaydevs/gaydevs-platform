@@ -74,7 +74,9 @@ Todos saem com código 1 e mensagem em português quando há erro, pelo `main()`
     `headCommit` da revisão de task anterior, se ele for ancestral de `HEAD`; senão,
     `origin/develop`. O diff cobre só os arquivos que a branch altera diretamente,
     menos os registros em `specs/*/reviews/`, para que um merge de `develop` não
-    entre na task e a rodada não revise o próprio registro. Sem diff, a task
+    entre na task e a rodada não revise o próprio registro. Em `spec.md`, `plan.md`
+    e `tasks.md` as edições administrativas (marcar a task, a linha de estado e a
+    de aprovação) não contam, como no hash da branch (REQ-033). Sem diff, a task
     não altera arquivos e o comando recusa;
   - `--staged`: `{ headCommit, diffHash }` do `git diff --cached`.
 - `context/<revisor>.md` usa o prompt da árvore de trabalho nos modos de

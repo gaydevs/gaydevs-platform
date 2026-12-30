@@ -49,21 +49,26 @@ export const textHash = text => sha256(String(text).replace(/\r\n?/g, '\n'));
 // spec.md, plan.md and tasks.md carry edits the flow makes on purpose (state line, approval,
 // checkboxes). Their raw diff would make a branch review stale on every such edit, so they
 // count by documentHash instead, which leaves exactly those edits out (REQ-033).
-const documentGlobs = ['spec', 'plan', 'tasks'].map(name => `specs/*/${name}.md`);
+export const documentGlobs = ['spec', 'plan', 'tasks'].map(name => `specs/*/${name}.md`);
 export const documentsPathspec = documentGlobs.map(glob => `:(exclude,glob)${glob}`);
 // A hashed diff must read the same on every machine: everything git config could change in
 // the text (prefixes, abbreviated index hashes, context, algorithm, renames) is fixed here.
 export const stableDiffArgs = ['diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '--full-index',
   '-U3', '--inter-hunk-context=0', '--diff-algorithm=myers', '--indent-heuristic', '--no-renames'];
-export function branchDiffHash(git, base) {
-  const raw = git(...stableDiffArgs, `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
-  const changed = git('diff', '--name-only', '-z', '--no-renames', `${base}...HEAD`, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
+// spec.md, plan.md and tasks.md changed from `from` to HEAD beyond administrative edits (a
+// checkbox, the state line, the approval line): [[file, hash at HEAD or null]] (REQ-033).
+export function changedDocuments(git, from, range = `${from}...HEAD`) {
+  const changed = git('diff', '--name-only', '-z', '--no-renames', range, '--', ...documentGlobs.map(glob => `:(glob)${glob}`)).split('\0').filter(Boolean).sort();
   const hashAt = (ref, file) => {
     try { return documentHash(git('cat-file', '-p', `${ref}:${file}`)); } catch { return null; }
   };
-  // A document whose only change is administrative (a checkbox, the state line) hashes like
-  // the base: it adds nothing, so the branch review does not go stale (REQ-033).
-  const documents = changed.map(file => [file, hashAt('HEAD', file)]).filter(([file, hash]) => hash === null || hash !== hashAt(base, file));
+  return changed.map(file => [file, hashAt('HEAD', file)]).filter(([file, hash]) => hash === null || hash !== hashAt(from, file));
+}
+export function branchDiffHash(git, base) {
+  const raw = git(...stableDiffArgs, `${base}...HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);
+  // A document whose only change is administrative hashes like the base: it adds nothing, so
+  // the branch review does not go stale (REQ-033).
+  const documents = changedDocuments(git, base);
   return textHash(documents.length ? `${raw}\n\0documents ${JSON.stringify(documents)}` : raw);
 }
 
