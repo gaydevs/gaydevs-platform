@@ -2,6 +2,7 @@ import {
   currentStatus,
   listPullRequestFiles,
   main,
+  openPullRequestsFor,
   project,
   readPullRequest,
   setStatusIfNeeded,
@@ -19,7 +20,11 @@ main(() => {
   const terminal = terminalStatuses.includes(current);
   let target;
 
-  if (pr.state === 'open') {
+  // A closed PR says nothing about the Status while a newer PR of the same Issue is open.
+  const superseded = pr.state !== 'open' && !terminal && openPullRequestsFor(context.issue.number).some(other => other.number !== pr.number);
+
+  if (superseded) target = current;
+  else if (pr.state === 'open') {
     if (terminal || current === 'Review') target = current;
     else if (current === 'In Progress') target = 'Review';
     else throw new Error(`Transição inválida para PR aberto: ${current} não pode virar Review.`);

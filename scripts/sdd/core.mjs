@@ -9,12 +9,20 @@ const windowsGh = 'C:/Program Files/GitHub CLI/gh.exe';
 export const ghBinary = process.env.GH_BIN || (process.platform === 'win32' && existsSync(windowsGh) ? windowsGh : 'gh');
 // Node's default 1 MiB would fail with ENOBUFS on large answers, such as a PR's files with every patch.
 const maxBuffer = 256 * 1024 * 1024;
+const execute = (command, args, input) => spawnSync(command, args, { cwd: root, input, encoding: 'utf8', shell: false, maxBuffer });
 export function run(command, args, input) {
-  const result = spawnSync(command, args, { cwd: root, input, encoding: 'utf8', shell: false, maxBuffer });
+  const result = execute(command, args, input);
   if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr || `${command} failed (${result.status})`);
   return result.stdout.trim();
 }
 export const git = (...args) => run('git', args);
+// True when merging head into base would change nothing there; a conflict means head still has its own work.
+export function mergeAddsNothing(base, head) {
+  const result = execute('git', ['merge-tree', '--write-tree', base, head]);
+  if (result.status === 1) return false;
+  if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr || `git merge-tree failed (${result.status})`);
+  return result.stdout.trim() === git('rev-parse', `${base}^{tree}`);
+}
 export function api(endpoint, { method = 'GET', body, paginate = false, version = '2026-03-10' } = {}) {
   const args = ['api', endpoint, '-X', method, '-H', `X-GitHub-Api-Version: ${version}`];
   if (paginate) args.push('--paginate', '--slurp');
@@ -190,12 +198,24 @@ export function setStatusIfNeeded(issue, status, board = project()) {
   setStatus(issue, status, board);
   return { changed: true, status };
 }
-export function currentStatus(issue, board = project()) {
+export function findStatus(issue, board = project()) {
   const data = graphql(`query($issue:ID!){node(id:$issue){... on Issue{projectItems(first:100){nodes{id project{id} fieldValues(first:100){nodes{... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2SingleSelectField{id name}}}}}}}}}}`, { issue: issue.node_id });
   const item = data.node?.projectItems.nodes.find(item => item.project.id === board.id);
-  const value = item?.fieldValues.nodes.find(value => value.field?.name === 'Status');
-  if (!value?.name) throw new Error('Status atual não encontrado no Project.');
-  return value.name;
+  return item?.fieldValues.nodes.find(value => value.field?.name === 'Status')?.name;
+}
+export function currentStatus(issue, board = project()) {
+  const status = findStatus(issue, board);
+  if (!status) throw new Error('Status atual não encontrado no Project.');
+  return status;
+}
+// Recorded on the Issue when it leaves Ready for Release, so release-sync tells resumed work from an inconsistent Status.
+export const reentryMarker = '<!-- gaydevs-sdd:reentry -->';
+export function openPullRequestsFor(number) {
+  return listPullRequests({ state: 'open' }).filter(pr => refersTo(pr, number));
+}
+// Only the reference, not the whole contract: a PR with an invalid body still holds work of the Issue.
+export function refersTo(pr, number) {
+  return new RegExp(`(?:^|\\n)Refs #${number}\\b`).test(pr.body || '');
 }
 export const terminalStatuses = ['Rejected', 'Canceled', 'Done'];
 export function closeNotPlanned(issue) {
