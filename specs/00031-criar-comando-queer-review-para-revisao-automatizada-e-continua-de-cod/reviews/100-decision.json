@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-30T19:04:57.656Z",
+  "fingerprints": [
+    "c5033ea12987ca252fa1"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "O achado 21cb347fdf616b904a02 da rodada anterior sugeria exatamente isto: a trava ler o commit base do PR, como a revisão. Com isso as duas leem as mesmas specs, e uma spec-mãe mergeada depois conta quando o PR traz a develop com merge commit, como o AGENTS.md manda. Testado em pr-check.test.mjs.",
+  "sequence": 100
+}
