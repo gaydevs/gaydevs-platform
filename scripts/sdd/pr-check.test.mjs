@@ -124,16 +124,26 @@ test('pr-check: a spec of another work that is not in develop fails and explains
   noWrites(s);
 });
 
-test('pr-check: a spec folder name with a line break cannot start a workflow command', t => {
-  const s = sandbox(t);
-  s.change(v => {
-    stackedPull(v);
-    v.pullFiles[101].push({ filename: 'specs/00098-x\n::warning::forjado/spec.md', status: 'added' });
-  });
-  const result = s.cli('pr-check', [101]);
-  fail(result, /Trabalho empilhado/);
-  assert.doesNotMatch(result.stderr, /^::/m);
-  noWrites(s);
+test('pr-check: a spec folder name with a control character cannot start a workflow command', t => {
+  // The forged folder is the only foreign one: it is still stacked work, and its name shows
+  // neutralized, without any control character.
+  for (const control of ['\n', '\r', '\r\n', '\u001b', '\u007f']) {
+    const s = sandbox(t);
+    s.change(v => {
+      v.pulls[101] = pullRequest(101, 27);
+      v.pullFiles[101] = [
+        { filename: 'specs/00027-technical-fixture-27/spec.md', status: 'added' },
+        { filename: `specs/00098-x${control}::warning::forjado/spec.md`, status: 'added' },
+      ];
+    });
+    const result = s.cli('pr-check', [101]);
+    fail(result, /Trabalho empilhado/);
+    const neutral = '?'.repeat(control.length);
+    assert.ok(result.stderr.includes(`specs/00098-x${neutral}::warning::forjado`), JSON.stringify(result.stderr));
+    assert.doesNotMatch(result.stderr, /^::/m);
+    assert.doesNotMatch(result.stderr, /[\r\u0000-\u0009\u000b-\u001f\u007f]/);
+    noWrites(s);
+  }
 });
 
 test('pr-check: a spec already in develop does not count as stacking', t => {

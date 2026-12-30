@@ -207,6 +207,7 @@ test('review-pr: um erro de GraphQL que não é "indisponível" interrompe a lei
   s.change(state => { state.failures = [{ endpoint: 'graphql', kind: 'graphql' }]; });
   const result = s.cli('review-context', ['--pr', '101']);
   assert.notEqual(result.status, 0);
+  assert.match(`${result.stderr}${result.stdout}`, /sandbox GraphQL failure/);
   assert.ok(!s.calls().some(call => call.endpoint.includes('/ccr/')), 'nenhuma rota REST de fallback');
 });
 
@@ -394,7 +395,11 @@ test('review-pr: a rodada fora da branch do PR não é versionada e a seguinte i
 test('review-pr: a rodada fora da branch avisa para rodar o check de novo só quando deixa achado bloqueante no resumo', t => {
   const s = setup(t);
   s.pull({ headRef: 'outra/branch', contents });
-  assert.doesNotMatch(publish(s, { findings: [code('bugs'), outside('general')] }).output, /rode de novo o check/);
+  // A pre-existing finding does not block, so it does not ask for the check either.
+  const old = outside('bugs', { severity: 'medium', category: 'bug', title: 'Antigo fora do PR', location: { path: 'docs/outside.md', section: 'Outra' }, preExisting: true });
+  const first = publish(s, { findings: [code('bugs'), outside('general'), old] }).output;
+  assert.match(first, /2 no resumo/);
+  assert.doesNotMatch(first, /rode de novo o check/);
   const blocking = outside('bugs', { severity: 'medium', category: 'bug' });
   assert.match(publish(s, { findings: [blocking] }, ['101', '--full']).output, /rode de novo o check sdd-pr-check/);
 });
@@ -866,4 +871,32 @@ test('review-context --pr: arquivo sem conteúdo no diff é listado e avisado ao
   const manifest = s.json('review-context', ['--pr', '101']);
   assert.deepEqual(manifest.withoutDiff, ['assets/logo.png']);
   assert.match(readFileSync(path.join(manifest.runDir, 'context', 'general.md'), 'utf8'), /sem o conteúdo no diff .*`assets\/logo\.png`/);
+});
+
+test('review-pr: recusa rodada que não é de --pr e rodada sem record.json, sem escrever no GitHub', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  const { manifest } = s.round('--pr', { findings: [] }, ['101']);
+  const manifestPath = path.join(manifest.runDir, 'manifest.json');
+  const original = readFileSync(manifestPath, 'utf8');
+  writeFileSync(manifestPath, JSON.stringify({ ...JSON.parse(original), mode: 'branch' }));
+  let result = s.cli('review-pr', ['--run', manifest.runDir]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /não é de --pr/);
+  writeFileSync(manifestPath, original);
+  const unrecorded = s.json('review-context', ['--pr', '101', '--full']);
+  s.fill(unrecorded, {});
+  result = s.cli('review-pr', ['--run', unrecorded.runDir]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /record\.json/);
+  assert.deepEqual(writes(s), []);
+});
+
+test('review-pr: achado em várias linhas vira comentário com start_line e line', t => {
+  const s = setup(t);
+  s.pull({ contents });
+  publish(s, { findings: [code('bugs', { location: { path: 'src/app.mjs', startLine: 1, endLine: 3 }, quote: 'export const b = a == 1;' })] });
+  const [review] = writes(s).filter(call => call.endpoint === `${repo}/pulls/101/reviews`);
+  const [comment] = review.body.comments;
+  assert.deepEqual({ line: comment.line, side: comment.side, start_line: comment.start_line, start_side: comment.start_side }, { line: 3, side: 'RIGHT', start_line: 1, start_side: 'RIGHT' });
 });

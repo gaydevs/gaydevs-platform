@@ -690,13 +690,12 @@ function mergedSpecFixture(t, { records = fresh(), head = {} } = {}) {
   const other = 'specs/00099-outra-spec';
   const spec = specText({ risk: 'High' });
   s.change(state => {
-    const { base } = { base: state.pulls[101].base.sha };
+    const base = state.pulls[101].base.sha;
     state.contents[`${base}:${other}/spec.md`] = spec;
     state.contents[`${base}:${other}/reviews/001-spec-r1.json`] = JSON.stringify(round(1, 'spec', { artifact: 'spec', path: `${other}/spec.md`, contentHash: documentHash(spec) }));
     state.contents[`head-101:${other}/spec.md`] = head.spec ?? spec;
     state.contents[`head-101:${other}/reviews/001-spec-r1.json`] = head.record ?? state.contents[`${base}:${other}/reviews/001-spec-r1.json`];
     state.pullFiles[101] = [appFile, { filename: `${other}/notas.md`, status: 'added', patch: '@@ -0,0 +1 @@\n+nota' }];
-    state.pulls[101].body = state.pulls[101].body;
   });
   return { s, other };
 }

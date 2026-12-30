@@ -5,8 +5,11 @@ import {
   lostRecords, strayReviewFiles,
   branchDiffHash, documentHash, fingerprint, parseRecordName, validateRecord, deriveFindings,
   requiredStages, evaluateStages, riskReduced, reviewersFor, nextRound, nextSequence,
-  validateReviewerOutput, validateVerified, quoteFound, addedLines, touchedByChange, isBlocking, maxRounds,
+  validateReviewerOutput, validateVerified, quoteFound, addedLines, touchedByChange, isBlocking, maxRounds, writeRecord,
 } from './review-core.mjs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import nodePath from 'node:path';
 
 const spec = ({ estado = 'Estado: rascunho.', approval = 'Pendente.', body = 'O comando revisa a spec.', box = '[ ]' } = {}) =>
   `# 00027 — Fixture\r\n\r\n${estado}\r\nRisk: High\r\n\r\n## Escopo\r\n\r\n${body}\r\n\r\n- ${box} T001 Fazer\r\n\r\n## Aprovação humana\r\n\r\n${approval}\r\n`;
@@ -416,5 +419,56 @@ test('strayReviewFiles: só registro com nome válido, direto na pasta da própr
   assert.deepEqual(strayReviewFiles([`${own}/001-spec-r1.json`, `${own}/002-decision.json`, 'src/app.mjs', 'specs/00027-x/spec.md'], '00027'), []);
   for (const file of [`${own}/evil.mjs`, `${own}/001-evil.json`, `${own}/sub/001-spec-r1.json`, 'specs/00099-y/reviews/001-spec-r1.json']) {
     assert.equal(strayReviewFiles([file], '00027').length, 1, file);
+  }
+});
+
+test('hash do documento: o texto pendente dos templates vira registro de aprovação sem mudar o hash', () => {
+  for (const [name, record] of [['spec', 'Aprovada por `luvittor` em 2026-12-30: https://github.com/gaydevs/gaydevs-platform/issues/31'], ['plan', 'Aprovado por `luvittor` em 2026-12-30: https://github.com/gaydevs/gaydevs-platform/issues/31']]) {
+    const text = readFileSync(new URL(`../../.specify/templates/overrides/${name}-template.md`, import.meta.url), 'utf8');
+    const approved = text.replace(/^Pendente\..*$/m, record);
+    assert.notEqual(approved, text, `${name}: o template tem a linha pendente`);
+    assert.equal(documentHash(approved), documentHash(text), name);
+  }
+});
+
+test('revisores: --pr soma pr-threads aos de código; modo ou risco desconhecido é recusado', () => {
+  assert.deepEqual(reviewersFor('pr', 'medium'), ['general', 'bugs', 'acceptance', 'tests', 'pr-threads', 'triage', 'verifier']);
+  assert.deepEqual(reviewersFor('pr', 'high'), ['general', 'bugs', 'acceptance', 'tests', 'security', 'pr-threads', 'triage', 'verifier']);
+  assert.throws(() => reviewersFor('x', 'high'), /Modo desconhecido/);
+  assert.throws(() => reviewersFor('branch', 'critical'), /Risco inválido/);
+});
+
+test('saída de revisor: caminho absoluto, com letra de unidade ou que sobe de pasta é recusado', () => {
+  const out = file => ({ reviewer: 'bugs', durationMs: 1, findings: [proposal({ location: { path: file, startLine: 1, endLine: 1 } })] });
+  for (const bad of ['/etc/passwd', 'C:\\Users\\x.md', 'c:x.md', '..\\fora.md', 'a/../../b.md', 'a\\..\\..\\b.md']) {
+    assert.throws(() => validateReviewerOutput(out(bad), 'bugs'), /path/, bad);
+  }
+  assert.doesNotThrow(() => validateReviewerOutput(out('scripts/sdd/a.mjs'), 'bugs'));
+});
+
+test('addedLines: hunk com contagem omitida e marcador de fim sem quebra de linha', () => {
+  const diff = [
+    'diff --git a/one.txt b/one.txt', '--- a/one.txt', '+++ b/one.txt', '@@ -1 +1 @@', '-velho', '+novo valor 1',
+    '\\ No newline at end of file',
+    'diff --git a/two.txt b/two.txt', '--- a/two.txt', '+++ b/two.txt', '@@ -1,2 +1,2 @@', ' igual', '-antes', '\\ No newline at end of file', '+depois 2', '\\ No newline at end of file', '',
+  ].join('\n');
+  const added = addedLines(diff);
+  assert.deepEqual([...added.keys()], ['one.txt', 'two.txt']);
+  assert.equal(added.get('one.txt').length, 1);
+  assert.equal(added.get('two.txt').length, 1);
+});
+
+test('writeRecord: gravação concorrente com a mesma sequência retira o próprio arquivo e falha', () => {
+  const directory = mkdtempSync(nodePath.join(os.tmpdir(), 'sdd-review-twin-'));
+  try {
+    const waiver = sequence => ({ schema: 'sdd-review/waiver@1', sequence, createdAt: '2026-12-30T12:00:00Z', stage: 'spec', kind: 'missing', coversScope: 'h', gdev: 'luvittor', humanApproved: true, reason: 'Teste.' });
+    assert.throws(() => writeRecord(directory, ({ sequence }) => {
+      // Another writer takes the same number while this one builds its record.
+      writeFileSync(nodePath.join(directory, `${String(sequence).padStart(3, '0')}-decision.json`), '{}');
+      return waiver(sequence);
+    }), /ao mesmo tempo/);
+    assert.deepEqual(readdirSync(directory), ['001-decision.json']);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });

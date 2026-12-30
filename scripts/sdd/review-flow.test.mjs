@@ -132,3 +132,28 @@ test('fast-track checkpoint e escalate recusam spec do fluxo normal, que só tem
     assert.equal(readFileSync(specPath, 'utf8'), normal, 'o spec não foi alterado');
   }
 });
+
+test('pr-create: aviso real do review-check (task sem revisão) aparece e não bloqueia o PR', t => {
+  const s = setup(t, { risk: 'Medium' });
+  s.write('src/app.mjs', 'export const a = 1;\n');
+  s.commit('app', 'src/app.mjs');
+  const gdev = ['--reason', 'Teste do aviso.', '--gdev', 'luvittor', '--human-approved'];
+  for (const stage of ['spec', 'plan', 'tasks', 'branch']) {
+    const done = s.cli('review-decide', ['--waive', stage, '--kind', 'missing', ...gdev]);
+    assert.equal(done.status, 0, done.stderr);
+  }
+  s.commit('dispensas', 'specs');
+  publish(s);
+  const output = ok(s.cli('pr-create'));
+  assert.match(output, /task: alterações sem revisão de task/);
+  assert.match(output, /PR #\d+ criado/);
+});
+
+test('pr-create: review-check que falha sem ser bloqueio (Risk ilegível) não cria o PR', t => {
+  const s = setup(t, { risk: 'Critical' });
+  publish(s);
+  const result = s.cli('pr-create');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /review-check falhou/);
+  assert.deepEqual(s.mutations(), []);
+});
