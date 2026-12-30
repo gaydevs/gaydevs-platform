@@ -1,0 +1,214 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 2,
+  "createdAt": "2026-12-22T20:06:09.568Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "e1d51777062904ec6bd7e9db66b960af0350ed23d5a2d8447d6d338abad4360d"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 51750,
+      "tokens": 124144,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 39388,
+      "tokens": 110685,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 18147,
+      "tokens": 96804,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 51087,
+      "tokens": 131943,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "7c53dab9f2aebe2d69c3",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "--branch incremental ignora a escalada de risco: código já revisado no nível antigo não recebe os revisores do novo nível",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Profundidade por risco"
+      },
+      "quote": "Uma escalada de risco (`fast-track.mjs escalate`) passa a exigir a",
+      "evidence": "A seção Modos de revisão passou a dizer que, depois da primeira rodada --branch, as seguintes revisam só o diff desde a anterior, e a volta à branch inteira só ocorre com --full, rebase ou merge. A escalada de risco não está entre os gatilhos. Uma branch revisada em Medium e escalada para High faz a rodada --branch seguinte rodar o security só no delta: o código anterior nunca passa pelo revisor do novo nível, contra a regra de que a escalada exige a profundidade do novo nível nas etapas seguintes. A regra nova foi introduzida pelo ajuste da rodada 9 e não trata o caso.",
+      "suggestion": "Incluir a mudança de risco (ou de conjunto de revisores) desde a rodada anterior entre as condições que fazem o --branch voltar a revisar a branch inteira, registrando o motivo em checks.incremental, ou declarar explicitamente a exceção como decisão de gdev.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Ajuste da rodada 9 (--branch incremental) muda escopo aprovado sem registro na Issue #31",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "Ajuste da rodada 9, confirmado por `luvittor` em sessão de trabalho com agente em",
+      "evidence": "O --branch incremental altera a tabela de modos e o REQ-001 já aprovados. Todas as outras emendas posteriores à aprovação citam o comentário da Issue #31 que as registra; esta não cita nenhum, e o último comentário da Issue (2026-12-22T18:04, itens 1 a 10) não menciona o --branch incremental nem o envio dos 13 achados da rodada 9 para a #189. A decisão só aparece no corpo da #189 ('por decisão de 2026-12-22'), sem gdev nem link, de modo que a spec afirma uma confirmação de gdev que a Issue vigente não registra (AGENTS.md: registrar gdev/data/referência).",
+      "suggestion": "Registrar a decisão da rodada 9 num comentário da Issue #31 (gdev, data, o --branch incremental e o adiamento dos 13 achados para a #189) e citar o link na emenda, como nas demais; se ainda não houver confirmação registrada, marcar o ajuste como pendente de gdev.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "--branch incremental é atribuído ao REQ-001, mas nenhum requisito nem critério de aceite o define",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "2026-12-22: o `--branch` passa a ser incremental depois da primeira rodada (REQ-001),",
+      "evidence": "O REQ-001 só lista os modos e o --full; não diz que o --branch é incremental, desde qual commit, nem quando volta à branch inteira (rebase, merge, --full) ou o que vai para checks.incremental. Só o REQ-015 define o incremental, e só para o --pr. Não há critério de aceite para a segunda rodada --branch revisar só o delta nem para o fallback. O comportamento fica fora da lista de requisitos verificáveis.",
+      "suggestion": "Acrescentar ao REQ-001 (ou criar um REQ) a regra do --branch incremental e seus fallbacks, e um critério de aceite Dado/quando/então para a segunda rodada e para o rebase/merge.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9ef19a34147899e6a73a",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-quality",
+      "title": "Ajuste da rodada 9 muda o comportamento aprovado sem referência registrada da confirmação do gdev",
+      "reason": "Duplicata do achado do spec-fidelity sobre o mesmo trecho (ajuste da rodada 9 sem referência registrada da confirmação do gdev), com a mesma severidade; mantido o do spec-fidelity, que traz a evidência mais completa (último comentário da Issue #31 e corpo da #189).",
+      "by": "triage",
+      "severity": "low",
+      "category": "spec"
+    }
+  ],
+  "sequence": 37
+}

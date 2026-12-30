@@ -1,0 +1,264 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 9,
+  "createdAt": "2026-12-23T13:55:42.718Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "cb1c7f253811e5c3ca1c1262cd34e8f835b60a35f6dbc72b71d2a4c1edaa7fe2"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 32169,
+      "tokens": 119823,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 47244,
+      "tokens": 108454,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 12144,
+      "tokens": 81409,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 49993,
+      "tokens": 119137,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Ninguém tem regra para mudar a severidade de um achado, e ela decide quem pode recusar e o que bloqueia",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Decisões sobre achados / REQ-008"
+      },
+      "quote": "O agente pode recusar um achado de severidade baixa ou média, com",
+      "evidence": "A severidade define se o agente recusa sozinho, se bloqueia e se conta para o teto (REQ-008, REQ-010, REQ-024), mas a spec não define o critério de cada nível nem diz quem pode alterá-la depois do reporte (revisor, triage, verifier, agente). Sem isso, uma rodada nova pode atribuir severidade menor ao mesmo problema e o agente recusá-lo sem gdev, contornando REQ-008 e REQ-009.",
+      "suggestion": "Definir os níveis e dizer que só o revisor, o triage e o verifier atribuem severidade na rodada e que rebaixar um achado já registrado exige decisão de gdev; acrescentar critério de aceite.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-004 e a deduplicação divergem sobre se os revisores veem achados já registrados",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisores / Deduplicação"
+      },
+      "quote": "quem produziu o artefato nem os achados uns dos outros.",
+      "evidence": "A spec diz que os revisores não veem achados uns dos outros, mas a Deduplicação diz que a etapa triage recebe os achados existentes e a regra de não repetir depende de os revisores os conhecerem. Não está dito se os revisores recebem os achados já registrados (de rodadas anteriores), o que muda a independência exigida por REQ-004 e a verificação de REQ-014.",
+      "suggestion": "Esclarecer que REQ-004 vale para achados da mesma rodada e dizer quem recebe os registrados em rodadas anteriores (revisores, triage ou só triage).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Exclusão de candidata vazia ou que contém o head só existe no REQ-049, sem texto de escopo nem critério de aceite",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "REQ-049 / Critérios de aceite"
+      },
+      "quote": "não é origem e é ignorada, porque esconderia a branch inteira.",
+      "evidence": "A regra que descarta candidata com diff vazio ou cuja ponta contém o head altera qual origem é escolhida (e portanto o que deixa de ser revisado), mas as seções de escopo do --branch e do --pr não a mencionam e nenhum critério de aceite a cobre; os critérios de REQ-049 só tratam sem candidata, mais de 20 e erro de API.",
+      "suggestion": "Acrescentar a regra às seções do --branch e do --pr e um critério de aceite (candidata vazia ou que contém o head é ignorada).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Issue #189 (achados da rodada 9 adiados) e PR #192 não constam na seção de dependências e relacionadas",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "Os 13 achados aceitos da\nrodada 9 ficaram para a Issue #189.",
+      "evidence": "A spec adia trabalho aceito para a Issue #189, mas a seção de dependências lista só #156 e #166 como relacionadas. Esse escopo adiado não aparece na Issue #31 como decisão registrada nem na lista de relacionadas, então quem lê as dependências não sabe que parte do escopo aceito saiu daqui.",
+      "suggestion": "Incluir #189 (e o vínculo com a spec 00184/PR #192) em Dependências e relacionadas, e registrar o adiamento na Issue #31 junto com as demais decisões de gdev.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f3747c80f9589056286e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e764fcaa7a4aea12b0e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f09f0f6e5639fac38f11",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 61
+}

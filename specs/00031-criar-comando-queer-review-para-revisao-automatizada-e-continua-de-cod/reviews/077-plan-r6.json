@@ -1,0 +1,250 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "plan",
+  "round": 6,
+  "createdAt": "2026-12-23T21:46:50.676Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "plan",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+    "contentHash": "3fc9d31094545a40abb5d6c2ecf45c590e8ae420ef261ba2ec8e7118ff89833e"
+  },
+  "reviewers": [
+    {
+      "id": "plan",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 36006,
+      "tokens": 97774,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 11663,
+      "tokens": 84092,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 42333,
+      "tokens": 103965,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "2b266a8011a32dc5c1c4",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "REQ-051: plan não diz como o review-pr acha o resumo de mesma identidade nem como o marcador de rodada fora da branch se distingue da versionada",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Ajuste de 2026-12-23: um comentário de resumo novo a cada rodada (REQ-051)"
+      },
+      "quote": "**atualizar o de mesma identidade** quando o corpo mudou.",
+      "evidence": "Hoje markedComments devolve um único resumo (summaries[0]) e review-pr calcula `closed` (sequência herdada) a partir dele. O plan muda a leitura para o resumo mais recente, mas a publicação precisa procurar entre todos os resumos do executor o de mesma identidade. O plan cita só readSummaries, que serve ao CI e inclui o autor do PR, e não define a fonte para o review-pr (somente comentários do usuário autenticado). Também não define o que acontece com o `closed` do marcador de uma rodada fora da branch, que herda a sequência de uma rodada versionada do mesmo hash: esse resumo pode ser lido como identidade versionada (sequência e commit) e atualizar o resumo da rodada versionada em vez de postar o novo. Os testes listados em Validação não cobrem esse cruzamento.",
+      "suggestion": "Dizer no plan de onde vêm os resumos candidatos à identidade (só os do executor autenticado, todos, não apenas o mais recente), como a identidade fora da branch é gravada no marcador sem herdar a sequência, e acrescentar um teste de rodada versionada seguida de rodada fora da branch no mesmo commit.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e764fcaa7a4aea12b0e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "47fbca1a5e994a04899e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6f73fcb983d61847c286",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "fe0dafe227c5cd00dcb2",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 77
+}

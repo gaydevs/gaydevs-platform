@@ -7,6 +7,13 @@ description: Execute the implementation plan by processing and executing all tas
 Leia AGENTS.md e a constitution. Exige aprovação humana explícita da spec e do plan; consultar blockers e atualizar Project para In Progress antes de implementar.
 Não conceder aprovação em nome do gdev.
 
+Spec com `SDD review: v1`: antes de implementar, execute
+`node scripts/sdd/review-check.mjs --stage implement`. Em Medium e High, rode
+`/sdd-review --task ID` a cada task que altere arquivos. Em qualquer risco, inclusive
+Low, rode `/sdd-review --branch` ao final, antes de `pr-create.mjs`, que roda o
+`review-check` completo e recusa o PR em caso de bloqueio, e `/sdd-review --pr N`,
+seguido de `review-pr.mjs`, depois de abrir o PR e a cada push.
+
 ## User Input
 
 ```text

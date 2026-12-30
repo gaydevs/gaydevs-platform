@@ -20,9 +20,9 @@ export function Hero({ content, mobile, desktop, applicationLink, onBrandVisibil
 
   return <section id="inicio" className="hero" aria-labelledby="hero-title">
     <picture className="hero-art">
-      <source media="(min-width: 1024px)" type="image/webp" srcSet={srcSet(desktop)} sizes="100vw" width={desktop.width} height={desktop.height} />
+      <source media="(min-width: 1024px)" type="image/webp" srcSet={srcSet(desktop)} sizes="(min-width: 1600px) 1600px, 100vw" width={desktop.width} height={desktop.height} />
       <source media="(min-width: 1024px)" srcSet={desktop.src} width={desktop.width} height={desktop.height} />
-      <source type="image/webp" srcSet={srcSet(mobile)} sizes="(min-width: 768px) 768px, 100vw" width={mobile.width} height={mobile.height} />
+      <source type="image/webp" srcSet={srcSet(mobile)} sizes="100vw" width={mobile.width} height={mobile.height} />
       <img src={mobile.src} width={mobile.width} height={mobile.height} alt="" fetchPriority="high" decoding="async" />
     </picture>
     <div className="hero-content container">

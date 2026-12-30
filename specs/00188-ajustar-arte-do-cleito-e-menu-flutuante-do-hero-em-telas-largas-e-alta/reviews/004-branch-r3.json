@@ -1,0 +1,52 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 3,
+  "createdAt": "2026-12-24T16:50:08.051Z",
+  "risk": "low",
+  "scope": {
+    "baseCommit": "c1fc0ee478cd2fc587ab64e173e61bc8faefbdb6",
+    "headCommit": "04b5271f2fec987aeb00f2d364baa0d385d4a954",
+    "diffHash": "cfca60560fbde79b654797f29c54e5391b5d5b6408139e57e53de6d6a71b524c"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 30000,
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 5000,
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "lint": "ok",
+    "screenshots": "ok: 1700, 1920, 2560 e 3440px, faixas e degradês simétricos",
+    "incremental": "revisão incremental: só o que mudou desde 8c3e3070e0b9e112d321091f447fd97cace82524 (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json."
+  },
+  "findings": [],
+  "verifications": [],
+  "dropped": [],
+  "sequence": 4
+}

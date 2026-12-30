@@ -1,6 +1,6 @@
 # Constitution — gaydevs-platform
 
-Versão 1.2.0 · ratificada em 2026-09-30; fast-track trivial aprovado em 2026-10-20 pela Issue #46 e substituído pelo risk-based fast-track aprovado em 2026-10-28 pela Issue #83.
+Versão 1.3.0 · ratificada em 2026-09-30; fast-track trivial aprovado em 2026-10-20 pela Issue #46 e substituído pelo risk-based fast-track aprovado em 2026-10-28 pela Issue #83; revisão em camadas (`/sdd-review`) pela Issue #31.
 
 1. SDD é o processo padrão. Feature, Bug, Refactor e Tech Debt podem usar fast-track
    conforme o risco, sempre com classificação e aprovação humanas explícitas antes
@@ -26,7 +26,9 @@ Versão 1.2.0 · ratificada em 2026-09-30; fast-track trivial aprovado em 2026-1
    preserva branch/spec, move a Issue para Specifying e segue o fluxo do novo nível;
    High exige expansão dos artefatos e retomada dos gates normais. Agentes não
    aprovam seus próprios artefatos nem inventam evidência de aprovação.
-8. O processo é agnóstico de agente e utilizável sem IA. GitHub real, consultado
+8. O processo pressupõe o uso de IA e continua agnóstico de agente: nenhuma etapa
+   depende de um agente ou modelo específico, e os scripts rodam sem SDK de agente.
+   GitHub real, consultado
    por gh, é a fonte de verdade para Issue, tipo, prioridade, dependências e Status.
 9. Respeitar blocked by / blocking. Blockers abertos impedem normalmente Ready
    e In Progress; nossos scripts interrompem o início até sua resolução.
@@ -38,6 +40,16 @@ Versão 1.2.0 · ratificada em 2026-09-30; fast-track trivial aprovado em 2026-1
     Rejected e Canceled encerram a Issue como Not planned: Rejected para demandas
     analisadas e recusadas, Canceled para demandas aceitas/iniciadas e depois
     interrompidas.
+13. Specs marcadas com `SDD review: v1` passam pelo `/sdd-review`, que revisa e
+    registra o resultado em `specs/NNNNN-*/reviews/`. As demais ficam isentas. A IA
+    conduz a revisão sozinha e só para quando a decisão é de um gdev: recusar achado
+    alto ou de segurança, aceitar um risco, reduzir o Risk, dispensar uma revisão ou
+    resolver um impasse. Por enquanto, a IA não aprova PR. O merge em `develop` pode
+    ser feito pela IA ou por um gdev, sempre depois da aprovação de outro gdev e com
+    os checks obrigatórios verdes.
+14. Ao precisar de um gdev, a IA segue com tudo que não depende da resposta e
+    entrega as decisões juntas, no fim, cada uma com recomendação. Os gates do
+    item 7 continuam valendo.
 
 Governança: esta constitution prevalece sobre defaults do Spec Kit. Mudanças
 exigem revisão humana; não atribuir aprovação com base apenas em execução de script.

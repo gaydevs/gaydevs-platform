@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-21T22:51:15.442Z",
+  "fingerprints": [
+    "d9f2fa530274b13e4d9c"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "Lacuna real, mas de desenho e não de texto: a contradição da seção foi corrigida (o CI barra o achado só depois de versionado) e a decisão de o CI também ler marcadores de comentário ficou registrada como questão aberta para um gdev; o resumo do PR lista o item enquanto isso.",
+  "sequence": 22
+}

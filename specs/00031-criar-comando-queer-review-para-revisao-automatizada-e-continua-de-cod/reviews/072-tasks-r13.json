@@ -1,0 +1,552 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 13,
+  "createdAt": "2026-12-23T19:32:35.665Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "9c72d83f0e5c87320c035bc5d877e107307078c4c8c3d537e111a705be019e13"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 33086,
+      "tokens": 98408,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 9891,
+      "tokens": 81487,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 40447,
+      "tokens": 101117,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "ef89927872a39b71b6e9",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T069 e T070 não listam os casos do REQ-050 que o plan e a spec exigem (teto de 200, erro no git, --max-candidates 60 com 50)",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 8 (T068 a T074)"
+      },
+      "quote": "Testes em `review-context.test.mjs` com git real (branches num ancestral de `develop`,\n  sem `git merge`).",
+      "evidence": "A spec pede revisar tudo com motivo acima de 200 branches ou com erro ao verificar integração, e o critério de aceite exige que --max-candidates 60 com 50 candidatas detecte a origem. A T069 cobre só o erro de API; a T070 (git) não cita erro ao listar integradas, teto de 200 nem o limite acima/abaixo com a opção, e nenhuma task cita o caso real em escala (56 branches, 53 integradas) que o plan prevê. O texto da task é o que o implementador segue.",
+      "suggestion": "Listar nas T069 e T070 os casos: 56 branches com 53 integradas, limite acima e abaixo com --max-candidates, mais de 200 branches e erro ao verificar integração.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "ec94c4a226541290215d",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Conferência real no PR 192 aparece em duas tasks abertas (T066 e T073) e a T067 depende da T066",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 7/8 (T066, T067, T073)"
+      },
+      "quote": "- [ ] T073 Conferir com o gh real, só leitura, que `review-context.mjs --pr 192` revisa só o",
+      "evidence": "A T066 já exige conferir com o gh real que o --pr 192 revisa só o que ele acrescentou, e a T067 só fecha depois dela. A T073 repete a conferência com o limite novo. Com duas tasks para a mesma verificação e ordem de Fases 7 e 8 invertida no arquivo, não fica claro qual fecha a Fase 7 nem se a T073 supera a T066.",
+      "suggestion": "Fundir a conferência real numa só task (a T073), remover essa parte da T066 e fechar a T067 sem depender dela, ou declarar a dependência entre T066, T067 e T073.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "0cbc7f6b2ef728f2f97b",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Nenhuma task registra na Issue #31 a aprovação de spec e plan do REQ-050",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Aprovação humana"
+      },
+      "quote": "ainda não há comentário na Issue #31 registrando as aprovações do REQ-050; até lá a única fonte é a sessão.",
+      "evidence": "O cabeçalho do tasks.md cita só o comentário de aprovação do plan de 2026-12-19. As tasks T068 a T074 não incluem passo para postar o registro das aprovações do REQ-050, e a única fonte verificável continua sendo a sessão.",
+      "suggestion": "Acrescentar uma task (antes da T074) para registrar na Issue #31 as aprovações do REQ-050 e referenciar o comentário no cabeçalho do tasks.md.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e54f8748ec6d243397f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f7bd781b69a005b7a244",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ccb9406706607d2c4470",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7561aa879c0b8026d8a0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed05b1fb0c4dbf704042",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9dcfcd38822aef53d7c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82de72f29db31e4e246d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4709a47fe8952e7e383",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "13aca485d17c644a118d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "04ab9070a32b2bdc4434",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a5a5cefa618c31d403d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bd1ab261b3f995219fbb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "607cca3e1cdd8843b759",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "820f2d5c662cb7027ea8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b65ec08c876dee2fa52f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97f212a4d28ee9277e1a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "df26ee824085cbd8a46a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3b163179d9276352e627",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e9ea314b4ecc1ef688f6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b6f00906a4ddf5d98039",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6a4d115b19897b5709a3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "73c4b839deaca8420553",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "84645c1635d3688521ff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e764fcaa7a4aea12b0e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2afe5df1fec4a01fbc6e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d906f049499bd0a96420",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "969acf8434ad8016acdd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d29d077c82a2f22d81a7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "47fbca1a5e994a04899e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "fbf2878c15ecf8e67be1",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 72
+}

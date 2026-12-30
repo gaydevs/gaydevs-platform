@@ -1,0 +1,327 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 4,
+  "createdAt": "2026-12-22T18:48:50.919Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "7dd367b935c583b79d0eac0ac9904c69e2a01e4d889fe4f5534f444a388e9820"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 6,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 39897,
+      "tokens": 140970,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 23407,
+      "tokens": 112769,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 459174,
+      "tokens": 306757,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "suite": "392 testes, 392 passando em 67e0d4f"
+  },
+  "findings": [
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Regra de redução de risco nas tasks ainda compara com o valor inicial, não com o maior risco do REQ-031",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 5 — Decisões da Fase 5, confirmadas pelo gdev"
+      },
+      "quote": "6. A redução de risco é detectada pelo primeiro commit (ou base) em que a spec\n   estava marcada.",
+      "evidence": "O REQ-031 compara o risco atual com o maior valor que a spec marcada teve na base ou na branch. A decisão 6 (e a T007) mantém a comparação com o valor inicial, que deixaria passar Low para High e de volta para Low. A T057 cita \"maior risco da branch\", mas não diz que substitui as duas, que seguem como regra confirmada.",
+      "suggestion": "Marcar a decisão 6 e a T007 como emendadas pela T057, com a regra vigente do REQ-031.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Decisão da Fase 4 sobre marcadores e resumo contradiz o REQ-044 e nenhuma task registra a restrição ao usuário autenticado",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 4 — Decisões da Fase 4, confirmadas pelo gdev"
+      },
+      "quote": "1. Só comentários de autores confiáveis (`author_association` OWNER, MEMBER ou\n   COLLABORATOR) valem como marcador ou resumo.",
+      "evidence": "O REQ-044 vigente aceita como base incremental só o resumo escrito pelo usuário autenticado do gh, e só os marcadores dele deduplicam; o de outro membro não esconde achado. A decisão 1 ainda dá como confirmada a regra mais larga, e nenhuma task (T024, T025, T028, T057) menciona a restrição nem o teste dela. Pela tasks.md, a parte de proteção do REQ-044 fica sem task.",
+      "suggestion": "Emendar a decisão 1 com a regra do REQ-044 e citar o REQ e os testes na task que a implementou (por exemplo, T057).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T021 limita touchesReviewer às pastas da skill, mas o REQ-026 inclui os scripts da revisão",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 3 — T021"
+      },
+      "quote": "`--branch`/`--pr`, com `bootstrap` quando ausentes e `touchesReviewer` quando o\n  diff altera `.agents/skills/sdd-review/` ou `.claude/skills/sdd-review/` (D4).",
+      "evidence": "O REQ-026 exige sinalizar também a mudança nos scripts da revisão, que rodam da branch. A T021 e as notas da Fase 3 descrevem só as duas pastas da skill, e a T057, que lista as correções da rodada 8, não cita essa ampliação. Essa parte do REQ fica sem task nem teste apontado.",
+      "suggestion": "Emendar a T021 (e a nota da Fase 3) com os scripts da revisão e apontar o teste.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T003 manda ignorar a seção de aprovação inteira, alternativa recusada no REQ-033, e nenhuma task cobre a regra vigente",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 1 — T003"
+      },
+      "quote": "  - normalização de documento (ignora `Estado:`, a seção de aprovação e o estado\n    das caixas);",
+      "evidence": "O REQ-033 ignora só as linhas de registro da aprovação (gdev, data e link); outro texto na seção conta como mudança, e ignorar a seção inteira foi a alternativa recusada por gdev. A T003 está concluída com a regra antiga, sem emenda, e nenhuma outra task descreve a mudança nem seu teste.",
+      "suggestion": "Acrescentar uma emenda à T003, como nas T012 e T033, com a regra do REQ-033 e o teste correspondente.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Tasks da constitution não cobrem o item 14 nem as regras de parada e merge exigidas pelo REQ-027",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 5 — T035"
+      },
+      "quote": "  - novo princípio de revisão em camadas sem substituir os gates humanos;",
+      "evidence": "O REQ-027 também exige que a constitution diga quando a IA para e chama um gdev, quem pode fazer o merge em develop e que as decisões são entregues juntas (itens 13 e 14). A T035 lista só o item 8, um novo princípio e a versão, e a decisão 8 da Fase 5 cita apenas os itens 8 e 13. O item 14 não aparece em nenhuma task.",
+      "suggestion": "Emendar a T035 e a decisão 8 da Fase 5 com o conteúdo dos itens 13 e 14.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T057 junta cerca de oito correções independentes sem dizer os arquivos, os testes nem o resultado da suíte",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 6 — T057"
+      },
+      "quote": "HTML neutralizado; bypass visível no CI. Cada correção tem teste.",
+      "evidence": "A task reúne integridade dos registros, maior risco, reabertura de achados, gravação única, renomeação em mudança dividida, hash do PR, HTML e bypass no CI, ligados a pelo menos quatro REQs. É grande demais para uma revisão de task, e \"Cada correção tem teste\" não pode ser conferido pelo documento: as T055 e T056 nomeiam os arquivos de teste, esta não.",
+      "suggestion": "Dividir em subitens por correção, cada um com o REQ, o arquivo e o teste, e registrar o resultado da suíte.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2784a07968b1eff8de0d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5cad513e6c3099d3cdc9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 34
+}

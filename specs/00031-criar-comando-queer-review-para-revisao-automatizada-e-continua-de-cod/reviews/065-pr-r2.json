@@ -1,0 +1,659 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 2,
+  "createdAt": "2026-12-23T14:09:11.947Z",
+  "risk": "high",
+  "scope": {
+    "number": 168,
+    "baseSha": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headSha": "5c8ced8f7bac5612ae1c7b8d293f6f94e246464a",
+    "patchHash": "b380e7781634f9ca84f10d1201ca0467fc1618dcf27993d91c856e28067796a2",
+    "incrementalFrom": "d303c3b7d380129fbea2464cf5f61c5b50fe30ac"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 30250,
+      "tokens": 88561,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 58535,
+      "tokens": 101347,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 45659,
+      "tokens": 111154,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 34593,
+      "tokens": 101347,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 24873,
+      "tokens": 89706,
+      "agent": "claude-code"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 31890,
+      "tokens": 93115,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 12265,
+      "tokens": 83224,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 72600,
+      "tokens": 124277,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 168,
+      "sha": "5c8ced8f7bac5612ae1c7b8d293f6f94e246464a",
+      "total": 9,
+      "success": 4,
+      "failing": [],
+      "pending": [
+        "Frontend Lint / lint",
+        "Backend Test / test (sqlite)",
+        "Backend Test / test (mysql)",
+        "Backend Lint / lint",
+        "Frontend Test / test"
+      ]
+    },
+    "suite": "node --test scripts/sdd: 429 passaram, 0 falharam"
+  },
+  "findings": [
+    {
+      "fingerprint": "d9d20e9cf25f2e7be95a",
+      "reviewer": "security",
+      "severity": "medium",
+      "category": "security",
+      "title": "Branch de origem escolhida entre branches do repositório permite esconder código do PR da primeira rodada",
+      "location": {
+        "path": "scripts/sdd/review-origin.mjs",
+        "startLine": 36,
+        "endLine": 40
+      },
+      "quote": "usable.sort((a, b) => a.files - b.files || a.lines - b.lines);",
+      "evidence": "A origem é a branch com nome de trabalho de outra spec que deixa o menor diff até o head do PR; nada liga essa branch ao PR (autor, histórico aprovado, Issue). Cenário de abuso: quem tem escrita no repositório empurra uma branch feat/NNNNN-x com o código malicioso, constrói o PR em cima dela e acrescenta um commit pequeno. A primeira rodada de --branch/--pr passa a revisar só esse commit (security, bugs e demais revisores nunca leem o código importado), e o pr-check/review-check passam como se a revisão tivesse coberto o PR. O full.patch vai só 'para consulta'. O gate humano de merge continua, mas o gate automatizado de segurança é contornado sem aprovação de gdev, ao contrário de --waive.",
+      "suggestion": "Só aceitar como origem uma branch que tenha PR aberto/mergeado em develop com rodada de revisão registrada, ou exigir confirmação de gdev (--human-approved) para a origem escolhida; no mínimo, registrar a origem e o merge-base no round e exigir que a origem tenha revisão própria.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "4578d47a38ed13c8bf14",
+      "reviewer": "tests",
+      "severity": "medium",
+      "category": "tests",
+      "title": "No --pr com origem, arquivos de develop vindos de merge na comparação não são testados",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 372,
+        "endLine": 372
+      },
+      "quote": "if (fromBranch && !origin && (comparison.commits ?? []).some(commit => (commit.parents ?? []).length > 1)) throw new Error('há merge desde a última revisão da branch');",
+      "evidence": "Com origem, o merge deixou de devolver o PR inteiro e a proteção passa a ser só o filtro `own.has(file.filename)`. O teste 'o merge desde a origem não faz voltar ao PR inteiro' usa uma comparação com apenas arquivos do PR (diffOf([0,1])), então nunca prova que um arquivo de develop listado pelo compare é descartado. Se o filtro regredir, o teste continua verde.",
+      "suggestion": "Na comparação do teste do merge, incluir um arquivo que não está em pullFiles[101] e afirmar que ele não aparece em out.files.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a440b48e083f54219ce1",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Recusa de mergeBase inválido na origem do PR não tem teste",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 126,
+        "endLine": 126
+      },
+      "quote": "if (!plainRefSha(chosen.origin.mergeBase)) return { reason: `a base de ${chosen.origin.name} não é um commit válido` };",
+      "evidence": "O valor vem da API e vai para um caminho de compare. Nenhum teste entrega merge_base_commit ausente ou malformado; remover a guarda não quebra nada.",
+      "suggestion": "Adicionar um caso com merge_base_commit sem sha (ou com valor tipo 'a/../b') e afirmar o retorno ao PR inteiro com esse motivo.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "b8a20082cb8a7d1701f5",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "Desempate por data chama a API/git dentro do comparador do sort, repetindo a mesma consulta",
+      "location": {
+        "path": "scripts/sdd/review-origin.mjs",
+        "startLine": 37,
+        "endLine": 38
+      },
+      "quote": ": [...tied].sort((a, b) => String(date(b) ?? '').localeCompare(String(date(a) ?? '')) || a.name.localeCompare(b.name))[0];",
+      "evidence": "O parâmetro date é uma função com efeito externo: em --pr (tipDate em review-github.mjs) faz uma chamada à API por invocação, e em --branch (firstRoundIncrement) executa git log. O comparador chama date duas vezes por par, então com N empatadas a mesma data é consultada várias vezes (até o limite de 20 candidatas, são dezenas de chamadas). Isso gasta cota da API e pode virar falha de rede que derruba a escolha da origem e volta para a revisão inteira.",
+      "suggestion": "Calcular a data uma vez por candidata empatada (por exemplo, mapear tied para [data, candidata] antes de ordenar) e ordenar pelo valor já calculado.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ce605fcf8570afa261e4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e54f8748ec6d243397f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f7bd781b69a005b7a244",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ccb9406706607d2c4470",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7561aa879c0b8026d8a0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed05b1fb0c4dbf704042",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9dcfcd38822aef53d7c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82de72f29db31e4e246d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4709a47fe8952e7e383",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "13aca485d17c644a118d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "04ab9070a32b2bdc4434",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a5a5cefa618c31d403d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bd1ab261b3f995219fbb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "607cca3e1cdd8843b759",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "820f2d5c662cb7027ea8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b65ec08c876dee2fa52f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97f212a4d28ee9277e1a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "df26ee824085cbd8a46a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3b163179d9276352e627",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e9ea314b4ecc1ef688f6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b6f00906a4ddf5d98039",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6a4d115b19897b5709a3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "73c4b839deaca8420553",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "84645c1635d3688521ff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f3747c80f9589056286e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e764fcaa7a4aea12b0e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2afe5df1fec4a01fbc6e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "tests",
+      "title": "Merge de develop depois da origem no --branch não tem teste: o filtro por arquivos próprios só é testado em incrementDiff isolado",
+      "reason": "Limite já registrado na T065 (tasks.md): a sandbox não libera git merge e, sem merge, o diff da origem já cai dentro dos arquivos da branch, então remover o filtro é mutação equivalente na sandbox; o incrementDiff com lista é testado em review-scope.test.mjs.",
+      "by": "verifier",
+      "severity": "medium",
+      "category": "tests"
+    },
+    {
+      "reviewer": "acceptance",
+      "title": "Critério de aceite do REQ-049 no caso real (PR #192) segue sem conferência com o gh real; T066 e T067 abertas",
+      "reason": "A pendência de T066/T067 (conferência real com o gh) está declarada de forma explícita no tasks.md e na spec como item de gdev e pré-requisito de merge; não é defeito do código nem divergência escondida.",
+      "by": "verifier",
+      "severity": "low",
+      "category": "acceptance"
+    }
+  ],
+  "sequence": 65
+}

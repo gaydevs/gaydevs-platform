@@ -1,0 +1,125 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "plan",
+  "round": 7,
+  "createdAt": "2026-12-23T23:12:52.016Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "plan",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+    "contentHash": "aae2cc626f2d5199bd7d459f879dea11bee7d7a8223556e2ab624a3fa6e4276f"
+  },
+  "reviewers": [
+    {
+      "id": "plan",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 37206,
+      "tokens": 97244,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 11226,
+      "tokens": 82642,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 29588,
+      "tokens": 93103,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "95d5b48ae0db983534ac",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "REQ-052: o plan detecta arquivo removido pela ausência de sha, mas a lista do GitHub traz sha também para removidos",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Ajuste de 2026-12-23: o merge da origem fora das rodadas incrementais (REQ-052)"
+      },
+      "quote": "caminho) e, para cada arquivo da rodada, o SHA de blob no head (campo `sha` da lista de",
+      "evidence": "O plan diz que o SHA no head é \"ausente se o arquivo foi removido\" e, ao mesmo tempo, que arquivo sem `sha` fica sempre na rodada. Na lista de arquivos do GitHub, um arquivo com status removed costuma trazer o sha do blob anterior. Se for assim, o removido seria comparado como se existisse no head e a regra \"ausente nos dois sai / removido só de um lado fica\" da spec seria aplicada errado. O plan também não diz de qual lista (PR ou comparação) o sha vem, sendo que `reviewed` nasce da comparação.",
+      "suggestion": "Definir que o estado \"ausente no head\" vem de `status === 'removed'` (não da falta de sha), e dizer de qual lista vem o sha, com um teste do fake-gh que devolva sha para arquivo removido.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "0a94c8b062a8fcf704aa",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "REQ-052: os testes planejados não cobrem o registro em checks.incremental exigido pelo critério de aceite",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Ajuste de 2026-12-23: o merge da origem fora das rodadas incrementais (REQ-052)"
+      },
+      "quote": "falha, árvore cortada ou 300 arquivos, origem que avançou depois do merge, arquivo",
+      "evidence": "A spec exige que, no caso de sucesso, `checks.incremental` traga a origem, a ponta usada e os arquivos excluídos, e que a nota diga o motivo nos casos de desistência. A lista de testes da fase 14 só enumera cenários de seleção de arquivos; nenhum item afirma o conteúdo da nota nem a conferência desses três dados, que só aparecem como implementação na fase 16.",
+      "suggestion": "Incluir na fase 14 asserções sobre o texto de `checks.incremental` (origem, ponta de 7 caracteres, arquivos excluídos e motivo de desistência), com mutação.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ce605fcf8570afa261e4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 82
+}

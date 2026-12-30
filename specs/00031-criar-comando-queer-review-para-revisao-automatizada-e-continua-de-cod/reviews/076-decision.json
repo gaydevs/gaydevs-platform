@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-23T21:43:36.034Z",
+  "fingerprints": [
+    "a17c871bdcc6973d87bf"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "O REQ-051 foi aprovado por luvittor em 2026-12-23 (frase \"Aprovo a spec\") e a spec registra a aprovação; os marcadores de proposta foram removidos.",
+  "sequence": 76
+}

@@ -1,0 +1,168 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 15,
+  "createdAt": "2026-12-24T00:19:58.248Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "43a7a17904bac312d2679658a24775675d125b7542bc5aa3e3c156d42bd5ea71"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 34175,
+      "tokens": 95901,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 14966,
+      "tokens": 86847,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 33321,
+      "tokens": 116110,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "c444afbe9847896c7395",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T086 liga --max-candidates ao caminho do --pr sem teste que o exercite",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Ajuste de 2026-12-24: o merge da origem fora das rodadas incrementais (REQ-052)"
+      },
+      "quote": "- [ ] T086 `review-context.mjs`: liga `originFiles` e `--max-candidates`; `checks.incremental`",
+      "evidence": "T086 muda código (passa --max-candidates a loadPullRequest/originDiff), mas os testes listados cobrem só o caso do #192, arquivo alterado pelo PR, sem origem, falha, --full e o texto de checks.incremental. Nenhum caso mostra que o limite configurado chega à escolha da origem na rodada incremental; a spec (REQ-050) exige que a opção valha para a detecção da origem.",
+      "suggestion": "Acrescentar ao T086 um teste de ponta a ponta com --max-candidates (por exemplo, mais candidatas que o padrão e a origem só detectada com o limite maior), com mutação.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "678bbc800a26d444e4fc",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T085 não lista os casos de teste do corte em loadPullRequest (300 arquivos, árvore cortada, erro)",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Ajuste de 2026-12-24: o merge da origem fora das rodadas incrementais (REQ-052)"
+      },
+      "quote": "rodada incremental só quando o PR tem origem, a rodada é incremental e sem `--full`; a",
+      "evidence": "O plan põe no loadPullRequest a regra de não cortar quando a rodada tem 300 arquivos ou mais, e a nota com o motivo de não cortar. T085 só diz 'Testes e mutações', sem enumerar esses casos; o T084 cita 300 arquivos para o originDiff, outro nível. A regra de 300 pode ficar sem teste no ponto onde é aplicada.",
+      "suggestion": "Listar no T085 os casos: 300 arquivos sem corte e nota do motivo, originFiles com falha/árvore cortada sem corte, primeira rodada, --full e PR sem origem inalterados.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "d3d772b81b497d73a46e",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T087 altera data-model.md, que o plan não prevê para o REQ-052",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Ajuste de 2026-12-24: o merge da origem fora das rodadas incrementais (REQ-052)"
+      },
+      "quote": "- [ ] T087 Contrato (`sdd-review-cli.md`), `SKILL.md`, `quickstart.md` e `data-model.md` com os",
+      "evidence": "O plan da fase 17 lista contrato, SKILL.md, quickstart e conferência real, e diz que checks.incremental segue texto, sem mudar o formato nem o validateRecord. Editar data-model.md fica fora do escopo aprovado e sem motivo declarado.",
+      "suggestion": "Tirar data-model.md do T087, ou registrar no plan por que o modelo muda.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ef89927872a39b71b6e9",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 83
+}

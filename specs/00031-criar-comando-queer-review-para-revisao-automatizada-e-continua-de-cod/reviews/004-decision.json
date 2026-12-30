@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-21T12:23:59.028Z",
+  "fingerprints": [
+    "0d36213bbcb299cff141"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "Lacuna real e conhecida: achado corrigido que reaparece é tratado como duplicata. Baixo impacto; o reabrimento manual existe (review-decide --outcome reopen). Fica para um follow-up, fora do escopo da #31.",
+  "sequence": 4
+}

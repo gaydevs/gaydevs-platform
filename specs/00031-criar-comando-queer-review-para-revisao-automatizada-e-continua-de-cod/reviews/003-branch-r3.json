@@ -1,0 +1,222 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 3,
+  "createdAt": "2026-12-21T12:17:46.362Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "1ee8afe548ab5a5298a694e9a05cc3e692273901",
+    "headCommit": "e4d96e2ae0d3d78d7d9bc7da058a52f16a5ab1fb",
+    "diffHash": "f1a3750ba6e5c693c3cff78f4c10a4dc69bf2bb13a0fa15aa605f408bd99e3d0"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 17350,
+      "tokens": 95577,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 90666,
+      "tokens": 145250,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 77918,
+      "tokens": 144754,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 20292,
+      "tokens": 96959,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 28730,
+      "tokens": 100320,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 19570,
+      "tokens": 96215,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 31630,
+      "tokens": 106929,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 260/260"
+  },
+  "findings": [
+    {
+      "fingerprint": "329f1be5ef911efcbcb1",
+      "reviewer": "acceptance",
+      "severity": "medium",
+      "category": "acceptance",
+      "title": "--pr em outra máquina ignora o registro e reposta achado recusado antes do PR (REQ-014, REQ-036)",
+      "location": {
+        "path": "scripts/sdd/review-context.mjs",
+        "startLine": 99,
+        "endLine": 99
+      },
+      "quote": "const { records, errors } = target ? loadRecords(target.reviews) : { records: [], errors: [] };",
+      "evidence": "Critério de aceite: 'Dado um achado recusado antes do PR, quando o --pr roda em outra máquina, então o achado não é postado no PR'. Fora da branch do PR, target vira null (linha 96) e records fica vazio; um achado recusado antes do PR nunca virou comentário, então não aparece em findings.json nem em pr-context.existing, e é repostado como novo. O registro versionado do PR (specs/NNNNN-*/reviews/ no head do PR) poderia ser lido via fileAt, mas não é.",
+      "suggestion": "Em --pr com target nulo, ler os registros de reviews/ do head do PR pela API (como review-remote.readRecords) e usar deriveFindings para preencher findings.json e as impressões digitais conhecidas, sem versionar a rodada.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "83b463c3db04508f9af2",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Check de CI nunca mostra aviso de revisão de task (REQ-024)",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 97,
+        "endLine": 97
+      },
+      "quote": "const result = evaluateStages({ records, risk, current, until: 'merge', errors });",
+      "evidence": "Spec e REQ-024: no CI as revisões de task 'aparecem apenas como aviso'. evaluateStages pula etapas não 'required' (task é 'warning') e o aviso de task só existe em review-check.mjs local (uncoveredTaskChanges). O check remoto não produz nenhum aviso de task, então o requisito de aparecerem como aviso não é cumprido no CI.",
+      "suggestion": "Emitir em review-remote um aviso quando o PR altera arquivos e não há rodada task-* nos registros, ou documentar que o aviso é só local.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "0d36213bbcb299cff141",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "Achado corrigido que volta a existir é descartado como duplicata e nunca reabre",
+      "location": {
+        "path": "scripts/sdd/review-record.mjs",
+        "startLine": 84,
+        "endLine": 84
+      },
+      "quote": "if (derived.findings.has(id) || seen.has(id) || known.has(id)) {",
+      "evidence": "A deduplicação ignora o estado. Se um achado alto ficou 'fixed' por verificação e uma mudança posterior reintroduz o mesmo trecho, o revisor repete o achado (mesma impressão digital) e review-record o conta como duplicata. deriveFindings só muda open->fixed, então o estado segue 'fixed' e evaluateStages não bloqueia. A regressão só reabre com um review-decide --outcome reopen manual, que ninguém sabe que precisa fazer.",
+      "suggestion": "Quando o achado repetido existir com estado 'fixed', registrá-lo como reaberto (nova ocorrência ou decisão reopen automática) em vez de contar duplicata.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "114bf316456fabe673c9",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "remoteReviewCheck lança exceção com linha Risk inválida no head, contra o contrato 'nunca lança'",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 73,
+        "endLine": 73
+      },
+      "quote": "const risk = specRisk(specText) ?? 'high';",
+      "evidence": "Com spec marcada e 'Risk: Critical' no head do PR, specRisk chama fastTrackRisk e lança. O comentário acima de remoteReviewCheck diz que dado ruim do PR é achado do check, não exceção, e initialMarked já trata esse caso com try/catch. Aqui o pr-check aborta com a mensagem genérica 'Risk deve ser low, medium ou high' em vez de listar o bloqueio junto dos demais.",
+      "suggestion": "Envolver em try/catch e devolver blocking: ['spec: linha Risk inválida'] com risk 'high'.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "a20ef1df0debfdfdcbb6",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "48b06ef2dac6e25fdf61",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "d6240e2ac16b059a8d4b",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "9bfdc18d1e91e9ce7fb5",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a8efcf36b16a3118bb8b",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b45a9e28f7882406548c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "dffdb6b6ce357f81f2c8",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "tests",
+      "title": "pr-create sem teste para falha inesperada do review-check (status diferente de 0 e 2)",
+      "reason": "Duplicata do achado aberto dffdb6b6ce357f81f2c8 (mesmo trecho e causa).",
+      "by": "triage"
+    },
+    {
+      "reviewer": "security",
+      "title": "Decisão e dispensa de gdev são aceitas pelo check remoto sem verificar quem as gravou",
+      "reason": "Modelo de confiança declarado e aceito em research.md D5: decisões são procedimentais; o sinal humano independente é a aprovação do PR por outro gdev.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 3
+}
