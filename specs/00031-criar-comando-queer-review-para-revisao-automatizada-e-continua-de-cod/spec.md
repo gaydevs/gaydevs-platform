@@ -271,10 +271,15 @@ Cada achado tem, no mínimo:
 | Antes de iniciar a implementação | `--tasks` |
 | Ao concluir cada task | `--task ID` |
 | Antes de abrir o PR | `--branch` |
-| Depois de abrir o PR e a cada push | `--pr` |
+| Depois de abrir o PR, antes de pedir a aprovação de outro gdev | `--pr` |
 
 - As instruções do fluxo (AGENTS.md, documentação para gdevs e comandos do Spec
   Kit) determinam que o agente rode cada gatilho sozinho, de acordo com o risco.
+- O `--pr` não roda a cada push. Uma rodada cobre todos os commits desde a anterior
+  (REQ-015), e o `sdd-pr-check` fica vermelho enquanto a última rodada `--pr` não cobrir o
+  head do PR (revisão faltante ou vencida, ver "Verificação das etapas"). O agente roda o
+  `--pr` quando o PR fica pronto para a revisão humana, e de novo depois de corrigir os
+  achados (ajuste de 2026-12-30).
 - `--staged` não tem gatilho e roda quando alguém quiser. Numa branch SDD usa o risco
   da spec com os revisores de código de `--branch` (a coluna do risco) e grava um
   registro de etapa `staged`, com o hash do diff do índice; fora de branch SDD não
@@ -1057,3 +1062,10 @@ marcação e passar isenta. `luvittor` respondeu "Abra o REQ-053"; isso autorizo
 proposta, e não a aprovou. Depois de escrita, `luvittor` aprovou o texto na mesma sessão, na
 frase "Aprovo a spec", em 2026-12-24. Referência verificável: ainda não há comentário na Issue
 #31 registrando esta aprovação; até lá a única fonte é a sessão.
+
+Proposta de 2026-12-30 (o `--pr` deixa de rodar a cada push): pedida por `luvittor` numa
+sessão de trabalho com agente, na frase "eu nao quero que cada push peça um sdd-review, mas
+quero que o CI fique vermelho enquanto nao tiver um review de todo o codigo elegivel". O
+código já bloqueia o PR quando a rodada `--pr` falta ou está vencida; muda só o gatilho.
+`luvittor` pediu a mudança neste PR (resposta "Agora no 168"); isso autorizou escrever a
+proposta, e não a aprovou.
