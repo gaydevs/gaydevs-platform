@@ -359,6 +359,25 @@ test('review-context --branch: sem candidata, origem que não reduz o diff, desc
   assert.match(s.json('review-context', ['--branch', '--max-candidates', '40']).incrementalNote, /41 branches[\s\S]*limite de 40/);
 });
 
+test('review-context --branch: branch com ponta anterior à develop atual conta como integrada; acima de 200 a revisão é inteira', t => {
+  const { s, tip } = stacked(t);
+  const old = s.git('rev-parse', 'origin/develop').trim();
+  // develop moved on after those branches were merged: their tip is an ancestor of it.
+  s.git('switch', '-q', '-c', 'scratch-develop', 'origin/develop');
+  s.write('src/depois.mjs', 'export const depois = 1;\n');
+  s.commit('develop avançou', 'src/depois.mjs');
+  s.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  s.git('switch', '-q', branch);
+  s.git('branch', '-q', '-D', 'scratch-develop');
+  for (let index = 0; index < 3; index += 1) remoteBranch(s, `feat/${30000 + index}-antiga`, old);
+  remoteBranch(s, 'feat/00031-base', tip);
+  const out = s.json('review-context', ['--branch']);
+  assert.deepEqual(out.files, ['src/own.mjs']);
+  assert.match(out.incrementalNote, /3 branches já integradas em develop foram ignoradas/);
+  for (let index = 3; index < 201; index += 1) remoteBranch(s, `feat/${30000 + index}-antiga`, old);
+  assert.match(s.json('review-context', ['--branch']).incrementalNote, /há 202 branches de trabalho de outras specs para verificar, mais que o teto de 200[\s\S]*revisão da branch inteira/);
+});
+
 test('review-context --branch: as branches já integradas em develop ficam de fora e não contam para o limite (REQ-050)', t => {
   const { s, tip } = stacked(t);
   const develop = s.git('rev-parse', 'origin/develop').trim();

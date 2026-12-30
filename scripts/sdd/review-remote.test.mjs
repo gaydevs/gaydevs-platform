@@ -652,6 +652,14 @@ test('pr-check: no Actions o bypass vira anotação e resumo do job, sem deixar 
   assert.doesNotMatch(text, /<img/);
 });
 
+test('pr-check: a spec trazida pela branch, num PR que cita outra Issue, também é liberada pelo bypass dela', t => {
+  const s = setup(t);
+  publish(s, { records: { '001-waiver.json': waiver(1, 'all', 'bypass', 'all') } });
+  s.change(state => { state.pulls[101].body = 'Refs #28'; });
+  const output = ok(s.cli('pr-check', [101], { GITHUB_ACTIONS: 'true' }));
+  assert.match(output, /^::warning title=\/sdd-review dispensado::.*luvittor.*registro 001/m);
+});
+
 test('review-context --pr fora da branch: informa a spec do PR, vale High com Risk ilegível e recusa registro inválido', t => {
   const s = setup(t);
   publish(s, { records: {}, spec: specText({ risk: 'Critical' }) });
@@ -746,6 +754,19 @@ test('pr-check: o bypass de um gdev no PR também libera a spec mergeada que o P
   const { s } = mergedSpecFixture(t, { records: { ...fresh(), '006-waiver.json': bypass }, head: { spec: specText({ marker: false }) } });
   const out = ok(s.cli('pr-check', [101]));
   assert.match(out, /dispensado por luvittor/);
+});
+
+test('pr-check: o bypass que já está na base, de um PR mergeado, não libera a spec mergeada que o PR edita', t => {
+  const bypass = waiver(6, 'all', 'bypass', 'all');
+  const { s } = mergedSpecFixture(t, { records: { ...fresh(), '006-waiver.json': bypass }, head: { spec: specText({ marker: false }) } });
+  s.change(state => { state.contents[`${state.pulls[101].base.sha}:${dir}/reviews/006-waiver.json`] = JSON.stringify(bypass); });
+  assert.match(failed(s.cli('pr-check', [101])), /O PR altera a spec 00099/);
+});
+
+test('pr-check: PR sem spec própria não tem bypass que libere a spec mergeada que ele edita', t => {
+  const { s } = mergedSpecFixture(t, { head: { spec: specText({ marker: false }) } });
+  s.change(state => { state.pulls[101].body = 'Refs #28'; state.pulls[101].head.ref = 'fix/00028-fix-fixture'; });
+  assert.match(failed(s.cli('pr-check', [101])), /O PR altera a spec 00099/);
 });
 
 // The first --pr round continues the chain of the branch rounds (the last one is at 'branch-head').
@@ -1071,11 +1092,16 @@ test('review-context --pr: com origem, os arquivos de develop que vieram de um m
 });
 
 test('review-context --pr: base de origem que não é um commit válido volta ao PR inteiro', t => {
-  for (const bad of ['abc', '../../orgs/x', 'A'.repeat(40), '']) {
-    const s = built(t, { branches: [work('feat/00031-base')], compares: { 'feat/00031-base...head-101': diffOf([0, 1], { merge_base_commit: { sha: bad } }) } });
+  for (const base of [{ sha: 'abc' }, { sha: '../../orgs/x' }, { sha: 'A'.repeat(40) }, { sha: '' }, { sha: null }, undefined]) {
+    const compare = diffOf([0, 1], { merge_base_commit: base });
+    if (!base) delete compare.merge_base_commit;
+    const s = built(t, { branches: [work('feat/00031-base')], compares: { 'feat/00031-base...head-101': compare } });
     const out = s.json('review-context', ['--pr', '101']);
-    assert.equal(out.scope.incrementalFrom, null, bad);
-    assert.match(out.incrementalNote, /não é um commit válido[\s\S]*PR inteiro/);
+    const label = JSON.stringify(base);
+    assert.equal(out.scope.incrementalFrom, null, label);
+    assert.match(out.incrementalNote, /não é um commit válido[\s\S]*PR inteiro/, label);
+    // The forged value never reaches an API call.
+    if (base?.sha) assert.ok(!s.calls().some(call => call.endpoint.includes(base.sha)), label);
   }
 });
 
