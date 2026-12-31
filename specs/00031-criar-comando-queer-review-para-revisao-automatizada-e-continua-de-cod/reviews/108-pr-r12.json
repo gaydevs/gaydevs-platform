@@ -1,0 +1,467 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 12,
+  "createdAt": "2026-12-31T21:10:07.514Z",
+  "risk": "high",
+  "scope": {
+    "number": 168,
+    "baseSha": "c7dc244fe6f8113e10c8fe6968752f2d3c97da8c",
+    "headSha": "a53d64513dbcc9c8e670b04f2a2b0d1ebd38b45e",
+    "patchHash": "c7c052c962891f804e8a8378c9bca5e2ffacc2cc9cb80deadadb119795e144cd",
+    "incrementalFrom": "13d8dc8698ad37033d9db7b3c2a03342f3d225d4"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 68436,
+      "tokens": 101683,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 74788,
+      "tokens": 102935,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 65980,
+      "tokens": 99878,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 109394,
+      "tokens": 130941,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 50720,
+      "tokens": 101119,
+      "agent": "claude-code"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 100812,
+      "tokens": 122447,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 31381,
+      "tokens": 102381,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 70064,
+      "tokens": 113023,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 168,
+      "sha": "a53d64513dbcc9c8e670b04f2a2b0d1ebd38b45e",
+      "total": 11,
+      "success": 10,
+      "skipped": 1,
+      "failing": 0,
+      "pending": 0
+    },
+    "suite": "node --test scripts/sdd/*.test.mjs: 541 passando",
+    "incremental": "Arquivos vindos da branch de origem não foram separados (há 7 branches de trabalho de outras specs ainda fora de develop, mais que o limite de 1; use --max-candidates N (até 200)); vale a lista da comparação."
+  },
+  "findings": [
+    {
+      "fingerprint": "3c75a14375112aeb0e90",
+      "reviewer": "general",
+      "severity": "medium",
+      "category": "quality",
+      "title": "T116 troca o gatilho do --pr mas deixa speckit.implement.md mandando rodar a cada push",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "startLine": 788,
+        "endLine": 790
+      },
+      "quote": "aprovação de outro gdev e depois de corrigir achados\" na spec, no plan, em `AGENTS.md` e em",
+      "evidence": "A spec (seção dos gatilhos) diz que as instruções do fluxo são AGENTS.md, a documentação para gdevs e os comandos do Spec Kit. A T116, e o plan (\"o agente ajusta o mesmo gatilho em AGENTS.md e docs/development-workflow.md\"), só trocam o gatilho nesses dois arquivos. No headSha, .specify/commands/speckit.implement.md (linhas 13-15) ainda diz: rode `/sdd-review --pr N`, seguido de `review-pr.mjs`, \"depois de abrir o PR e a cada push\". Um agente que segue o comando speckit.implement continua rodando uma rodada --pr a cada push. É justamente o que o gdev pediu para deixar de acontecer, e as fontes de instrução ficam em contradição. (Mesmo problema apontado por bugs e acceptance; no head a53d645 o .specify/commands/speckit.implement.md, linhas 14-15, ainda diz \"depois de abrir o PR e a cada push\".) (Verifier: confirmado no head a53d645; .specify/commands/speckit.implement.md linha 15 diz \"seguido de `review-pr.mjs`, depois de abrir o PR e a cada push\", e é o único arquivo de instrução do fluxo que ainda mantém o gatilho antigo.)",
+      "suggestion": "Trocar em .specify/commands/speckit.implement.md o \"depois de abrir o PR e a cada push\" pelo mesmo texto do AGENTS.md (antes de pedir a aprovação de outro gdev e depois de corrigir achados; o sdd-pr-check fica vermelho enquanto a última rodada não cobre o head). Incluir o arquivo na T116 e na nota do plan, respeitando .specify/UPSTREAM.md.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "e682b2176d05c395998a",
+      "reviewer": "tests",
+      "severity": "medium",
+      "category": "tests",
+      "title": "Nada prova que o sdd-pr-check fica vermelho no próprio PR #168, que agora deixa de rodar o --pr a cada push",
+      "location": {
+        "path": "AGENTS.md",
+        "startLine": 83,
+        "endLine": 85
+      },
+      "quote": "depois de corrigir achados (não a cada push; o `sdd-pr-check` fica vermelho enquanto a",
+      "evidence": "O gatilho novo tira o --pr de cada push e passa a depender só do check. Mas o workflow .github/workflows/sdd-pr-check.yml faz checkout de github.event.pull_request.base.sha e roda o scripts/sdd/pr-check.mjs da develop. No base c7dc244 esse script ainda não importa review-remote.mjs (não existe na base): só valida o contrato e o empilhamento. Por isso o check do PR #168 não olha as rodadas --pr. O checks.json desta rodada confirma: no head a53d645, que nenhuma rodada --pr cobre ainda (a rodada atual é incremental desde 13d8dc8), não há check falhando, e só os dois Backend Test estão pendentes. Os testes em review-remote.test.mjs (por exemplo 'pr-check: revisão do PR vencida bloqueia') rodam o pr-check da branch na sandbox e não cobrem o caso de bootstrap. O teste do workflow em pr-check.test.mjs só confere o gatilho pull_request e as permissões. Assim, até o merge, um push no #168 sem um novo --pr deixa o CI verde, ao contrário do que AGENTS.md, development-workflow.md e a spec afirmam, e do que o gdev pediu. (Verifier: confirmado. O .github/workflows/sdd-pr-check.yml no head faz checkout de github.event.pull_request.base.sha; no base c7dc244 scripts/sdd/pr-check.mjs importa só core.mjs e scripts/sdd/review-remote.mjs não existe, então o check do #168 não avalia as rodadas --pr. Nenhum texto de AGENTS.md, docs/development-workflow.md ou da spec registra essa exceção para o próprio PR.)",
+      "suggestion": "Registrar a exceção de bootstrap junto do gatilho novo: enquanto a develop não tiver o pr-check com o /sdd-review, o agente roda node scripts/sdd/pr-check.mjs 168 a partir da branch (ou o --pr) antes de pedir a aprovação e depois de cada push. Também dá para acrescentar um teste que leia o workflow e falhe quando o pr-check da base não importar remoteReviewCheck, o que deixa a dependência explícita.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "47fbca1a5e994a04899e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ef89927872a39b71b6e9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ead5f1cbeecd0c7377e6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3e414a2b1025de621386",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c023411e113b06266c72",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badfd7be2a763f75de8b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "90ff679784e896e845db",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "013fd16480a660d490be",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97dcb634f320eca30d1c",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "bugs",
+      "title": "speckit.implement continua mandando rodar o --pr a cada push, contra o novo gatilho",
+      "reason": "Duplicata do achado de general: mesma causa (T116 não troca o gatilho em .specify/commands/speckit.implement.md) e mesma severidade; mantido o de general, que também aponta a nota do plan.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    },
+    {
+      "reviewer": "acceptance",
+      "title": "speckit.implement ainda manda rodar o --pr a cada push, contra o gatilho ajustado em 2026-12-30",
+      "reason": "Duplicata do achado de general: mesmo problema em .specify/commands/speckit.implement.md; mantido o de general, ancorado na linha da T116 adicionada pelo diff.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "acceptance"
+    }
+  ],
+  "sequence": 108
+}

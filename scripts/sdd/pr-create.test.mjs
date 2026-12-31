@@ -25,6 +25,14 @@ test('pr-create: creates a referenced PR and the existing check accepts it', t =
   assert.deepEqual(s.mutations()[0].body, create.body);
 });
 
+// A real warning passed on by pr-create is covered in review-flow.test.mjs, with a marked spec.
+test('pr-create: spec sem a marcação é anunciada como isenta e o PR é criado', t => {
+  const s = sandbox(t, { branch: 'feat/00027-technical-fixture-27', specs: ['00027-technical-fixture-27'] });
+  const output = ok(s.cli('pr-create'));
+  assert.match(output, /PR #101 criado/);
+  assert.match(output, /isenta/, 'a saída do review-check é repassada');
+});
+
 test('pr-create: uses Issue title and omits Spec for a non-Feature without one', t => {
   const s = sandbox(t, { branch: 'fix/00028-fix-fixture', published: true });
   assert.match(ok(s.cli('pr-create')), /PR #101 criado/);

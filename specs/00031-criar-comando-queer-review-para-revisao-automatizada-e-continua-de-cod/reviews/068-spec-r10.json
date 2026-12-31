@@ -1,0 +1,262 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 10,
+  "createdAt": "2026-12-23T18:27:04.862Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "77e4c824850b610102468a9ea8a3c96f6a37185e917cfc5ff3817992bef073c9"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 30236,
+      "tokens": 118315,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 49379,
+      "tokens": 110751,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 15700,
+      "tokens": 85916,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 75911,
+      "tokens": 131794,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "0b737bc06a28d092257c",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Revisão da branch de origem é declarada pré-requisito do merge, mas nenhum requisito, check ou critério de aceite a impõe",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "revisão dela é pré-requisito para o merge e entra na lista de pendências do gdev.",
+      "evidence": "REQ-049 faz a primeira rodada de --branch e --pr deixar de revisar o que veio de outra branch de trabalho, e o mesmo texto afirma que esta rodada não confere se a origem foi revisada nem se está protegida. A origem é qualquer branch remota de outra spec escolhida só pelo menor diff, e o check de CI (REQ-024) só verifica revisões exigidas, vencidas e achados abertos desta spec, sem olhar a origem. O pré-requisito existe apenas em prosa, sem requisito REQ, sem quem o verifica e sem critério de aceite. Assim, código fora do escopo da revisão pode chegar a develop com o check verde, e uma branch de outra spec montada para reduzir o diff esconde arquivos da revisão sem que nada barre. É decisão de segurança e de contrato com impacto alto (Risk High) que ficou sem requisito verificável.",
+      "suggestion": "Transformar em requisito: o resumo/nota lista a origem usada e os arquivos excluídos, e o check ou o pr-check falha (ou exige confirmação de gdev) se a origem não tiver rodada de revisão registrada ou PR revisado; acrescentar critério de aceite. Se a decisão for aceitar o risco sem mecanismo, registrar como accepted-risk de gdev na própria spec.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "d29d077c82a2f22d81a7",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-049 omite 'compare truncado' entre as voltas à revisão inteira aprovadas na Issue",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-049)"
+      },
+      "quote": "diff, com mais de 20 candidatas, com origem fora do padrão de nome ou com erro de API,",
+      "evidence": "O comentário de 2026-12-23 da Issue #31, que registra o texto aprovado do REQ-049, lista como voltas à revisão inteira: acima de 20 candidatas, erro de API/git, compare truncado ou origem fora do padrão de nome. O REQ-049 da spec não cita o compare truncado (um compare truncado não é necessariamente erro de API), então um diff de três pontos incompleto poderia ser aceito como origem válida.",
+      "suggestion": "Incluir 'compare truncado' na lista de voltas à revisão inteira do REQ-049 (e do REQ-015 e dos critérios de aceite correspondentes), ou registrar na Issue que foi removido de propósito.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f3747c80f9589056286e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7e764fcaa7a4aea12b0e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 68
+}

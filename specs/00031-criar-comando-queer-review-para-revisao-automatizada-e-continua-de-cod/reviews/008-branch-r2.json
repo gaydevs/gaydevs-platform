@@ -1,0 +1,170 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 2,
+  "createdAt": "2026-12-21T18:15:51.998Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "f1070339c69a3bc6037acd068ecbcab447105413",
+    "headCommit": "429dc498de79b1b030066e02069ae9d3dd99154e",
+    "diffHash": "2dbb07c0877ddeb176480e282011ebaf7bf357cdfb6fbb48bd8297c87dcf0ee6"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 20180,
+      "tokens": 91339,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 267896,
+      "tokens": 158369,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 19160,
+      "tokens": 89880,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 20186,
+      "tokens": 97278,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 2,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 37806,
+      "tokens": 122272,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 14709,
+      "tokens": 93214,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 25452,
+      "tokens": 102369,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 273/273"
+  },
+  "findings": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "Checkpoint Medium do fast-track edita plan.md fora das seções ignoradas e vence a revisão do plan",
+      "location": {
+        "path": "scripts/sdd/review-core.mjs",
+        "startLine": 20,
+        "endLine": 20
+      },
+      "quote": "inApproval = /^## Aprovação humana\\s*$/.test(line);",
+      "evidence": "documentHash só ignora '## Aprovação humana'. O plan.md do fast-track usa '## Aprovação' e o checkpoint Medium reescreve o texto final, mudando o hash do plan e fazendo a revisão aparecer como vencida por uma edição que o próprio fluxo faz.",
+      "suggestion": "Tratar também '## Aprovação' como seção ignorada em documentHash, ou fazer o checkpoint não alterar o texto de plan.md.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "Comentário de contrato de remoteReviewCheck está sobre onlyReviewRecordsSince",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 60,
+        "endLine": 63
+      },
+      "quote": "// Returns { exempt, spec, risk, blocking, warnings, stages }. Never throws for bad data in\n// the PR: that is a finding of the check.\n// True while nothing but review records changed between a commit and the PR head.\nfunction onlyReviewRecordsSince(sha, headSha) {",
+      "evidence": "O comentário que descreve o retorno de remoteReviewCheck ficou acima de onlyReviewRecordsSince, que retorna booleano; remoteReviewCheck fica sem comentário.",
+      "suggestion": "Mover as duas primeiras linhas para logo acima de export function remoteReviewCheck.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "6a98dc832effd0fde4e3",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "30196888af8f1f4003cb",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "security",
+      "title": "Decisão/dispensa de gdev é aceita só por texto livre, sem validar a identidade nem a origem",
+      "reason": "Repete a limitação declarada e aceita em research.md D5: o agente roda gh com a conta do gdev, então conferir o autor do commit não resolve; o sinal humano independente é a aprovação do PR por outro gdev.",
+      "by": "verifier"
+    },
+    {
+      "reviewer": "security",
+      "title": "Trecho citado e evidência de achados são gravados literalmente em registros versionados e comentários de PR, inclusive segredos",
+      "reason": "Mascaramento heurístico não faz parte do contrato da spec; o material revisado já está no repositório e o quote é necessário ao fingerprint. Impacto pequeno e especulativo.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 8
+}

@@ -45,6 +45,19 @@ export function fastTrackRisk(value) {
   if (!fastTrackRiskLevels.includes(risk)) throw new Error('Risk deve ser low, medium ou high.');
   return risk;
 }
+// The header is everything before the first "## " section; lines in the body never count.
+function specHeader(text) {
+  return String(text).replace(/\r\n/g, '\n').split(/^## /m)[0];
+}
+export function specMarker(text) {
+  return /^SDD review:\s*v1\s*$/m.test(specHeader(text));
+}
+export function specRisk(text) {
+  const header = specHeader(text);
+  const line = /^(?:Risk|Fast-track risk):(.*)$/m.exec(header);
+  if (!line) return specMarker(text) ? 'high' : null;
+  return fastTrackRisk(line[1].trim());
+}
 export function sddIdentity(issue, { fastTrack = false, trivial = false, requireOpen = true } = {}) {
   const type = issue.type?.name;
   const prefix = config.types[type];
@@ -133,7 +146,8 @@ export function assertNotStacked(foreignFolders, baseFolders) {
   if (!stacked.length) return;
   const base = config.baseBranch;
   throw new Error([
-    `Trabalho empilhado: a branch traz spec de outro trabalho que ainda não está na ${base}: ${stacked.map(name => `specs/${name}`).join(', ')}.`,
+    // Folder names come from the PR: a line break in one would start a workflow command in Actions.
+    `Trabalho empilhado: a branch traz spec de outro trabalho que ainda não está na ${base}: ${stacked.map(name => `specs/${name.replace(/[\u0000-\u001f\u007f]/g, '?')}`).join(', ')}.`,
     `Crie a branch a partir da ${base} e marque a dependência nativa "blocked by". Escreva e aprove spec e plan,`,
     `espere o merge da Issue-mãe e traga a ${base} para a branch com merge commit antes de começar o código.`,
     'Se só precisa de um pedaço pequeno da mãe, abra um PR próprio para esse pedaço e integre-o primeiro.',

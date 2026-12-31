@@ -1,0 +1,169 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 1,
+  "createdAt": "2026-12-21T18:42:32.407Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "7fc3605a25e68e1bd4b03cba7908568bfd411b6379502314f7fa892e797a39d6"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 49426,
+      "tokens": 116040,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 5,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 2,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 33862,
+      "tokens": 98802,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 17477,
+      "tokens": 87941,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 42930,
+      "tokens": 115484,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Spec afirma que a Issue não bloqueia nada, mas a #31 bloqueia a #174 na Issue atual",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Dependências e questões abertas"
+      },
+      "quote": "`blocked by` e sem Issues bloqueadas.",
+      "evidence": "A spec registra a consulta de 2026-12-17. Hoje `issue.mjs 31` retorna `blocking` com a #174 (criada em 2026-12-20, 'Bloqueada por #31', depende do formato dos registros, da deduplicação, da severidade, do modelo de decisão de gdev e do modo `--pr`). A seção de dependências está desatualizada e omite um bloqueio nativo que depende de contratos desta spec.",
+      "suggestion": "Atualizar a seção com a consulta atual, citando a #174 como Issue bloqueada pela #31, e registrar que o formato dos registros e o modelo de decisão são contrato para ela.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "7f62c6a21e845e64f6c1",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Emenda do critério de parada (10 rodadas) sem registro na Issue nem na seção de aprovação humana",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Decisões sobre achados"
+      },
+      "quote": "(Emenda de 2026-12-21, decisão do gdev luvittor:",
+      "evidence": "A spec aprovada em 2026-12-19 dizia no máximo 3 rodadas; a emenda muda REQ-010, a tabela de critérios de aceite e a regra de bloqueio (baixo deixa de bloquear). A Issue não tem comentário de confirmação humana dessa mudança (o último comentário é o das métricas, de 2026-12-21T00:00Z, e o de Fase 2 item 4 ainda cita 3 rodadas). A seção 'Aprovação humana' lista só os ajustes aprovados com o plan. A decisão aponta apenas para `proposals/criterio-de-parada.md`, o que não é um registro auditável de aprovação humana exigido pelo fluxo.",
+      "suggestion": "Registrar na Issue #31 a confirmação do gdev para a emenda e referenciar o comentário na seção 'Aprovação humana', como foi feito com as outras mudanças de contrato.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Métricas por revisor ampliadas por decisão de gdev na Issue, mas a spec ainda lista só o conjunto antigo",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Registro versionado das rodadas"
+      },
+      "quote": "métricas por revisor: achados brutos, achados descartados pelo `verifier`,",
+      "evidence": "O comentário de 2026-12-21T00:00Z registra, com confirmação do gdev, que o formato da rodada ganha `droppedByTriage`, `droppedByQuote`, `duplicates`, `by` no descarte e `agent`/`model`/`effort`, e diz que isso 'vai além' da spec. REQ-012 e esta seção seguem com o conjunto anterior, então spec e comportamento aprovado divergem.",
+      "suggestion": "Acrescentar à seção e ao REQ-012 os campos aprovados, com referência ao comentário da Issue, ou registrar na spec a emenda.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "5cad54088a19efe4e0bf",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Achado médio aberto bloqueia a etapa, mas o check de CI (REQ-024) só falha para alto ou segurança",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Verificação das etapas"
+      },
+      "quote": "há achado de severidade alta ou de segurança sem decisão de gdev.",
+      "evidence": "A seção Decisões sobre achados diz que bloqueiam a etapa os achados altos, médios ou de segurança abertos, mas a lista de falhas do CI e o REQ-024 omitem o médio. Não está definido se um achado médio aberto (por exemplo, fora dos arquivos do PR, sem thread) deve ou não falhar o check, e o critério de aceite correspondente não é testável.",
+      "suggestion": "Dizer explicitamente se o CI falha com achado médio aberto sem decisão ou recusa registrada, e alinhar REQ-024 e os critérios de aceite à regra de bloqueio.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "0d61149acdbd1d63e881",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Deduplicação de achado recusado em outra máquina não diz de onde vem o registro da recusa",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Critérios de aceite"
+      },
+      "quote": "Dado um achado recusado antes do PR, quando o `--pr` roda em outra máquina,",
+      "evidence": "A recusa vive em reviews/ da branch (versionada), e o REQ-036 diz que a rodada fora da branch do PR não é versionada. A spec não define se o --pr lê reviews/ do head do PR via GitHub nem o que acontece quando o PR não tem reviews/ acessível; o critério depende de comportamento não especificado (REQ-014).",
+      "suggestion": "Especificar que o --pr lê o estado dos achados em specs/NNNNN-*/reviews/ do head do PR (via gh) e como se comporta quando faltam registros.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [],
+  "dropped": [
+    {
+      "reviewer": "spec-quality",
+      "title": "Emenda posterior à aprovação não está registrada na seção de aprovação humana",
+      "reason": "Duplicata do achado 'Emenda do critério de parada (10 rodadas) sem registro na Issue nem na seção de aprovação humana' (mesmo trecho e mesma causa).",
+      "by": "triage"
+    },
+    {
+      "reviewer": "spec-quality",
+      "title": "Autenticidade da decisão de gdev não é definida, mas REQ-008, REQ-009, REQ-023 e REQ-024 dependem dela",
+      "reason": "A questão está listada de propósito em 'Questões para o plan' e o plan aprovado a resolveu (modelo procedimental do --human-approved, comentário 7861881562 da Issue). Resta apenas atualizar a lista de questões abertas.",
+      "by": "verifier"
+    },
+    {
+      "reviewer": "spec-quality",
+      "title": "Revisores de documento no risco Medium são ambíguos quanto a triage e verifier",
+      "reason": "A tabela atribui triage e verifier a todos os modos e o REQ-005 exige verifier em todo achado; sem impacto real.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 9
+}

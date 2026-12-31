@@ -1,0 +1,262 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 8,
+  "createdAt": "2026-12-23T13:53:14.471Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "bc3683d2e954d07230fe562efa586456a815157b3928e4aa71de5b420c358604"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 25219,
+      "tokens": 95427,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 41687,
+      "tokens": 107174,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 12682,
+      "tokens": 82349,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 48503,
+      "tokens": 93429,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "f09f0f6e5639fac38f11",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "O import excluído da revisão não exige que a branch de origem tenha sido revisada nem esteja protegida, e a promessa 'nunca a menos' não se sustenta",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "revisa a mais, nunca a menos.",
+      "evidence": "A origem é escolhida pelo menor diff entre quaisquer branches remotas com o nome de outra spec, e o que ela contém sai da revisão. Nenhum requisito ou critério de aceite exige que esse conteúdo tenha sido revisado, aprovado ou esteja em branch protegida. Uma branch remota alterável, ou um snapshot do próprio trabalho enviado com outro ID, esconderia código da revisão e o hash do PR continuaria válido. Isso afeta o gate de revisão e deveria ser decisão High explícita.",
+      "suggestion": "Exigir que a origem tenha registro de revisão válido para o commit importado, ou registrar a exposição como risco aceito por um gdev, e acrescentar critério de aceite.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "f3747c80f9589056286e",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "REQ-049 foi aprovado em conversa, sem referência verificável no registro",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Emendas e propostas posteriores à aprovação"
+      },
+      "quote": "(\"Aprovo, inclui o branch\")",
+      "evidence": "O ajuste de 2026-12-23 cria o REQ-049 e muda o comportamento do --branch e do --pr em spec High, mas a aprovação só é citada como fala numa sessão com agente, sem link de comentário da Issue #31. As emendas anteriores trazem o link, e AGENTS.md pede gdev, data e referência sem inventar aprovação.",
+      "suggestion": "Registrar a aprovação do REQ-049 na Issue #31 e citar o link na emenda, como nas demais.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "7e764fcaa7a4aea12b0e",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Lista de voltas à revisão inteira do REQ-015 diverge do REQ-049, e 'origem fora do padrão de nome' e a contagem das 20 candidatas não são definidos",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis"
+      },
+      "quote": "com mais de 20 candidatas ou com erro de API (ajuste de 2026-12-23",
+      "evidence": "O REQ-015 lista três casos de volta ao PR inteiro, e o REQ-049 acrescenta origem fora do padrão de nome e candidata com diff vazio ou descendente. Se a origem só é escolhida entre branches que seguem o padrão de nome, não está dito como uma origem pode ficar fora dele. Também não está dito se as 20 candidatas são contadas antes ou depois de excluir as inválidas.",
+      "suggestion": "Alinhar o REQ-015 ao REQ-049, definir o padrão de nome e dizer em que ponto as 20 candidatas são contadas.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d55d3640b316dcbc3a6e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a8987d6ae16e3633db67",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "40d1a2eb66e327b8ae58",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "91e488c6fec1106da48d",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-fidelity",
+      "title": "REQ-049 (origem pelo menor diff no --pr e no --branch) amplia o escopo aprovado e não está registrado na Issue #31",
+      "reason": "Duplicata do achado spec-quality 'REQ-049 foi aprovado em conversa, sem referência verificável no registro' (mesma causa e mesmo trecho; mantido o mais bem fundamentado).",
+      "by": "triage",
+      "severity": "low",
+      "category": "spec"
+    }
+  ],
+  "sequence": 59
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "sdd-review/decision@1",
+  "createdAt": "2026-12-30T19:16:23.600Z",
+  "fingerprints": [
+    "997a843a1b68519f08ce"
+  ],
+  "outcome": "dismissed",
+  "actor": "agent",
+  "reason": "O --branch já avisa quando ignora o limite, e o --full o recusa. No --pr o limite vale para a origem da primeira rodada sem revisão de branch e para a origem da rodada incremental (originDiff). Só não é usado quando a primeira rodada do PR continua uma revisão de branch registrada, em que não há origem a escolher. Caso raro e sem efeito no resultado.",
+  "sequence": 102
+}

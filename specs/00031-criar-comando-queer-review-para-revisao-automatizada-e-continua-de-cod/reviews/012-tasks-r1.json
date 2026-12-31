@@ -1,0 +1,99 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 1,
+  "createdAt": "2026-12-21T18:53:57.479Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "c8af5e0674a97a86c87a89375b1be79bfd119b74c89aa6df056228524d23954e"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 27763,
+      "tokens": 97422,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 8484,
+      "tokens": 85269,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 18644,
+      "tokens": 89455,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "ae314e28244ebca5877b",
+      "reviewer": "tasks",
+      "severity": "medium",
+      "category": "tasks",
+      "title": "T012 e T015 ainda descrevem o limite de 3 rodadas/4ª rodada, que o REQ-010 emendado trocou por 10 rodadas com bloqueante aberto",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 2 — T012"
+      },
+      "quote": "  - recusa da 4ª rodada sem decisão de gdev.",
+      "evidence": "A spec (REQ-010) agora fala em 10 rodadas com achados bloqueantes abertos, mas T012 e a Decisão 4 da Fase 2 seguem com a regra de 4ª rodada, e nenhuma task cobre a mudança para isBlocking e para a válvula de 10 rodadas; só a nota de evidências a menciona.",
+      "suggestion": "Adicionar uma task (com teste) para o critério de parada novo e atualizar T012/T015 e a Decisão 4 para a regra vigente.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "dfd8812ad91baf9cded5",
+      "reviewer": "tasks",
+      "severity": "medium",
+      "category": "tasks",
+      "title": "review-run.mjs e meta.json são usados em T050 sem task de implementação nem origem na spec ou no plan",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 6 — T050"
+      },
+      "quote": "- [ ] T050 Rodar uma rodada completa com `review-run.mjs` (`meta.json`) e conferir",
+      "evidence": "Nem spec.md nem plan.md citam review-run.mjs ou meta.json; só aparecem em uma nota de evidências, sem task com testes que o crie. É escopo fora do aprovado e sem rastreabilidade.",
+      "suggestion": "Criar task de implementação com testes (ou registrar a emenda na spec/plan) e referenciá-la em T050.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [],
+  "dropped": [
+    {
+      "reviewer": "tasks",
+      "title": "T052 exige rodar antes do T045, mas está numerada depois e seu pré-requisito (merge) é o mesmo do T045",
+      "reason": "A dependência já está explícita no texto de T052 (\"Antes do T045\"); a numeração fora de ordem não tem impacto real.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 12
+}

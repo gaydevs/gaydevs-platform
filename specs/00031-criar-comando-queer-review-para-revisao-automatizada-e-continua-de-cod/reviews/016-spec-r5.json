@@ -1,0 +1,155 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 5,
+  "createdAt": "2026-12-21T22:28:48.218Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "f7bf4a32aa7ce859aafe32751bc59ebc46d23be0c6362d026c890d8a9c700f39"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 1,
+      "durationMs": 44425,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 5,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 37607,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 23361,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 102095,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 290 passam"
+  },
+  "findings": [
+    {
+      "fingerprint": "ad5337616fdf616a366d",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Spec marcada como aprovada traz texto de emenda ainda pendente de gdev, sem dizer qual versão vale",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Aprovação humana"
+      },
+      "quote": "seguem pendentes de gdev (T051)",
+      "evidence": "O cabeçalho diz 'spec aprovada no gate humano', mas a seção de aprovação admite que os ajustes de REQ-024, do `--pr` em outra máquina, do risco fora de branch SDD e a inclusão do `review-run.mjs` ainda aguardam gdev. Esse texto já está no corpo da spec e vale para o check de CI e para os revisores. Não está dito se esses trechos são vinculantes antes da aprovação nem o que ocorre se o gdev recusar. O gate humano fica ambíguo e a spec contradiz a si mesma. Além disso, `review-run.mjs` não é descrito em nenhuma seção nem REQ.",
+      "suggestion": "Marcar no corpo os trechos da emenda como 'proposto, pendente de gdev' ou obter a aprovação antes de tratar a spec como aprovada, e descrever o papel do `review-run.mjs` em escopo ou REQ.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "e2858dca98452352aba7",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Comportamento fora de branch SDD (sem spec) não tem REQ nem critério de aceite",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Modos de revisão"
+      },
+      "quote": "Fora de uma branch SDD, só `--staged` e `--pr` funcionam, e o resultado não é",
+      "evidence": "A regra define modos permitidos, ausência de versionamento, risco High por padrão sem spec e quais revisores usar. Nenhum REQ-NNN nem critério de aceite a cobre. REQ-031 só trata spec com marcação sem linha `Risk:`, não a ausência de spec. O comportamento é exigido pela spec mas não é verificável pela lista de requisitos.",
+      "suggestion": "Acrescentar um REQ e um critério de aceite (por exemplo, `--spec` fora de branch SDD é recusado; `--staged` roda com a profundidade High e não grava JSON).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "6089cb9359ede47cda00",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Condição de reabertura de achado decidido é subjetiva e sem requisito nem critério de aceite",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Deduplicação"
+      },
+      "quote": "Um achado recusado ou decidido só volta se o código ou documento mudar de modo",
+      "evidence": "'mudar de modo a invalidar a decisão' não define quem avalia nem com qual critério objetivo (hash do trecho muda? revisor julga?). REQ-014 só cita 'reabertura registrada com motivo' e nenhum critério de aceite exercita a reabertura. Sem regra verificável, rodadas podem divergir entre agentes, o que reabre achados recusados por gdev ou os mantém fechados por engano.",
+      "suggestion": "Definir o gatilho de reabertura de forma verificável (por exemplo, mudança no hash do trecho citado) e acrescentar critério de aceite que mostre a reabertura registrada com motivo.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "19f9b9e642802aee09ba",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Revisão incremental do --pr não define o que fazer sem o último commit revisado (force-push, resumo apagado)",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR"
+      },
+      "quote": "revisa os commits novos desde o último commit revisado, registrado no",
+      "evidence": "A base do modo incremental é um commit gravado no comentário de resumo. A spec não diz o que acontece quando esse commit deixou de existir no histórico do PR (rebase ou force-push), quando o comentário de resumo foi apagado ou editado, ou quando é a primeira rodada. REQ-015 só prevê 'novos commits' e `--full`. Em PRs frequentes de agentes isso é comum, e o resultado pode ser revisão vazia (código não revisado passa a ser considerado revisado) ou erro sem tratamento definido.",
+      "suggestion": "Especificar o fallback (revisar o PR inteiro e registrar o motivo quando o commit base não for ancestral do head ou o resumo faltar) e um critério de aceite correspondente.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "4d7bd183e5d2f82b5a23",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Critério de aceite do PR manual não diz se a spec tem a marcação, o que conflita com a isenção de specs sem marcação",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Critérios de aceite"
+      },
+      "quote": "Dado um PR criado manualmente sem revisões, quando o check de contrato SDD roda,",
+      "evidence": "A seção de verificação diz que specs sem a marcação ficam isentas e REQ-035 limita as regras a specs marcadas. O critério exige que o check falhe para PR manual sem revisões, sem dizer se a spec do PR tem a marcação, nem o que acontece com PR sem spec. Os dois trechos se contradizem para PRs manuais de trabalhos antigos ou sem spec.",
+      "suggestion": "Explicitar no critério que a spec do PR tem a marcação, e definir o resultado do check para PR sem spec ou com spec isenta.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [],
+  "dropped": [
+    {
+      "reviewer": "spec-fidelity",
+      "title": "Intervalo da revisão de task na spec ignora a decisão vigente de gdev sobre a primeira revisão e o commit não ancestral",
+      "reason": "As decisões da Fase 2 alteram o contrato e o data-model, não a spec; o contrato já traz esse detalhe.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 16
+}

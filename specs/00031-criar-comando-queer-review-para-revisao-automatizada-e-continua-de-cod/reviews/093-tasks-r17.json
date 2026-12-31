@@ -1,0 +1,153 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 17,
+  "createdAt": "2026-12-24T22:25:56.057Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "9cdc97d8fc0844e0d06d49d6932c2bbb89387359da0b00530702f2cecd6dfb76"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 28417,
+      "tokens": 112743,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 11838,
+      "tokens": 85007,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 23037,
+      "tokens": 87022,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "013fd16480a660d490be",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T100 (ajuste das fixtures que afirmam isenta) vem depois de T098/T099 e deixa a suíte vermelha entre elas",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Ajuste de 2026-12-24: spec nova sem a marcação bloqueia (REQ-053)"
+      },
+      "quote": "- [x] T100 Ajustar os testes e as fixtures que hoje afirmam \"isenta\" para spec sem marcação",
+      "evidence": "O plan manda que os testes que hoje afirmam isenta ganhem a spec já na base primeiro. Na ordem das tasks, T098 e T099 mudam o critério antes de T100 ajustar essas fixtures, então testes existentes quebram entre as tasks e a regra 'cada task termina com a suíte verde' (usada nas outras fases) não vale aqui.",
+      "suggestion": "Mover o ajuste das fixtures para antes de T098, ou fundi-lo à T097, para que cada task termine com a suíte verde.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "97dcb634f320eca30d1c",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Caminho de base ilegível no review-check local (isenção mantida) não tem teste nas tasks do REQ-053",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Ajuste de 2026-12-24: spec nova sem a marcação bloqueia (REQ-053)"
+      },
+      "quote": "- [x] T097 Testes primeiro: spec sem marcação e fora da base bloqueia em `review-check`",
+      "evidence": "O plan e a spec assumem que, se origin/develop não pode ser lido, specNewAtBase devolve falso e a spec continua isenta (risco 5). Esse é o ramo que reabre o buraco do #195 e é decisão explícita, mas T097 a T101 não listam teste para ele, e a mutação de T101 (local sempre nova ou nunca nova) não distingue base ilegível de spec antiga.",
+      "suggestion": "Acrescentar à T097 um teste de base ilegível (sem origin/develop) que fixe o comportamento escolhido e uma mutação correspondente.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ef89927872a39b71b6e9",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 93
+}

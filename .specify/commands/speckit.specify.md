@@ -19,5 +19,9 @@ Leia AGENTS.md e .specify/memory/constitution.md antes de executar.
    ID pela branch deste worktree; não há ponteiro nem snapshot local de contexto.
 6. Revise o rascunho e apresente ao gdev. PARE para aprovação humana da spec.
    Somente após aprovação execute speckit.plan; após aprovação do plan, tasks.
+7. Revisão `/sdd-review` (spec com `SDD review: v1`): em High Risk, rode
+   `/sdd-review --spec` antes de apresentar ao gdev e trate os achados abertos.
+   Em Medium, a revisão da spec fica para o checkpoint do fast-track. Em Low não há
+   revisão de documentos. O gdev classifica o `Risk:` do cabeçalho; o padrão é High.
 
 Nenhum gerador sequencial do Spec Kit deve ser utilizado neste repositório.

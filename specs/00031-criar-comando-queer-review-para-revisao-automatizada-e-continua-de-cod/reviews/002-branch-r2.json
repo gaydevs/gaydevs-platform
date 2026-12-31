@@ -1,0 +1,270 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 2,
+  "createdAt": "2026-12-21T00:57:39.664Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "7e90443397e28f47a5dced56569ec770628a48b6",
+    "headCommit": "c09a82f7e9636ee13b6bf01a20c89f6b0f0021c8",
+    "diffHash": "b78c9ae24c4d59b38d232c1ad1407616146a36c72a1a2d8a74b6990b263d2139"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 5,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 121361,
+      "tokens": 149923,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 124819,
+      "tokens": 143861,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 29759,
+      "tokens": 90100,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 21550,
+      "tokens": 97975,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 1,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 55426,
+      "tokens": 112082,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 26206,
+      "tokens": 96939,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 40432,
+      "tokens": 106762,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 257/257"
+  },
+  "findings": [
+    {
+      "fingerprint": "a20ef1df0debfdfdcbb6",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "replaceRisk não reconhece linha Risk com CRLF: escalada de risco não grava o novo nível",
+      "location": {
+        "path": "scripts/sdd/fast-track.mjs",
+        "startLine": 26,
+        "endLine": 26
+      },
+      "quote": "const content = head.replace(/^(Fast-track risk|Risk):[ \\t]*(Low|Medium|High)[ \\t]*$/gmi, (_, name) => `${name}: ${label(to)}`) + before.slice(head.length);",
+      "evidence": "Entrada: spec.md/plan.md com fim de linha CRLF (checkout Windows com autocrlf, que o repositório prevê). Com a flag m, `$` casa antes de \\n, mas o \\r fica antes dele e `[ \\t]*` não o consome, então a regex não casa. O código antigo usava `\\s*$` (que aceitava \\r), e readRisk e specRisk ainda aceitam. Resultado: `fast-track.mjs N escalate high` move o Project para Specifying, comenta a escalada e imprime sucesso, mas Risk:/Fast-track risk: continuam Low/Medium (content === before, nada é gravado). O /sdd-review e o sdd-pr-check passam a exigir só as revisões do risco antigo, e a escalada pode ser repetida sem efeito.",
+      "suggestion": "Usar `[ \\t\\r]*$` (ou `\\s*$` sem atravessar linhas) e falhar se nenhuma linha de risco for reescrita em spec.md após a escalada.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "48b06ef2dac6e25fdf61",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "bug",
+      "title": "Caminho do achado entra no resumo do PR sem passar por safe()",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 48,
+        "endLine": 48
+      },
+      "quote": "`${location.path}${location.section ? ` (${safe(location.section)})` : ''}`",
+      "evidence": "O código declara que saída de modelo e registros são dados que não podem escrever marcador nem escapar do comentário, e aplica safe() a title, evidence, suggestion, section e reason. Mas location.path é interpolado cru em where(), que alimenta o resumo. isRepoPath só rejeita caminhos absolutos e '..'; um arquivo do PR cujo nome contenha '<!-- sdd-review:finding <20 hex> -->' (sem barra) passa e vira marcador forjado no comentário do resumo, que readMarked trata como achado já conhecido e confiável.",
+      "suggestion": "Aplicar safe() ao caminho em where() (ou rejeitar '<!--' e '-->' em isRepoPath).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "d6240e2ac16b059a8d4b",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "bug",
+      "title": "Revisão incremental usa só os files da primeira página do compare, sem aviso de truncamento",
+      "location": {
+        "path": "scripts/sdd/review-github.mjs",
+        "startLine": 202,
+        "endLine": 202
+      },
+      "quote": "reviewed = comparison.files ?? [];",
+      "evidence": "compareCommits pagina os commits, mas devolve { ...first }: os files vêm só da primeira resposta, e a API de compare limita a lista de arquivos (cerca de 300) e omite patch de diffs grandes. Em um PR grande, a rodada incremental revisa um subconjunto dos arquivos alterados sem registrar nota alguma, e o resumo ainda marca o headSha como revisado, de modo que a próxima rodada incremental não volta a eles.",
+      "suggestion": "Comparar o total de arquivos com o limite da API (ou com prFiles) e, se houver risco de truncamento, cair no PR inteiro com a nota de incremental indisponível.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "9bfdc18d1e91e9ce7fb5",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "bug",
+      "title": "Resposta e resolução da thread não são idempotentes em falha parcial",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 102,
+        "endLine": 103
+      },
+      "quote": "replyToThread(item.thread, reply);\n    resolveThread(item.thread);",
+      "evidence": "Se resolveThread falhar (rede, permissão) depois de replyToThread ter funcionado, a thread continua não resolvida e o comando aborta. Na próxima execução o mesmo achado ainda cumpre a condição (thread aberta, estado fixed ou dismissed-by-agent) e uma segunda resposta idêntica é postada; o ciclo se repete a cada tentativa. O restante do script foi desenhado para ser reexecutável (achados novos já marcados não são repostos).",
+      "suggestion": "Resolver a thread antes de responder, ou verificar se o último comentário da thread já é a resposta do /sdd-review antes de responder de novo.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "a8efcf36b16a3118bb8b",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "bug",
+      "title": "writeRecord não impede sequência repetida entre registros de tipos diferentes",
+      "location": {
+        "path": "scripts/sdd/review-core.mjs",
+        "startLine": 290,
+        "endLine": 290
+      },
+      "quote": "const sequence = nextSequence(existsSync(directory) ? readdirSync(directory) : []);",
+      "evidence": "A sequência é lida e o arquivo gravado com flag 'wx', mas o nome inclui o tipo (005-decision.json, 005-branch-r1.json). Dois processos simultâneos (agentes em paralelo, ou review-record junto de review-decide) calculam a mesma sequência e criam arquivos de nomes diferentes, que o 'wx' não recusa. Depois disso loadRecords e o check remoto relatam 'sequência repetida' em toda execução, bloqueando a spec até alguém renomear à mão um registro que o comentário diz ser imutável.",
+      "suggestion": "Reservar a sequência de forma atômica (por exemplo criar um arquivo marcador NNN com 'wx' antes) ou revalidar após gravar e remover o próprio arquivo em caso de colisão.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "b45a9e28f7882406548c",
+      "reviewer": "security",
+      "severity": "medium",
+      "category": "security",
+      "title": "Dispensa de gdev da etapa branch no check remoto cobre qualquer código enviado depois dela",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 85,
+        "endLine": 85
+      },
+      "quote": "if (branchWaiver && branchWaiver.sequence > (branchRound?.sequence ?? 0) && current.branch !== branchRound?.scope?.diffHash) current.branch = branchWaiver.coversScope;",
+      "evidence": "Cenário de abuso: o PR recebe uma dispensa de branch (ou o autor commita um registro de dispensa) e depois novos commits com código não revisado. Como o hash do diff git não é recalculável pela API, o check remoto força current.branch = branchWaiver.coversScope sempre que a dispensa é mais nova que a última rodada e o escopo mudou, ou seja, justamente quando há código novo. A dispensa deixa de ser vinculada ao conteúdo que o gdev viu e o gate sdd-pr-check fica verde para qualquer alteração posterior, afrouxando um gate humano.",
+      "suggestion": "Vincular a dispensa ao head commit visto pelo gdev (coversScope com headCommit) e só aceitá-la se o head do PR for esse commit ou se os arquivos alterados desde então forem apenas registros de review (compareCommits), como já é feito para a rodada.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "dffdb6b6ce357f81f2c8",
+      "reviewer": "tests",
+      "severity": "medium",
+      "category": "tests",
+      "title": "Bloqueio do pr-create por /sdd-review pendente não tem teste",
+      "location": {
+        "path": "scripts/sdd/pr-create.mjs",
+        "startLine": 55,
+        "endLine": 56
+      },
+      "quote": "if (check.status === 2) throw new Error(`PR não criado: o /sdd-review exige revisões antes do PR.",
+      "evidence": "pr-create.mjs passou a executar review-check --stage pr e a recusar a criação do PR (status 2) ou falhar (status != 0), mas pr-create.test.mjs não foi alterado e nenhum teste cobre 'PR não criado' ou 'review-check falhou'. Uma regressão que removesse ou invertesse o gate deixaria a suíte verde e permitiria criar PR de spec marcada sem revisão; também não há teste de que a spec isenta segue criando o PR nem de que nenhum POST de pulls ocorre no bloqueio.",
+      "suggestion": "Em pr-create.test.mjs, adicionar caso com spec marcada (SDD review: v1) sem rodadas: esperar falha /PR não criado/ e nenhuma chamada POST em pulls; caso com dispensa/rodadas em dia: PR criado; e caso de falha de execução do review-check (status 1).",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "d582c333758f19814945",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "8b5487d1b03a1813ce7f",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "015b225288879c970630",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "3e4a3d27002c28e2c919",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "2d1096d4dd15845838ab",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "d6d9d18f99a181b4a338",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "62a8cf5babb832f5adf9",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "general",
+      "title": "Variável 'changed' guarda o oposto do que o nome diz",
+      "reason": "Ruído de nomenclatura sem impacto em comportamento.",
+      "by": "triage"
+    },
+    {
+      "reviewer": "security",
+      "title": "Check remoto aceita decisões e dispensas de gdev gravadas pelo próprio autor do PR, sem autenticar o gdev",
+      "reason": "Modelo de confiança declarado e aceito em plan.md (D5): decisões são procedimentais, não à prova de adulteração.",
+      "by": "verifier"
+    }
+  ],
+  "sequence": 2
+}

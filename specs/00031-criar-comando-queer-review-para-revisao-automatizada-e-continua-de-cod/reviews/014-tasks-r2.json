@@ -1,0 +1,101 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 2,
+  "createdAt": "2026-12-21T18:56:13.426Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "77ae8c0ba9e3a406b055e49760eb307ba70ad3532b401dba7cff48265576061e"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 27917,
+      "tokens": 102510,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 7413,
+      "tokens": 85914,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 24795,
+      "tokens": 95504,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T053 altera o resumo do PR (review-pr) e o SKILL.md, mas só aponta testes de review-core e review-record",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 6 — T053"
+      },
+      "quote": "PR e skill. Testes em `review-core.test.mjs`, `review-record.test.mjs`.",
+      "evidence": "A task muda o critério de bloqueio em review-check, o resumo do PR (review-pr) e o SKILL.md, mas nenhum teste de review-check.test.mjs ou review-pr.test.mjs é citado. A convenção da fase pede testes antes da implementação de cada peça, e o REQ-010 emendado é o que o pr-check e o review-check aplicam.",
+      "suggestion": "Listar na T053 os testes de review-check (bloqueante x informativo, válvula de 10 rodadas) e de review-pr (resumo com bloqueante/informativo), ou registrar onde já estão cobertos.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T052 está fora de ordem e se declara anterior ao T045 sem depender dele de forma clara",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 6 — T052"
+      },
+      "quote": "- [ ] T052 Antes do T045: abrir um PR de teste para `develop` depois do merge e",
+      "evidence": "A task aparece depois de T053 e T054, no fim da fase, enquanto diz que deve vir antes do T045. Quem executa em ordem de arquivo roda T045 (tornar o check obrigatório) antes de provar que o check bloqueia e passa, o que pode travar develop se o check estiver com defeito.",
+      "suggestion": "Mover T052 para antes de T045 ou explicitar em T045 que depende de T052.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "ae314e28244ebca5877b",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "dfd8812ad91baf9cded5",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [],
+  "sequence": 14
+}

@@ -1,10 +1,15 @@
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   api,
   assertNotStacked,
+  root,
   config,
   currentSddBranch,
   foreignSpecFolders,
   git,
+  localSpecDirectory,
   localSpecExists,
   main,
   publishedBranchTip,
@@ -48,8 +53,24 @@ main(() => {
   if (contract.issueNumber !== issueNumber || contract.specId !== specId) {
     throw new Error('O texto adicional conflita com as referências SDD obrigatórias.');
   }
+  // Marked specs need their /sdd-review reviews before a PR exists; unmarked ones are exempt.
+  if (hasSpec) {
+    const check = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'review-check.mjs'), '--stage', 'pr'], { encoding: 'utf8' });
+    if (check.error) throw check.error;
+    if (check.status === 2) throw new Error(`PR não criado: o /sdd-review exige revisões antes do PR.\n${check.stdout.trim()}\nRode /sdd-review nas etapas indicadas ou peça a dispensa de um gdev (review-decide --waive ETAPA, ou --waive all para todas).`);
+    if (check.status !== 0) throw new Error(`review-check falhou: ${(check.stderr || check.stdout).trim()}`);
+    // Warnings (task without review, informative findings) do not block the PR, but they are shown.
+    if (check.stdout.trim()) console.log(check.stdout.trim());
+  }
   const tip = publishedBranchTip(branch);
   if (!tip) throw new Error(`A branch ${branch} ainda não está publicada em origin.`);
+  // The check above read the working tree: the PR must carry what it read.
+  if (hasSpec) {
+    // git runs at the repository root, so the pathspec is relative to it, wherever this runs from.
+    const pending = git('status', '--porcelain', '--', `:(literal)${path.relative(root, localSpecDirectory(issueNumber)).split(path.sep).join('/')}`);
+    if (pending) throw new Error(`PR não criado: a spec tem alterações não commitadas (registros de revisão incluídos). Faça commit e push antes.\n${pending}`);
+    if (git('rev-parse', 'HEAD') !== tip) throw new Error(`PR não criado: o HEAD local não é o commit publicado de ${branch}. Faça push (ou atualize a branch) antes, para o PR levar as revisões conferidas.`);
+  }
 
   // The PR head is the published tip, which may differ from the local HEAD.
   git('fetch', 'origin', config.baseBranch, branch);

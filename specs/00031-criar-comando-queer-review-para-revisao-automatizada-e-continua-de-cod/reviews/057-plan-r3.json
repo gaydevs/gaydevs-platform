@@ -1,0 +1,136 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "plan",
+  "round": 3,
+  "createdAt": "2026-12-23T13:15:09.969Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "plan",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+    "contentHash": "1a948afdf5e0b0609d9c9c7bed5c19bd752472ac6ad5633fc1fc122823f7b38c"
+  },
+  "reviewers": [
+    {
+      "id": "plan",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 30586,
+      "tokens": 95403,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 11512,
+      "tokens": 79099,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 23780,
+      "tokens": 94788,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "5e8f23e6f2d209da2862",
+      "reviewer": "plan",
+      "severity": "medium",
+      "category": "plan",
+      "title": "Validação do plan não cobre o REQ-049 nem o ajuste do REQ-015",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Validação"
+      },
+      "quote": "- Automática: `node scripts/sdd/test.mjs`, com os cenários de",
+      "evidence": "A lista de requisitos cobertos (REQ-005 a 017, 020 a 024, 026, 031 a 037) não inclui o REQ-049. Os testes do ajuste estão só na seção do ajuste e na Fase 7, e o quickstart não é citado para eles, então a seção Validação não prova a cobertura prometida.",
+      "suggestion": "Acrescentar o REQ-049 (e o ajuste do REQ-015) à cobertura automática da seção Validação e aos cenários do quickstart.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "7ec4a46f4fc5a1839880",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "Desempate pelo commit mais recente não tem dado no adaptador de API",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Ajuste de 2026-12-23: trabalho importado de outra branch (REQ-049)"
+      },
+      "quote": "ordena por arquivos, depois linhas, depois commit mais recente",
+      "evidence": "No modo --pr o adaptador lê branches e compare (arquivos, linhas, status, merge_base_commit), mas o plan não prevê buscar a data do commit da ponta de cada candidata, nem o fake-gh a devolve. O compare candidata...head não traz a data da ponta da candidata, então o terceiro critério da spec não é implementável nem testável como descrito.",
+      "suggestion": "Incluir no adaptador e no gh simulado a leitura da data do commit da ponta de cada candidata (ou definir outro desempate determinístico) e testar o empate.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "906f0762f50ff3f94808",
+      "reviewer": "plan",
+      "severity": "low",
+      "category": "plan",
+      "title": "Limite de 20 candidatas ambíguo: truncar ou voltar ao PR inteiro",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/plan.md",
+        "section": "Ajuste de 2026-12-23: trabalho importado de outra branch (REQ-049)"
+      },
+      "quote": "para cada candidata (no máximo 20)",
+      "evidence": "A spec manda revisar tudo quando há mais de 20 candidatas, mas o plan escreve que cada candidata é lida 'no máximo 20', o que pode ser lido como truncar a lista e escolher entre as 20 primeiras, escolhendo uma origem errada. Os testes listados citam só 'limite de 20' sem dizer qual comportamento.",
+      "suggestion": "Dizer explicitamente que mais de 20 candidatas após o filtro de nome resulta em PR inteiro com motivo, sem comparar nenhuma, e testar com 21.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ce605fcf8570afa261e4",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 57
+}

@@ -1,0 +1,129 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 15,
+  "createdAt": "2026-12-24T22:25:55.734Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "8e8bb584d15bcc88bfc40bf386c48f1017ca7b6bc4eec9e840140a5b54e8fba3"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 25654,
+      "tokens": 94139,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 39896,
+      "tokens": 121142,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 10514,
+      "tokens": 85245,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 24864,
+      "tokens": 87458,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "3e414a2b1025de621386",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-053 libera a isenção quando a base não pode ser lida, contra a regra de falha de leitura do REQ-043",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "REQ-053"
+      },
+      "quote": "se a base não puder ser lida não se",
+      "evidence": "O REQ-043 manda interromper a operação em falha de leitura e trata como vazio só a ausência do arquivo. O REQ-053 aceita o oposto para o `review-check` local: sem ler a base vale a isenção. Como o `pr-create` roda o `review-check`, o mesmo caminho abre a brecha que o REQ-053 quer fechar (spec criada sem marcação) sempre que `develop` não estiver legível, e a spec não diz se o `pr-create` também libera nesse caso.",
+      "suggestion": "Definir que falha ao ler a base interrompe o `review-check` e o `pr-create` com erro (como no REQ-043), ou justificar a exceção e dizer explicitamente se o `pr-create` a herda.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c023411e113b06266c72",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-035 e a seção de verificação ainda dizem que toda spec sem a marcação é isenta, contra o REQ-053",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis (REQ-035 e REQ-053)"
+      },
+      "quote": "Specs sem a marcação ficam",
+      "evidence": "O REQ-035 e a seção Verificação das etapas afirmam sem ressalva que specs sem a linha `SDD review: v1` ficam isentas. O REQ-053 passou a bloquear a spec nova sem a marcação. O REQ-053 apenas cita o REQ-035 no fim, sem alterá-lo, então dois requisitos aprovados dão resultados opostos para a mesma spec e um implementador ou revisor que leia só o REQ-035 mantém a isenção.",
+      "suggestion": "Ajustar o REQ-035 e a frase correspondente da seção Verificação das etapas para dizer que a isenção vale só para specs que já existem em `develop` sem a marcação (exceção do REQ-053).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "badfd7be2a763f75de8b",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Aprovações dos REQ-051, REQ-052 e REQ-053 sem referência verificável, embora o cabeçalho declare tudo aprovado",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Aprovação humana"
+      },
+      "quote": "registrando esta aprovação; até lá a única fonte é a sessão.",
+      "evidence": "AGENTS.md exige registrar gdev, data e referência da aprovação. Os ajustes dos REQ-051, REQ-052 (duas vezes) e REQ-053 citam apenas a frase dita em sessão, sem link, enquanto o cabeçalho (`Estado:`) afirma que eles foram aprovados. Quem audita a spec depois não consegue conferir o gate, e a pendência não consta como questão aberta nem como item a ser entregue ao gdev. A Issue #31 e seus comentários vigentes também não registram o REQ-053 (padrão já visto nas rodadas 9 e 13).",
+      "suggestion": "Registrar na Issue #31 um comentário de gdev (ou de agente a pedido dele, com a referência) aprovando os REQ-051, REQ-052 e REQ-053 e ligar a seção a ele; ou listar a pendência entre as decisões a entregar ao gdev.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [],
+  "dropped": [
+    {
+      "reviewer": "spec-fidelity",
+      "title": "REQ-053 (spec nova sem a marcação bloqueia) amplia o escopo aprovado sem registro na Issue #31",
+      "reason": "Duplicata do achado de spec-quality sobre aprovações dos REQ-051/052/053 sem referência verificável (mesma causa: aprovação só na sessão, sem registro na Issue #31); fundido nele.",
+      "by": "triage",
+      "severity": "low",
+      "category": "spec"
+    }
+  ],
+  "sequence": 91
+}

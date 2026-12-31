@@ -1,0 +1,253 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "spec",
+  "round": 6,
+  "createdAt": "2026-12-21T22:32:37.505Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "spec",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+    "contentHash": "6ecb83db0e966fee0a70fa95f9279256495a1b2f70a1ebe9a23e390b64d36fa4"
+  },
+  "reviewers": [
+    {
+      "id": "spec-fidelity",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 61143,
+      "agent": "claude-code"
+    },
+    {
+      "id": "spec-quality",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 8,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 96629,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 26285,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 44850,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {
+    "tests": "node scripts/sdd/test.mjs: 290 passam"
+  },
+  "findings": [
+    {
+      "fingerprint": "2130b4e40e54a9cacb78",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Seguir de etapa exige só que a revisão tenha rodado, mas achados bloqueantes 'bloqueiam a etapa'",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Verificação das etapas"
+      },
+      "quote": "Para seguir de etapa, basta que as revisões anteriores tenham rodado.",
+      "evidence": "Contradiz a seção 'Decisões sobre achados' (\"Só bloqueiam a etapa os achados altos, médios ou de segurança abertos\"). Não está definido se um achado alto ou médio aberto na etapa anterior impede iniciar a próxima fora do CI, nem qual mecanismo local aplica o bloqueio. Só o check de CI e o teto de 10 rodadas aparecem como efeito, então 'bloquear a etapa' não é verificável nos gatilhos.",
+      "suggestion": "Dizer se o início da etapa seguinte e a criação do PR recusam achado bloqueante aberto (ou apenas avisam), e acrescentar REQ e critério de aceite para o comportamento escolhido.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "e78e14860b499444965e",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "`--staged` em branch SDD não tem profundidade nem regra de registro definidas",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Gatilhos no fluxo SDD"
+      },
+      "quote": "`--staged` não tem gatilho e roda quando alguém quiser.",
+      "evidence": "A tabela de profundidade não tem linha para `--staged`. A spec só define seu comportamento fora de branch SDD (High, sem registro). Numa branch SDD não há como saber qual risco usar, quais revisores rodam, nem se a rodada gera JSON em `reviews/` (a nomenclatura de etapa não lista `staged`). REQ-003 e REQ-011 ficam inverificáveis para esse modo.",
+      "suggestion": "Acrescentar `--staged` à tabela de profundidade e dizer se, em branch SDD, a rodada é versionada (e com qual nome) ou não.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "8da16db3fbe5ac722661",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Achados de `--pr` rodado fora da branch não entram no check de CI até uma rodada versionada que pode nunca ocorrer",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Revisão de PR"
+      },
+      "quote": "versionada seguinte incorpora esses comentários pelo marcador.",
+      "evidence": "O check de CI falha por achado alto, médio ou de segurança aberto lido dos registros de `reviews/`. Um achado alto postado por rodada não versionada existe só como comentário do PR e não é visto pelo check até alguém rodar `--pr` na branch. A spec não diz se comentários com marcador ainda não incorporados contam como abertos no CI nem como um gdev decide sobre eles nesse intervalo.",
+      "suggestion": "Definir se o check de CI também lê os marcadores do PR (e como a decisão de gdev os cobre) ou aceitar explicitamente a lacuna com critério de aceite.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "e55318e471208506ca0d",
+      "reviewer": "spec-quality",
+      "severity": "medium",
+      "category": "spec",
+      "title": "Registros imutáveis e comentários de PR reproduzem trechos literais sem regra para segredos ou dados pessoais",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Registro versionado das rodadas"
+      },
+      "quote": "Nenhuma rodada edita arquivos de rodadas anteriores.",
+      "evidence": "O achado guarda `quote` literal e evidência; o `security` pode apontar um segredo ou dado pessoal no código. Esse trecho iria para JSON versionado e imutável e para comentário de PR, sem requisito de redação ou mascaramento. Um segredo vazado ficaria permanente no histórico e não poderia ser removido sem violar a imutabilidade. A seção 'Segurança do próprio revisor' só trata entrada, não saída.",
+      "suggestion": "Exigir mascaramento de segredos e dados pessoais em `quote`, evidência, JSON e comentários, e definir o procedimento para expurgar um registro imutável.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c2d26d57c608585c1499",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Redução de risco não define o valor de referência nem tem critério de aceite",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Profundidade por risco"
+      },
+      "quote": "Uma redução do risco na branch em relação ao valor registrado no início exige",
+      "evidence": "Não está definido onde fica o 'valor registrado no início' (cabeçalho da spec editado, histórico Git, Issue) nem como a verificação determinística detecta a redução e a decisão de gdev. REQ-031 repete a regra, mas nenhum critério de aceite a cobre, e é uma proteção contra afrouxamento do próprio revisor.",
+      "suggestion": "Definir a fonte do risco inicial e como a decisão de gdev é registrada, e acrescentar critério de aceite.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "e86fd400c74472b8a8b8",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "REQ-016 exige comentário com marcador para todo achado, mas REQ-037 permite item só no resumo",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Requisitos verificáveis"
+      },
+      "quote": "O `--pr` deve postar cada achado novo como comentário com marcador",
+      "evidence": "Achados fora dos arquivos do PR viram item do comentário de resumo, sem thread e sem marcador oculto próprio (REQ-037 e seção 'Revisão de PR'). REQ-016 e REQ-017 não cobrem esse caso, e a deduplicação dele depende do resumo, que pode ser apagado ou editado (REQ-015).",
+      "suggestion": "Ajustar REQ-016 e REQ-017 para o caso do item no resumo e dizer como ele é deduplicado.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "4fdb227ff5a49984c02c",
+      "reviewer": "spec-quality",
+      "severity": "low",
+      "category": "spec",
+      "title": "Base da primeira revisão de task não está definida",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Profundidade por risco"
+      },
+      "quote": "registra o intervalo de commits revisado, que vai do commit da revisão de task",
+      "evidence": "O intervalo começa no commit da revisão de task anterior, mas a primeira task revisada não tem anterior. Também não está dito o que ocorre quando a task anterior não alterou arquivos (sem revisão), ou quando a anterior foi dispensada. REQ-034 fica ambíguo sobre código que ninguém revisou.",
+      "suggestion": "Definir a base da primeira revisão (por exemplo, merge-base com `develop`) e o tratamento de tasks sem revisão ou dispensadas.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "4ff072ede78921925579",
+      "reviewer": "spec-fidelity",
+      "severity": "low",
+      "category": "spec",
+      "title": "Spec diz que o review-run.mjs está no corpo como proposta, mas o corpo não o menciona",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/spec.md",
+        "section": "Aprovação humana"
+      },
+      "quote": "e a inclusão do `review-run.mjs` (script que monta `raw/` e `verified.json` a partir de",
+      "evidence": "O comentário de 2026-12-21 da Issue #31 lista a inclusão do `review-run.mjs` no escopo (T054) como pendente de gdev. A spec afirma que essa inclusão está no corpo como proposta, mas nenhuma seção de escopo, requisito ou critério de aceite cita o script: a única ocorrência é esta frase. O gdev não tem no corpo o texto que lhe pedem para confirmar ou vetar, e a spec descreve como proposta algo que não está nela.",
+      "suggestion": "Acrescentar ao escopo (e, se couber, a um REQ) uma descrição marcada como proposta pendente do review-run.mjs, ou corrigir a frase para dizer que a inclusão do script ainda não consta do corpo.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7450fa62545e45eb942a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ad5337616fdf616a366d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e2858dca98452352aba7",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "6089cb9359ede47cda00",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "19f9b9e642802aee09ba",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "4d7bd183e5d2f82b5a23",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "spec-quality",
+      "title": "Gatilho de reabertura por impressão digital é circular",
+      "reason": "Duplicata semântica do achado registrado 6089cb9359ede47cda00 (open): mesma cláusula e mesma causa.",
+      "by": "triage"
+    }
+  ],
+  "sequence": 17
+}

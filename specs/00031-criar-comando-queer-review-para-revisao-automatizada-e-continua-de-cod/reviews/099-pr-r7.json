@@ -1,0 +1,795 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 7,
+  "createdAt": "2026-12-30T18:59:10.054Z",
+  "risk": "high",
+  "scope": {
+    "number": 168,
+    "baseSha": "c7dc244fe6f8113e10c8fe6968752f2d3c97da8c",
+    "headSha": "3e4c913513d656be414ec40e3dc08f4d6b47e686",
+    "patchHash": "372e5712f8345802cece3c1fb6c4ff4f784c8bed7d4f1ec23f92014d0415967a",
+    "incrementalFrom": "f16730b28d20e24e8a1890a23ac420ea9d88d946"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 129178,
+      "tokens": 147952,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 176037,
+      "tokens": 152291,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 2,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 134383,
+      "tokens": 172109,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 5,
+      "droppedByTriage": 2,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 124282,
+      "tokens": 159370,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 89538,
+      "tokens": 125310,
+      "agent": "claude-code"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 71116,
+      "tokens": 147164,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 65615,
+      "tokens": 129711,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 200041,
+      "tokens": 202793,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 168,
+      "sha": "3e4c913513d656be414ec40e3dc08f4d6b47e686",
+      "total": 11,
+      "success": 10,
+      "skipped": 1,
+      "failing": [],
+      "pending": []
+    },
+    "suite": "node --test scripts/sdd/*.test.mjs: 536 passaram, 0 falharam (3e4c913)",
+    "incremental": "Arquivos vindos da branch de origem não foram separados (há 7 branches de trabalho de outras specs ainda fora de develop, mais que o limite de 1; use --max-candidates N (até 200)); vale a lista da comparação."
+  },
+  "findings": [
+    {
+      "fingerprint": "ab8eae221ad7d2c586d7",
+      "reviewer": "bugs",
+      "severity": "high",
+      "category": "bug",
+      "title": "review-run recusa o durationMs: 0 que os prompts dos revisores e o contrato mandam gravar em raw/",
+      "location": {
+        "path": "scripts/sdd/review-run.mjs",
+        "startLine": 58,
+        "endLine": 61
+      },
+      "quote": "if (extra.length) throw new Error(`raw/${name}.json: só findings (e reviewer) vêm do revisor; ${extra.join(', ')} vão em meta.json (timings.${id}).`);",
+      "evidence": "Todos os prompts em .agents/skills/sdd-review/reviewers/*.md, que não mudaram, mandam o revisor gravar `\"durationMs\": 0` e dizem que o orquestrador substitui o valor. A seção Saída gerada por review-context.mjs pede `{ \"reviewer\": \"<id>\", \"durationMs\": N, \"findings\": [...] }`, e o contrato (contracts/sdd-review-cli.md) define raw/<revisor>.json com `durationMs`. O novo `read` só aceita uma medida em raw/ se ela for igual a `timings.<id>` do meta.json, e o meta.json exige um durationMs inteiro medido, que na prática não é 0. Entrada: revisor isolado que segue o próprio context/<id>.md e grava `{\"reviewer\":\"bugs\",\"durationMs\":0,\"findings\":[]}`, com meta.json em `timings.bugs.durationMs = 84000`. Resultado: `0 !== 84000`, o assemble lança 'só findings (e reviewer) vêm do revisor; durationMs vão em meta.json' e a rodada não é gravada. Isso acontece em toda rodada em que os revisores seguem o prompt, inclusive nas partes `raw/<id>.partN.json`. Só contorna quem editar cada arquivo de raw/ à mão. O SKILL.md mudou nesta alteração; os prompts e o contrato ficaram como estavam. Numa rodada dividida em partes, meta.json guarda a soma dos tempos, e nenhuma parte raw/<id>.partN.json bate com ela. Os fixtures de review-run.test.mjs e review-parts.test.mjs gravam raw/ sem durationMs, por isso a suíte não pega o caso (os próprios raw/ desta rodada trazem durationMs 0).",
+      "suggestion": "Escolher uma das duas saídas. (a) Ignorar em raw/ as chaves de timingKeys e recusar só chaves desconhecidas. (b) Atualizar no mesmo PR os prompts de reviewers/*.md, o texto de Saída do review-context.mjs e o contrato, para o revisor gravar só `findings`, e testar o assemble com um raw/ no formato que os prompts pedem. Em qualquer opção, acrescentar teste em review-run.test.mjs com raw/ exatamente no formato do bloco de saída dos prompts (durationMs 0) e meta.json com o tempo medido.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "78bc7b65e20c3135babb",
+      "reviewer": "general",
+      "severity": "medium",
+      "category": "bug",
+      "title": "taskDiff escolhe spec/plan/tasks por diff de árvore (base..HEAD) e puxa documentos de outras specs vindos de develop",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 248,
+        "endLine": 250
+      },
+      "quote": "const documents = changedDocuments(git, base, `${base}..HEAD`).map(([file]) => file);",
+      "evidence": "O código da task vem de `git log --first-parent --no-merges base..HEAD`, que só lista commits da própria branch. Já os documentos vêm de `git diff --name-only base..HEAD`, que compara as duas árvores e inclui tudo o que difere entre elas, inclusive o que veio de develop. O glob `specs/*/spec.md` (e plan/tasks) cobre todas as specs. Dois casos reais: (1) primeira revisão de task, com taskBase = origin/develop e develop já à frente do ponto de partida da branch; (2) merge de develop (exigido pelo workflow) depois de uma revisão de task. Nos dois, as specs que outros PRs levaram a develop entram no diff da task, porque hashAt('HEAD') ou hashAt(base) é null e `changedDocuments` mantém o arquivo. Reproduzi num repositório de teste: com develop à frente trazendo `specs/00099-other/spec.md`, o diff de árvore lista esse arquivo e o log first-parent só lista `src/a.mjs`. Resultado: a revisão de task recebe documentos de outra spec (aparecem como removidos ou adicionados), o diffHash muda e `uncoveredTaskChanges` acusa 'alterações sem revisão de task' sem nada novo na branch. Isso contradiz o contrato alterado neste PR, que diz que o diff cobre só os arquivos que a branch altera diretamente, para que um merge de develop não entre na task. O teste novo \"merge de develop não entra na revisão de task\" usa mergeDevelop, que só cria src/dev.mjs, e por isso não pega o caso.",
+      "suggestion": "Escolher os documentos pelos commits da própria branch, como o código: `git log --first-parent --no-merges --name-only --format= base..HEAD -- <globs de documento>`. Para o texto, também usar `git log -p --first-parent --no-merges` desses arquivos, ou ao menos restringir à pasta da spec da branch. Acrescentar um teste com develop à frente trazendo uma spec nova e outro com merge de develop que traz specs/*/spec.md.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "c5033ea12987ca252fa1",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Trava contra PR empilhado do #204 muda de develop para o commit base do PR sem task nem gate",
+      "location": {
+        "path": "scripts/sdd/pr-check.mjs",
+        "startLine": 37,
+        "endLine": 39
+      },
+      "quote": "const entries = api(`repos/${config.repository}/contents/specs?ref=${encodeURIComponent(pr.base.sha)}`);",
+      "evidence": "A trava do sdd-pr-check pertence à #204, e a regra documentada (AGENTS.md: 'recusam branch que traz specs/NNNNN-* de outra spec ausente na develop') compara com develop. A seção de pendências de tasks.md diz que 'Cada mudança de regra abaixo passa pelos gates normais (spec aprovada, plan aprovado, rodadas) antes do código', e a T113 registra que um gdev julgou que a trava do #204 'basta'. O incremento passa a ler a árvore de pr.base.sha, o que torna a regra mais restrita (spec-mãe já em develop, mas depois da base do PR, bloqueia), sem task, REQ ou registro em tasks.md; o diff de tasks.md só fecha a T115.",
+      "suggestion": "Registrar a mudança numa task com a decisão do gdev (ou levá-la à #204) e alinhar a documentação; ou manter a leitura de develop e cobrir a divergência apenas com teste.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "8fa8db9be65161c2ccb5",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "pr-create monta o pathspec do git status a partir do cwd do processo, mas o git roda na raiz do repo",
+      "location": {
+        "path": "scripts/sdd/pr-create.mjs",
+        "startLine": 68,
+        "endLine": 69
+      },
+      "quote": "const pending = git('status', '--porcelain', '--', path.relative(process.cwd(), localSpecDirectory(issueNumber)) || '.');",
+      "evidence": "`git()` de core.mjs executa com `cwd: root`, mas o caminho é relativo a `process.cwd()`. Entrada 1: `cd scripts/sdd && node pr-create.mjs`. O pathspec vira `../../specs/00031-...`, que o git, rodando na raiz, entende como fora do repositório ('fatal: ... is outside repository'), e o pr-create falha com um erro sem relação com a spec. Entrada 2: rodar `node /caminho/do/repo/scripts/sdd/pr-create.mjs` de fora do checkout. O pathspec vira `repo/specs/...`, que não existe a partir da raiz. O `git status` devolve vazio com código 0, e a checagem de registros não commitados passa em silêncio. Os outros helpers resolvem caminhos pela raiz (repoPath, path.relative(root, ...)).",
+      "suggestion": "Usar `path.relative(root, localSpecDirectory(issueNumber))` (ou `repoPath`) no pathspec.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "25379f82e3a91f760a8c",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "A frase do checkpoint Medium ignorada pelo documentHash está copiada à mão, e nenhum teste roda o checkpoint real sobre um plan revisado",
+      "location": {
+        "path": "scripts/sdd/review-core.mjs",
+        "startLine": 20,
+        "endLine": 24
+      },
+      "quote": "const checkpointDone = 'Checkpoint Medium Risk aprovado; implementação autorizada.';",
+      "evidence": "As duas frases estão escritas em três lugares: from-issue.mjs, fast-track.mjs e review-core.mjs. O teste novo de review-core.test.mjs também usa literais próprios. Se o texto do fast-track.mjs ou do from-issue.mjs mudar, o teste continua passando, mas o checkpoint volta a vencer a revisão do plan. Para a linha de aprovação, o diff acrescentou um teste que lê o template real. Para o checkpoint, não há nada equivalente.",
+      "suggestion": "Teste de fluxo (review-flow.test.mjs): iniciar fast-track Medium, gravar uma rodada --plan em dia, rodar `fast-track.mjs 27 checkpoint --human-approved` e afirmar que `review-check --stage plan` continua sem 'revisão vencida'.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "1d4a6632b893f3e74492",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Hash independente da configuração git só é testado para a branch; o da revisão de task (git log -p) não",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 247,
+        "endLine": 247
+      },
+      "quote": "  const code = git('log', '-p', '--first-parent', '--no-merges', '--reverse', '--format=', ...stableDiffArgs.slice(1), `${base}..HEAD`, '--', '.', reviewsPathspec, ...documentsPathspec);",
+      "evidence": "O teste novo 'o hash da branch não depende da configuração git de quem roda' só compara `current.branch`. O diffHash da task é gravado no registro e comparado em outra máquina. Ele vem de `git log -p` com os argumentos de diff fatiados (`slice(1)`), um caminho de código diferente, e nenhum teste o exercita com core.abbrev, diff.context, diff.algorithm ou diff.renames alterados.",
+      "suggestion": "Repetir o laço de `git config` do teste da branch sobre `taskScope(base).scope.diffHash` (review-scope.test.mjs, via `call`) e afirmar que o hash não muda.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "39782e264114066c4d6a",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Aviso de --max-candidates ignorado só é testado na rodada incremental, não quando a rodada seguinte volta à branch inteira",
+      "location": {
+        "path": "scripts/sdd/review-context.mjs",
+        "startLine": 196,
+        "endLine": 199
+      },
+      "quote": "        branchNote = increment.reason ? `${increment.reason}${ignoredLimit}` : null;",
+      "evidence": "O teste novo de review-context.test.mjs cobre a recusa com --full e o aviso no caminho incremental (`increment.base`). O outro ramo não tem teste: depois da primeira rodada, com merge desde a última rodada, risco elevado ou rebase, `branchIncrement` devolve `{ reason }` e o aviso é concatenado à razão. Uma regressão que perca o aviso nesse ramo passaria.",
+      "suggestion": "No mesmo teste, depois da primeira rodada, fazer um merge de develop (como `mergeDevelop` em review-scope.test.mjs) e afirmar que `incrementalNote` de `--branch --max-candidates 5` casa com /há merge na branch[\\s\\S]*--max-candidates foi ignorado/.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ce605fcf8570afa261e4",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e54f8748ec6d243397f",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f7bd781b69a005b7a244",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "ccb9406706607d2c4470",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7561aa879c0b8026d8a0",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "ed05b1fb0c4dbf704042",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a9dcfcd38822aef53d7c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82de72f29db31e4e246d",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "f4709a47fe8952e7e383",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "13aca485d17c644a118d",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "04ab9070a32b2bdc4434",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a5a5cefa618c31d403d6",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "bd1ab261b3f995219fbb",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "607cca3e1cdd8843b759",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "820f2d5c662cb7027ea8",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b65ec08c876dee2fa52f",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "97f212a4d28ee9277e1a",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "df26ee824085cbd8a46a",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3b163179d9276352e627",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "e9ea314b4ecc1ef688f6",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b6f00906a4ddf5d98039",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "73c4b839deaca8420553",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "84645c1635d3688521ff",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2afe5df1fec4a01fbc6e",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d906f049499bd0a96420",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "969acf8434ad8016acdd",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "47fbca1a5e994a04899e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ef89927872a39b71b6e9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ead5f1cbeecd0c7377e6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "997a843a1b68519f08ce",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ae3a75b6293d7727330",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "692ac0fa5019061e155c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "009c35b1b5adce85b205",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "3e414a2b1025de621386",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c023411e113b06266c72",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badfd7be2a763f75de8b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "90ff679784e896e845db",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "013fd16480a660d490be",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97dcb634f320eca30d1c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "90ca2c1d8a412774bf09",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "209cb61aedcda57876e6",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "47bd47cc03b1cc92a633",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "c46e5c688223b9118318",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "21cb347fdf616b904a02",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "86e46669740378a7232c",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "5900dcc64db91483c194",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "acceptance",
+      "title": "review-run passa a recusar o durationMs: 0 que os prompts dos revisores e o contrato mandam gravar em raw/",
+      "reason": "Duplicata do achado de bugs sobre o review-run recusar o durationMs: 0 dos prompts (mesmo trecho de review-run.mjs 58-61 e mesma causa); mantido o de bugs, com severidade high.",
+      "by": "triage",
+      "severity": "high",
+      "category": "acceptance"
+    },
+    {
+      "reviewer": "general",
+      "title": "review-run passa a recusar durationMs em raw/, mas os prompts dos revisores e o contrato mandam gravar durationMs: 0",
+      "reason": "Duplicata do achado de bugs sobre o review-run recusar o durationMs: 0 dos prompts; o ponto das partes somadas foi incorporado à evidência do achado mantido, com severidade high.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    },
+    {
+      "reviewer": "tests",
+      "title": "review-run passou a recusar o durationMs que os prompts dos revisores mandam gravar em raw/, e nenhum teste usa esse formato",
+      "reason": "Mesma causa do achado de bugs sobre o durationMs: 0 em raw/; a falta de teste com o formato dos prompts foi incorporada à evidência e à sugestão do achado mantido.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "tests"
+    },
+    {
+      "reviewer": "acceptance",
+      "title": "Diff da task passa a incluir spec.md, plan.md e tasks.md de outras specs que chegam por merge de develop",
+      "reason": "Duplicata do achado de general sobre taskDiff escolher os documentos por diff de árvore (review-scope.mjs 248, mesma causa); mantido o de general, que traz reprodução.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "acceptance"
+    },
+    {
+      "reviewer": "bugs",
+      "title": "Diff da task compara documentos pela árvore (base..HEAD) e traz specs de develop para a task",
+      "reason": "Duplicata do achado de general sobre taskDiff escolher os documentos por diff de árvore (review-scope.mjs 248, mesma causa); mantido o de general, que traz reprodução.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    },
+    {
+      "reviewer": "tests",
+      "title": "taskDiff passou a ler os documentos com diff de árvore, que inclui spec de outra Issue trazida por merge de develop, e o teste do merge só usa src/",
+      "reason": "Mesma causa do achado de general sobre os documentos da task por diff de árvore; a falta de cobertura em mergeDevelop foi incorporada à evidência do achado mantido.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "tests"
+    }
+  ],
+  "sequence": 99
+}

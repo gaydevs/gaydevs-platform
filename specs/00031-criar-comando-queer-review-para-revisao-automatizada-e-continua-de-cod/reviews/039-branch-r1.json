@@ -1,0 +1,479 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 1,
+  "createdAt": "2026-12-22T20:09:51.538Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headCommit": "68381e593e136fe465693c530b645c6b415181c4",
+    "diffHash": "257abbf5b4132174219bbda5e5f030fb474d76d4c6fbea102043add29d440f6d"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 3,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 89393,
+      "tokens": 133469,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 154349,
+      "tokens": 150212,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 74786,
+      "tokens": 132404,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 63659,
+      "tokens": 121083,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 92782,
+      "tokens": 137539,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 37282,
+      "tokens": 104750,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 121192,
+      "tokens": 148041,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "suite": "node --test scripts/sdd: 400 passaram, 0 falharam",
+    "incremental": "revisão incremental: só o que mudou desde 67e0d4f45a307888e4bd1c79c5c8b32ec1987a11 (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json."
+  },
+  "findings": [
+    {
+      "fingerprint": "4e2f62e8e857e0dc2114",
+      "reviewer": "security",
+      "severity": "medium",
+      "category": "security",
+      "title": "Rodada --branch incremental depois de escalar o risco deixa o código anterior sem os revisores do novo nível",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 167,
+        "endLine": 172
+      },
+      "quote": "  const previous = records.filter(record => record.schema === 'sdd-review/round@1' && record.stage === 'branch').at(-1)?.scope?.headCommit;\n  if (!previous) return {};",
+      "evidence": "branchIncrement escolhe a base pela última rodada de branch sem comparar o risco dela (record.risk) com o risco atual. Cenário: fast-track Low, rodada --branch com só general e verifier; o risco sobe para High (fast-track.mjs escalate high) e o agente faz mais um commit. A rodada --branch seguinte é incremental: o security, bugs, acceptance e tests leem só o diff do commit novo. O registro grava o escopo da branch inteira (branchScope), e evaluateStages só compara scopeHash, não o risco da rodada, então review-check --stage pr e pr-create dão a etapa branch como ok. Todo o código escrito antes da escalada entra no PR como revisado em High sem nunca ter passado pelo revisor de segurança. Antes desta mudança, a rodada após a escalada relia a branch inteira com os revisores do novo nível. É um afrouxamento silencioso do gate de risco, justamente no caso em que o risco aumentou.",
+      "suggestion": "Em branchIncrement, revisar a branch inteira (com motivo em incrementalNote) quando a rodada anterior tem risco menor que o atual, ou quando o conjunto de revisores dela não cobre o de reviewersFor('branch', risco atual). Teste: rodada Low, escalar para High, novo commit, --branch deve gerar diff da branch inteira.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "6576de4b8c3a75aa41b8",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "pr-check passa a bloquear todo PR de spec marcada que edita a pasta de outra spec marcada já mergeada",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 187,
+        "endLine": 192
+      },
+      "quote": "      const match = /^specs\\/(\\d{5,})-[^/]+\\//.exec(name ?? '');\n      if (match) ids.add(match[1]);",
+      "evidence": "Entrada: PR de branch feat/00032-x, com 'Refs #32' e 'Spec: 00032', que traz os próprios registros em specs/00032-x/reviews/ e também edita specs/00031-.../contracts/sdd-review-cli.md (spec 00031 marcada, já em develop). otherSpecIds devolve ['00031'] e pr-check chama remoteReviewCheck(pr, number, '00031'). Em evaluateSpec, strayReviewFiles(files, '00031') acusa cada arquivo de specs/00032-x/reviews/ como 'não é registro de revisão da spec 00031'; além disso a última rodada de branch de 00031 tem headCommit de outro PR (onlyAdministrativeSince falso, current.branch = 'sem-rodada:...') e não há rodada --pr de 00031 com o patchHash deste PR. Resultado: o check lança 'O PR também traz a spec 00031 ... bloqueia', mesmo com o /sdd-review da 00032 em dia. As saídas sugeridas não funcionam: o PR só cita uma Issue, e os helpers resolvem a spec pela branch, então não dá para rodar /sdd-review nem registrar dispensa na 00031 a partir da branch da 00032; e os registros da 00032, obrigatórios, continuam sendo 'arquivo estranho' para a 00031. Antes da mudança esse PR passava.",
+      "suggestion": "Para spec trazida só pelos arquivos (não pela branch), não exigir as etapas da outra spec para este PR: no máximo exigir que a pasta dela não perca a marcação/registros (lostAtHead, marcação removida, redução de risco) e chamar strayReviewFiles com os registros da spec citada aceitos. Cobrir com teste de PR da spec A que edita doc da spec B marcada.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "9635c5b35c3edeb4df84",
+      "reviewer": "bugs",
+      "severity": "low",
+      "category": "bug",
+      "title": "--branch incremental grava touchesReviewer: false quando a branch alterou o /sdd-review antes da rodada anterior",
+      "location": {
+        "path": "scripts/sdd/review-context.mjs",
+        "startLine": 255,
+        "endLine": 255
+      },
+      "quote": "manifest.touchesReviewer = fromDevelop(options.mode) && touchesReviewer(pull ? pull.reviewFiles.map(file => file.filename) : files);",
+      "evidence": "No --branch incremental, files passou a ser changedFiles(incrementDiff(base)), só o que mudou desde a última rodada. Entrada: branch que alterou scripts/sdd/review-core.mjs num commit anterior à rodada 1 e, depois dela, só src/app.mjs. A rodada 2 grava touchesReviewer: false, embora os scripts da revisão que rodaram (da branch) sejam os alterados; o --pr evita isso usando pull.reviewFiles (o PR inteiro), não o incremento. O registro e o aviso que a SKILL.md manda dar (linha 132) ficam errados nessa rodada.",
+      "suggestion": "No --branch incremental, calcular touchesReviewer com branchFiles() (a branch inteira), como o --pr faz com pull.reviewFiles.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "cb30b17839d1f30e852d",
+      "reviewer": "acceptance",
+      "severity": "low",
+      "category": "acceptance",
+      "title": "Contrato diz que a primeira rodada --branch registra o motivo em incrementalNote, mas o código não registra nenhum",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/contracts/sdd-review-cli.md",
+        "startLine": 48,
+        "endLine": 50
+      },
+      "quote": "usa para saber o que a branch introduziu). Sem rodada anterior, com `--full`, com",
+      "evidence": "O contrato lista 'sem rodada anterior' entre os casos que revisam a branch inteira e manda o motivo para `incrementalNote`. Em `branchIncrement`, sem rodada anterior o retorno é `{}` e `branchNote` fica null; o teste de review-context.test.mjs afirma `first.manifest.incrementalNote === undefined`. Assim `checks.incremental` da primeira rodada fica vazio, ao contrário do contrato (e do --pr, que registra 'Primeira rodada: o PR inteiro será revisado.' conforme REQ-015).",
+      "suggestion": "Ou registrar um motivo na primeira rodada (ex.: 'primeira rodada de branch: revisão da branch inteira'), ou tirar 'Sem rodada anterior' da frase do contrato que manda o motivo para incrementalNote.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "3b163179d9276352e627",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "branchIncrement: volta à branch inteira quando há merge desde a última rodada, sem teste",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 171,
+        "endLine": 171
+      },
+      "quote": "  if (git('log', '--merges', '--format=%H', `${previous}..HEAD`)) return { reason: 'há merge na branch desde a última revisão da branch: revisão da branch inteira' };",
+      "evidence": "Os testes novos de review-context cobrem a primeira rodada, o incremental, o --full, o 'nada mudou' e o commit fora do histórico (rebase), mas nenhum faz merge da develop na branch depois de uma rodada de branch. Se a detecção de merge quebrar (intervalo invertido, formato do log, guarda da sandbox), a rodada seguinte vira incremental com um diff previous..HEAD que mistura as mudanças da develop e as resoluções de conflito, e nada falha. A sandbox nem libera 'git merge' no guard.cjs, o que explica a ausência, mas não protege o caminho.",
+      "suggestion": "Teste em review-context.test.mjs: rodada --branch, commit do registro, avançar origin/develop num commit próprio, juntá-lo à branch com um commit de merge (liberar no guard só para o fixture, ou criar o merge pelos comandos já permitidos), e afirmar que incrementalNote casa com /há merge na branch/, que não há full.patch e que files traz a branch inteira.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "e9ea314b4ecc1ef688f6",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Aviso do review-pr para achado só no resumo não testa que o pré-existente deixou de disparar",
+      "location": {
+        "path": "scripts/sdd/review-pr.mjs",
+        "startLine": 217,
+        "endLine": 217
+      },
+      "quote": "kept.some(finding => isBlocking(finding) && !finding.preExisting)",
+      "evidence": "A mudança acrescenta '&& !finding.preExisting' para alinhar o aviso ao pr-check (que agora ignora pré-existente no resumo; esse lado tem teste em review-remote.test.mjs). O teste do aviso em review-pr.test.mjs ('a rodada fora da branch avisa para rodar o check de novo...') só usa um achado médio introduzido e achados baixos; nenhum caso com achado médio/alto marcado preExisting fora da branch. Remover a condição nova não quebra nenhum teste, e o gdev voltaria a receber um aviso para rodar um check que não vai bloquear.",
+      "suggestion": "No mesmo teste, publicar fora da branch um achado outside('bugs', { severity: 'medium', category: 'bug', preExisting: true }) e afirmar doesNotMatch(/rode de novo o check/).",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "b6f00906a4ddf5d98039",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "pr-check da spec trazida pela branch ou pelos arquivos não testa o bypass dela",
+      "location": {
+        "path": "scripts/sdd/pr-check.mjs",
+        "startLine": 34,
+        "endLine": 34
+      },
+      "quote": "    if (other.bypass) announceBypass(other);",
+      "evidence": "O teste novo 'citar no Refs outra Issue não tira do check a spec marcada' cobre o bloqueio pela branch, pelos arquivos e a liberação com revisões em dia, mas não o caso em que a outra spec está liberada por bypass de gdev. Esse caminho é o único que deixa o bypass visível no CI (anotação e resumo do job) para a spec que não é a citada; se a linha sumir ou anunciar a spec errada, o PR passa com o bypass invisível e nenhum teste falha.",
+      "suggestion": "Em review-remote.test.mjs, publicar a spec 00027 com waiver(…, 'all', 'bypass', 'all') e corpo 'Refs #28', rodar pr-check com o ambiente do Actions como no teste de bypass existente e afirmar status 0 e a anotação de bypass citando a spec 00027.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "73f5111019430b6eff18",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "e8d03186e0dd56e9e029",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "b227cd1855c55c228922",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "9b1b01e8439a177a5347",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "46c94e9a9dfd9baf97a8",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "13cac6565a1b1c7a51f3",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "5e54f8748ec6d243397f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f7bd781b69a005b7a244",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ccb9406706607d2c4470",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7561aa879c0b8026d8a0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed05b1fb0c4dbf704042",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9dcfcd38822aef53d7c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82de72f29db31e4e246d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4709a47fe8952e7e383",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "13aca485d17c644a118d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "04ab9070a32b2bdc4434",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a5a5cefa618c31d403d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bd1ab261b3f995219fbb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "607cca3e1cdd8843b759",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "820f2d5c662cb7027ea8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b65ec08c876dee2fa52f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97f212a4d28ee9277e1a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "df26ee824085cbd8a46a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "general",
+      "title": "pr-check passa a bloquear para sempre o PR que só edita arquivos de outra spec marcada já mergeada",
+      "reason": "Duplicata do achado do bugs sobre otherSpecIds/pr-check: mesma causa (a spec tocada só pelos arquivos é avaliada como se fosse do PR), mesma severidade; mantido o do bugs, com entrada e saída concretas.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    },
+    {
+      "reviewer": "general",
+      "title": "--branch incremental ignora escalada de risco: código revisado em Low nunca passa pelos revisores de High",
+      "reason": "Duplicata do achado do security sobre branchIncrement sem comparar o risco da rodada anterior (mesmo trecho, review-scope.mjs 167-172, mesma severidade); mantido o do security.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    },
+    {
+      "reviewer": "general",
+      "title": "touchesReviewer da rodada de branch incremental olha só o incremento, e o registro da branch inteira fica com false",
+      "reason": "Duplicata do achado do bugs sobre touchesReviewer calculado só com os arquivos do incremento (review-context.mjs linha 255); mantido o do bugs.",
+      "by": "triage",
+      "severity": "low",
+      "category": "bug"
+    },
+    {
+      "reviewer": "acceptance",
+      "title": "No --branch incremental, touchesReviewer passa a olhar só o incremento e some quando a branch já alterou a skill antes",
+      "reason": "Duplicata do achado do bugs sobre touchesReviewer calculado só com os arquivos do incremento; mantido o do bugs.",
+      "by": "triage",
+      "severity": "low",
+      "category": "acceptance"
+    },
+    {
+      "reviewer": "security",
+      "title": "Rodada --branch incremental grava touchesReviewer false em branch que altera os scripts da revisão",
+      "reason": "Duplicata do achado do bugs sobre touchesReviewer calculado só com os arquivos do incremento (mesma severidade baixa); mantido o do bugs.",
+      "by": "triage",
+      "severity": "low",
+      "category": "security"
+    }
+  ],
+  "sequence": 39
+}

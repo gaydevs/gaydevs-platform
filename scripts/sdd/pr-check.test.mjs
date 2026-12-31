@@ -12,10 +12,15 @@ test('pr-check: valid manual PR to develop is read-only', t => {
   const s = sandbox(t);
   s.change(v => {
     v.pulls[101] = pullRequest(101, 27);
+    v.contents ||= {};
+    v.contents['base-101:specs/00027-technical-fixture-27/spec.md'] = '# 00027 — spec antiga, sem a marcação\n';
     v.pullFiles[101] = [{ filename: 'specs/00027-technical-fixture-27/spec.md' }];
   });
   assert.match(ok(s.cli('pr-check', [101])), /contrato SDD válido/);
-  assert.deepEqual(s.calls().map(c => [c.method, c.endpoint]), [
+  const calls = s.calls().map(c => [c.method, c.endpoint]);
+  assert.ok(calls.every(([method]) => method === 'GET'));
+  // The /sdd-review check then reads the spec and the PR commits, always GET.
+  assert.deepEqual(calls.slice(0, 7), [
     ['GET', 'repos/gaydevs/gaydevs-platform/pulls/101'],
     ['GET', 'repos/gaydevs/gaydevs-platform/pulls/101/files?per_page=100'],
     ['GET', 'repos/gaydevs/gaydevs-platform/issues/27'],
@@ -32,6 +37,8 @@ test('pr-check: a PR whose file list passes 1 MB is still validated', t => {
   const s = sandbox(t);
   s.change(v => {
     v.pulls[101] = pullRequest(101, 27);
+    v.contents ||= {};
+    v.contents['base-101:specs/00027-technical-fixture-27/spec.md'] = '# 00027 — spec antiga, sem a marcação\n';
     v.pullFiles[101] = [
       { filename: 'specs/00027-technical-fixture-27/spec.md', patch: '+'.repeat(1_500_000) },
       { filename: 'frontend/src/large.ts', patch: '-'.repeat(1_500_000) },
@@ -117,11 +124,48 @@ test('pr-check: a spec of another work that is not in develop fails and explains
   noWrites(s);
 });
 
+test('pr-check: a spec folder name with a control character cannot start a workflow command', t => {
+  // The forged folder is the only foreign one: it is still stacked work, and its name shows
+  // neutralized, without any control character.
+  for (const control of ['\n', '\r', '\r\n', '\u001b', '\u007f']) {
+    const s = sandbox(t);
+    s.change(v => {
+      v.pulls[101] = pullRequest(101, 27);
+      v.pullFiles[101] = [
+        { filename: 'specs/00027-technical-fixture-27/spec.md', status: 'added' },
+        { filename: `specs/00098-x${control}::warning::forjado/spec.md`, status: 'added' },
+      ];
+    });
+    const result = s.cli('pr-check', [101]);
+    fail(result, /Trabalho empilhado/);
+    const neutral = '?'.repeat(control.length);
+    assert.ok(result.stderr.includes(`specs/00098-x${neutral}::warning::forjado`), JSON.stringify(result.stderr));
+    assert.doesNotMatch(result.stderr, /^::/m);
+    assert.doesNotMatch(result.stderr, /[\r\u0000-\u0009\u000b-\u001f\u007f]/);
+    noWrites(s);
+  }
+});
+
+test('pr-check: the stacking lock reads the PR base commit, like the review, not the develop tip', t => {
+  const s = sandbox(t);
+  s.change(v => {
+    stackedPull(v);
+    // The mother spec reached develop after the PR's base commit.
+    v.specsByRef = { develop: ['00027-technical-fixture-27', '00099-open-parent'], [v.pulls[101].base.sha]: ['00027-technical-fixture-27'] };
+  });
+  fail(s.cli('pr-check', [101]), /Trabalho empilhado.*specs\/00099-open-parent/);
+  s.change(v => { v.specsByRef[v.pulls[101].base.sha].push('00099-open-parent'); });
+  assert.doesNotMatch(s.cli('pr-check', [101]).stderr, /Trabalho empilhado/);
+  noWrites(s);
+});
+
 test('pr-check: a spec already in develop does not count as stacking', t => {
   const s = sandbox(t);
   s.change(v => {
     stackedPull(v);
-    v.baseSpecs = ['00099-open-parent'];
+    // The PR's own spec is in develop too: unmarked and not new, it is exempt from the
+    // /sdd-review (REQ-053), so only the stacking rule is under test.
+    v.baseSpecs = ['00027-technical-fixture-27', '00099-open-parent'];
   });
   assert.match(ok(s.cli('pr-check', [101])), /contrato SDD válido/);
   noWrites(s);

@@ -1,7 +1,7 @@
 import './sandbox/guard.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { identity, assertUnblocked, fastTrackRisk, issueNumber } from './core.mjs';
+import { identity, assertUnblocked, fastTrackRisk, issueNumber, specMarker, specRisk } from './core.mjs';
 
 const issue = (type = 'Feature', changes = {}) => ({ number: 27, title: 'Login com autenticação', type: { name: type }, body: `<!-- gaydevs-sdd:${type} -->`, state: 'open', ...changes });
 test('ID vem da Issue e não trunca números maiores; slug é seguro', () => {
@@ -29,6 +29,24 @@ test('tipos não suportados, sem tipo, fechadas e PRs são recusados', () => {
 test('blockers abertos interrompem; blockers fechados permitem', () => {
   assert.throws(() => assertUnblocked({ blockedBy: [{ state: 'open', html_url: 'https://github.com/test/1' }] }), /Blockers abertos/);
   assert.doesNotThrow(() => assertUnblocked({ blockedBy: [{ state: 'closed' }] }));
+});
+const header = lines => `# 00027 — Fixture\n\nIssue: https://example.invalid/27\n${lines.join('\n')}\n\n## Problema e objetivo\n\nRisk: Low no corpo não conta.\n`;
+test('marcação SDD review: v1 só vale no cabeçalho da spec', () => {
+  assert.equal(specMarker(header(['SDD review: v1', 'Risk: High'])), true);
+  assert.equal(specMarker(header(['Risk: High'])), false);
+  assert.equal(specMarker('# Fixture\n\n## Seção\n\nSDD review: v1\n'), false);
+});
+test('risco vem da linha Risk: ou do formato antigo Fast-track risk:', () => {
+  assert.equal(specRisk(header(['SDD review: v1', 'Risk: Medium'])), 'medium');
+  assert.equal(specRisk(header(['Fast-track risk: Low'])), 'low');
+  assert.equal(specRisk(header(['Risk: high'])), 'high');
+});
+test('spec marcada sem linha de risco vale High; sem marcação e sem risco não tem risco', () => {
+  assert.equal(specRisk(header(['SDD review: v1'])), 'high');
+  assert.equal(specRisk(header([])), null);
+});
+test('linha de risco inválida é recusada em vez de cair num padrão', () => {
+  assert.throws(() => specRisk(header(['SDD review: v1', 'Risk: Critical'])), /Risk/);
 });
 test('números inválidos não viram paths ou argumentos', () => {
   for (const n of ['../27', '0', '-1', '2.5', '27 --help', '9007199254740992', undefined]) assert.throws(() => issueNumber(n));

@@ -7,6 +7,8 @@ test('technical E2E: manual work PR, assisted sync, manual release PR and assist
   s.change(v => {
     v.items = { I_27: { id: 'ITEM_I_27', status: 'In Progress' } };
     v.pulls[101] = pullRequest(101, 27);
+    v.contents ||= {};
+    v.contents['base-101:specs/00027-technical-fixture-27/spec.md'] = '# 00027 — spec antiga, sem a marcação\n';
     v.pullFiles[101] = [{ filename: 'specs/00027-technical-fixture-27/spec.md' }];
   });
 

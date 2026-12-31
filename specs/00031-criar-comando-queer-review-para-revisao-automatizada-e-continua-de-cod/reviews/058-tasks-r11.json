@@ -1,0 +1,204 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "tasks",
+  "round": 11,
+  "createdAt": "2026-12-23T13:20:42.762Z",
+  "risk": "high",
+  "scope": {
+    "artifact": "tasks",
+    "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+    "contentHash": "94cc9d8a896ad04cfbd646ed9201e00dd4608b2834bf663d381a8c7228ca4a88"
+  },
+  "reviewers": [
+    {
+      "id": "tasks",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 3,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 32052,
+      "tokens": 98181,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 13175,
+      "tokens": 84288,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 64376,
+      "tokens": 117153,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": false,
+  "touchesReviewer": false,
+  "checks": {},
+  "findings": [
+    {
+      "fingerprint": "709960c0dbfd62f5a65c",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T064 não tem teste da regra 'sem a volta por merge' para a base vinda da origem",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 6 — Dogfood e proteção"
+      },
+      "quote": "candidata descendente, compare truncado, erro de API e `--full`.",
+      "evidence": "O plan (ajuste REQ-049) manda que o teste 'há merge desde a última revisão' valha só para a base de rodada e não para a da origem, e que o motivo ou a base vá para incrementalNote e checks.incremental. A lista de testes de T064 (e de T065) não inclui o caso de merge da branch-mãe na branch empilhada nem confere incrementalNote/checks.incremental; o plan exige uma mutação por comportamento novo.",
+      "suggestion": "Acrescentar a T064 e T065 o teste de origem com merge desde a base (deve continuar incremental), a verificação de incrementalNote/checks.incremental e a mutação correspondente.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "337983d2048b27ca193f",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "T064 não cobre a paginação da lista de branches descrita no plan",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 6 — Dogfood e proteção"
+      },
+      "quote": "`review-remote.test.mjs`: empilhado (uma e duas camadas), direto de `develop`, sem",
+      "evidence": "O plan especifica a listagem de branches página a página (per_page=100&page=N) e o fake-gh passa a paginar, mas nenhum teste listado exerce mais de uma página; um adaptador que lesse só a primeira página passaria em todos os cenários listados.",
+      "suggestion": "Incluir cenário com mais de 100 branches (origem na segunda página) e a mutação que remove a paginação.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "22c923d39901747cd1af",
+      "reviewer": "tasks",
+      "severity": "low",
+      "category": "tasks",
+      "title": "Trabalho do REQ-049 (T063 a T066) não tem task de suíte completa nem fase própria, contra o plan",
+      "location": {
+        "path": "specs/00031-criar-comando-queer-review-para-revisao-automatizada-e-continua-de-cod/tasks.md",
+        "section": "Fase 6 — Dogfood e proteção"
+      },
+      "quote": "- [ ] T066 Contrato (`review-context.mjs --pr` e `--branch`), `SKILL.md`, a nota de origem",
+      "evidence": "O plan define uma Fase 7 (trabalho importado, REQ-049) que 'termina com a sandbox verde', e as fases 1 a 5 fecham com 'Rodar a suíte completa e registrar o resultado'. T063 a T066 ficaram dentro da Fase 6, intercaladas com T058, T053, T054 e T052, sem task de validação final, e T066 mistura documentação com a conferência real do --pr 192.",
+      "suggestion": "Criar a seção Fase 7 com T063 a T066, adicionar a task 'Rodar a suíte completa e registrar o resultado' e separar a conferência com gh real do #192 da edição de documentos.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "946b449fa5fafe6def73",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "be0f7a15072102ec6105",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [],
+  "sequence": 58
+}

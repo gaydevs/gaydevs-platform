@@ -1,0 +1,395 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "branch",
+  "round": 2,
+  "createdAt": "2026-12-22T20:16:48.120Z",
+  "risk": "high",
+  "scope": {
+    "baseCommit": "ee9badd65804354b88d14b2406c61646b24ab78b",
+    "headCommit": "6f372b61179a7a781d455dbb9170cf4f4c4851ff",
+    "diffHash": "92fffd2e904b162876e18e4bad8f98e93856d11c2d158f55bed4678fab1f01a4"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 69833,
+      "tokens": 107853,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 66318,
+      "tokens": 108200,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 36519,
+      "tokens": 99278,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 62254,
+      "tokens": 103954,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 56237,
+      "tokens": 109408,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 22183,
+      "tokens": 96413,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 56802,
+      "tokens": 119543,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "suite": "node --test scripts/sdd: 401 passaram, 0 falharam",
+    "incremental": "revisão incremental: só o que mudou desde 68381e593e136fe465693c530b645c6b415181c4 (o commit da última revisão da branch), em diff.patch; a branch inteira contra develop está em full.patch, para consulta. Confira também os achados abertos de findings.json."
+  },
+  "findings": [
+    {
+      "fingerprint": "ae4609f57b222e6eff7a",
+      "reviewer": "security",
+      "severity": "medium",
+      "category": "security",
+      "title": "Pasta de spec marcada já mergeada sai inteira do pr-check: marcação, Risk e registros dela podem ser alterados sem nenhuma verificação",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 185,
+        "endLine": 192
+      },
+      "quote": "      if (match && !ids.has(match[1]) && !merged(match[1])) ids.add(match[1]);",
+      "evidence": "Antes, todo PR que tocava specs/NNNNN-*/ de uma spec marcada passava pelo remoteReviewCheck dela (marcação removida, Risk reduzido sem dispensa, registros apagados ou editados via lostRecords, registros validados). Agora, se a base já tem a pasta, o ID é ignorado por completo. Cenário de abuso: um PR de outra Issue (ou sem spec) remove a linha 'SDD review: v1' do spec.md da 00031, troca 'Risk: High' por 'Risk: Low', apaga ou reescreve um registro de reviews/ ou acrescenta uma decisão forjada; o pr-check passa verde. Depois do merge, a base adulterada vira a referência: highestMarkedRisk e lostRecords partem de pr.base.sha e bypassAtBase lê a base, então um PR que retome essa spec (o AGENTS.md manda retomar branch/spec pelo ID existente) fica isento ou em Low sem dispensa de gdev, e os registros imutáveis deixam de ser. O gate automático passa a depender só de quem aprova notar a edição no diff. A correção do achado de bug (bloquear todo PR que edita outra spec mergeada) era necessária, mas não precisava tirar a verificação de integridade.",
+      "suggestion": "Para spec já mergeada, não exigir as etapas da revisão, mas manter as verificações de integridade: recusar (ou exigir dispensa de gdev) quando o PR remove a marcação, reduz o Risk, ou apaga, renomeia ou altera arquivos em reviews/ dessa spec, e recusar arquivos novos em reviews/ de spec que não é a do PR. Testar cada caso em review-remote.test.mjs.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "61b5a6d3c4a35cdfa3a6",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "Filtro de spec já mergeada em otherSpecIds não tem teste que trave a spec da branch fora do filtro (segundo PR de uma spec mergeada citando outra Issue)",
+      "location": {
+        "path": "scripts/sdd/review-remote.test.mjs",
+        "startLine": 584,
+        "endLine": 586
+      },
+      "quote": "  // A spec the base already has is finished work: editing its folder does not make it the PR's.\n  s.change(state => { state.contents[`${state.pulls[101].base.sha}:${dir}/spec.md`] = specText(); });\n  ok(s.cli('pr-check', [101]));",
+      "evidence": "O teste novo só prova que a pasta de uma spec já presente na base deixa de entrar no check quando a branch é 'conserto-rapido'. O caso que o filtro não pode alcançar fica sem proteção: PR de branch feat/00027-... cuja spec já está na base (segundo PR da mesma spec, situação comum depois do primeiro merge) e cujo corpo cita outra Issue (Refs #28). Hoje o ID da branch entra antes do filtro, mas nenhum teste roda esse cenário com a spec na base: uma refatoração que aplique merged() também ao ID da branch (ou ao conjunto final) faria o pr-check aprovar esse PR sem as revisões da spec marcada, e a suíte continuaria verde. Os outros testes com spec na base (linhas 152, 384, 507) não usam corpo citando outra Issue.",
+      "suggestion": "No mesmo teste, com state.contents da base contendo a spec, voltar head.ref para 'feat/00027-technical-fixture-27' (com 003-tasks-r1.json faltando e body 'Refs #28') e afirmar que o pr-check ainda falha com /também traz a spec 00027[\\s\\S]*tasks: revisão faltante/.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "f482b8baba096dae6d72",
+      "reviewer": "general",
+      "severity": "low",
+      "category": "quality",
+      "title": "otherSpecIds lista specs/ na base uma vez por arquivo da spec mergeada, sem cache",
+      "location": {
+        "path": "scripts/sdd/review-remote.mjs",
+        "startLine": 185,
+        "endLine": 192
+      },
+      "quote": "export function otherSpecIds(pr, files, citedId, merged = id => listDirectory('specs', pr.base.sha).some(entry => entry.type === 'dir' && entry.name.startsWith(`${id}-`))) {",
+      "evidence": "Como o ID mergeado não entra em ids, o curto-circuito !ids.has não o evita na próxima vez: cada arquivo (e cada previous_filename) de uma spec já mergeada dispara outra chamada GET contents/specs na mesma ref. Um PR que mexe em dezenas de arquivos de specs antigas (renomeação, ajuste de texto) faz dezenas de chamadas idênticas no check, com custo de rate limit e mais pontos de falha de rede, que abortam o pr-check.",
+      "suggestion": "Listar specs/ na base uma vez (preguiçosamente) e consultar um Set de IDs, ou memorizar o resultado por ID.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "b27c18530533d84414bc",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e7f6df28eeb3862ced9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4ac937e1b86af97bec67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cb7d7b63731c9264dc3c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a98b3b41965517495354",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8a0a8122e90ae4111cff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "45f951c8a8c85cf6053d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e258a649620ea08e588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "668bff1349150f1bb88e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "54d4768e9fdfa00eeea7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "31aebf034634f2c3027c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7cd1e42b46eb461de393",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6aeb33f9cd6c956ef7bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "87a67c5ff7d4041f0c93",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7b70a49351935de737f3",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82b52f42ee484da05588",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "94950b61b3c79b395674",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "eb3c4537a9a96eb509e2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "440f55a50ea4e8c96bbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f452eed967849616ac4c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6fa68dcdc0b647bb85d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "16ec48171db85beb4196",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e54f8748ec6d243397f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f7bd781b69a005b7a244",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ccb9406706607d2c4470",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7561aa879c0b8026d8a0",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed05b1fb0c4dbf704042",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9dcfcd38822aef53d7c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "82de72f29db31e4e246d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4709a47fe8952e7e383",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "13aca485d17c644a118d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "04ab9070a32b2bdc4434",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a5a5cefa618c31d403d6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bd1ab261b3f995219fbb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "607cca3e1cdd8843b759",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "820f2d5c662cb7027ea8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b65ec08c876dee2fa52f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97f212a4d28ee9277e1a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "df26ee824085cbd8a46a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4e2f62e8e857e0dc2114",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "6576de4b8c3a75aa41b8",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "9635c5b35c3edeb4df84",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "cb30b17839d1f30e852d",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "3b163179d9276352e627",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e9ea314b4ecc1ef688f6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b6f00906a4ddf5d98039",
+      "result": "still-present"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "bugs",
+      "title": "pr-check deixa de barrar PR que apaga a pasta ou os registros de uma spec marcada já mergeada, desde que cite outra Issue",
+      "reason": "Duplicata do achado security (mesmo trecho e mesma causa: o filtro merged() tira a spec mergeada inteira do pr-check). Mesma severidade medium; fica o de security, que cobre também marcação, Risk e registros.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    },
+    {
+      "reviewer": "general",
+      "title": "Spec já mergeada some do pr-check: outro PR pode baixar o risco, tirar a marcação ou apagar registros dela sem gdev",
+      "reason": "Duplicata do achado security (mesmo trecho e mesma causa: spec mergeada sai do pr-check e permite baixar o Risk, tirar a marcação ou apagar registros). Mesma severidade medium; fica o de security.",
+      "by": "triage",
+      "severity": "medium",
+      "category": "bug"
+    }
+  ],
+  "sequence": 42
+}

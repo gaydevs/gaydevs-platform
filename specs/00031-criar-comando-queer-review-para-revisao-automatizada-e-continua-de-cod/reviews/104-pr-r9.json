@@ -1,0 +1,495 @@
+{
+  "schema": "sdd-review/round@1",
+  "stage": "pr",
+  "round": 9,
+  "createdAt": "2026-12-30T19:25:33.028Z",
+  "risk": "high",
+  "scope": {
+    "number": 168,
+    "baseSha": "c7dc244fe6f8113e10c8fe6968752f2d3c97da8c",
+    "headSha": "07ea004f7a3bb577ca9b5c1fd5b2bcd7c426d030",
+    "patchHash": "a920d42012046943ce6b55b9786dd6b9e258ada5b5fcdfdd2e9dc4b018855ae0",
+    "incrementalFrom": "2d783ba4d36dc08a77af0ad968200786c19ba0fb"
+  },
+  "reviewers": [
+    {
+      "id": "general",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 87117,
+      "tokens": 105369,
+      "agent": "claude-code"
+    },
+    {
+      "id": "bugs",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 95190,
+      "tokens": 111766,
+      "agent": "claude-code"
+    },
+    {
+      "id": "acceptance",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 58986,
+      "tokens": 111259,
+      "agent": "claude-code"
+    },
+    {
+      "id": "tests",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 2,
+      "droppedByTriage": 1,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 88867,
+      "tokens": 115005,
+      "agent": "claude-code"
+    },
+    {
+      "id": "security",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 1,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 62974,
+      "tokens": 90541,
+      "agent": "claude-code"
+    },
+    {
+      "id": "pr-threads",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 103664,
+      "tokens": 147682,
+      "agent": "claude-code"
+    },
+    {
+      "id": "triage",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 43894,
+      "tokens": 104276,
+      "agent": "claude-code"
+    },
+    {
+      "id": "verifier",
+      "ran": true,
+      "independent": true,
+      "rawFindings": 0,
+      "droppedByTriage": 0,
+      "droppedByVerifier": 0,
+      "droppedByQuote": 0,
+      "duplicates": 0,
+      "durationMs": 89860,
+      "tokens": 120840,
+      "agent": "claude-code"
+    }
+  ],
+  "independence": "isolated",
+  "bootstrap": true,
+  "touchesReviewer": true,
+  "checks": {
+    "ci": {
+      "pr": 168,
+      "sha": "07ea004f7a3bb577ca9b5c1fd5b2bcd7c426d030",
+      "total": 11,
+      "success": 10,
+      "skipped": 1,
+      "failing": [],
+      "pending": []
+    },
+    "suite": "node --test scripts/sdd/*.test.mjs: 541 passaram, 0 falharam (07ea004)",
+    "incremental": "Arquivos vindos da branch de origem não foram separados (há 7 branches de trabalho de outras specs ainda fora de develop, mais que o limite de 1; use --max-candidates N (até 200)); vale a lista da comparação."
+  },
+  "findings": [
+    {
+      "fingerprint": "ac3b4e23a277a87a0217",
+      "reviewer": "bugs",
+      "severity": "medium",
+      "category": "bug",
+      "title": "review-run passa a recusar durationMs diferente de 0, mas a seção Saída gerada para cada revisor pede \"durationMs\": N",
+      "location": {
+        "path": "scripts/sdd/review-run.mjs",
+        "startLine": 59,
+        "endLine": 61
+      },
+      "quote": "        ? Object.keys(answer).filter(key => !['reviewer', 'findings'].includes(key) && !(key === 'durationMs' && answer[key] === 0) && !(timingKeys.includes(key) && answer[key] === measured[key]))",
+      "evidence": "O contexto de cada revisor termina com a seção Saída que scripts/sdd/review-context.mjs (linha 120, fora do diff) gera: `{ \"reviewer\": \"<id>\", \"durationMs\": N, \"findings\": [...] }`, e o contracts/sdd-review-cli.md descreve raw/<revisor>.json com `durationMs`. Antes da mudança qualquer durationMs era aceito. Agora, se um revisor seguir essa seção e gravar, por exemplo, `\"durationMs\": 45000` (e meta.json tiver o tempo medido 52000), `extra` fica ['durationMs'] e `assemble` lança \"raw/bugs.json: do revisor vêm só reviewer, findings e o durationMs 0 do prompt; durationMs vão em meta.json\". A rodada inteira não fecha até o orquestrador editar à mão o raw/ do revisor. O próprio material entregue a este revisor (context/bugs.md) traz as duas instruções em conflito (\"escreva 0\" e \"durationMs: N\").",
+      "suggestion": "Alinhar a instrução gerada em review-context.mjs com a nova regra (`\"durationMs\": 0`), ou aceitar e descartar qualquer durationMs numérico vindo do revisor; acrescentar teste com o texto da seção Saída.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "cd73c03fdddf5ff8bd8c",
+      "reviewer": "security",
+      "severity": "low",
+      "category": "security",
+      "title": "taskDiff deixou de usar -z: documento em caminho citado pelo git some por inteiro da revisão da task",
+      "location": {
+        "path": "scripts/sdd/review-scope.mjs",
+        "startLine": 251,
+        "endLine": 257
+      },
+      "quote": "const log = git('log', ...range.filter(arg => arg !== '--format='), '--format=%x00%H', '--name-only', '--no-renames', '--', ...documentGlobs.map(glob => `:(glob)${glob}`));",
+      "evidence": "A versão anterior lia os nomes com --name-only -z; a nova lê --name-only sem -z e separa por linha. Sem -z, o git cita entre aspas e com escapes octais todo caminho com byte não ASCII, aspas, barra invertida ou caractere de controle (core.quotePath, padrão true). Conferido: um commit que cria specs/ç/spec.md aparece no log como \"specs/\\303\\247/spec.md\"; cat-file desse nome falha (o arquivo entra na lista por hash null), mas o pathspec `:(literal)\"specs/\\303\\247/spec.md\"` não casa com nada, então o patch dos documentos sai vazio. Como o mesmo arquivo casa com documentsPathspec (specs/*/spec.md etc.), ele também está excluído do diff de código. Cenário de abuso: um commit da branch acrescenta um spec.md/plan.md/tasks.md numa pasta com nome acentuado ou com aspas (fora do padrão NNNNN-*, que os helpers não usam) com conteúdo que deveria ser revisto, por exemplo instruções dirigidas a agentes; a revisão --task não vê o texto e o diffHash da task não muda quando ele é alterado depois, então o registro da task não fica obsoleto. A revisão --branch/--pr (branchDiffHash, que ainda usa -z) continua vendo, o que limita o impacto. O .trim() de cada linha também altera nomes com espaço no fim. O resultado também passa a depender de core.quotePath de quem roda (com false o caminho vem cru e funciona), a mesma classe de dependência de configuração que esta mudança tenta eliminar (--no-show-signature, -O/dev/null); o comentário de branchFiles no mesmo arquivo já registra a convenção de usar saída delimitada por NUL.",
+      "suggestion": "Ler os nomes com -z, por exemplo `--format=%x00%H%x00` com `--name-only -z` e separar commit e arquivos pelos NULs, ou rodar `git -c core.quotePath=false` e recusar (lançar erro) qualquer nome que ainda venha entre aspas, em vez de seguir com um pathspec que não casa; sem .trim() nos nomes.",
+      "preExisting": false
+    },
+    {
+      "fingerprint": "293e49c4ba54457579f5",
+      "reviewer": "tests",
+      "severity": "low",
+      "category": "tests",
+      "title": "--no-show-signature do taskDiff não tem teste: a config testada é log.showSignature false, o valor padrão",
+      "location": {
+        "path": "scripts/sdd/review-scope.test.mjs",
+        "startLine": 176,
+        "endLine": 176
+      },
+      "quote": "['log.showSignature', 'false']",
+      "evidence": "A mudança põe '--no-show-signature' no range do taskDiff (review-scope.mjs:246) para que o diff da task, e com ele o hash, não dependa de log.showSignature de quem roda. O teste de independência de configuração só define log.showSignature como 'false', que já é o padrão, e nenhum commit da fixture é assinado. Sem um commit assinado e log.showSignature=true, a saída de git log é a mesma com ou sem a flag. Remover '--no-show-signature' deixa a suíte verde, e o hash da task volta a mudar entre máquinas com assinatura ativa.",
+      "suggestion": "Use log.showSignature 'true' e crie na fixture um commit assinado no range, com assinatura SSH local (gpg.format=ssh e uma chave gerada por ssh-keygen sem senha na pasta temporária, sem rede). Se ssh-keygen não existir, use t.skip. Depois compare taskDiff com o valor anterior à configuração.",
+      "preExisting": false
+    }
+  ],
+  "verifications": [
+    {
+      "fingerprint": "f0420033fb6c6ac26c67",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "bef18087b043cc835d58",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1501f9b259604a9446f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "207c2a8211b4a733a2bb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4b49690268dcbf1facbf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f51c4a30a86b8e0e55bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b459fb542f651c120f09",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "68f42d68d3131caf43b5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "26dd36bd853a621d9a54",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "63d0f3a9b97c26c8751b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c6e08d7b511d1abd9ef9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "0355af832a451def8efb",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c68b391dd69b6e82eb44",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "975116c3de640dc81ebf",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7ca548873f6f48a3373a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c1fb195f9472ce943eff",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "2d49cfaefdfd316d12c6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cd16bb7595af13b8be8a",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96f77a0a617efc19f4e8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "99c389dc32f38cf613f4",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cdbe44ca13bb42286b85",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badf050b3c59dd1c24c1",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "00f83d752d9200848816",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a9b063916b6f6f4b4894",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b63c45840f4ae478d1b8",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "24ebdf0882c06efbf86b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dfb1fd7f4db35703d2e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e3e2195a7c8d1b862ef",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ed70bcaf6ffc68eff4ec",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7e312004d0717dbe44ca",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9231c7b36405701d08d5",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "96c148fd614b9ba738ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b8157965fc3a2fbc075b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "addee502d6bb739c339c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cfe55e30a8a2cbb269a6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "112fe827f98331e0719b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a1ba4f23d7a0fb824252",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "92f8c1833575f029e149",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "9e2f2b1357fe2ad3ba04",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3c3553a001a3f1ed98cd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "a7185493d1f65cebd67d",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "671813c971c05f9d128b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "b3d6898c8cd5993258d9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "80083d8a0a01d3480c98",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "52a855043205b58ad32c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5e0a56742af79e628579",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "cca1dd8a257d1531eaf2",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6658b8350e9f05c592ee",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d850c3dae414b59e275c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "774ab721ed2a87b9430b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "5dc7a3b92883ddcb5706",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f4dd1e6bb75077ff7e4f",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "4a5238e6e8f0821df842",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "e1b1140cc07489e4db96",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "6c8f189e35b420f640d7",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8c6e14ba22eddacb8123",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d01bcfe73024e655d187",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ab075d72466608a874bd",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "d3630d579c0f21577c71",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "7feae5fdb30cc5c52949",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "47fbca1a5e994a04899e",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ef89927872a39b71b6e9",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "ead5f1cbeecd0c7377e6",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "3e414a2b1025de621386",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "c023411e113b06266c72",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "badfd7be2a763f75de8b",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "90ff679784e896e845db",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "013fd16480a660d490be",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "97dcb634f320eca30d1c",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "f15be15c9c3ae2f43b72",
+      "result": "fixed"
+    },
+    {
+      "fingerprint": "1c8fd8d745de7a404b03",
+      "result": "still-present"
+    },
+    {
+      "fingerprint": "8b9d2668cfbfd6c4b679",
+      "result": "fixed"
+    }
+  ],
+  "dropped": [
+    {
+      "reviewer": "general",
+      "title": "taskDiff deixou de usar -z ao listar documentos: com core.quotePath (padrão) um caminho não ASCII vem entre aspas e o documento some do diff da task",
+      "reason": "Duplicata do achado do revisor security sobre o mesmo trecho (review-scope.mjs, taskDiff sem -z, nomes citados pelo git com core.quotePath): mesma causa e mesma severidade; a evidência dele (dependência de core.quotePath) foi incorporada ao achado mantido.",
+      "by": "triage",
+      "severity": "low",
+      "category": "bug"
+    },
+    {
+      "reviewer": "tests",
+      "title": "Teste novo do taskDiff pós-merge passa também com o código antigo e não prova a comparação por commit próprio",
+      "reason": "Repete o achado já registrado e ainda aberto 1c8fd8d7 (tests, low): o teste de merge de develop não cobre a develop alterando os documentos da própria spec. O teste novo só deixa a mesma lacuna em aberto; sem severidade maior que a registrada.",
+      "by": "triage",
+      "severity": "low",
+      "category": "tests"
+    }
+  ],
+  "sequence": 104
+}
