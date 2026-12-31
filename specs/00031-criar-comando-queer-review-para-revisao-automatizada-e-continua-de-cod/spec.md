@@ -4,7 +4,8 @@ Issue: https://github.com/gaydevs/gaydevs-platform/issues/31
 Estado: spec aprovada no gate humano em 2026-12-19. O ajuste REQ-051 foi aprovado por
 `luvittor` em 2026-12-23, e o REQ-052 também, na mesma data; a alteração do REQ-052 de
 2026-12-24 (arquivo sem `patch`) também; o REQ-053 (spec nova sem a marcação bloqueia) foi
-aprovado por `luvittor` em 2026-12-24; ver "Aprovação humana".
+aprovado por `luvittor` em 2026-12-24; o ajuste do gatilho do `--pr` (não roda a cada push)
+foi aprovado por `luvittor` em 2026-12-30; ver "Aprovação humana".
 SDD review: v1
 Risk: High
 Classificação: fluxo SDD normal, definido por `luvittor` em 2026-12-17.
@@ -1068,4 +1069,6 @@ sessão de trabalho com agente, na frase "eu nao quero que cada push peça um sd
 quero que o CI fique vermelho enquanto nao tiver um review de todo o codigo elegivel". O
 código já bloqueia o PR quando a rodada `--pr` falta ou está vencida; muda só o gatilho.
 `luvittor` pediu a mudança neste PR (resposta "Agora no 168"); isso autorizou escrever a
-proposta, e não a aprovou.
+proposta, e não a aprovou. Depois de escrita, `luvittor` aprovou o texto na mesma sessão, na
+frase "Aprovo a spec", em 2026-12-30. Referência verificável: ainda não há comentário na Issue
+#31 registrando esta aprovação; até lá a única fonte é a sessão.

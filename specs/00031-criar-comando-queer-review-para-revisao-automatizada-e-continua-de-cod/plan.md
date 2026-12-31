@@ -82,7 +82,7 @@ Peças:
 | `speckit.tasks` | `review-check --stage tasks` | `--tasks` (High). No Medium: `--spec`, `--plan` e `--tasks` antes do `fast-track checkpoint` |
 | `speckit.implement` | `review-check --stage implement` | `--task ID` por task que altera arquivos (Medium/High); `--branch` ao final |
 | `pr-create.mjs` | `review-check` completo, bloqueante | — |
-| Depois do PR e a cada push | — | `--pr` (instrução no AGENTS.md) |
+| Depois do PR, antes de pedir a aprovação de outro gdev, e depois de corrigir achados | `pr-check` no CI, bloqueante com a rodada `--pr` faltante ou vencida | `--pr` (instrução no AGENTS.md); não a cada push |
 
 ## Fases de implementação
 
@@ -470,3 +470,10 @@ esta aprovação; até lá a única fonte é a sessão.
 
 Texto do risco (5) acrescentado depois da aprovação do plan, para documentar um caso que a
 revisão `--plan` apontou; ele descreve o comportamento já implementado e não muda o plan.
+
+Ajuste de 2026-12-30 (gatilho do `--pr`, spec "Gatilhos no fluxo SDD"): spec aprovada por
+`luvittor` na mesma sessão ("Aprovo a spec"). O plan muda só a linha do `--pr` na tabela de
+gatilhos por comando; o código não muda, porque o `pr-check` já bloqueia a rodada `--pr`
+faltante ou vencida (`evaluateStages`). Com a aprovação do plan, o agente ajusta o mesmo
+gatilho em `AGENTS.md`, `docs/development-workflow.md` e na skill `sdd-review`. Aguarda a
+aprovação do plan.
