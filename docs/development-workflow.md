@@ -229,7 +229,9 @@ branch e PR, com a revisão por task como aviso; Medium, a mesma matriz; Low,
 apenas branch e PR.
 
 - **Gatilhos:** `--spec`, `--plan` e `--tasks` ao fim de cada artefato, `--task ID`,
-  `--branch` antes do PR e `--pr` depois do PR e a cada push.
+  `--branch` antes do PR e `--pr` antes de pedir a aprovação de outro gdev e depois de
+  corrigir achados. Não precisa rodar a cada push: uma rodada cobre todos os commits desde a
+  anterior, e o `sdd-pr-check` fica vermelho enquanto a última rodada não cobre o head do PR.
 - **Modelo de confiança:** a IA propõe achados; os scripts calculam impressões
   digitais, conferem as citações, aplicam o critério de parada (só alto, médio e segurança bloqueiam) e gravam os registros. Em
   `--branch` e `--pr`, os prompts dos revisores vêm de `origin/develop`, para que a

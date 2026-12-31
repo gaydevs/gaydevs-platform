@@ -80,8 +80,9 @@ Não interpretar falha de rede como credencial inválida sem verificar a causa.
   a spec que a `develop` já tem é isenta; spec nova sem ela bloqueia). Skill em `.agents/skills/sdd-review/`; registros imutáveis em
   `specs/NNNNN-*/reviews/`. Gatilhos: `--spec`/`--plan`/`--tasks` ao fim de cada
   artefato (High; no Medium, antes do checkpoint), `--task ID` por task que altera
-  arquivos, `--branch` antes do PR e `--pr` depois do PR e a cada push, seguido de
-  `review-pr.mjs`. `review-check.mjs --stage plan|tasks|implement|pr` mostra o que
+  arquivos, `--branch` antes do PR e `--pr` antes de pedir a aprovação de outro gdev e
+  depois de corrigir achados (não a cada push; o `sdd-pr-check` fica vermelho enquanto a
+  última rodada não cobre o head), seguido de `review-pr.mjs`. `review-check.mjs --stage plan|tasks|implement|pr` mostra o que
   falta; `pr-create.mjs` e `pr-check.mjs` bloqueiam sem as revisões. O agente pode
   recusar achados baixos/médios com `review-decide.mjs`; achados altos ou de
   segurança, `accepted-risk`, redução de risco, dispensa (`--waive ETAPA`) e bypass de tudo no PR (`--waive all`) só com um

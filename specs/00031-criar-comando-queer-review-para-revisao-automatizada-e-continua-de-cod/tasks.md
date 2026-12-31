@@ -778,3 +778,13 @@ tasks adiadas vão para uma Issue nova, criada por um gdev.
   falta a #207 e a rodada `--pr`. Parte da #207 feita em 2026-12-30 (suíte com 495 testes
   passando). Concluída em 2026-12-30: rodadas `--pr` 096 e 097 (o achado de segurança da 096 foi
   corrigido e confirmado na 097) e merge da `develop` com a #213 (suíte com 496 testes passando).
+
+## Ajuste de 2026-12-30: o `--pr` não roda a cada push
+
+Pedido por `luvittor` nesta sessão; spec e plan aprovados por ele em 2026-12-30 ("Aprovo a
+spec", "Aprovo o plan"). O código não muda: o `pr-check` já bloqueia com a rodada `--pr`
+faltante ou vencida.
+
+- [x] T116 Trocar o gatilho do `--pr` ("depois do PR e a cada push") por "antes de pedir a
+  aprovação de outro gdev e depois de corrigir achados" na spec, no plan, em `AGENTS.md` e em
+  `docs/development-workflow.md`.

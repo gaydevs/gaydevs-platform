@@ -475,5 +475,7 @@ Ajuste de 2026-12-30 (gatilho do `--pr`, spec "Gatilhos no fluxo SDD"): spec apr
 `luvittor` na mesma sessão ("Aprovo a spec"). O plan muda só a linha do `--pr` na tabela de
 gatilhos por comando; o código não muda, porque o `pr-check` já bloqueia a rodada `--pr`
 faltante ou vencida (`evaluateStages`). Com a aprovação do plan, o agente ajusta o mesmo
-gatilho em `AGENTS.md`, `docs/development-workflow.md` e na skill `sdd-review`. Aguarda a
-aprovação do plan.
+gatilho em `AGENTS.md` e `docs/development-workflow.md` (a skill não fixa o gatilho). Plan
+aprovado pelo mesmo `luvittor` na mesma sessão ("Aprovo o plan"), em 2026-12-30. Referência
+verificável: ainda não há comentário na Issue #31 registrando esta aprovação; até lá a única
+fonte é a sessão.
