@@ -786,5 +786,12 @@ spec", "Aprovo o plan"). O código não muda: o `pr-check` já bloqueia com a ro
 faltante ou vencida.
 
 - [x] T116 Trocar o gatilho do `--pr` ("depois do PR e a cada push") por "antes de pedir a
-  aprovação de outro gdev e depois de corrigir achados" na spec, no plan, em `AGENTS.md` e em
-  `docs/development-workflow.md`.
+  aprovação de outro gdev e depois de corrigir achados" na spec, no plan, em `AGENTS.md`, em
+  `docs/development-workflow.md` e em `.specify/commands/speckit.implement.md` (este último
+  depois da rodada 108).
+- [x] T117 Exceção de bootstrap, só no PR #168: o `sdd-pr-check` roda o `pr-check.mjs` da base
+  (`develop`), que ainda não tem o `/sdd-review`, e por isso fica verde sem a rodada `--pr`.
+  Até o merge, o agente roda `node scripts/sdd/pr-check.mjs 168` a partir desta branch antes de
+  pedir a aprovação de outro gdev e depois de cada push. Conferido em 2026-12-31: com o head
+  sem o registro da última rodada, ele sai com "pr: revisão vencida". Depois do merge, o check
+  da base já bloqueia sozinho.

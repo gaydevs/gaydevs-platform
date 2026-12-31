@@ -12,7 +12,9 @@ Spec com `SDD review: v1`: antes de implementar, execute
 `/sdd-review --task ID` a cada task que altere arquivos. Em qualquer risco, inclusive
 Low, rode `/sdd-review --branch` ao final, antes de `pr-create.mjs`, que roda o
 `review-check` completo e recusa o PR em caso de bloqueio, e `/sdd-review --pr N`,
-seguido de `review-pr.mjs`, depois de abrir o PR e a cada push.
+seguido de `review-pr.mjs`, antes de pedir a aprovação de outro gdev e depois de corrigir
+achados. Não precisa ser a cada push: o `sdd-pr-check` fica vermelho enquanto a última rodada
+não cobre o head do PR.
 
 ## User Input
 
